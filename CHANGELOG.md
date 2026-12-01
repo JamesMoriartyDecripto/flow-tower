@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows the squad refused every coder write (`read-only for coder: scripts\x\y.py`) and its secret patterns missed a nested secret path: the runner now compares repo paths with `/` on every OS, through one `relPosix` helper in `guard.mjs` used by `run.mjs`, `pack.mjs` and `gate.mjs` (#446).
+
 ## [0.19.0] - 2026-11-23
 
 ### Changed
