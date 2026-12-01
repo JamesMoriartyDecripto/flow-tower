@@ -68,9 +68,10 @@ export function releaseLock(path, pid) {
 
 // The real process call behind the deps: arrays only, no shell. A missing binary or a signal reads as a failure.
 // A timeout makes spawnSync kill the child and return an ETIMEDOUT error, which reads as a failure here.
+// SIGKILL, not SIGTERM: a child that ignores SIGTERM would otherwise hold spawnSync until it exits on its own.
 function realExec(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', input: opts.input, cwd: opts.cwd, env: opts.env ?? env,
-    maxBuffer: STAGE_MAX, timeout: opts.timeout });
+    maxBuffer: STAGE_MAX, timeout: opts.timeout, killSignal: 'SIGKILL' });
   // A timed-out child gives an empty stderr, so the error message (ETIMEDOUT) is the reason, not the empty string.
   return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr || r.error?.message || '' };
 }
