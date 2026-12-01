@@ -163,8 +163,9 @@ function ciChecks(n, repo) {
 
 // A file is read only when its real path (symlinks followed) stays inside the repo and is not secret (guard.mjs).
 // The file is read at its resolved path, not the path it was named by, so a symlink swapped in after the check
-// cannot redirect the read. Each path is read at most once per run: many findings often cite the same file.
-const readInRepo = (repo) => {
+// cannot redirect the read. A file the repo does not track is not read either: the pass reviewed git's files, not
+// scratch files, so a finding that quotes one stays unverified. Each path is read at most once per run: many findings often cite the same file.
+export const readInRepo = (repo) => {
   const cache = new Map();
   return (p) => {
     if (cache.has(p)) return cache.get(p);
@@ -174,7 +175,11 @@ const readInRepo = (repo) => {
       const rel = relative(repo, abs);
       if (rel && !rel.startsWith('..') && !SECRET.test(rel)) {
         const real = realRelIfAllowed({ repo, abs, secret: SECRET, writable: /^/ });
-        if (real !== null) text = readFileSync(resolve(realpathSync(repo), real), 'utf8');
+        // ls-files exits non-zero for an untracked path, which throws into the catch below and leaves the text null.
+        if (real !== null) {
+          execFileSync('git', ['ls-files', '--error-unmatch', '--', real], { cwd: repo, stdio: 'ignore' });
+          text = readFileSync(resolve(realpathSync(repo), real), 'utf8');
+        }
       }
     } catch { text = null; }
     cache.set(p, text);

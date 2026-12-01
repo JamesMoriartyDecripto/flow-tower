@@ -3,7 +3,7 @@
 // node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--brief <file>] [--max-kb 120]
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -42,8 +42,10 @@ const inRepo = (p) => {
   const rel = relative(REPO, abs);
   if (!rel || rel.startsWith('..') || SECRET.test(rel)) throw new Error(`path not allowed: ${p}`);
   // readFileSync follows symlinks: a link inside the repo must not lead to a file outside it (guard.mjs).
-  if (realRelIfAllowed({ repo: REPO, abs, secret: SECRET, writable: /^/ }) === null) throw new Error(`path not allowed: ${p}`);
-  return { abs, rel };
+  const real = realRelIfAllowed({ repo: REPO, abs, secret: SECRET, writable: /^/ });
+  if (real === null) throw new Error(`path not allowed: ${p}`);
+  // Read the checked real path, not the name: a symlink swapped in after the check must not be followed (gate.mjs readInRepo).
+  return { abs: resolve(realpathSync(REPO), real), rel };
 };
 
 const FOCUS = {
