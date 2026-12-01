@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULTS, loadConfig } from '../tools/squad/config.mjs';
 // @ts-expect-error plain .mjs without declarations
-import { acquireLock, buildDeps, isQueued, nextAction, parseArgs } from '../tools/squad/runner.mjs';
+import { acquireLock, buildDeps, isQueued, nextAction, parseArgs, stageExec } from '../tools/squad/runner.mjs';
 
 // config.d.mts does not describe the runner limits, so the test reads them through this type.
 type Runner = { usdPerIssue: number; minutes: number; fixRounds: number; pollMinutes: number };
@@ -89,6 +89,26 @@ describe('runner.mjs buildDeps', () => {
       expect(typeof deps.gh[k], `gh.${k}`).toBe('function');
     }
   });
+});
+
+describe('runner.mjs stageExec', () => {
+  it('resolves the status and stdout of a finished child', async () => {
+    expect(await stageExec('node', ['-e', 'process.stdout.write("hi")'])).toMatchObject({ status: 0, stdout: 'hi' });
+  }, 20000);
+
+  it('kills a child that ignores SIGTERM when the deadline passes, and its group with it', async () => {
+    let pid = 0;
+    const started = Date.now();
+    await expect(stageExec('bash', ['-c', 'trap "" TERM; sleep 30 & sleep 30'],
+      { deadline: Date.now() + 300, minutes: 1, onSpawn: (c: { pid: number }) => { pid = c.pid; } }))
+      .rejects.toThrow(/timeout after 1 min/);
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(() => process.kill(pid, 0)).toThrow();
+  }, 20000);
+
+  it('resolves status 1 when the binary is missing', async () => {
+    expect(await stageExec('no-such-binary-xyz', [])).toMatchObject({ status: 1 });
+  }, 20000);
 });
 
 describe('runner limits in squad.json', () => {
