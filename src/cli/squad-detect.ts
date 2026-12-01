@@ -126,12 +126,13 @@ function baseBranch(project: string): string {
 
 /**
  * The repository's name. In a worktree the folder is the worktree's (wt-api-squad), but the shared git folder
- * sits in the main checkout, so the name comes from there (#470).
+ * sits in the main checkout, so the name comes from there (#470). A submodule's git folder lives under the
+ * superproject's .git/modules, so only a common dir named .git gives the repository's name.
  */
 function projectName(project: string): string {
   const r = spawnSync('git', ['-C', project, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' });
-  const common = r.status === 0 ? r.stdout.trim() : '';
-  return common ? basename(dirname(resolve(project, common))) : basename(project);
+  const common = r.status === 0 ? resolve(project, r.stdout.trim()) : '';
+  return common && basename(common) === '.git' ? basename(dirname(common)) : basename(project);
 }
 
 /**

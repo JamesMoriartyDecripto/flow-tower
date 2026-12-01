@@ -301,6 +301,21 @@ describe('squad init (#265)', () => {
       git('worktree', 'remove', '--force', worktree);
     }
   });
+
+  it('names a submodule after its own folder, not the superproject git modules folder (#470)', { timeout: 20000 }, () => {
+    const parent = tempDir('squad-sub-');
+    const lib = join(parent, 'api-lib');
+    const superRepo = join(parent, 'super');
+    const git = (cwd: string, ...args: string[]) => spawnSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
+    expect(spawnSync('git', ['init', '-q', lib], { encoding: 'utf8' }).status).toBe(0);
+    expect(git(lib, 'commit', '-q', '--allow-empty', '-m', 'init').status).toBe(0);
+    expect(spawnSync('git', ['init', '-q', superRepo], { encoding: 'utf8' }).status).toBe(0);
+    expect(git(superRepo, 'commit', '-q', '--allow-empty', '-m', 'init').status).toBe(0);
+    expect(git(superRepo, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'libs/api').status).toBe(0);
+    expect(git(superRepo, 'commit', '-q', '-m', 'add submodule').status).toBe(0);
+    const { config } = detectConfig(join(superRepo, 'libs', 'api'), 'make ci') as { config: { tower: string } };
+    expect(config.tower).toBe('api squad');
+  });
 });
 
 /** Lists a folder, or nothing when it is missing, so a test can assert on file names. */
