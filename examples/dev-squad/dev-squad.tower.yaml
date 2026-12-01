@@ -330,6 +330,7 @@ layers:
         type: guard
         label: Write fence
         description: "Writes only inside the role's folders, real paths checked, symlinks followed; secrets, paths outside the repo and probe file names (tmp-, zz-, probe, scratch) refused; reads are checked on their real path too. Children run without the API key."
+        meta: { separators: "Every repo-relative path is compared with / as the separator, on Windows too: path.relative gives backslashes there, and the write folders and secret patterns are written with / (#446)." }
         files: [roles/coder.md]
       - id: gate_script
         runtime: laptop
