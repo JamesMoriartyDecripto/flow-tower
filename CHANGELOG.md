@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Security
+
+- `pack.mjs` reads a `--files` entry at the real path its guard checked, so a symlink swapped in after the check cannot redirect the read, and the merge gate verifies a finding's quote only against a file git tracks: a quote from an untracked file was never reviewed and stays unverified (#303).
+
 ## [0.19.0] - 2026-11-23
 
 ### Changed
