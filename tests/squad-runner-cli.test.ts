@@ -109,6 +109,12 @@ describe('runner.mjs stageExec', () => {
   it('resolves status 1 when the binary is missing', async () => {
     expect(await stageExec('no-such-binary-xyz', [])).toMatchObject({ status: 1 });
   }, 20000);
+
+  it('keeps at most the last 64 MB of stdout', async () => {
+    const r = await stageExec('node', ['-e', 'process.stdout.write("x".repeat(70 * 1024 * 1024) + "END")']);
+    expect(r.stdout.length).toBeLessThanOrEqual(64 * 1024 * 1024);
+    expect(r.stdout.endsWith('END')).toBe(true);
+  }, 20000);
 });
 
 describe('runner limits in squad.json', () => {

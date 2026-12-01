@@ -16,6 +16,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: node tools/squad/runner.mjs [--once] [--issue <n>] [--repo <path>] [--dry-run]';
 const ISSUE_FIELDS = 'number,title,body,labels,createdAt';
 const SIGNAL_REPORT_MS = 10000;
+// One cap for every captured stream, so a stage that prints without end cannot grow the runner's memory.
+const STAGE_MAX = 64 * 1024 * 1024;
 
 // The queue label: gh issue view lists labels as objects with a name. Pure, so the --issue rule is testable.
 export function isQueued(labels) {
@@ -68,7 +70,7 @@ export function releaseLock(path, pid) {
 // A timeout makes spawnSync kill the child and return an ETIMEDOUT error, which reads as a failure here.
 function realExec(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', input: opts.input, cwd: opts.cwd, env: opts.env ?? env,
-    maxBuffer: 64 * 1024 * 1024, timeout: opts.timeout });
+    maxBuffer: STAGE_MAX, timeout: opts.timeout });
   // A timed-out child gives an empty stderr, so the error message (ETIMEDOUT) is the reason, not the empty string.
   return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr || r.error?.message || '' };
 }
@@ -97,8 +99,9 @@ export function stageExec(cmd, args, opts = {}) {
     };
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { err += d; });
+    // Keeps the end of each stream: the report and the last lines of a red step are what callers read.
+    child.stdout.on('data', (d) => { out = (out + d).slice(-STAGE_MAX); });
+    child.stderr.on('data', (d) => { err = (err + d).slice(-STAGE_MAX); });
     // A child that exits before it reads its input closes stdin with EPIPE; that is not an error for the caller.
     child.stdin.on('error', () => {});
     child.stdin.end(opts.input);
