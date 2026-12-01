@@ -283,6 +283,24 @@ describe('squad init (#265)', () => {
       process.env.PATH = savedPath;
     }
   });
+
+  it('names the tower after the repository, also from a worktree folder (#470)', { timeout: 20000 }, () => {
+    const parent = tempDir('squad-wt-');
+    const repo = join(parent, 'api');
+    const worktree = join(parent, 'wt-api-squad');
+    const git = (...args: string[]) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' });
+    expect(spawnSync('git', ['init', '-q', repo], { encoding: 'utf8' }).status).toBe(0);
+    expect(git('commit', '-q', '--allow-empty', '-m', 'init').status).toBe(0);
+    expect(git('worktree', 'add', '-q', worktree).status).toBe(0);
+    try {
+      const fromWorktree = detectConfig(worktree, 'make ci') as { config: { tower: string } };
+      expect(fromWorktree.config.tower).toBe('api squad');
+      const fromRepo = detectConfig(repo, 'make ci') as { config: { tower: string } };
+      expect(fromRepo.config.tower).toBe('api squad');
+    } finally {
+      git('worktree', 'remove', '--force', worktree);
+    }
+  });
 });
 
 /** Lists a folder, or nothing when it is missing, so a test can assert on file names. */
