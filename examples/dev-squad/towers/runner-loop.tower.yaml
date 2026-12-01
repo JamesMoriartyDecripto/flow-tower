@@ -70,7 +70,7 @@ layers:
         runtime: laptop
         type: tool
         label: Tools
-        description: "list_files, read_file, grep for every role; edit_file, write_file, delete_file only for writers; run for the project's whitelisted commands (check, typecheck, lint, test <file>, diff, status, and validate or dryrun when squad.json extras list them); finish."
+        description: "list_files, read_file, grep for every role; edit_file, write_file, delete_file only for writers; run for the project's whitelisted commands (check, typecheck, lint, test <file>, diff, status, and validate or dryrun when squad.json extras list them); finish. A run command is killed with SIGKILL at its 10 minute limit, so a check that ignores SIGTERM cannot hold the run (#471)."
         meta: { diff: "diff is taken from the merge base of squad.json base, or of a per-run --base <rev> (a stacked branch reviews only its own commits), with HEAD, so a base that moved on is not shown as reverted (#452), and starts with git log --oneline base..HEAD so a read-only role can confirm the commits (#425).", grep: "The pattern goes to git grep with -e, so a leading dash is a pattern, not an option; no match is git exit 1, any other failure is shown as an error (#424).", verdict: "A reviewer or security finish with no JSON verdict (--loop) is refused and asked for once more; a second one ends the run as no-verdict." }
         tools: [list_files, read_file, grep, edit_file, write_file, delete_file, run, finish]
         files: [roles/coder.md]
