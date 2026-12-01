@@ -360,14 +360,14 @@ layers:
   # 6 ───────────────────────────────────────────────────────────────
   - id: setup
     title: Setup & Config
-    description: "Three commands, one key and one commit: each worktree reads squad.json from its branch. No account other than OpenRouter's."
+    description: "Three commands, one key and one commit on the base branch (directly, or through a merged pull request): each worktree reads squad.json from its branch. No account other than OpenRouter's."
     nodes:
       - id: init
         runtime: laptop
         type: entry
         label: squad init
         description: "Copies the runner into tools/squad/, detects squad.json (check command, write and review folders), installs this tower and ignores the logs."
-        meta: { stops: "Exit 1 before any write: not a git repository; already set up without --force; tools/squad/ holds files but no squad.json (not a flow-tower squad) without --force; no check command detected (pass --check); a destination is a link or not a regular file; on --force, a squad.json that is not valid JSON. --force refreshes the runner files and .cli and fills missing ones; it never overwrites squad.json, the towers or bundle edits." }
+        meta: { name: "The project and tower name come from the main checkout's folder (the parent of the shared git folder), so init run inside a git worktree does not name the squad after the worktree folder (#470).", stops: "Exit 1 before any write: not a git repository; already set up without --force; tools/squad/ holds files but no squad.json (not a flow-tower squad) without --force; no check command detected (pass --check); a destination is a link or not a regular file; on --force, a squad.json that is not valid JSON. --force refreshes the runner files and .cli and fills missing ones; it never overwrites squad.json, the towers or bundle edits." }
         files: [README.md]
       - id: key
         runtime: laptop

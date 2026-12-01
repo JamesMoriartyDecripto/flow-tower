@@ -47,8 +47,10 @@ harness has been exercised: check the recorded trials before claiming support.
 3. **Key**: the user runs `{{FLOW_TOWER_CLI}} squad key` themselves (hidden input; stored in the flow-tower user
    folder, mode 600, never in the repo). `squad key status` says whether one is set. Never ask the user to paste a
    key into the chat, never print it, never write it in a file of the project.
-4. **Commit the squad files** on the base branch before any worktree: `git add tools/squad .gitignore && git commit -m "chore: add the dev squad"`.
-   Each worktree reads `tools/squad/squad.json` from its branch: without this commit it falls back to the defaults
+4. **Commit the squad files** to the base branch before any worktree: `git add tools/squad .gitignore && git commit -m "chore: add the dev squad"`.
+   A project that takes every change through a pull request: commit them on a new branch, open the pull request,
+   and start the squad's worktrees only after it is merged (or branch them from it).
+   Each worktree reads `tools/squad/squad.json` from its branch: without these files it falls back to the defaults
    (`npm run check`, `src` and `tests`), and a project in another language goes red on the first step.
 5. **Optional, live view**: `{{FLOW_TOWER_CLI}} <project>/tools/squad/squad.tower.yaml` with Flow Tower running:
    every coder, reviewer and security run lights its node.
