@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Fixed
+
+- `squad init` run inside a git worktree named the squad and its tower after the worktree folder; it now takes the main checkout's name, and a submodule keeps its own (#470). The squad skill's set-up step covers projects that take every change through a pull request: commit the squad files on a branch and start worktrees after it is merged.
+
 ## [0.19.0] - 2026-11-23
 
 ### Changed
