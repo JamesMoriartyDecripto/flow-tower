@@ -176,8 +176,9 @@ export const readInRepo = (repo) => {
       if (rel && !rel.startsWith('..') && !SECRET.test(rel)) {
         const real = realRelIfAllowed({ repo, abs, secret: SECRET, writable: /^/ });
         // ls-files exits non-zero for an untracked path, which throws into the catch below and leaves the text null.
+        // The :(literal) magic stops git from reading the name as a pattern, so an untracked "src/*.tsx" cannot match "src/[id].tsx".
         if (real !== null) {
-          execFileSync('git', ['ls-files', '--error-unmatch', '--', real], { cwd: repo, stdio: 'ignore' });
+          execFileSync('git', ['ls-files', '--error-unmatch', '--', `:(literal)${real}`], { cwd: repo, stdio: 'ignore' });
           text = readFileSync(resolve(realpathSync(repo), real), 'utf8');
         }
       }

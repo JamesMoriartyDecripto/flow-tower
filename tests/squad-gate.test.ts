@@ -416,4 +416,20 @@ describe('readInRepo tracked files', () => {
     const repo = await makeRepo();
     expect(readInRepo(repo)('b.txt')).toBeNull();
   });
+
+  it('reads a committed name with brackets and refuses an untracked glob that matches it', { timeout: 20000 }, async () => {
+    const repo = await makeRepo();
+    const { execFileSync } = await import('node:child_process');
+    const { mkdirSync, writeFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    mkdirSync(join(repo, 'src'));
+    writeFileSync(join(repo, 'src', '[id].tsx'), 'tracked route\n');
+    writeFileSync(join(repo, 'src', '*.tsx'), 'untracked glob\n');
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, stdio: 'ignore' });
+    git('add', 'src/[id].tsx');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'route');
+    const readFile = readInRepo(repo);
+    expect(readFile('src/[id].tsx')).toBe('tracked route\n');
+    expect(readFile('src/*.tsx')).toBeNull();
+  });
 });
