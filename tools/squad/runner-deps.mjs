@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { env } from 'node:process';
-import { commandArgv, loadConfig } from './config.mjs';
+import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
 import { ROLES } from './roles.mjs';
 import { slugOf } from './runner-plan.mjs';
@@ -72,10 +72,12 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   }
 
   // The caller names the issue, so every role run is charged to it, whatever its prompt says.
+  // The models come from the main checkout's squad.json: the worktree's copy is the coder's to edit, so it never picks a model.
   async function role(name, prompt, cwd = repo, issue = undefined) {
     const file = freshTask(name, prompt);
+    const model = modelFor(loadConfig(repo), name);
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file, '--repo', cwd,
-      ...(issue !== undefined ? ['--issue', String(issue)] : [])];
+      ...(issue !== undefined ? ['--issue', String(issue)] : []), ...(model ? ['--model', model] : [])];
     const r = await stage('node', args);
     return { ok: r.status === 0, text: reportOf(r.stdout) };
   }
@@ -118,8 +120,9 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   // It comes from the runner folder, never the worktree: the coder may edit the worktree's copy on its branch, and that
   // copy would then run for the next steps. The worktree is only the folder the script works in (REPO).
   async function steps(path, dir, issue) {
+    const coder = modelFor(loadConfig(repo), 'coder');
     const r = await stage('bash', [join(runner, 'steps.sh'), String(issue.number), dir, '', `squad #${issue.number}`],
-      { env: { ...env, REPO: path } });
+      { env: { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder } });
     return { ok: r.status === 0, tail: `${r.stdout ?? ''}${r.stderr ?? ''}` };
   }
 
@@ -132,8 +135,9 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
       return { error: `pack failed for ${name}: ${String(packed.stderr ?? '').split('\n')[0]}` };
     }
     const file = freshTask(`${n}-${name}`, packed.stdout);
+    const chosen = model ?? modelFor(loadConfig(repo), name);
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file,
-      '--issue', String(n), '--repo', path, ...(model ? ['--model', model] : [])];
+      '--issue', String(n), '--repo', path, ...(chosen ? ['--model', chosen] : [])];
     return { text: (await stage('node', args)).stdout };
   }
 

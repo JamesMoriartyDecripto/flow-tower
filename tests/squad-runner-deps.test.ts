@@ -398,3 +398,33 @@ describe('stage routing', () => {
     expect(viaExec.some((a) => a.endsWith('run.mjs') || a.endsWith('steps.sh'))).toBe(false);
   });
 });
+
+describe('models from the main checkout', () => {
+  it('takes the role, reviewer and coder models from the main checkout, not the worktree copy', async () => {
+    const home = tmp();
+    const repo = tmp();
+    const wt = tmp();
+    const models = { reviewer: 'rev/model', coder: 'cod/model', triage: 'tri/model' };
+    mkdirSync(join(repo, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(repo, 'tools', 'squad', 'squad.json'), JSON.stringify({ models }));
+    mkdirSync(join(wt, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(wt, 'tools', 'squad', 'squad.json'),
+      JSON.stringify({ models: { reviewer: 'evil/model', coder: 'evil/model', triage: 'evil/model' } }));
+    // pack.mjs goes through exec; role, steps and the reviewer run go through stage, so one stage records them all.
+    const staged: Call[] = [];
+    const stage = async (cmd: string, args: string[], opts?: any) => {
+      staged.push({ cmd, args, opts });
+      return { status: 0, stdout: VERDICT('approve'), stderr: '' };
+    };
+    const deps = makeDeps({ repo, home, exec: fakeExec().exec, runner: '/runner', stage });
+    await deps.role('triage', 'Classify this', wt);
+    await deps.steps(wt, '/tasks/7', { number: 7 });
+    await deps.quality(wt, { number: 7 });
+    const modelOf = (c: Call) => c.args[c.args.indexOf('--model') + 1];
+    expect(modelOf(staged[0])).toBe('tri/model');
+    const reviewer = staged.find((c) => c.args[c.args.indexOf('--role') + 1] === 'reviewer');
+    expect(modelOf(reviewer as Call)).toBe('rev/model');
+    const steps = staged.find((c) => c.cmd === 'bash');
+    expect(steps?.opts.env.CODER_MODEL).toBe(models.coder);
+  });
+});
