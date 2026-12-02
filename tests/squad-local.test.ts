@@ -352,6 +352,20 @@ describe('squad doctor helpers (#334)', () => {
     expect(credentialSource({}, keyFile)).toBe(keyFile);
     expect(credentialSource({}, join(tempDir('squad-local-none-'), '.env'))).toBeUndefined();
   });
+
+  it('finds a key only in a checkout key file and names that file', () => {
+    const root = installedProject();
+    writeFileSync(join(root, '.env'), 'OPENROUTER_API_KEY=sk-or-secret-value\n');
+    const checks = doctor(root, { ...healthyOpts(root), env: {} });
+    const key = checks.find((c) => c.name === 'OpenRouter key');
+    expect(key?.ok).toBe(true);
+    expect(key?.detail).toContain(join(root, '.env'));
+  });
+
+  it('finds no key when the user key file is missing and no other key file exists', () => {
+    const root = tempDir('squad-local-nokey-');
+    expect(credentialSource({}, [join(root, 'absent-user-env'), join(root, 'absent-checkout-env')])).toBeUndefined();
+  });
 });
 
 describe('squad run is not a launch (#334)', () => {

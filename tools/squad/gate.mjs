@@ -4,10 +4,10 @@
 // The command line at the bottom gathers the facts (git, gh, file reads) and passes them to those functions.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { realRelIfAllowed } from './guard.mjs';
+import { realRelIfAllowed, relPosix } from './guard.mjs';
 
 // A run's output is a header line, the model's answer and a footer starting with "--- ". The JSON is cut out between
 // the first '{' and the last '}', so a ```json fence or a prefix line does not break the parse.
@@ -172,7 +172,7 @@ export const readInRepo = (repo) => {
     let text = null;
     try {
       const abs = resolve(repo, p);
-      const rel = relative(repo, abs);
+      const rel = relPosix(repo, abs);
       if (rel && !rel.startsWith('..') && !SECRET.test(rel)) {
         const real = realRelIfAllowed({ repo, abs, secret: SECRET, writable: /^/ });
         // ls-files exits non-zero for an untracked path, which throws into the catch below and leaves the text null.

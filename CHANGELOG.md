@@ -5,8 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Fixed
+
+- The autopilot's time limit (`runner.minutes`) now cuts a running stage (#464, #471). Role runs, `steps.sh` and review passes run as async children in their own process group; at the deadline the whole group is killed and the issue stops with `timeout after N min`. Before, every stage ran through `spawnSync`, so a stalled coder held a run for 50 minutes and the limit was checked only between stages.
+- Ctrl-C or SIGTERM on the autopilot stops the running stage at once, reports the issue as failed (`runner stopped (signal)`) and exits 130 or 143 (#464). Before, the handler ran only after the stage returned, when no issue was current, and a one-shot run exited 0.
+- A `run` command in the squad's tool loop is killed with SIGKILL at its 10 minute limit (#471): a check that ignores SIGTERM held `execFileSync` past its timeout.
+- Every autopilot role run takes its model from the main checkout's `squad.json`, and `steps.sh` its coder model, not from the worktree copy the coder can edit (#464).
+- `squad doctor` looks for the OpenRouter key in the same places as `run.mjs` (the checkout's and the main checkout's git-ignored key file too), so it no longer reports FAIL on a key the run finds (#464).
+- The PR steward shows a gate that crashed as `GATE ERROR` with its reason, not as an empty NOT READY row (#464). `run.mjs --help` lists every role, lead-judge included, and the pack states the gate's real rule for a misquoted finding (#464).
+- On Windows the squad refused every coder write (`read-only for coder: scripts\x\y.py`) and its secret patterns missed a nested secret path: the runner now compares repo paths with `/` on every OS, through one `relPosix` helper in `guard.mjs` used by `run.mjs`, `pack.mjs` and `gate.mjs` (#446).
+- `squad init` run inside a git worktree named the squad and its tower after the worktree folder; it now takes the main checkout's name, and a submodule keeps its own (#470). The squad skill's set-up step covers projects that take every change through a pull request: commit the squad files on a branch and start worktrees after it is merged.
+
 ### Security
 
+- Autopilot failure comments, which are public, no longer carry local paths: the home and temp folders print as `~` and `<tmp>` (#464). A red step's output named the role log and the check folder, so it posted the machine's user name.
 - `pack.mjs` reads a `--files` entry at the real path its guard checked, so a symlink swapped in after the check cannot redirect the read, and the merge gate verifies a finding's quote only against a file git tracks: a quote from an untracked file was never reviewed and stays unverified (#303).
 
 ## [0.19.0] - 2026-11-23
