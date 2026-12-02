@@ -1,11 +1,12 @@
 // The real dependencies of the unattended lead (#320). runner-core.mjs runs on injected deps and does no I/O itself;
-// this file makes them real. Every effect goes through one injected exec(cmd, args, opts) -> { status, stdout, stderr },
-// so the tests run the whole set with a fake and never reach git, gh or OpenRouter.
+// this file makes them real. Short calls go through one injected exec(cmd, args, opts) -> { status, stdout, stderr };
+// long stages (role runs, steps.sh, the reviewer run) go through stage, the same shape but async, so a deadline can stop
+// them. The tests run the whole set with fakes and never reach git, gh or OpenRouter.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { env } from 'node:process';
-import { commandArgv, loadConfig } from './config.mjs';
+import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
 import { ROLES } from './roles.mjs';
 import { slugOf } from './runner-plan.mjs';
@@ -55,7 +56,7 @@ export function envWithoutKey() {
 }
 
 // gh is the GitHub adapter from runner-gh.mjs; it is passed in so the runner builds it once and the core reads it here.
-export function makeDeps({ repo, home, exec, runner, gh, now = Date.now }) {
+export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage = exec }) {
   const squadDir = join(home, 'squad-runner');
   const outDir = join(squadDir, 'out');
   // The issue number from the last quality call: gate reads that call's review and security outputs.
@@ -71,11 +72,13 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now }) {
   }
 
   // The caller names the issue, so every role run is charged to it, whatever its prompt says.
-  function role(name, prompt, cwd = repo, issue = undefined) {
+  // The models come from the main checkout's squad.json: the worktree's copy is the coder's to edit, so it never picks a model.
+  async function role(name, prompt, cwd = repo, issue = undefined) {
     const file = freshTask(name, prompt);
+    const model = modelFor(loadConfig(repo), name);
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file, '--repo', cwd,
-      ...(issue !== undefined ? ['--issue', String(issue)] : [])];
-    const r = exec('node', args);
+      ...(issue !== undefined ? ['--issue', String(issue)] : []), ...(model ? ['--model', model] : [])];
+    const r = await stage('node', args);
     return { ok: r.status === 0, text: reportOf(r.stdout) };
   }
 
@@ -116,40 +119,42 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now }) {
   // steps.sh is the one place that runs the repo's checks and commits each step. Its output is the evidence on a red run.
   // It comes from the runner folder, never the worktree: the coder may edit the worktree's copy on its branch, and that
   // copy would then run for the next steps. The worktree is only the folder the script works in (REPO).
-  function steps(path, dir, issue) {
-    const r = exec('bash', [join(runner, 'steps.sh'), String(issue.number), dir, '', `squad #${issue.number}`],
-      { env: { ...env, REPO: path } });
+  async function steps(path, dir, issue) {
+    const coder = modelFor(loadConfig(repo), 'coder');
+    const r = await stage('bash', [join(runner, 'steps.sh'), String(issue.number), dir, '', `squad #${issue.number}`],
+      { env: { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder } });
     return { ok: r.status === 0, tail: `${r.stdout ?? ''}${r.stderr ?? ''}` };
   }
 
   // One review pass: the pack is written to a task file, then run. Returns { text } with the run's text, which holds the
   // verdict, or { error } when pack.mjs failed: a failed pack means the role must not run on an empty or partial task.
-  function reviewPass(path, n, name, model) {
+  async function reviewPass(path, n, name, model) {
     const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(n), '--repo', path],
       { env: envWithoutKey() });
     if (packed.status !== 0) {
       return { error: `pack failed for ${name}: ${String(packed.stderr ?? '').split('\n')[0]}` };
     }
     const file = freshTask(`${n}-${name}`, packed.stdout);
+    const chosen = model ?? modelFor(loadConfig(repo), name);
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file,
-      '--issue', String(n), '--repo', path, ...(model ? ['--model', model] : [])];
-    return { text: exec('node', args).stdout };
+      '--issue', String(n), '--repo', path, ...(chosen ? ['--model', chosen] : [])];
+    return { text: (await stage('node', args)).stdout };
   }
 
   // Security gets one more pass on the reviewer's model when its first answer has no verdict; both outputs are kept.
   // The fallback model comes from the main checkout's config: the worktree's squad.json is the coder's to edit.
-  function quality(path, issue) {
+  async function quality(path, issue) {
     const n = issue.number;
     lastIssue = n;
-    const first = reviewPass(path, n, 'reviewer');
+    const first = await reviewPass(path, n, 'reviewer');
     if (first.error) return { ok: false, error: first.error };
     const reviewText = first.text;
-    let sec = reviewPass(path, n, 'security');
+    let sec = await reviewPass(path, n, 'security');
     if (sec.error) return { ok: false, error: sec.error };
     let securityText = sec.text;
     let security = verdictOrNull(securityText);
     if (!security) {
-      sec = reviewPass(path, n, 'security', loadConfig(repo).models.reviewer);
+      sec = await reviewPass(path, n, 'security', loadConfig(repo).models.reviewer);
       if (sec.error) return { ok: false, error: sec.error };
       securityText = sec.text;
       security = verdictOrNull(securityText);

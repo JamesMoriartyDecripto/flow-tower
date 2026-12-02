@@ -4,11 +4,11 @@
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
-import { realRelIfAllowed } from './guard.mjs';
+import { realRelIfAllowed, relPosix } from './guard.mjs';
 
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
 const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--brief <file>] [--max-kb 120]';
@@ -39,7 +39,7 @@ try {
 const SECRET = /(^|\/)(\.env[^/]*|.*\.(key|pem|p12|pfx|crt)|id_rsa[^/]*|\.npmrc|\.git|node_modules|\.ssh|\.config\/flow-tower)(\/|$)/i;
 const inRepo = (p) => {
   const abs = resolve(REPO, p);
-  const rel = relative(REPO, abs);
+  const rel = relPosix(REPO, abs);
   if (!rel || rel.startsWith('..') || SECRET.test(rel)) throw new Error(`path not allowed: ${p}`);
   // readFileSync follows symlinks: a link inside the repo must not lead to a file outside it (guard.mjs).
   if (realRelIfAllowed({ repo: REPO, abs, secret: SECRET, writable: /^/ }) === null) throw new Error(`path not allowed: ${p}`);
@@ -67,7 +67,7 @@ const FORMAT = [
   '{"verdict":"approve"|"changes","findings":[{"severity":"critical|high|medium|low", '
     + '"file":"path:line","quote":"...","what":"...","why":"...","fix":"..."}]}',
   'verdict is "changes" when at least one finding is critical or high, and "approve" otherwise, even when there are medium or low findings: the merge gate blocks on critical and high findings and refuses a "changes" verdict without one, and the lead reads every finding either way.',
-  'quote is the exact text of that line as shown in the diff or the files below, copied character by character, without the line number and without the leading + or - of a diff line. A finding whose quote is not at that line is dropped as unverified, so never paraphrase it and never cite a line you were not shown.',
+  'quote is the exact text of that line as shown in the diff or the files below, copied character by character, without the line number and without the leading + or - of a diff line. A finding whose quote is not at that line is listed as unverified, and an unverified critical, high or unknown-severity finding still blocks the merge, so never paraphrase it and never cite a line you were not shown.',
 ];
 
 const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', maxBuffer: 50e6 });
