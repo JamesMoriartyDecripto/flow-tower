@@ -2,6 +2,18 @@
 
 What is in flight and what comes next. Where code lives: [docs/architecture.md](docs/architecture.md); source of truth: **[GitHub issues](https://github.com/JamesMoriartyDecripto/flow-tower/issues)**.
 
+## Squad fixes merged — 2026-12-02
+
+- **Merged:** #472 (#464 items 1-8 and #471), #473 (#446), #474 (#470), #475 (#303), each tower first, gate READY.
+  - The autopilot's long stages (role runs, `steps.sh`, review passes) run async in their own process group: `runner.minutes` kills a running stage's whole group, and Ctrl-C reports the issue and exits 130/143.
+  - Failure comments print the home and temp folders as `~` and `<tmp>`.
+  - #471's premise was refuted: on Node 26 the fetch signal also cuts a stalled body. The process behind the 50 minutes was not identified; the stage deadline bounds every cause.
+- **Lead-reviewed, not real-run yet:** the deadline and the signal path were proved with `stageExec` on real processes, not with a full `runner.mjs` run. Watch the next autopilot issue: a stopped run must post `timeout after N min` or `runner stopped (signal)`.
+- **Reviewer model:** `minimax/minimax-m3.1-flash` answered empty 4 times in 5 on one pack (the #464 final head) and 0 times in 28 elsewhere. The maintainer approved `z-ai/glm-5.3-flash` for that one pass. Open an issue only if it happens on another pack.
+- **Candidate, both passes raised it on #473, no real case yet:** a `--write` folder typed with backslashes on Windows is not normalised to `/`.
+- **This machine:** the global git config sets `diff.mnemonicprefix=true`, which makes `tests/squad-prs-hostile.test.ts` fail locally (it expects `a/` prefixes). Run checks and `steps.sh` with `GIT_CONFIG_PARAMETERS="'diff.mnemonicPrefix=false'"`.
+- **Next:** #448 and PR #454 (conflicts with main, needs its own review and gate), then #450 and #451.
+
 ## v0.19.0 released — 2026-11-23
 
 - **[v0.19.0](https://github.com/JamesMoriartyDecripto/flow-tower/releases/tag/v0.19.0)** is published, with the tag on `d0a7cc6`. CI and Pages are green.

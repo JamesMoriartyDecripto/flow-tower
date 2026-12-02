@@ -19,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Security
 
 - Autopilot failure comments, which are public, no longer carry local paths: the home and temp folders print as `~` and `<tmp>` (#464). A red step's output named the role log and the check folder, so it posted the machine's user name.
+- `pack.mjs` reads a `--files` entry at the real path its guard checked, so a symlink swapped in after the check cannot redirect the read, and the merge gate verifies a finding's quote only against a file git tracks: a quote from an untracked file was never reviewed and stays unverified (#303).
 
 ## [0.19.0] - 2026-11-23
 
