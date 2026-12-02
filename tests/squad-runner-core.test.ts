@@ -1,3 +1,4 @@
+import { homedir, tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 // The procedure is plain JavaScript; the fakes below record every call so each route can be checked in order.
 // @ts-expect-error plain .mjs without declarations
@@ -78,6 +79,19 @@ describe('scrub', () => {
   it('leaves ordinary text alone', () => {
     const text = 'Step 2 failed in src/badge.ts: expected 3 items, got 2.';
     expect(scrub(text)).toBe(text);
+  });
+
+  it('replaces the home and temp folders with a label', () => {
+    const out = scrub(`log ${homedir()}/x/run.log out ${tmpdir()}/squad-1`);
+    expect(out).not.toContain(homedir());
+    expect(out).not.toContain(tmpdir());
+    expect(out).toContain('~/x/run.log');
+    expect(out).toContain('<tmp>/squad-1');
+  });
+
+  it('labels a prefix and skips a prefix of length 1 or less', () => {
+    expect(scrub('a /home/u/b', [['/home/u', '~']])).toBe('a ~/b');
+    expect(scrub('/a/b', [['/', '~']])).toBe('/a/b');
   });
 });
 
