@@ -4,11 +4,11 @@
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
-import { realRelIfAllowed } from './guard.mjs';
+import { realRelIfAllowed, relPosix } from './guard.mjs';
 
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
 const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--brief <file>] [--max-kb 120]';
@@ -39,7 +39,7 @@ try {
 const SECRET = /(^|\/)(\.env[^/]*|.*\.(key|pem|p12|pfx|crt)|id_rsa[^/]*|\.npmrc|\.git|node_modules|\.ssh|\.config\/flow-tower)(\/|$)/i;
 const inRepo = (p) => {
   const abs = resolve(REPO, p);
-  const rel = relative(REPO, abs);
+  const rel = relPosix(REPO, abs);
   if (!rel || rel.startsWith('..') || SECRET.test(rel)) throw new Error(`path not allowed: ${p}`);
   // readFileSync follows symlinks: a link inside the repo must not lead to a file outside it (guard.mjs).
   if (realRelIfAllowed({ repo: REPO, abs, secret: SECRET, writable: /^/ }) === null) throw new Error(`path not allowed: ${p}`);

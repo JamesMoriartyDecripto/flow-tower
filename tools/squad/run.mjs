@@ -7,14 +7,14 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync, appendFileSync, mkdirSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { env, argv, exit, loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { commandArgv, loadConfig, modelFor, styleRules, systemLine } from './config.mjs';
 import { ROLES, canWrite, finishRule as roleFinishRule, isRole, needsVerdict, roleRule, startupWrite } from './roles.mjs';
 import { appendRun, issueOf, ledgerPath, logsDir, projectOf } from './ledger.mjs';
 import { BATCH_NOTE, batchOne, chatUrl, deleteBatch, generationCost } from './batch.mjs';
-import { realRelIfAllowed, realTarget } from './guard.mjs';
+import { realRelIfAllowed, realTarget, relPosix } from './guard.mjs';
 import { parseVerdict } from './gate.mjs';
 import { skillsFor } from './skills.mjs';
 import { pickMode } from './mode.mjs';
@@ -170,7 +170,7 @@ const WRITABLE = canWrite(role) ? new RegExp(`^(${dirs.map((d) => d.replace(/[.]
 const SCRATCH = /(^|\/)(tmp[-_.]|zz[-_]|[^/]*(probe|scratch)[^/]*$)/i;
 const inRepo = (p) => {
   const abs = resolve(REPO, String(p ?? ''));
-  const rel = relative(REPO, abs);
+  const rel = relPosix(REPO, abs);
   if (!rel || rel.startsWith('..') || SECRET.test(rel)) throw new Error(`path not allowed: ${p}`);
   return { abs, rel };
 };

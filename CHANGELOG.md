@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - Every autopilot role run takes its model from the main checkout's `squad.json`, and `steps.sh` its coder model, not from the worktree copy the coder can edit (#464).
 - `squad doctor` looks for the OpenRouter key in the same places as `run.mjs` (the checkout's and the main checkout's git-ignored key file too), so it no longer reports FAIL on a key the run finds (#464).
 - The PR steward shows a gate that crashed as `GATE ERROR` with its reason, not as an empty NOT READY row (#464). `run.mjs --help` lists every role, lead-judge included, and the pack states the gate's real rule for a misquoted finding (#464).
+- On Windows the squad refused every coder write (`read-only for coder: scripts\x\y.py`) and its secret patterns missed a nested secret path: the runner now compares repo paths with `/` on every OS, through one `relPosix` helper in `guard.mjs` used by `run.mjs`, `pack.mjs` and `gate.mjs` (#446).
 
 ### Security
 
