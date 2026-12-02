@@ -5,7 +5,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, delimiter, dirname, join } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -125,12 +125,23 @@ function baseBranch(project: string): string {
 }
 
 /**
+ * The repository's name. In a worktree the folder is the worktree's (wt-api-squad), but the shared git folder
+ * sits in the main checkout, so the name comes from there (#470). A submodule's git folder lives under the
+ * superproject's .git/modules, so only a common dir named .git gives the repository's name.
+ */
+function projectName(project: string): string {
+  const r = spawnSync('git', ['-C', project, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' });
+  const common = r.status === 0 ? resolve(project, r.stdout.trim()) : '';
+  return common && basename(common) === '.git' ? basename(dirname(common)) : basename(project);
+}
+
+/**
  * The squad config for a project, from what its files say. `check` overrides the detected check command, so
  * `--check` always wins. No check at all leaves commands.check unset: the caller turns that into an error.
  * The checkout's path is not here: it is machine-local and init writes it to tools/squad/.cli (#265).
  */
 export function detectConfig(project: string, check?: string): { config: object; notes: string[] } {
-  const folder = basename(project);
+  const folder = projectName(project);
   const found = DETECTORS.map((detect) => detect(project, folder)).find((f) => f !== undefined);
   const notes: string[] = [];
   const commands: Record<string, string> = { ...found?.commands };
