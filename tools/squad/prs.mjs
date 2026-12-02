@@ -133,6 +133,15 @@ export function unverifiedCount(gateText) {
   return lines.slice(at + 1).filter((l) => l.startsWith('- ')).length;
 }
 
+// gate.mjs exits 1 for NOT READY and for a crash alike, so the exit code alone cannot tell them apart. A crash prints
+// no NOT READY line; its reason is the first stderr line, and it is shown instead of an empty NOT READY row.
+export function gateLabel({ code, stdout, stderr }) {
+  if (code === 0) return { label: 'READY', text: stdout };
+  if (String(stdout ?? '').startsWith('NOT READY')) return { label: 'NOT READY', text: stdout };
+  const why = String(stderr ?? '').split('\n')[0].trim();
+  return { label: 'GATE ERROR', text: `gate failed to run: ${why}` };
+}
+
 export function summaryRow({ pr, head, review, security, unverified, gate, cost }) {
   return `| #${pr} | ${String(head).slice(0, 7)} | ${review} | ${security} | ${unverified} | ${gate} | $${Number(cost).toFixed(4)} |`;
 }
@@ -333,17 +342,17 @@ async function steward(repo, v, opts, root, config) {
     }
     const g = await runAsync('node', [join(HERE, 'gate.mjs'), '--pr', String(n), '--review', join(dir, 'review.out'),
       '--security', join(dir, 'security.out'), '--repo', wt]);
-    const ready = g.code === 0;
+    const gl = gateLabel(g);
     const row = summaryRow({
       pr: n,
       head: v.headRefOid,
       review: verdictSummary(readFileSync(join(dir, 'review.out'), 'utf8')),
       security: verdictSummary(readFileSync(join(dir, 'security.out'), 'utf8')),
       unverified: unverifiedCount(g.stdout),
-      gate: ready ? 'READY' : 'NOT READY',
+      gate: gl.label,
       cost,
     });
-    return { row, ready, gate: g.stdout };
+    return { row, ready: gl.label === 'READY', gate: gl.text };
   } finally {
     // A failed removal is reported, not thrown, so it cannot hide the run's own result or error.
     if (!opts.keep) {

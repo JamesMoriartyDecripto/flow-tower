@@ -1,5 +1,5 @@
 // Dev-squad runner for non-Claude models through OpenRouter (session tooling, kept in the repo, #113).
-// node tools/squad/run.mjs --model <id> --role <triage|architect|researcher|coder|tester|reviewer|security|verifier|doc-writer> --node <tower node> --task <file> [--steps 40] [--issue <n>] [--repo <path>] [--oneshot|--batch|--loop]
+// node tools/squad/run.mjs --model <id> --role <role from roles.mjs> --node <tower node> --task <file> [--steps 40] [--issue <n>] [--repo <path>] [--oneshot|--batch|--loop]
 // Reviewer and security answer in one request with no tools by default (oneshot.mjs, #169, #322); --loop keeps the tool loop.
 // --batch sends that request through the OpenRouter Batch API (about half price, hours of wait).
 // The key is loaded from the user's key file into this process only; it is never printed.
@@ -26,7 +26,7 @@ import { toolSchema } from './tool-schema.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
 // A missing --task used to reach readFileSync and fail with a raw fs error: a usage line is the answer.
-const USAGE = 'usage: node tools/squad/run.mjs --role <triage|architect|researcher|coder|tester|reviewer|security|verifier|doc-writer> --task <file> [--model <id>] [--node <tower node>] [--steps 40] [--issue <n>] [--write a,b] [--repo <path>] [--base <rev>] [--oneshot | --batch | --loop]';
+const USAGE = `usage: node tools/squad/run.mjs --role <${Object.keys(ROLES).join('|')}> --task <file> [--model <id>] [--node <tower node>] [--steps 40] [--issue <n>] [--write a,b] [--repo <path>] [--base <rev>] [--oneshot | --batch | --loop]`;
 if (argv.includes('--help')) { console.log(USAGE); exit(0); }
 const taskFile = arg('task');
 // Checked before any git call, so a bare invocation fails on the usage, not on the checkout.
@@ -192,7 +192,8 @@ const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', maxB
 const cap = (s, n = 40_000) => (s.length > n ? `${s.slice(0, n)}\n…[cut ${s.length - n} chars]` : s);
 // The project's commands run without the key (#265): the coder writes the tests they run, so a test could read it.
 const sh = (cmd, a) => {
-  try { return cap(execFileSync(cmd, a, { cwd: REPO, encoding: 'utf8', maxBuffer: 50e6, timeout: 600_000, stdio: ['ignore', 'pipe', 'pipe'], env: evEnv }), 20_000); }
+  // SIGTERM alone lets a child that ignores it outlive the timeout, so the kill is SIGKILL.
+  try { return cap(execFileSync(cmd, a, { cwd: REPO, encoding: 'utf8', maxBuffer: 50e6, timeout: 600_000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], env: evEnv }), 20_000); }
   catch (e) { return cap(`EXIT ${e.status}\n${e.stdout ?? ''}\n${e.stderr ?? ''}`, 20_000); }
 };
 

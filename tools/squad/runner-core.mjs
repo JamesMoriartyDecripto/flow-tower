@@ -2,9 +2,10 @@
 // and the models make only the judgement calls (triage, plan, judge, verifier). Every effect goes through deps, so the
 // tests run the whole path with fakes and the same facts always take the same path. The one exception is the read-only
 // lstat of the Files paths below: it must see the worktree as it is, before any task is written, and it never writes.
-import { lstatSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { env } from 'node:process';
+import { homedir, tmpdir } from 'node:os';
 import { firstAccepted, fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
 import { matchesEntry } from './files-check.mjs';
@@ -80,8 +81,19 @@ const SECRETS = [
   // Covers NAME=value, NAME: value and NAME = value for names that contain key, token, secret or password.
   /[\w-]*(key|token|secret|password)[\w-]*\s*[:=]\s*\S+/gi,
 ];
-export function scrub(text) {
-  return SECRETS.reduce((t, re) => t.replace(re, '[redacted]'), String(text ?? ''));
+// Local folders that a failure output may name: the home folder (which holds the user name) and the temp folder. Each is
+// also listed under its real path (macOS /var is /private/var). The longest prefix goes first, so a temp folder inside
+// the home keeps its <tmp> label.
+const LOCAL_PATHS = [[homedir(), '~'], [tmpdir(), '<tmp>']].flatMap(([dir, label]) => {
+  let forms;
+  try { forms = [...new Set([dir, realpathSync(dir)])]; } catch { forms = [dir]; }
+  return forms.map((p) => [p, label]);
+}).sort((a, b) => b[0].length - a[0].length);
+// The issue is public, so a local folder name is replaced too. A prefix of length 1 or less (a home of "/") is skipped,
+// since it would match every path.
+export function scrub(text, paths = LOCAL_PATHS) {
+  const redacted = SECRETS.reduce((t, re) => t.replace(re, '[redacted]'), String(text ?? ''));
+  return paths.reduce((t, [prefix, label]) => (prefix.length > 1 ? t.split(prefix).join(label) : t), redacted);
 }
 
 // The PR title is public and lands in git history, so it is one line, secret-free, and short. Scrub runs first, on the
