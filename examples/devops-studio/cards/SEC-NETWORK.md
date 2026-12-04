@@ -1,7 +1,7 @@
 # SEC-NETWORK · What is reachable from the internet, and how do we reach the rest?
 
 - **Area**: security
-- **Owner**: security (with runtime for the edge and hosts, data for database exposure)
+- **Owner**: security
 - **Related checks**: DOP11, DOP21, DOP33, DOP42
 - **Last checked**: 2026-12-04
 

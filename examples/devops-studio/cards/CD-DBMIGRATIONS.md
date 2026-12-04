@@ -1,7 +1,7 @@
 # CD-DBMIGRATIONS · How do schema and data changes ship without breaking the running app?
 
 - **Area**: delivery
-- **Owner**: release (with data)
+- **Owner**: release
 - **Related checks**: DOP08, DOP19, DOP22, DOP23, DOP40
 - **Last checked**: 2026-12-04
 

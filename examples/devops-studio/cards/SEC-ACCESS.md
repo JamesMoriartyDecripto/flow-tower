@@ -1,7 +1,7 @@
 # SEC-ACCESS · Who can touch production, how do they prove it, and how do we take it away?
 
 - **Area**: security
-- **Owner**: security (with release for production approvals, runtime for host access)
+- **Owner**: security
 - **Related checks**: DOP04, DOP05, DOP06, DOP18, DOP21
 - **Last checked**: 2026-12-04
 

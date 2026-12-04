@@ -1,7 +1,7 @@
 # SEC-SECRETS · Where do our secrets live, who can read them, and what happens when one leaks?
 
 - **Area**: security
-- **Owner**: security (with cicd for CI credentials, release for runtime config)
+- **Owner**: security
 - **Related checks**: DOP05, DOP12, DOP16, DOP29, DOP34
 - **Last checked**: 2026-12-04
 
@@ -180,7 +180,7 @@ runners could read, and the advisory's first step after upgrading was to rotate 
 - [Credentials](https://systemd.io/CREDENTIALS/) · systemd · `LoadCredential=`, not inherited, `systemd-creds encrypt` (read 2026-12-04)
 - [Build secrets](https://docs.docker.com/build/building/secrets/) · Docker · build args persist in the image; `--mount=type=secret` (read 2026-12-04)
 - [Secrets Manager pricing](https://aws.amazon.com/secrets-manager/pricing/), [Systems Manager pricing](https://aws.amazon.com/systems-manager/pricing/) · AWS · $0.40/secret, $0.05/10k calls; standard parameters free (read 2026-12-04)
-- [Secret Manager pricing](https://cloud.google.com/secret-manager/pricing) · Google Cloud · $0.06/version, $0.03/10k accesses, free tier (page fetched 2026-12-04 but its price table did not render; the figures come from search results quoting it: to verify)
+- [Secret Manager pricing](https://cloud.google.com/secret-manager/pricing) · Google Cloud · $0.06/version, $0.03/10k accesses, free tier (read 2026-12-04; its price table did not render, so the figures come from search results quoting it: to verify)
 - [Infisical pricing](https://infisical.com/pricing) · Infisical · free 5 identities, Pro price, MIT core (read 2026-12-04)
 - [OpenBao](https://openbao.org/), [repository](https://github.com/openbao/openbao) · OpenSSF · Vault fork, MPL-2.0 (read 2026-12-04)
 - [Vault LICENSE](https://raw.githubusercontent.com/hashicorp/vault/main/LICENSE) · HashiCorp/IBM · BSL 1.1 from 1.15, internal use allowed (read 2026-12-04)

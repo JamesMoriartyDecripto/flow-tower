@@ -1,7 +1,7 @@
 # SEC-BASELINES · Which security frames apply to us, what do they ask of operations, and when do we meet them?
 
 - **Area**: security
-- **Owner**: security (with release for change records, data for backups, observability for logs and incidents)
+- **Owner**: security
 - **Related checks**: DOP05, DOP06, DOP12, DOP13, DOP17, DOP18, DOP22, DOP27, DOP29, DOP31, DOP36
 - **Last checked**: 2026-12-04
 
@@ -26,7 +26,7 @@ logs, patching, tested backups, change records and an incident process with repo
 | 3 · attested | SOC 2 Type 2 report or ISO/IEC 27001:2022 certification; evidence collected over an audit period; often a compliance automation tool (Vanta, Drata, Secureframe; prices to verify) | B2B sales stall on security questionnaires; enterprise customers require a report | auditor and tool fees (to verify; usually the largest line); 10-20% of an engineer's time during the period (illustrative) | a compliance owner, engineers producing evidence | 3-12 months |
 | 4 · regulated operations | NIS2 essential or important entity, DORA financial entity or critical ICT provider, PCI DSS Level 1 or SAQ D, HIPAA at scale: management sign-off, incident reporting to authorities, resilience testing, third-party registers, CIS Benchmark hardening with evidence | sector and size put you in scope | dedicated staff and external testing (to verify) | security team, GRC function | ongoing |
 
-## What the frames ask of operations
+### What the frames ask of operations
 
 | Frame | Applies to (summary) | What operations must show | Deadlines that change the runbook |
 |---|---|---|---|

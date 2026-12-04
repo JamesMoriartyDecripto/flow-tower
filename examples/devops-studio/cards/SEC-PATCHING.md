@@ -1,7 +1,7 @@
 # SEC-PATCHING · How do we keep the OS, images, runtimes and dependencies patched without breaking production?
 
 - **Area**: security
-- **Owner**: security (with runtime for hosts and images, cicd for update bots)
+- **Owner**: security
 - **Related checks**: DOP02, DOP03, DOP11, DOP13, DOP14, DOP39
 - **Last checked**: 2026-12-04
 
