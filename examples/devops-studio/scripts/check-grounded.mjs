@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+// Verifies every citation in a report against the facts: code decides, never a model.
+import { execFileSync } from 'node:child_process';
+import { readFileSync, realpathSync } from 'node:fs';
+import { resolve, sep, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const countLines = (text) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+
+/** Text of the file, or { error } when it cannot be read inside the repo. */
+function readCited(repo, path) {
+  const rel = normalize(path);
+  if (rel.startsWith('..') || rel.startsWith(sep) || /^[a-zA-Z]:/.test(rel)) return { error: 'outside the repo' };
+  if (repo.commit) {
+    try {
+      // The commit, not the working tree: later edits must not make a citation resolve.
+      const text = execFileSync('git', ['show', `${repo.commit}:${path}`], {
+        cwd: repo.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
+      });
+      return { text };
+    } catch {
+      return { error: 'file not found' };
+    }
+  }
+  try {
+    const root = realpathSync(repo.root);
+    const real = realpathSync(resolve(root, rel));
+    if (!real.startsWith(root + sep)) return { error: 'outside the repo' };
+    return { text: readFileSync(real, 'utf8') };
+  } catch {
+    return { error: 'file not found' };
+  }
+}
+
+/** Reason the citation fails, or null when it resolves. */
+function pathProblem(repo, path, lines) {
+  const read = readCited(repo, path);
+  if (read.error) return read.error;
+  if (lines.length && Math.max(...lines) > countLines(read.text)) return 'line beyond end of file';
+  return null;
+}
+
+export function checkGrounded(reportText, facts, scorecard) {
+  const repos = new Map(facts.repos.map((r) => [r.name, r]));
+  const known = scorecard ? new Set(JSON.stringify(scorecard).match(/DOP\d\d/g) ?? []) : null;
+  const verdicts = new Map(); // cite -> reason | null, so each is checked once
+  const missing = [];
+
+  // Returns undefined for spans that are not citations, null when it resolves.
+  const judge = (cite) => {
+    if (verdicts.has(cite)) return verdicts.get(cite);
+    let reason;
+    if (/^DOP\d\d$/.test(cite)) {
+      const n = Number(cite.slice(3));
+      reason = (known ? known.has(cite) : n >= 1 && n <= 42) ? null : 'unknown check';
+    } else {
+      const m = /^([^/:\s]+)\/([^:\s]+?)(?::(\d+(?:[-,]\d+)*))?$/.exec(cite);
+      const repo = m && repos.get(m[1]);
+      if (m && repo) reason = pathProblem(repo, m[2], (m[3] ?? '').split(/[-,]/).filter(Boolean).map(Number));
+    }
+    verdicts.set(cite, reason);
+    if (reason) missing.push({ cite, reason });
+    return reason;
+  };
+
+  const spans = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
+  const citations = [...new Set(spans(reportText).filter((c) => judge(c) !== undefined))];
+
+  const uncited = [];
+  const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(reportText);
+  const entries = (section ? section[1] : '').split(/^(?=- \*\*)/m).filter((e) => e.startsWith('- **'));
+  for (const entry of entries) {
+    const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null);
+    if (!ok) uncited.push(entry.split('\n')[0]);
+  }
+  return { ok: !missing.length && !uncited.length, citations, missing, uncited };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const args = process.argv.slice(2);
+  const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
+  const scoreFile = flag('--scorecard');
+  const json = args.includes('--json');
+  const [reportFile, factsFile] = args.filter((a) => a !== '--json');
+  if (!reportFile || !factsFile) {
+    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--json]');
+    process.exit(2);
+  }
+  const result = checkGrounded(
+    readFileSync(reportFile, 'utf8'),
+    JSON.parse(readFileSync(factsFile, 'utf8')),
+    scoreFile ? JSON.parse(readFileSync(scoreFile, 'utf8')) : undefined,
+  );
+  if (json) console.log(JSON.stringify(result, null, 2));
+  else {
+    for (const m of result.missing) console.log(`missing: ${m.cite} (${m.reason})`);
+    for (const u of result.uncited) console.log(`uncited: ${u}`);
+    console.log(result.ok ? 'grounded' : 'NOT grounded');
+  }
+  process.exit(result.ok ? 0 : 1);
+}

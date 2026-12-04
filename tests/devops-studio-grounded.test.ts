@@ -1,0 +1,58 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { checkGrounded } from '../examples/devops-studio/scripts/check-grounded.mjs';
+
+const script = 'examples/devops-studio/scripts/check-grounded.mjs';
+const dir = mkdtempSync(join(tmpdir(), 'grounded-'));
+const root = join(dir, 'api');
+const git = (...a: string[]) => execFileSync('git', a, { cwd: root, stdio: 'ignore' });
+let facts: { repos: { name: string; root: string; commit: string | null }[] };
+
+beforeAll(() => {
+  mkdirSync(join(root, 'src'), { recursive: true });
+  writeFileSync(join(root, 'src/a.js'), 'a\nb\nc\n');
+  git('init', '-q');
+  git('add', '.');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init');
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  facts = { repos: [{ name: 'api', root, commit }] };
+});
+
+const missingOf = (text: string) => checkGrounded(text, facts).missing.map((m) => m.cite);
+
+describe('check-grounded', () => {
+  it('accepts a real line', { timeout: 20000 }, () => {
+    const r = checkGrounded('See `api/src/a.js:2`.', facts);
+    expect(r.ok).toBe(true);
+    expect(r.citations).toEqual(['api/src/a.js:2']);
+  });
+
+  it('flags missing line, file, outside path and unknown check', { timeout: 20000 }, () => {
+    const text = '`api/src/a.js:9` `api/src/none.js` `api/../../etc/passwd` `DOP99` `npm ci`';
+    expect(missingOf(text)).toEqual(['api/src/a.js:9', 'api/src/none.js', 'api/../../etc/passwd', 'DOP99']);
+  });
+
+  it('flags a finding without citations', { timeout: 20000 }, () => {
+    const r = checkGrounded('## Findings\n\n- **DOP01 · x** nothing\n- **DOP02 · y** `api/src/a.js:1`\n', facts);
+    expect(r.uncited).toHaveLength(1);
+  });
+
+  it('reads the commit, not the edited working tree', { timeout: 20000 }, () => {
+    writeFileSync(join(root, 'src/a.js'), 'x\n'.repeat(20));
+    expect(missingOf('`api/src/a.js:9`')).toEqual(['api/src/a.js:9']);
+  });
+
+  it('exits 0 when grounded and 1 otherwise', { timeout: 20000 }, () => {
+    const f = join(dir, 'facts.json');
+    writeFileSync(f, JSON.stringify(facts));
+    const good = join(dir, 'good.md');
+    const bad = join(dir, 'bad.md');
+    writeFileSync(good, '`api/src/a.js:2`');
+    writeFileSync(bad, '`api/src/none.js`');
+    expect(spawnSync('node', [script, good, f]).status).toBe(0);
+    expect(spawnSync('node', [script, bad, f]).status).toBe(1);
+  });
+});
