@@ -52,7 +52,9 @@ export function scanSource(relPath, text, { isTest }) {
     if (/[rR]ateLimit\(|slowDown\(|[lL]imiter\(|(?:app|router)\.use\(\s*\w*Limiter\b/.test(l)) out.rateLimits.push(at);
     if (/findMany\(/.test(l)) {
       const win = lines.slice(i, i + 26).join('\n');
-      if (/compare\(|verify\(/.test(win) && /\bfor\b|\.some\(|\.find\(|\.forEach\(/.test(win)) out.credentialLookups.push(at);
+      // The slow call must come after the loop starts; names like verifyRefreshToken or bcrypt.compare count.
+      const loop = win.search(/\bfor\b|\.some\(|\.find\(|\.forEach\(/);
+      if (loop >= 0 && /\w*(compare|verify)\w*\(/i.test(win.slice(loop))) out.credentialLookups.push(at);
     }
     if (/process\.(on|once)\(\s*['"]SIGTERM['"]/.test(l)) out.shutdown.push(at);
     if (/DEFAULT_SCOPES\s*=/.test(l)) out.mcpDefaultScopes.push({ ...at, write: /write/.test(l.split('=').slice(1).join('=')) });

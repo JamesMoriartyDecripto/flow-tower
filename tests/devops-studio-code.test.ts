@@ -59,6 +59,10 @@ describe('scanSource', () => {
     const t = 'const u = await db.findMany();\n' + '\n'.repeat(15) + 'for (const x of u) { if (await compare(p, x.h)) ok(); }';
     expect(scan(t).credentialLookups).toEqual([{ path: 'src/a.ts', line: 1 }]);
   });
+  it('finds a multi-line findMany scan with a named verify function', { timeout: 20000 }, () => {
+    const t = 'const sessions = await prisma.session.findMany({\n  where: { active: true },\n});\nfor (const session of sessions) {\n  const ok = await verifyRefreshToken(session.refreshToken, token);\n}';
+    expect(scan(t).credentialLookups).toEqual([{ path: 'src/a.ts', line: 1 }]);
+  });
   it('accepts more boot checks', { timeout: 20000 }, () => {
     expect(scan('requireEnv("A");').bootCheck).toHaveLength(1);
     expect(scan('if (!process.env.A) {\n  throw new Error("x");\n}').bootCheck).toHaveLength(1);

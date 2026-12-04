@@ -156,7 +156,7 @@ export const PREDICATES = {
   DOP32: (repo) => (repo.load_tests.length && firstRun(repo, /k6|gatling|locust/i) ? pass('load test runs', repo.load_tests[0]) : fail({ note: 'no load test run' })),
   DOP33: (repo) => {
     const s = repo.security;
-    if (s.credentialLookups.length) return fail(...s.credentialLookups.map((l) => ({ ...l, note: 'credential lookup scans rows' })));
+    if (s.credentialLookups.length) return fail(...s.credentialLookups.map((l) => ({ ...l, note: 'credential lookup scans rows with a slow compare' })));
     return s.rateLimits.length ? found(s.rateLimits[0], 'rate limiter mounted') : open('no rate limiter seen');
   },
   DOP34: (repo) => {
