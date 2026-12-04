@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  manifests, dockerfiles, iac, envFiles, guessRoles,
+  manifests, dockerfiles, iac, envFiles, guessRoles, migrationsInfo,
 } from '../examples/devops-studio/scripts/detect-files.mjs';
 
 const reader = (files: Record<string, string>) => (p: string) => files[p] ?? null;
@@ -68,5 +68,13 @@ describe('devops-studio file facts', () => {
   it('computes ignored for every env file with negations', { timeout: 20000 }, () => {
     const out = envFiles(['.env', '.env.example'], '.env*\n!.env.example\n');
     expect(out).toEqual([{ path: '.env', ignored: true, example: false }, { path: '.env.example', ignored: false, example: true }]);
+  });
+  it('a migrate npm script alone does not mark migrations ignored', { timeout: 20000 }, () => {
+    const files = { 'package.json': JSON.stringify({ scripts: { migrate: 'x' } }), 'scripts/migrations/001.js': '' };
+    expect(migrationsInfo(Object.keys(files), '', reader(files)).ignored).toBe(false);
+  });
+  it('a .gitignore listing the migrations folder marks it ignored', { timeout: 20000 }, () => {
+    const files = { 'scripts/migrations/001.js': '' };
+    expect(migrationsInfo(Object.keys(files), 'scripts/migrations/\n', reader(files)).ignored).toBe(true);
   });
 });

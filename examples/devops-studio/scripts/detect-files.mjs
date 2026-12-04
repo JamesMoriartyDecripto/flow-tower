@@ -177,8 +177,7 @@ export function migrationsInfo(relPaths, gitignoreText, read) {
   if (!tool && mans.some((m) => hasDep(depText(m, read), 'mongock'))) tool = 'mongock';
   const inMig = relPaths.filter((p) => p.split('/').includes('migrations'));
   const folder = inMig.length ? inMig[0].split('/').slice(0, inMig[0].split('/').indexOf('migrations') + 1).join('/') : null;
-  const scriptIgnored = mans.some((m) => /migrate/.test(Object.keys(json(read(m.path))?.scripts ?? {}).join(' ')));
-  const ignored = /(^|\/)migrations\/?\s*$/m.test(gitignoreText) || scriptIgnored;
+  const ignored = /(^|\/)migrations\/?\s*$/m.test(gitignoreText) || inMig.some((p) => gitignored(p, gitignoreText));
   let record = null;
   for (const p of inMig) {
     const line = lineOf(read(p) ?? '', /_migrations|changelog/);

@@ -81,6 +81,9 @@ describe('devops-studio checks', () => {
     expect(run('DOP03', { ci: [] }).status).toBe('n/a');
     expect(run('DOP04', { ci: [] }).status).toBe('n/a');
   });
+  it('DOP04 is n/a for a repo with only GitLab CI', { timeout: 20000 }, () => {
+    expect(run('DOP04', { ci: [ci({ system: 'gitlab', permissions: null })] }).status).toBe('n/a');
+  });
   it('DOP02 and DOP20 need a lock only with providers', { timeout: 20000 }, () => {
     const tf = (providers: boolean) => ({ path: 'infra', kind: 'terraform', lockfile: null, providers, backend: { line: 1, locking: true, encryption: true } });
     expect(run('DOP02', { iac: [tf(false)] }).status).toBe('pass');

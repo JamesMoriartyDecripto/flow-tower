@@ -120,7 +120,7 @@ export function parseGitlabCi(relPath, text) {
   const lines = text.split('\n');
   return {
     path: relPath, system: 'gitlab', triggers: text.includes('merge_request_event') ? ['merge_request_event'] : [],
-    uses: [], permissions: 'none', idToken: false, environments: environments(lines), runs: runs(lines, true),
+    uses: [], permissions: null, idToken: false, environments: environments(lines), runs: runs(lines, true),
     secrets: [], services: services(lines, true),
   };
 }

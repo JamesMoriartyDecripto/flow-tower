@@ -22,7 +22,7 @@ export interface CiFact {
   system: 'github' | 'gitlab';
   triggers: string[];
   uses: CiUse[];
-  permissions: 'top' | 'jobs' | 'partial' | 'none';
+  permissions: 'top' | 'jobs' | 'partial' | 'none' | null;
   idToken: boolean;
   environments: { name: string; line: number }[];
   runs: { text: string; line: number }[];

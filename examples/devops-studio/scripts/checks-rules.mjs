@@ -37,7 +37,8 @@ export const PREDICATES = {
     return bad.length ? fail(...bad) : pass('every action is pinned');
   },
   DOP04: (repo) => {
-    if (!repo.ci.length) return st('n/a', 'no workflow');
+    // GitLab has no per-workflow token permissions (null): only GitHub entries count.
+    if (!repo.ci.some((c) => c.permissions !== null)) return st('n/a', 'no GitHub workflow');
     const bad = [
       ...repo.ci.filter((c) => c.permissions === 'none' || c.permissions === 'partial').map((c) => ({ path: c.path, note: `permissions ${c.permissions}` })),
       ...zizmorBad(repo, 'excessive-permissions', 'excessive-permissions'),
