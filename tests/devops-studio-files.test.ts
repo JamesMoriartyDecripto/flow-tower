@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest';
+import {
+  manifests, dockerfiles, iac, envFiles, guessRoles,
+} from '../examples/devops-studio/scripts/detect-files.mjs';
+
+const reader = (files: Record<string, string>) => (p: string) => files[p] ?? null;
+
+describe('devops-studio file facts', () => {
+  it('counts dependencies, finds the lockfile and guesses service', { timeout: 20000 }, () => {
+    const files = {
+      'package.json': JSON.stringify({ dependencies: { express: '1', mongoose: '1', pino: '1' }, devDependencies: { jest: '1' } }),
+      'package-lock.json': '{}',
+    };
+    const paths = Object.keys(files);
+    const read = reader(files);
+    const m = manifests(paths, read);
+    expect(m[0]?.dependencies).toBe(4);
+    expect(m[0]?.lockfile).toBe('package-lock.json');
+    expect(guessRoles({ relPaths: paths, read, manifests: m, iac: [] })).toContain('service');
+  });
+
+  it('reports no dependencies and no lockfile', { timeout: 20000 }, () => {
+    const m = manifests(['package.json'], reader({ 'package.json': '{}' }));
+    expect(m[0]?.dependencies).toBe(0);
+    expect(m[0]?.lockfile).toBeNull();
+  });
+
+  it('gives no lockfile to an unpinned requirements.txt', { timeout: 20000 }, () => {
+    const m = manifests(['requirements.txt'], reader({ 'requirements.txt': 'flask\nrequests==2.0\n' }));
+    expect(m[0]?.lockfile).toBeNull();
+  });
+
+  it('reads Dockerfile pins and the last USER', { timeout: 20000 }, () => {
+    const text = `FROM node:22-alpine AS build\nFROM node:22-alpine@sha256:${'a'.repeat(64)}\nUSER node\n`;
+    const d = dockerfiles(['Dockerfile'], reader({ Dockerfile: text }));
+    expect(d[0]?.from.map((f) => f.pinned)).toEqual(['tag', 'digest']);
+    expect(d[0]?.user).toBe('node');
+  });
+
+  it('reads a terraform folder', { timeout: 20000 }, () => {
+    const files = {
+      'infra/main.tf': 'terraform {\n  backend "s3" {\n    use_lockfile = true\n  }\n  encryption {\n  }\n}\n',
+      'infra/.terraform.lock.hcl': '',
+    };
+    const r = iac(Object.keys(files), reader(files));
+    expect(r[0]?.lockfile).toBe('infra/.terraform.lock.hcl');
+    expect(r[0]?.backend).toMatchObject({ locking: true, encryption: true });
+  });
+
+  it('marks .env ignored through .gitignore', { timeout: 20000 }, () => {
+    expect(envFiles(['.env'], '.env\n')[0]?.ignored).toBe(true);
+    expect(envFiles(['.env'], 'node_modules/\n')[0]?.ignored).toBe(false);
+  });
+
+  it('guesses mcp-server and service', { timeout: 20000 }, () => {
+    const files = { 'package.json': JSON.stringify({ dependencies: { '@modelcontextprotocol/sdk': '1' } }) };
+    const read = reader(files);
+    const m = manifests(['package.json'], read);
+    const roles = guessRoles({ relPaths: ['package.json'], read, manifests: m, iac: [] });
+    expect(roles).toEqual(expect.arrayContaining(['mcp-server', 'service']));
+  });
+});

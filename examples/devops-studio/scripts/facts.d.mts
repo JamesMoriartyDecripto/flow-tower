@@ -1,0 +1,112 @@
+export interface Loc { path: string; line: number }
+
+export interface Context {
+  stage: 'prototype' | 'pre-production' | 'production' | null;
+  deploy: 'manual' | 'pipeline' | null;
+  artifact: 'commit' | 'image' | 'package' | null;
+  plan: { protection: boolean | null; environments: boolean | null; codeScanning: boolean | null };
+  roles: Record<string, string[]>;
+}
+
+export interface ManifestFact { path: string; kind: string; dependencies: number; lockfile: string | null }
+
+export interface DockerFrom { image: string; line: number; pinned: 'digest' | 'tag' | 'none' }
+export interface DockerfileFact { path: string; from: DockerFrom[]; user: string | null; userLine: number | null; stages: number }
+
+export interface IacBackend { line: number; locking: boolean; encryption: boolean }
+export interface IacFact { path: string; kind: 'terraform' | 'helm' | 'k8s' | 'compose'; lockfile: string | null; backend: IacBackend | null }
+
+export interface CiUse { action: string; ref: string; pinned: boolean; line: number }
+export interface CiFact {
+  path: string;
+  system: 'github' | 'gitlab';
+  triggers: string[];
+  uses: CiUse[];
+  permissions: 'top' | 'jobs' | 'partial' | 'none';
+  idToken: boolean;
+  environments: { name: string; line: number }[];
+  runs: { text: string; line: number }[];
+  secrets: string[];
+  services: { image: string; line: number }[];
+}
+
+export interface SupervisorFact {
+  kind: 'pm2' | 'systemd';
+  path: string;
+  line: number;
+  name: string | null;
+  user: string | null;
+  restartLimit: boolean;
+  stopTimeout: string | null;
+  logRotation: boolean;
+  hardening: string[];
+  homePaths: Loc[];
+  nodeVersion: string | null;
+}
+
+export interface TestsFact {
+  suites: { command: string; path: string }[];
+  integration: { testcontainers: boolean; services: boolean; evidence: Loc[] };
+}
+
+export interface MongoFact {
+  drivers: string[];
+  uris: { path: string; line: number; credentials: boolean; tls: boolean; srv: boolean }[];
+  indexes: Loc[];
+  transactions: Loc[];
+  writeConcern: Loc[];
+  schemas: { path: string; sha256: string }[];
+}
+
+export interface HealthFact { path: string; line: number; route: string; failStatus: boolean | null; revision: boolean }
+
+export interface McpFact {
+  defaultScopes: { path: string; line: number; write: boolean } | null;
+  transportAuth: Loc | null;
+  audit: Loc | null;
+}
+
+export interface RepoFacts {
+  name: string;
+  root: string;
+  commit: string | null;
+  roles: string[];
+  languages: Record<string, number>;
+  manifests: ManifestFact[];
+  dockerfiles: DockerfileFact[];
+  iac: IacFact[];
+  ci: CiFact[];
+  supervisor: SupervisorFact[];
+  runtime: { nvmrc: string | null; engines: string | null; ciVersions: string[] };
+  tests: TestsFact;
+  openapi: string[];
+  env_files: { path: string; ignored: boolean }[];
+  update_bots: string[];
+  load_tests: string[];
+  migrations: { tool: string | null; folder: string | null; ignored: boolean; record: Loc | null };
+  deploy: { runbooks: string[]; scripts: string[]; tags: boolean };
+  mongo: MongoFact;
+  health: HealthFact[];
+  config: {
+    hardcoded: { path: string; line: number; kind: 'mongo-uri' | 'host' }[];
+    envReads: { name: string; path: string; line: number }[];
+    bootCheck: Loc | null;
+  };
+  logging: { libs: string[]; requestId: Loc | null; redaction: Loc | null };
+  security: { rateLimits: Loc[]; credentialLookups: Loc[] };
+  shutdown: Loc[];
+  mcp: McpFact | null;
+  protection: null;
+  scanners: Record<string, unknown>;
+}
+
+export interface Facts {
+  version: 2;
+  generated: string;
+  context: Context;
+  repos: RepoFacts[];
+  map: {
+    links: { from: string; to: string; via: string; path: string; line: number }[];
+    sharedSchemas: { repos: string[]; paths: string[]; identical: boolean }[];
+  };
+}

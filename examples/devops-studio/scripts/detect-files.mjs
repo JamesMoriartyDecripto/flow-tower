@@ -1,0 +1,203 @@
+// Facts from file names and manifests. Pure: callers pass the repo's relative paths and a reader.
+import { dirname, basename, posix } from 'node:path';
+
+const join = (dir, name) => (dir === '.' ? name : posix.join(dir, name));
+const dirOf = (p) => dirname(p);
+const json = (text) => {
+  try { return JSON.parse(text ?? ''); } catch { return null; }
+};
+const lineOf = (text, re) => {
+  const i = text.split('\n').findIndex((l) => re.test(l));
+  return i < 0 ? 0 : i + 1;
+};
+
+const MANIFESTS = {
+  'package.json': 'npm', 'requirements.txt': 'pip', 'pyproject.toml': 'poetry', 'go.mod': 'go',
+  'Cargo.toml': 'cargo', 'composer.json': 'composer', Gemfile: 'bundler', 'pom.xml': 'maven', 'build.gradle': 'gradle',
+};
+const LOCKS = {
+  poetry: ['poetry.lock'], go: ['go.sum'], cargo: ['Cargo.lock'], composer: ['composer.lock'], bundler: ['Gemfile.lock'],
+  npm: ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb'],
+};
+
+function countDeps(kind, text) {
+  if (kind === 'npm' || kind === 'composer') {
+    const j = json(text) ?? {};
+    const keys = kind === 'npm' ? ['dependencies', 'devDependencies'] : ['require', 'require-dev'];
+    return keys.reduce((n, k) => n + Object.keys(j[k] ?? {}).length, 0);
+  }
+  if (kind === 'pip') return text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length;
+  return 0;
+}
+
+export function manifests(relPaths, read) {
+  const set = new Set(relPaths);
+  return relPaths.filter((p) => MANIFESTS[basename(p)]).map((p) => {
+    const kind = MANIFESTS[basename(p)];
+    const text = read(p) ?? '';
+    const dir = dirOf(p);
+    let lockfile = (LOCKS[kind] ?? []).map((l) => join(dir, l)).find((l) => set.has(l)) ?? null;
+    if (kind === 'pip') {
+      const lines = text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
+      lockfile = lines.length && lines.every((l) => l.includes('==')) ? p : null;
+    }
+    return { path: p, kind, dependencies: countDeps(kind, text), lockfile };
+  });
+}
+
+export function dockerfiles(relPaths, read) {
+  const isDocker = (b) => b === 'Dockerfile' || b.startsWith('Dockerfile.') || b.endsWith('.Dockerfile');
+  return relPaths.filter((p) => isDocker(basename(p))).map((p) => {
+    const lines = (read(p) ?? '').split('\n');
+    const from = [];
+    const names = new Set();
+    let user = null;
+    let userLine = null;
+    lines.forEach((l, i) => {
+      const f = /^\s*FROM\s+(?:--\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?/i.exec(l);
+      if (f) {
+        if (f[2]) names.add(f[2]);
+        const image = f[1];
+        if (names.has(image)) return; // a stage reference, not an image
+        const tag = image.split('@')[0].split('/').pop().split(':')[1];
+        const pinned = image.includes('@sha256:') ? 'digest' : tag && tag !== 'latest' ? 'tag' : 'none';
+        from.push({ image, line: i + 1, pinned });
+      }
+      const u = /^\s*USER\s+(\S+)/i.exec(l);
+      if (u) { user = u[1]; userLine = i + 1; }
+    });
+    return { path: p, from, user, userLine, stages: lines.filter((l) => /^\s*FROM\s/i.test(l)).length };
+  });
+}
+
+export function iac(relPaths, read) {
+  const out = [];
+  const set = new Set(relPaths);
+  const tfDirs = [...new Set(relPaths.filter((p) => p.endsWith('.tf')).map(dirOf))];
+  for (const dir of tfDirs) {
+    const files = relPaths.filter((p) => p.endsWith('.tf') && dirOf(p) === dir);
+    const texts = files.map((f) => [f, read(f) ?? '']);
+    const all = texts.map((t) => t[1]).join('\n');
+    let backend = null;
+    for (const [, t] of texts) {
+      const line = lineOf(t, /^\s*backend\s+"/);
+      if (line) {
+        backend = {
+          line,
+          locking: /use_lockfile\s*=\s*true/.test(all) || /dynamodb_table/.test(all),
+          encryption: /encryption\s*\{/.test(all) || /encrypt\s*=\s*true/.test(all),
+        };
+        break;
+      }
+    }
+    const lock = join(dir, '.terraform.lock.hcl');
+    out.push({ path: dir, kind: 'terraform', lockfile: set.has(lock) ? lock : null, backend });
+  }
+  for (const p of relPaths) {
+    const b = basename(p);
+    if (b === 'Chart.yaml') out.push({ path: p, kind: 'helm', lockfile: null, backend: null });
+    else if (/^(docker-compose.*|compose)\.ya?ml$/.test(b)) out.push({ path: p, kind: 'compose', lockfile: null, backend: null });
+    else if (/\.ya?ml$/.test(b)) {
+      const t = read(p) ?? '';
+      if (/^apiVersion:/m.test(t) && /^kind:/m.test(t)) out.push({ path: p, kind: 'k8s', lockfile: null, backend: null });
+    }
+  }
+  return out;
+}
+
+const EXAMPLES = /^\.env\.(example|sample|template)$/;
+
+function gitignored(path, gitignoreText) {
+  const parts = path.split('/');
+  return gitignoreText.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).some((pat) => {
+    const dirOnly = pat.endsWith('/');
+    const re = new RegExp('^' + pat.replace(/^\//, '').replace(/\/$/, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '$');
+    return parts.some((seg, i) => re.test(seg) && (!dirOnly || i < parts.length - 1));
+  });
+}
+
+export function envFiles(relPaths, gitignoreText) {
+  return relPaths.filter((p) => /^\.env(\..+)?$/.test(basename(p))).map((p) => ({
+    path: p,
+    ignored: EXAMPLES.test(basename(p)) || gitignored(p, gitignoreText),
+  }));
+}
+
+export function updateBots(relPaths) {
+  return relPaths.filter((p) => /^(\.github\/dependabot\.ya?ml|renovate\.json5?|\.renovaterc(\.json)?|\.github\/renovate\.json5?)$/.test(p));
+}
+
+export function openapi(relPaths, read) {
+  return relPaths.filter((p) => /\.(ya?ml|json)$/.test(p) && /^\s*["']?(openapi|swagger)["']?\s*:/m.test(read(p) ?? ''));
+}
+
+export function loadTests(relPaths, read) {
+  return relPaths.filter((p) => {
+    const b = basename(p);
+    if (b.endsWith('.jmx') || b === 'locustfile.py') return true;
+    return /\.[mc]?[jt]s$/.test(b) && /from\s+['"]k6|require\(['"]k6/.test(read(p) ?? '');
+  });
+}
+
+export function testSuites(relPaths, read) {
+  const out = [];
+  for (const p of relPaths) {
+    const b = basename(p);
+    if (b === 'package.json') {
+      for (const name of Object.keys(json(read(p))?.scripts ?? {})) {
+        if (name.startsWith('test')) out.push({ command: `npm run ${name}`, path: p });
+      }
+    } else if (b === 'pytest.ini' || (b === 'pyproject.toml' && /\[tool\.pytest/.test(read(p) ?? ''))) {
+      out.push({ command: 'pytest', path: p });
+    } else if (b.endsWith('_test.go')) out.push({ command: 'go test', path: p });
+  }
+  return out;
+}
+
+// Dependency names of one manifest as searchable text (package.json keys, raw text elsewhere).
+function depText(m, read) {
+  const text = read(m.path) ?? '';
+  if (m.kind !== 'npm') return text;
+  const j = json(text) ?? {};
+  return Object.keys({ ...j.dependencies, ...j.devDependencies }).join('\n');
+}
+const hasDep = (text, name) => new RegExp(`(^|[^\\w@/-])${name}($|[^\\w-])`, 'm').test(text);
+
+export function migrationsInfo(relPaths, gitignoreText, read) {
+  const mans = manifests(relPaths, read);
+  let tool = relPaths.some((p) => basename(p) === 'migrate-mongo-config.js') ? 'migrate-mongo' : null;
+  if (!tool && mans.some((m) => hasDep(depText(m, read), 'mongock'))) tool = 'mongock';
+  const inMig = relPaths.filter((p) => p.split('/').includes('migrations'));
+  const folder = inMig.length ? inMig[0].split('/').slice(0, inMig[0].split('/').indexOf('migrations') + 1).join('/') : null;
+  const scriptIgnored = mans.some((m) => /migrate/.test(Object.keys(json(read(m.path))?.scripts ?? {}).join(' ')));
+  const ignored = /(^|\/)migrations\/?\s*$/m.test(gitignoreText) || scriptIgnored;
+  let record = null;
+  for (const p of inMig) {
+    const line = lineOf(read(p) ?? '', /_migrations|changelog/);
+    if (line) { record = { path: p, line }; break; }
+  }
+  return { tool, folder, ignored, record };
+}
+
+export function loggingLibs(relPaths, read) {
+  const text = manifests(relPaths, read).map((m) => depText(m, read)).join('\n');
+  return ['pino', 'winston', 'bunyan', 'structlog', 'loguru', 'zap', 'zerolog', 'logback', 'log4j'].filter((l) => hasDep(text, l));
+}
+
+const SERVERS = ['express', 'fastify', 'koa', 'hapi', '@nestjs/core', 'flask', 'fastapi', 'django', 'gin', 'echo', 'spring-boot'];
+
+export function guessRoles({ relPaths, read, manifests: mans, iac: iacFacts }) {
+  const text = mans.map((m) => depText(m, read)).join('\n');
+  const server = SERVERS.some((s) => hasDep(text, s));
+  const roles = [];
+  if (!mans.length && iacFacts.length) roles.push('iac');
+  if (!server && ['index.html', 'public/index.html'].some((p) => relPaths.includes(p))) roles.push('static-site');
+  if (server) roles.push('service');
+  if (hasDep(text, '@modelcontextprotocol/sdk') || hasDep(text, 'mcp')) {
+    roles.push('mcp-server');
+    if (!server) roles.push('service');
+  }
+  const lib = mans.some((m) => m.kind === 'npm' && (() => { const j = json(read(m.path)) ?? {}; return j.main || j.exports; })());
+  if (lib && !server) roles.push('library');
+  return roles.length ? roles : ['ops'];
+}
