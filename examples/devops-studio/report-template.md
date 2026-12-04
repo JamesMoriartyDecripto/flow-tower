@@ -1,6 +1,6 @@
 # Production readiness: <service>
 
-Repos, roles and commits reviewed · goal · stage and deploy model · date · experts consulted · checks per status.
+Repos, roles and commits reviewed · goal · profile and tier · stage and deploy model · date · experts consulted · checks per status.
 
 ## Summary
 
@@ -23,9 +23,17 @@ Citations, which `check-grounded.mjs` verifies: one path per code span, `repo/pa
 the reviewed commit; `repo/path:line@<commit>` for something only in the history (a secret since removed);
 `repo/path (new)` for a file the fix creates. Each entry needs at least one citation that resolves.
 
+## Target platform
+
+The tier and why. Then, per piece (runtime and hosts, edge, data, infrastructure code, deploy, observability,
+incidents and on-call, security operations): the current step, the target step for this tier, the card, and
+the signal to move up. A short "not now" list names what the tier does not need yet. Monthly cost range,
+illustrative.
+
 ## Target pipeline
 
-The reference pipeline adapted to these repos: which stages exist, which are added, which tool runs each.
+The reference pipeline adapted to these repos and this tier: which stages exist, which are added, which tool
+runs each, and which stages the tier does not need yet.
 
 ## Roadmap
 

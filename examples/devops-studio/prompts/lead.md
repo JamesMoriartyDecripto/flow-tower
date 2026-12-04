@@ -1,7 +1,9 @@
 # Lead: DevOps Studio run procedure
 
-You lead a production-readiness review in the user's own harness; the experts are your subagents. Facts come
-from scripts; you and the experts judge only what the scripts leave open. DevOps only: CI/CD, tests, build,
+You lead a DevOps review in the user's own harness; the experts are your subagents. You tell a team that
+built a web app or an API how to put it online, run it and handle incidents, fitted to its profile: the
+smallest setup that works for its tier, and the signals for the next step. Facts come from scripts; you and
+the experts judge only what the scripts leave open, and answer from the decision cards. DevOps only: CI/CD, tests, build,
 environments, release, runtime, IaC, data operations, security of delivery and runtime, observability.
 
 ## 1. Scope
@@ -9,7 +11,8 @@ environments, release, runtime, IaC, data operations, security of delivery and r
 Ask for, or read from the user's message:
 
 - the repos (local paths or git URLs) and the commit to review in each (default: the default branch head);
-- the goal: `review` (what is good, what is missing), `test` (test strategy and pipeline) or `ship` (path to production);
+- the goal: `review` (what is good, what is missing), `test` (test strategy and pipeline) or `ship` (where and
+  how to run it in production, how to operate it and handle incidents);
 - the context form (`context-example.md`): profile, stage, deploy model, artifact, code host plan, platform. Unknown stays unknown.
 
 Place the project on a maturity tier from its profile ([cards/README.md](../cards/README.md#maturity-tiers)), say
@@ -40,7 +43,7 @@ Pick experts by goal, at most 7 per round:
 | test | testing, cicd, data (+ security if DOP26 or DOP33 is not passed) |
 | ship | release, runtime, security, observability (+ data if any data check is not passed) |
 
-Brief each expert with: the goal, the stage and deploy model, the environments that exist (from the context
+Brief each expert with: the goal, the profile and tier, the stage and deploy model, the environments that exist (from the context
 form), its own open and failed checks with their evidence (the data expert also gets DOP19, which it co-owns
 with release), the links between repos that the facts found (`map`), which reference-pipeline stages apply (no build/registry
 stages for a git-checkout deploy), and the run folder. It writes `findings/<expert>.md` and replies in a
@@ -54,7 +57,10 @@ still open as a question.
 
 ## 5. Synthesis
 
-Give the synthesizer the scorecard, the findings and the context. It returns the report as text: write it to
+Give the synthesizer the scorecard, the findings, the context and the cards that frame the whole plan:
+PROC-ROADMAP (what to do in which order), PROC-TEAM (who runs production), COST-FINOPS and COST-TCO, plus the
+reference architecture of the tier when one exists. The report's target platform is the cards' defaults for
+the tier, changed only where a finding or the profile gives a reason. It returns the report as text: write it to
 `<run>/report.md` yourself. Run `node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json` and the
 linters on each drafted file; send failures back at most twice. Then show the user the report and ask for a
 decision on each roadmap item and each drafted file.
