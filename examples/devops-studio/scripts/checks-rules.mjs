@@ -92,10 +92,12 @@ export const PREDICATES = {
     const g = repo.scanners.gitleaks;
     if (!g || g.ran === false) return st('not-run', 'gitleaks not run');
     // Only path, line and kind are kept: never the secret value.
+    // Tests and docs last: real source findings are the ones to read first.
+    const minor = (e) => /\.md$/i.test(e.path) || e.path.split('/').slice(0, -1).some((s) => /^(tests?|__tests__|spec|fixtures)$/.test(s));
     const bad = [
       ...(g.findings ?? []).map((f) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}` })),
       ...repo.env_files.filter((e) => !e.ignored && !isExample(e.path)).map((e) => ({ path: e.path, note: '.env file not git-ignored' })),
-    ];
+    ].sort((a, b) => minor(a) - minor(b));
     return bad.length ? fail(...bad) : pass('gitleaks clean and .env files ignored');
   },
   DOP13: (repo) => {

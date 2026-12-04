@@ -52,6 +52,12 @@ describe('devops-studio checks', () => {
     expect(get(iac, 'DOP11').status).toBe('n/a');
   });
 
+  it('DOP12 lists test-folder findings after source findings', { timeout: 20000 }, () => {
+    const gitleaks = { ran: true, findings: [{ path: 'tests/a.ts', line: 1, rule: 'k' }, { path: 'src/b.ts', line: 2, rule: 'k' }] };
+    const r = PREDICATES.DOP12(repo('x', { scanners: { gitleaks } }), {});
+    expect(r.evidence.map((e) => e.path)).toEqual(['src/b.ts', 'tests/a.ts']);
+  });
+
   it('combines repos', { timeout: 20000 }, () => {
     const bad = repo('bad', { manifests: [{ path: 'package.json', kind: 'npm', dependencies: 3, lockfile: null }] });
     const card = score(facts([bad, repo('good')]), checks);

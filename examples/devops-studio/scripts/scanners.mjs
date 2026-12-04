@@ -16,7 +16,7 @@ function exec(cmd, args, cwd, ok) {
     return { out: execFileSync(cmd, args, { cwd, timeout: 600000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) };
   } catch (e) {
     if (e.code === 'ENOENT') return { skip: { ran: false, reason: 'not installed' } };
-    if (ok.includes(e.status)) return { out: String(e.stdout ?? '') };
+    if (ok.includes(e.status)) return { out: String(e.stdout ?? ''), status: e.status };
     return { skip: { ran: false, reason: `exit ${e.status ?? e.code}` } };
   }
 }
@@ -50,10 +50,18 @@ const SCANNERS = {
       rmSync(dir, { recursive: true, force: true });
     }
   },
-  osv: (repo) => viaJson('osv-scanner', ['scan', 'source', '-r', repo.root, '--format', 'json'], repo, [1], (v) =>
-    (v.results ?? []).flatMap((res) => (res.packages ?? []).map((p) => ({
+  // Exit 128 means "no package sources found": a clean run, not an error.
+  osv(repo) {
+    const r = exec('osv-scanner', ['scan', 'source', '-r', repo.root, '--format', 'json'], repo.root, [1, 128]);
+    if (r.skip) return r.skip;
+    // Exit 128 ("no package sources found") has no JSON report: a clean run.
+    if (r.status === 128) return { ran: true, findings: [] };
+    const j = json(r.out);
+    if (!j) return NOT_JSON;
+    return { ran: true, findings: (j.value.results ?? []).flatMap((res) => (res.packages ?? []).map((p) => ({
       path: rel(res.source?.path ?? '', repo.root), package: p.package?.name, version: p.package?.version, ecosystem: p.package?.ecosystem, ids: (p.vulnerabilities ?? []).map((x) => x.id),
-    })))),
+    }))) };
+  },
   hadolint(repo) {
     if (!repo.dockerfiles.length) return { ran: true, findings: [] };
     const findings = [];

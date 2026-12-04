@@ -1,6 +1,10 @@
 // Facts from one source file. Line regexes are hints; a credential is recorded as path/line/kind, never its value.
 const PLACEHOLDER = /\$\{|<|\$|\*\*\*|password/i;
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|([a-z0-9-]+\.)*example\.(com|org|net))$/i;
+const LOOPBACK = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0)$/i;
+const IPV4 = /^\d+\.\d+\.\d+\.\d+$/;
+// Config, not data: an IP literal, an internal service name (no dot) or an explicit port.
+// Other public domain names are links in data and stay out of config.hardcoded.
+const isHardcodedHost = (host, port) => !LOOPBACK.test(host) && (!!port || IPV4.test(host) || !host.includes('.'));
 const RESERVED_HOST = /^(localhost|.*\.(invalid|test|example|localhost|local))$/i;
 const HEALTH = /['"`]\/(healthz|health|readyz|ready|livez)\b/;
 const FAIL_STATUS = /\.status\(503\)|status\(500\)|statusCode\s*=\s*503/;
@@ -31,10 +35,10 @@ export function scanSource(relPath, text, { isTest }) {
     if (/writeConcern|w:\s*['"]majority['"]|w=majority/.test(l)) out.writeConcern.push(at);
     const route = HEALTH.exec(l);
     if (route) out.health.push({ ...at, route: '/' + route[1], failStatus: hasFail, revision: hasRevision });
-    for (const m of l.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)/gi)) {
+    for (const m of l.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)(?::(\d+))?/gi)) {
       if (RESERVED_HOST.test(m[1])) continue; // RFC 2606 / 6761 names are never real hosts
       out.hosts.push(m[1]);
-      if (!LOCAL_HOST.test(m[1]) && !isTest) out.hardcoded.push({ ...at, kind: 'host' });
+      if (isHardcodedHost(m[1], m[2]) && !isTest) out.hardcoded.push({ ...at, kind: 'host' });
     }
     for (const m of l.matchAll(ENV_READ)) out.envReads.push({ name: m[1] ?? m[2] ?? m[3] ?? m[4], ...at });
     const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');

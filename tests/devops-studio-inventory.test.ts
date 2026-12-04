@@ -57,6 +57,13 @@ describe('devops-studio inventory', () => {
     expect(facts.map.sharedSchemas[0].identical).toBe(true);
   });
 
+  it('reads indexes from a Prisma schema', { timeout: 20000 }, () => {
+    const base = mkdtempSync(join(tmpdir(), 'inv-prisma-'));
+    put(base, 'prisma/schema.prisma', 'model U {\n  email String @unique\n}\n');
+    const facts = inventory([base], parseContext(''));
+    expect(facts.repos[0].mongo.indexes).toEqual([{ path: 'prisma/schema.prisma', line: 2 }]);
+  });
+
   it('CLI writes facts without the password; missing dir exits 1', { timeout: 20000 }, () => {
     const { base, a, b, ctx } = setup();
     const out = join(base, 'facts.json');

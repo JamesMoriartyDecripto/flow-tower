@@ -70,4 +70,11 @@ describe('devops-studio scanners', () => {
     expect(Object.keys(s)).toHaveLength(7);
     for (const v of Object.values(s)) expect(v).toEqual({ ran: false, reason: 'not installed' });
   });
+
+  it('records osv exit 128 (no package sources) as a clean run', { timeout: 20000 }, () => {
+    const { bin, facts } = setup();
+    writeFileSync(join(bin, 'osv-scanner'), '#!/usr/bin/env node\nprocess.exit(128);\n');
+    const { text } = run(bin, facts);
+    expect(JSON.parse(text).repos[0].scanners.osv).toEqual({ ran: true, findings: [] });
+  });
 });

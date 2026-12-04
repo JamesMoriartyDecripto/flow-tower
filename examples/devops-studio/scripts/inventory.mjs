@@ -86,6 +86,11 @@ export function inventoryRepo(dir) {
   const scans = [];
   for (const p of relPaths) {
     const ext = p.split('.').pop();
+    if (ext === 'prisma') {
+      // Schemas carry index facts only; no other code fact is read from them.
+      scans.push({ ...scanSource(p, '', { isTest: true }), indexes: scanSource(p, read(p) ?? '', { isTest: true }).indexes });
+      continue;
+    }
     if (!SOURCE_EXT.has(ext)) continue;
     languages[ext] = (languages[ext] ?? 0) + 1;
     const isTest = p.split('/').slice(0, -1).some((s) => TEST_DIRS.has(s));
