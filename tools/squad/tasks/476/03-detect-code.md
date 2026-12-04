@@ -16,4 +16,4 @@ Export `scanSource(relPath, text, { isTest })` returning { uris, indexes, transa
 
 `hosts` lists the hostnames of `http(s)://name[:port]` literals (used later for the system map). Never return a URI's text when it has credentials: only path, line and the booleans.
 Append to tests/devops-studio-inventory.test.ts (each `it` with { timeout: 20000 }): `mongodb+srv://user:s3cret@cluster0.example.net/app` -> credentials true, srv true, and JSON.stringify of the result does not contain `s3cret`; `mongodb://${USER}:${PASS}@db/app?tls=true` -> credentials false, tls true; `createIndex(` and `withTransaction(` lines found; `app.get('/healthz'` -> health route; `http://repo-b:8080/` -> hosts ['repo-b'] and hardcoded kind 'host'; the same text with isTest true -> no hardcoded entries.
-Files: examples/devops-studio/scripts/detect-code.mjs, tests/devops-studio-inventory.test.ts
+Files: examples/devops-studio/scripts/detect-code.mjs, tests/devops-studio-inventory.test.ts, examples/devops-studio/scripts/detect-code.d.mts
