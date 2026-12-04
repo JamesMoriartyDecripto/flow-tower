@@ -129,6 +129,9 @@ Checked on 2026-12-04. The checklist's Source column names these.
 - **GitHub Actions secure use reference**, [docs.github.com](https://docs.github.com/en/actions/reference/security/secure-use):
   "Pin references to actions to a commit SHA in your workflow files." Also least-privilege `GITHUB_TOKEN`
   and OIDC instead of long-lived secrets (DOP03, DOP04, DOP05).
+- **GitHub workflow dependency lockfiles**, [docs.github.com](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles):
+  "For repositories that adopt a lockfile, SHA pinning within workflow files is no longer necessary"; calls to
+  reusable workflows are not covered and still need a full SHA (DOP03).
 - **MongoDB security checklist**, [mongodb.com](https://www.mongodb.com/docs/manual/administration/security-checklist/):
   "Enable access control and specify an authentication mechanism." and "Configure MongoDB to use TLS/SSL for
   all incoming and outgoing connections" (DOP21, DOP25).

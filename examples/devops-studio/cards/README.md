@@ -7,6 +7,51 @@ recommendation, so the advice is the same for the same situation and every claim
 A card describes a **decision**, not a product: products appear as options inside it. Each card starts from
 the smallest setup that works and says exactly when the next step is worth its cost.
 
+## Index
+
+Each expert loads the cards listed for it, and reads another card when a question crosses into it. The lead
+and the synthesizer use the cost and process cards to build the target platform and the roadmap.
+
+| Card | Question | Loaded by |
+|---|---|---|
+| [CD-ARTIFACT](CD-ARTIFACT.md) | What exactly do we deploy, and how do we prove which build it is? | cicd, release |
+| [CD-DBMIGRATIONS](CD-DBMIGRATIONS.md) | How do schema and data changes ship without breaking the running app? | release, data, testing |
+| [CD-PIPELINE](CD-PIPELINE.md) | What runs on every pull request, and what must pass before a merge? | cicd |
+| [CD-RELEASE](CD-RELEASE.md) | How do we deploy, and how do we take a bad deploy back? | release |
+| [COST-FINOPS](COST-FINOPS.md) | What drives our cloud bill, and how do we keep it in check? | lead, synthesizer, runtime |
+| [COST-TCO](COST-TCO.md) | Managed service or run it ourselves: which costs less in total? | lead, synthesizer, runtime |
+| [DATA-BACKUPS](DATA-BACKUPS.md) | How do we back up the data, and how do we know a restore works? | data |
+| [DATA-HOSTING](DATA-HOSTING.md) | Who runs our database: a managed service or us? | data |
+| [DATA-LIFECYCLE](DATA-LIFECYCLE.md) | How long do we keep each kind of data, and how do we delete and protect it? | data |
+| [DATA-SCALING](DATA-SCALING.md) | The database is slow or full: what do we do first? | data |
+| [IAC-GITOPS](IAC-GITOPS.md) | Should deploys be pulled by an agent from Git (GitOps), or pushed by CI? | release, runtime |
+| [IAC-HOSTS](IAC-HOSTS.md) | How do we configure, patch and rebuild our servers? | runtime |
+| [IAC-STATE](IAC-STATE.md) | Where does the IaC state live, and how do we change infrastructure safely? | runtime |
+| [IAC-TOOLS](IAC-TOOLS.md) | How do we describe our infrastructure, and with which tool? | runtime |
+| [INC-DR](INC-DR.md) | If we lose the server, the account or the region, how fast are we back and what do we lose? | data, observability |
+| [INC-POSTMORTEM](INC-POSTMORTEM.md) | How do we learn from an incident so it does not happen again? | observability |
+| [INC-RESPONSE](INC-RESPONSE.md) | Who gets woken up, and what do they do in the first hour? | observability |
+| [INC-RUNBOOKS](INC-RUNBOOKS.md) | Which runbooks does a service need, and how do we keep them true? | observability, release |
+| [OBS-ALERTS-SLO](OBS-ALERTS-SLO.md) | How do we know it is down, and who gets woken up for what? | observability |
+| [OBS-LOGS](OBS-LOGS.md) | Where do our logs go, what goes in them, and how long do we keep them? | observability |
+| [OBS-METRICS](OBS-METRICS.md) | What do we measure, and where do the metrics live? | observability |
+| [OBS-TRACING](OBS-TRACING.md) | Do we need distributed tracing, and how do we start with OpenTelemetry? | observability |
+| [PROC-ROADMAP](PROC-ROADMAP.md) | In what order do we do the work to go live, and what do we skip for now? | lead, synthesizer |
+| [PROC-TEAM](PROC-TEAM.md) | Who runs production, and how does that change as we grow? | lead, synthesizer |
+| [RUN-CONTAINERS](RUN-CONTAINERS.md) | Should we containerize, and what makes a good image? | runtime |
+| [RUN-K8S](RUN-K8S.md) | Do we need Kubernetes, and if so what is the minimum good setup? | runtime |
+| [RUN-PROCESS](RUN-PROCESS.md) | How do we run the app directly on a VM? | runtime |
+| [RUN-WHERE](RUN-WHERE.md) | Where do we run the web app or API? | runtime |
+| [SEC-ACCESS](SEC-ACCESS.md) | Who can touch production, how do they prove it, and how do we take it away? | security |
+| [SEC-BASELINES](SEC-BASELINES.md) | Which security frames apply to us, what do they ask of operations, and when do we meet them? | security |
+| [SEC-NETWORK](SEC-NETWORK.md) | What is reachable from the internet, and how do we reach the rest? | security |
+| [SEC-PATCHING](SEC-PATCHING.md) | How do we keep the OS, images, runtimes and dependencies patched without breaking production? | security |
+| [SEC-SECRETS](SEC-SECRETS.md) | Where do our secrets live, who can read them, and what happens when one leaks? | security |
+| [TOPO-EDGE](TOPO-EDGE.md) | What sits between the internet and our app? | runtime |
+| [TOPO-ENVIRONMENTS](TOPO-ENVIRONMENTS.md) | Which environments do we need besides production? | release, testing |
+| [TOPO-SCALING](TOPO-SCALING.md) | How much capacity do we need, and how do we grow it? | testing, runtime |
+| [TOPO-SERVERS](TOPO-SERVERS.md) | How many servers do we need, and where? | runtime |
+
 ## The project profile
 
 Every card reads the profile from the context form. Unknown fields stay `unknown`; a card then gives the
@@ -45,7 +90,7 @@ under about 250 lines; link to sources instead of copying them.
 ```markdown
 # <ID> · <the question, in plain words>
 
-- **Area**: runtime | topology | iac | delivery | observability | incidents | data | security | cost
+- **Area**: runtime | topology | iac | delivery | observability | incidents | data | security | cost | process
 - **Owner**: the expert who uses it (cicd, testing, release, runtime, data, security, observability)
 - **Related checks**: DOPnn ids this card helps decide, or none
 - **Last checked**: YYYY-MM-DD (the date the sources were read)
