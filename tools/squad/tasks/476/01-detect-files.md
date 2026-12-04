@@ -1,11 +1,12 @@
-# 476-01: inventory.mjs reads repos into facts.json
+# 476-01: detect-files.mjs: facts from file names and manifests
 
-Rules: English only; edit only Files; preserve existing work; write the minimum. Plain Node 22 ESM, no dependencies (like examples/tower-optimizer/scripts): node:fs, node:path, node:child_process only. Each file under 400 lines; comments explain why. Verify: run test on tests/devops-studio-inventory.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
-Read examples/devops-studio/checklist.md (section "Facts each check reads"), examples/tower-optimizer/scripts/check-quotes.mjs and check-quotes.d.mts (style: exported pure functions, CLI guarded by `import.meta.url === pathToFileURL(argv[1]).href`), tests/tower-optimizer.test.ts (test style).
+Rules: English only; edit only Files; preserve existing work; write the minimum. Plain Node 22 ESM, no dependencies: node:fs, node:path, node:child_process only. Comments explain why.
+Size: each file you write stays under 150 lines. Write a file with write_file in parts of at most 80 lines: the first part with write_file, each next part appended with edit_file (old = the file's last line). A longer single call gets cut and is lost.
+Verify: run test on tests/devops-studio-inventory.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
 
-Why (#476): the DevOps Studio's facts come from code, never from a model. The scripts only READ the target repos: never install, build or run anything from them (their scripts are untrusted).
+Why (#476): the DevOps Studio's facts come from code, never from a model. The scripts only READ the target repos: never install, build or run anything from them.
 
-CLI: `node examples/devops-studio/scripts/inventory.mjs <repo-dir>... [--out facts.json]` (stdout when no --out). Exit 1 with a message if a dir does not exist.
+Read examples/tower-optimizer/scripts/check-quotes.mjs (style: exported pure functions, JSDoc), examples/devops-studio/checklist.md (section "Facts each check reads").
 
 Data shape (write it as JSDoc typedefs in detect.mjs and as interfaces in inventory.d.mts). Every `path` is relative to the repo root with `/` separators; every `line` is 1-based.
 
@@ -34,6 +35,9 @@ RepoFacts = {
 }
 ```
 
+
+Write examples/devops-studio/scripts/inventory.d.mts with the Facts and RepoFacts interfaces above (all of them, exported).
+In detect-files.mjs export pure functions, each taking (relPath, text) or (relPaths) and returning only its part of RepoFacts, following detection rules 2, 3, 5, 6 (unit frameworks and dirs, and testcontainers from manifests), part of 7 (drivers from manifests) and logging libs from manifests:
 Rules for detection (keep each a small pure function in detect.mjs taking (path, text) and returning partial facts; inventory.mjs walks and merges):
 1. Walk with readdirSync recursively; skip `.git`, `node_modules`, `vendor`, `dist`, `build`, `.venv`, `target`, and files over 1 MB. Never follow symlinks (lstat).
 2. Lockfiles next to the manifest: npm -> package-lock.json|yarn.lock|pnpm-lock.yaml|bun.lockb|bun.lock; pip (requirements.txt) -> null unless it pins every line with `==` (then the manifest itself); poetry (pyproject.toml with [tool.poetry]) -> poetry.lock; go.mod -> go.sum; cargo -> Cargo.lock; composer -> composer.lock; bundler (Gemfile) -> Gemfile.lock; maven/gradle -> null.
@@ -47,5 +51,8 @@ Rules for detection (keep each a small pure function in detect.mjs taking (path,
 10. Never store a secret value: a URI with credentials is recorded with credentials: true and no URI text.
 11. map.links: for each repo, a string literal or env default containing another repo's name as a hostname (`http://<name>` or `<name>:port`) -> link from this repo to that one, via 'http'.
 
-Tests (tests/devops-studio-inventory.test.ts, every `it` with { timeout: 20000 }): build two temp repos with writeFileSync (git init + one commit in the first only): repo A has package.json with express, mongoose, pino, jest and package-lock.json, a Dockerfile with `FROM node:22-alpine AS build`, `FROM node:22-alpine@sha256:<64 hex>` and `USER node`, a workflow with `on: [pull_request]`, `permissions: { contents: read }` at top, `uses: actions/checkout@v4` and a SHA-pinned action, `environment: production`, a mongo service container, src/db.js with `mongodb+srv://user:s3cret@cluster0.example.net/app` and `createIndex(`, src/app.js with `app.get('/healthz'` and `http://repo-b:8080/`, a `.env` file and a .gitignore listing it. Repo B (named repo-b) has requirements.txt without pins and a Dockerfile `FROM python:latest`. Assert: A's commit is a 40-char sha and B's is null; manifests and lockfiles; dockerfile pins and user; ci triggers, pinned flags, permissions 'top', environment production, mongoService true; mongo uri credentials true, srv true and that the JSON output contains no `s3cret`; health route; env file ignored true; B's dockerfile pinned 'none' and pip lockfile null; map.links has A -> repo-b. Plus one CLI test through execFileSync with --out.
-Files: examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/detect.mjs, examples/devops-studio/scripts/inventory.d.mts, tests/devops-studio-inventory.test.ts
+
+Only rules 2, 3, 5, 6, 7 (drivers), and the env_files / update_bots / openapi / migrations / load_tests fields belong in this file. `envFiles(relPaths, gitignoreText)`: ignored is decided by the .gitignore patterns (support plain names, `*` globs and a trailing `/`).
+
+Tests (tests/devops-studio-inventory.test.ts, each `it` with { timeout: 20000 }): call the functions on strings, no file system: package.json with express, mongoose, pino, jest and a package-lock.json next to it; requirements.txt without pins -> lockfile null; a Dockerfile with `FROM node:22-alpine AS build`, `FROM node:22-alpine@sha256:` + 64 hex and `USER node` -> pins tag then digest, the stage name not listed, user 'node'; `FROM python:latest` -> 'none'; `.env` ignored by a .gitignore containing `.env`, `.env.example` ignored true; a Chart.yaml -> helm.
+Files: examples/devops-studio/scripts/detect-files.mjs, examples/devops-studio/scripts/inventory.d.mts, tests/devops-studio-inventory.test.ts

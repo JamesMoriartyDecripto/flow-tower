@@ -1,6 +1,6 @@
-# 476-02: checks.mjs turns facts.json into the scorecard
+# 476-05: checks.mjs turns facts.json into the scorecard
 
-Rules: English only; edit only Files; preserve existing work; write the minimum. Plain Node 22 ESM, no dependencies. Under 400 lines; comments explain why. Verify: run test on tests/devops-studio-checks.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+Rules: English only; edit only Files; preserve existing work; write the minimum. Plain Node 22 ESM, no dependencies. Under 400 lines; comments explain why. Size: write each file with write_file in parts of at most 80 lines: the first part with write_file, each next part appended with edit_file (old = the file's last line). A longer single call gets cut and is lost. Verify: run test on tests/devops-studio-checks.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
 Read examples/devops-studio/checklist.md (all of it), examples/devops-studio/scripts/inventory.d.mts (the Facts shape), tests/devops-studio-inventory.test.ts (how temp repos are built).
 
 Why (#476): the "already good" list must come from evidence, not from a model. checklist.md is the single source of the check metadata; the script holds only the predicates.
@@ -13,4 +13,5 @@ CLI: `node examples/devops-studio/scripts/checks.mjs <facts.json> [--out scoreca
 4. `checks.d.mts` with the types.
 
 Tests (tests/devops-studio-checks.test.ts): parseChecklist on the real checklist.md returns 32 checks with unique ids DOP01..DOP32 and every owner in [cicd, testing, release, runtime, data, security, observability, compliance]; every id in the "Facts each check reads" table has a predicate and none outside it does. score() on hand-built facts objects: one SHA-pinned + one tag action -> DOP03 fail with the tag action's line; two repos where one fails DOP02 -> fail; no dockerfiles -> DOP11 n/a; DOP17 always open; a repo with no mongo -> DOP21 n/a. One CLI test on facts written by inventory.mjs from a temp repo.
-Files: examples/devops-studio/scripts/checks.mjs, examples/devops-studio/scripts/checks.d.mts, tests/devops-studio-checks.test.ts
+If checks.mjs would pass 250 lines, put PREDICATES in checks-rules.mjs.
+Files: examples/devops-studio/scripts/checks.mjs, examples/devops-studio/scripts/checks-rules.mjs, examples/devops-studio/scripts/checks.d.mts, tests/devops-studio-checks.test.ts

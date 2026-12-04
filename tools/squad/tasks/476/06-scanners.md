@@ -1,6 +1,6 @@
-# 476-03: scanners.mjs adds the findings of installed scanners to facts.json
+# 476-06: scanners.mjs adds the findings of installed scanners to facts.json
 
-Rules: English only; edit only Files; preserve existing work; write the minimum. Plain Node 22 ESM, no dependencies. Under 400 lines. Verify: run test on tests/devops-studio-scanners.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+Rules: English only; edit only Files; preserve existing work; write the minimum. Plain Node 22 ESM, no dependencies. Under 400 lines. Size: write each file with write_file in parts of at most 80 lines: the first part with write_file, each next part appended with edit_file (old = the file's last line). A longer single call gets cut and is lost. Verify: run test on tests/devops-studio-scanners.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
 Read examples/devops-studio/scripts/inventory.d.mts, examples/devops-studio/scripts/checks.mjs (DOP11, DOP12 predicates), tests/devops-studio-inventory.test.ts.
 
 Why (#476): scanners find what line scans cannot (secrets in history, known vulnerabilities). They are optional: a missing one is reported, never an error.

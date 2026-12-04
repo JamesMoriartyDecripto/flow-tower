@@ -1,6 +1,6 @@
-# 476-05: scanners.mjs also runs zizmor, checkov and semgrep
+# 476-08: scanners.mjs also runs zizmor, checkov and semgrep
 
-Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file, append cases. Write the minimum. Plain Node 22 ESM, no dependencies; each file under 400 lines. Verify: run test on tests/devops-studio-scanners.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file, append cases. Write the minimum. Plain Node 22 ESM, no dependencies; each file under 400 lines. Size: write each file with write_file in parts of at most 80 lines: the first part with write_file, each next part appended with edit_file (old = the file's last line). A longer single call gets cut and is lost. Verify: run test on tests/devops-studio-scanners.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
 Read examples/devops-studio/scripts/scanners.mjs (all of it), examples/devops-studio/scripts/checks.mjs (DOP03, DOP04, DOP15, DOP20 predicates), tests/devops-studio-scanners.test.ts, examples/devops-studio/skills.md (CLIs table).
 
 Why (#476): the research for the expert kit chose these three open-source CLIs over writing more line scans: zizmor for workflow security, checkov for IaC, semgrep for static analysis. Same contract as the other scanners: optional, never an error when missing, never copies a matched secret or code snippet.
