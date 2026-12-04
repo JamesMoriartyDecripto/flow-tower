@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { describe, it, expect } from 'vitest';
 import { parseChecklist, score } from '../examples/devops-studio/scripts/checks.mjs';
+import { parseGithubWorkflow } from '../examples/devops-studio/scripts/detect-ci.mjs';
 import { PREDICATES } from '../examples/devops-studio/scripts/checks-rules.mjs';
 
 const md = readFileSync('examples/devops-studio/checklist.md', 'utf8');
@@ -89,7 +90,7 @@ describe('devops-studio checks', () => {
     const tf = (providers: boolean) => ({ path: 'infra', kind: 'terraform', lockfile: null, providers, backend: { line: 1, locking: true, encryption: true } });
     expect(run('DOP02', { iac: [tf(false)] }).status).toBe('pass');
     expect(run('DOP02', { iac: [tf(true)] }).status).toBe('fail');
-    expect(run('DOP20', { iac: [tf(false)], ci: [ci({ runs: [{ text: 'terraform validate', line: 1 }] })] }).status).toBe('pass');
+    expect(run('DOP20', { iac: [tf(false)], ci: [ci({ runs: [{ kinds: ['iac-validate'], line: 1 }] })] }).status).toBe('pass');
   });
   it('DOP12 skips examples and lists history-only findings last', { timeout: 20000 }, () => {
     const r = run('DOP12', {
@@ -140,9 +141,16 @@ describe('devops-studio checks', () => {
     expect(PREDICATES.DOP05(repo('a', { ci: [login, other] }), facts([]).context).status).not.toBe('pass');
   });
   it('DOP01 ignores check-ignore and accepts npm run check:all', { timeout: 20000 }, () => {
-    const withRun = (text: string) => repo('a', { ci: [ci({ runs: [{ text, line: 1 }] })] });
-    expect(PREDICATES.DOP01(withRun('git check-ignore x'), facts([]).context).status).toBe('fail');
-    expect(PREDICATES.DOP01(withRun('npm run check:all'), facts([]).context).status).toBe('pass');
+    const withRun = (kinds: string[]) => repo('a', { ci: [ci({ runs: [{ kinds, line: 1 }] })] });
+    expect(PREDICATES.DOP01(withRun([]), facts([]).context).status).toBe('fail');
+    expect(PREDICATES.DOP01(withRun(['test']), facts([]).context).status).toBe('pass');
+  });
+  it('DOP20 accepts tofu validate parsed from a workflow', { timeout: 20000 }, () => {
+    const tf = { path: 'infra', kind: 'terraform', lockfile: null, providers: false, backend: { line: 1, locking: true, encryption: true } };
+    const w = parseGithubWorkflow('w.yml', 'on: push\njobs:\n  a:\n    steps:\n      - run: tofu validate\n');
+    expect(w.runs[0].kinds).toEqual(['iac-validate']);
+    const r = run('DOP20', { iac: [tf], ci: [ci({ runs: w.runs })] });
+    expect(JSON.stringify(r.evidence)).not.toContain('no workflow validates the IaC');
   });
   it('DOP12 fails on an unignored env file under templates/', { timeout: 20000 }, () => {
     const r = run('DOP12', { env_files: [{ path: 'templates/.env', ignored: false, example: false }], scanners: { gitleaks: { ran: true, findings: [] } } });

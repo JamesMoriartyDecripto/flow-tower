@@ -43,20 +43,20 @@ function permissions(lines) {
   return withPerm === starts.length ? 'jobs' : 'partial';
 }
 
-// A credential typed into a command must not reach facts.json; `$VAR` and `${{ }}` references stay.
-export function redactCommand(text) {
-  return text
-    .replace(/(:\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1***@')
-    .replace(/\b(Bearer|Basic)\s+(?!\$)\S+/g, '$1 ***')
-    // Quoted values may hold spaces, so they are masked whole before the bare-word rules.
-    .replace(/\b(token|password|passwd|secret|apikey|api_key)=(["'])(?!\$)(?:(?!\2).)*\2/gi, '$1=***')
-    .replace(/(\s(?:--(?:password|token)|-p)\s*)(["'])(?!\$)(?:(?!\2).)*\2/g, '$1***')
-    .replace(/\b(token|password|passwd|secret|apikey|api_key)=(?!\$)[^\s"']+/gi, '$1=***')
-    .replace(/(\s--(?:password|token)\s+)(?!\$)[^\s"']+/g, '$1***')
-    .replace(/(\s-p)(?!\s|\$)[^\s"']+/g, '$1***')
-    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '***')
-    .replace(/[A-Za-z0-9+_=-]{32,}/g, '***');
-}
+// Command text can hold credentials, so each command is classified where it is parsed and only the kinds are kept.
+export const RUN_KINDS = [
+  { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b/ },
+  { kind: 'coverage', re: /coverage|--cov|\bc8\b|\bnyc\b/ },
+  { kind: 'audit', re: /npm audit|pnpm audit|yarn audit|osv-scanner|trivy/ },
+  { kind: 'sbom', re: /sbom|syft/i },
+  { kind: 'sign', re: /cosign|attest/i },
+  { kind: 'semgrep', re: /semgrep/i },
+  { kind: 'iac-validate', re: /(terraform|tofu) (validate|plan)|tflint/ },
+  { kind: 'index', re: /index/i },
+  { kind: 'zap', re: /zap/i },
+  { kind: 'load', re: /k6|gatling|locust/i },
+];
+const run = (text, line) => ({ line, kinds: RUN_KINDS.filter((k) => k.re.test(text)).map((k) => k.kind) });
 
 function runs(lines, gitlab) {
   const out = [];
@@ -65,18 +65,18 @@ function runs(lines, gitlab) {
     const m = /^(\s*)(?:-\s*)?run:\s*(.*)$/.exec(l);
     if (!m) return;
     if (/^[|>][+-]?\s*$/.test(m[2])) {
-      for (const j of block(lines, i, m[1].length + (/^\s*-/.test(l) ? 2 : 0))) out.push({ text: lines[j].trim(), line: j + 1 });
-    } else if (m[2].trim()) out.push({ text: unquote(m[2]), line: i + 1 });
+      for (const j of block(lines, i, m[1].length + (/^\s*-/.test(l) ? 2 : 0))) out.push(run(lines[j], j + 1));
+    } else if (m[2].trim()) out.push(run(unquote(m[2]), i + 1));
   });
-  if (!gitlab) return out.map((r) => ({ ...r, text: redactCommand(r.text) }));
+  if (!gitlab) return out;
   lines.forEach((l, i) => {
     const m = /^(\s*)script:\s*$/.exec(l);
     if (!m) return;
     for (let j = i + 1; j < lines.length && (blank(lines[j]) || /^\s*-\s/.test(lines[j])); j++) {
-      if (!blank(lines[j])) out.push({ text: unquote(lines[j].replace(/^\s*-\s+/, '')), line: j + 1 });
+      if (!blank(lines[j])) out.push(run(lines[j], j + 1));
     }
   });
-  return out.map((r) => ({ ...r, text: redactCommand(r.text) }));
+  return out;
 }
 
 function environments(lines) {

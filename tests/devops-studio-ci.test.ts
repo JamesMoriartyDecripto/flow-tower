@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseGithubWorkflow, redactCommand } from '../examples/devops-studio/scripts/detect-ci.mjs';
+import { parseGithubWorkflow } from '../examples/devops-studio/scripts/detect-ci.mjs';
 
 const SHA = 'a'.repeat(40);
 const MAIN = `name: ci
@@ -30,7 +30,7 @@ describe('detect-ci github', () => {
     expect(f.uses.map((u) => u.pinned)).toEqual([false, true]);
     expect(f.environments).toEqual([{ name: 'production', line: 7 }]);
     expect(f.secrets).toEqual(['DEPLOY_KEY']);
-    expect(f.runs).toEqual([{ text: 'npm ci', line: 15 }, { text: 'npm test', line: 16 }]);
+    expect(f.runs).toEqual([{ kinds: [], line: 15 }, { kinds: ['test'], line: 16 }]);
     expect(f.services).toEqual([{ image: 'mongo:7', line: 10 }]);
   });
 
@@ -48,25 +48,15 @@ describe('detect-ci github', () => {
     expect(parseGithubWorkflow('w.yml', 'on: pull_request_target\n').triggers).toEqual(['pull_request_target']);
   });
 
-  it('redacts credentials in commands', { timeout: 20000 }, () => {
-    expect(redactCommand('curl -H "Authorization: Bearer abcdef123456"')).not.toContain('abcdef123456');
-    expect(redactCommand('mongodb://u:p@h/db')).toBe('mongodb://***@h/db');
-    expect(redactCommand('npm publish --token xyz')).toBe('npm publish --token ***');
-    expect(redactCommand(`echo ${'a1'.repeat(20)}`)).toBe('echo ***');
-    expect(redactCommand('echo ${{ secrets.X }}')).toBe('echo ${{ secrets.X }}');
-  });
-
-  it('masks quoted credentials whole and keeps references', { timeout: 20000 }, () => {
-    expect(redactCommand('x --password "my secret"')).toBe('x --password ***');
-    expect(redactCommand("x --token 'abc def'")).toBe('x --token ***');
-    expect(redactCommand('PASSWORD="x y" run')).toBe('PASSWORD=*** run');
-    expect(redactCommand('mysql -p "pw"')).toBe('mysql -p ***');
-    expect(redactCommand('token="ab cd"')).toBe('token=***');
-    expect(redactCommand('x --token "${{ secrets.T }}"')).toBe('x --token "${{ secrets.T }}"');
-  });
-
   it('keeps a Bearer token out of the facts', { timeout: 20000 }, () => {
     const f = parseGithubWorkflow('w.yml', 'on: push\njobs:\n  a:\n    steps:\n      - run: curl -H "Authorization: Bearer s3cretTok"\n');
     expect(JSON.stringify(f)).not.toContain('s3cretTok');
+  });
+
+  it('stores no command text', { timeout: 20000 }, () => {
+    const f = parseGithubWorkflow('w.yml', "on: push\njobs:\n  a:\n    steps:\n      - run: curl -u user:pw https://x -H 'X-API-Key: k'\n");
+    const json = JSON.stringify(f);
+    expect(json).not.toContain('pw');
+    expect(json).not.toContain('X-API-Key: k');
   });
 });

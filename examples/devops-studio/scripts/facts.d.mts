@@ -25,7 +25,7 @@ export interface CiFact {
   permissions: 'top' | 'jobs' | 'partial' | 'none' | null;
   idToken: boolean;
   environments: { name: string; line: number }[];
-  runs: { text: string; line: number }[];
+  runs: { line: number; kinds: string[] }[];
   secrets: string[];
   services: { image: string; line: number }[];
 }

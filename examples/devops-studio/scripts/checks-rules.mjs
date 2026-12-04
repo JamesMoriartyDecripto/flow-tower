@@ -6,10 +6,8 @@ const open = (note) => ({ status: 'open', evidence: [{ note }] });
 const st = (status, note) => ({ status, evidence: [{ note }] });
 const runs = (repo) => repo.ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c.path })));
 const uses = (repo) => repo.ci.flatMap((c) => c.uses.map((u) => ({ ...u, path: c.path })));
-const firstRun = (repo, re) => runs(repo).find((r) => re.test(r.text));
+const firstKind = (repo, kind) => runs(repo).find((r) => r.kinds.includes(kind));
 const firstUse = (repo, re) => uses(repo).find((u) => re.test(u.action));
-// One matcher for "this run line runs tests", shared by DOP01 and DOP07.
-const TEST_CMD = /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\b(?:tofu|terraform)\s+validate\b/;
 const found = (hit, note) => pass(note, hit.path, hit.line);
 const found_ = (repo, name) => repo.scanners?.[name]?.findings ?? [];
 // A count note for scanners whose findings do not change the status.
@@ -19,7 +17,7 @@ const zizmorBad = (repo, rule, what) => found_(repo, 'zizmor').filter((f) => f.r
 export const PREDICATES = {
   DOP01: (repo) => {
     const ci = repo.ci.filter((c) => c.triggers.some((t) => t === 'pull_request' || t === 'merge_request_event'));
-    const run = ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c.path }))).find((r) => TEST_CMD.test(r.text));
+    const run = ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c.path }))).find((r) => r.kinds.includes('test'));
     return run ? found(run, 'pull request runs the checks') : fail({ note: 'no workflow runs tests or checks on pull requests' });
   },
   DOP02: (repo) => {
@@ -61,7 +59,7 @@ export const PREDICATES = {
   },
   DOP07: (repo) => {
     if (!repo.tests.suites.length) return fail({ note: 'no test command found' });
-    const run = firstRun(repo, TEST_CMD);
+    const run = firstKind(repo, 'test');
     return run ? found(run, 'a workflow runs the tests') : fail({ note: 'tests exist but no workflow runs them' });
   },
   DOP08: (repo) => {
@@ -71,7 +69,7 @@ export const PREDICATES = {
     return i.testcontainers || i.services ? pass('integration tests with containers') : open('no integration setup seen');
   },
   DOP09: (repo) => {
-    const r = firstRun(repo, /coverage|--cov|\bc8\b|\bnyc\b/);
+    const r = firstKind(repo, 'coverage');
     return r ? found(r, 'coverage step') : fail({ note: 'no coverage step in CI' });
   },
   DOP10: (repo) => (repo.openapi.length ? pass('spec exists', repo.openapi[0]) : open('no API spec found')),
@@ -90,7 +88,7 @@ export const PREDICATES = {
     return bad.length ? fail(...bad) : pass('gitleaks clean and .env files ignored');
   },
   DOP13: (repo) => {
-    const a = firstRun(repo, /npm audit|pnpm audit|yarn audit|osv-scanner|trivy/);
+    const a = firstKind(repo, 'audit');
     const r = a && repo.update_bots.length ? found(a, 'dependency audit and update bot') : fail({ note: 'missing dependency audit step or update bot' });
     return withCounts(r, repo, ['osv']);
   },
@@ -100,11 +98,11 @@ export const PREDICATES = {
       const rev = repo.health.find((h) => h.revision);
       return repo.deploy.tags && rev ? found(rev, 'tag per deploy and revision reported') : fail({ note: 'commit artifact: no deploy tag or no reported revision' });
     }
-    return firstRun(repo, /sbom|syft/i) && firstRun(repo, /cosign|attest/i) ? pass('SBOM and signature steps') : fail({ note: 'no SBOM or signature/provenance step' });
+    return firstKind(repo, 'sbom') && firstKind(repo, 'sign') ? pass('SBOM and signature steps') : fail({ note: 'no SBOM or signature/provenance step' });
   },
   DOP15: (repo) => {
     const u = firstUse(repo, /codeql|semgrep/i);
-    const r = firstRun(repo, /semgrep/i);
+    const r = firstKind(repo, 'semgrep');
     const hit = u ?? r;
     return withCounts(hit ? found(hit, 'static analysis in CI') : fail({ note: 'no CodeQL or Semgrep in CI' }), repo, ['semgrep']);
   },
@@ -134,7 +132,7 @@ export const PREDICATES = {
       ...(i.lockfile || !i.providers ? [] : [{ path: i.path, note: 'no provider lock' }]),
       ...(i.backend?.locking && i.backend.encryption ? [] : [{ path: i.path, line: i.backend?.line, note: 'backend lacks locking or encryption' }]),
     ]);
-    if (!firstRun(repo, /terraform (validate|plan)|tflint/)) bad.push({ note: 'no workflow validates the IaC' });
+    if (!firstKind(repo, 'iac-validate')) bad.push({ note: 'no workflow validates the IaC' });
     return withCounts(bad.length ? fail(...bad) : pass('IaC validated, locked and encrypted'), repo, ['checkov']);
   },
   DOP21: (repo) => {
@@ -142,10 +140,10 @@ export const PREDICATES = {
     if (bad.length) return fail(...bad.map((u) => ({ path: u.path, line: u.line, note: 'credentials in a literal URI' })));
     return repo.mongo.uris.length && repo.mongo.uris.every((u) => u.tls || u.srv) ? pass('no evidence of failure; cluster settings stay open') : open('no TLS evidence');
   },
-  DOP23: (repo) => (repo.mongo.indexes.length && firstRun(repo, /index/i) ? found(repo.mongo.indexes[0], 'indexes declared and verified') : open('no index declarations or verify step')),
+  DOP23: (repo) => (repo.mongo.indexes.length && firstKind(repo, 'index') ? found(repo.mongo.indexes[0], 'indexes declared and verified') : open('no index declarations or verify step')),
   DOP24: (repo) => (repo.mongo.writeConcern.length || repo.mongo.transactions.length ? found(repo.mongo.writeConcern[0] ?? repo.mongo.transactions[0], 'write concern or transactions used') : open('no write concern or transaction use')),
   DOP27: (repo) => {
-    const z = firstUse(repo, /zap/i) ?? firstRun(repo, /zap/i);
+    const z = firstUse(repo, /zap/i) ?? firstKind(repo, 'zap');
     return z ? found(z, 'ZAP step') : fail({ note: 'no ZAP step' });
   },
   DOP28: (repo) => {
@@ -155,7 +153,7 @@ export const PREDICATES = {
     return repo.health.some((h) => h.failStatus) ? found(repo.health.find((h) => h.failStatus), 'health returns non-2xx on failure') : open('health failure status unknown');
   },
   DOP29: (repo) => (repo.logging.requestId && repo.logging.redaction ? found(repo.logging.requestId, 'request id and redaction') : open('request id or redaction not seen')),
-  DOP32: (repo) => (repo.load_tests.length && firstRun(repo, /k6|gatling|locust/i) ? pass('load test runs', repo.load_tests[0]) : fail({ note: 'no load test run' })),
+  DOP32: (repo) => (repo.load_tests.length && firstKind(repo, 'load') ? pass('load test runs', repo.load_tests[0]) : fail({ note: 'no load test run' })),
   DOP33: (repo) => {
     const s = repo.security;
     if (s.credentialLookups.length) return fail(...s.credentialLookups.map((l) => ({ ...l, note: 'credential lookup scans rows with a slow compare' })));
