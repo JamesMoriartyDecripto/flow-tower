@@ -29,7 +29,7 @@ export interface Scorecard {
   context: any;
   commits: Record<string, string | null>;
   checks: CheckResult[];
-  summary: { pass: number; fail: number; open: number; na: number; unavailable: number; notRun: number };
+  summary: { pass: number; fail: number; open: number; na: number; unavailable: number; notRun: number; scanners: Record<string, { ran: number; notRun: { repo: string; reason?: string }[] }> };
 }
 
 export function parseChecklist(md: string): ChecklistRow[];

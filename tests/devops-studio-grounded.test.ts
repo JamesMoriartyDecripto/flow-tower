@@ -122,4 +122,14 @@ describe('check-grounded', () => {
     const r = checkGrounded(`\`api/src/link.js:1@${c}\``, facts);
     expect(r.missing.map((m) => m.reason)).toEqual(['symlink']);
   });
+
+  it('resolves a directory with a trailing slash that contains a symlink', { timeout: 20000 }, () => {
+    mkdirSync(join(root, 'backup'));
+    writeFileSync(join(root, 'backup/f.txt'), 'f\n');
+    symlinkSync('f.txt', join(root, 'backup/l'));
+    git('add', 'backup');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'backup');
+    const c = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    expect(checkGrounded(`\`api/backup/@${c}\``, facts).missing).toEqual([]);
+  });
 });

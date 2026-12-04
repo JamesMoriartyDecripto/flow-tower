@@ -21,11 +21,14 @@ function readCited(repo, path, withLines = false) {
         cwd: repo.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
       });
       // A symlink blob holds the link target, so its text is not the file's lines.
-      if (git(['ls-tree', repo.commit, '--', gitPath]).startsWith('120000')) return { error: 'symlink' };
-      const type = git(['cat-file', '-t', `${repo.commit}:${gitPath}`]).trim();
+      // A trailing slash makes ls-tree list the children, so strip it and read only the entry itself.
+      const bare = gitPath.replace(/\/+$/, '');
+      const own = git(['ls-tree', repo.commit, '--', bare]).split('\n').find((l) => l.split('\t')[1] === bare);
+      if (own?.startsWith('120000')) return { error: 'symlink' };
+      const type = git(['cat-file', '-t', `${repo.commit}:${bare}`]).trim();
       if (type !== 'blob') return withLines || type !== 'tree' ? { error: 'not a file' } : { text: '' };
       // The commit, not the working tree: later edits must not make a citation resolve.
-      const text = git(['show', `${repo.commit}:${gitPath}`]);
+      const text = git(['show', `${repo.commit}:${bare}`]);
       return { text };
     } catch {
       return { error: 'file not found' };
