@@ -8,6 +8,10 @@ const uses = (repo) => repo.ci.flatMap((c) => c.uses.map((u) => ({ ...u, path: c
 const firstRun = (repo, re) => runs(repo).find((r) => re.test(r.text));
 const firstUse = (repo, re) => uses(repo).find((u) => re.test(u.action));
 const found = (hit, note) => pass(note, hit.path, hit.line);
+const found_ = (repo, name) => repo.scanners?.[name]?.findings ?? [];
+// A count note for scanners whose findings do not change the status.
+const withCounts = (r, repo, names) => ({ ...r, evidence: [...r.evidence, ...names.filter((n) => repo.scanners?.[n]?.ran).map((n) => ({ note: `${n}: ${found_(repo, n).length} findings` }))] });
+const zizmorBad = (repo, rule, what) => found_(repo, 'zizmor').filter((f) => f.rule === rule).map((f) => ({ path: f.path, line: f.line, note: `zizmor ${what}` }));
 const isExample = (p) => /example|sample|template/i.test(p);
 
 export const PREDICATES = {
@@ -24,13 +28,19 @@ export const PREDICATES = {
     return bad.length ? fail(...bad) : pass('every manifest with dependencies has a lockfile');
   },
   DOP03: (repo) => {
-    const bad = uses(repo).filter((u) => !u.pinned && !u.action.startsWith('./'));
-    return bad.length ? fail(...bad.map((u) => ({ path: u.path, line: u.line, note: `${u.action}@${u.ref} is not pinned to a SHA` }))) : pass('every action is pinned');
+    const bad = [
+      ...uses(repo).filter((u) => !u.pinned && !u.action.startsWith('./')).map((u) => ({ path: u.path, line: u.line, note: `${u.action}@${u.ref} is not pinned to a SHA` })),
+      ...zizmorBad(repo, 'unpinned-uses', 'unpinned-uses'),
+    ];
+    return bad.length ? fail(...bad) : pass('every action is pinned');
   },
   DOP04: (repo) => {
     if (!repo.ci.length) return open('no workflow');
-    const bad = repo.ci.filter((c) => c.permissions === 'none' || c.permissions === 'partial');
-    return bad.length ? fail(...bad.map((c) => ({ path: c.path, note: `permissions ${c.permissions}` }))) : pass('permissions declared');
+    const bad = [
+      ...repo.ci.filter((c) => c.permissions === 'none' || c.permissions === 'partial').map((c) => ({ path: c.path, note: `permissions ${c.permissions}` })),
+      ...zizmorBad(repo, 'excessive-permissions', 'excessive-permissions'),
+    ];
+    return bad.length ? fail(...bad) : pass('permissions declared');
   },
   DOP05: (repo) => {
     const login = firstUse(repo, /configure-aws-credentials|google-github-actions\/auth|azure\/login/);
@@ -74,7 +84,7 @@ export const PREDICATES = {
       for (const f of d.from) if (f.pinned === 'none') bad.push({ path: d.path, line: f.line, note: 'base image not pinned' });
       if (d.stages < 2) bad.push({ path: d.path, note: 'single-stage build' });
     }
-    if (repo.scanners.hadolint?.errors > 0) bad.push({ note: 'hadolint reports errors' });
+    for (const f of found_(repo, 'hadolint')) if (f.level === 'error') bad.push({ path: f.path, line: f.line, note: `hadolint ${f.rule}` });
     if (bad.length) return fail(...bad);
     return repo.supervisor.length || repo.dockerfiles.length ? pass('unprivileged and supervised') : open('no supervisor or Dockerfile found');
   },
@@ -83,14 +93,15 @@ export const PREDICATES = {
     if (!g || g.ran === false) return st('not-run', 'gitleaks not run');
     // Only path, line and kind are kept: never the secret value.
     const bad = [
-      ...(g.findings ?? []).map((f) => ({ path: f.path, line: f.line, note: `secret finding: ${f.kind}` })),
+      ...(g.findings ?? []).map((f) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}` })),
       ...repo.env_files.filter((e) => !e.ignored && !isExample(e.path)).map((e) => ({ path: e.path, note: '.env file not git-ignored' })),
     ];
     return bad.length ? fail(...bad) : pass('gitleaks clean and .env files ignored');
   },
   DOP13: (repo) => {
     const a = firstRun(repo, /npm audit|pnpm audit|yarn audit|osv-scanner|trivy/);
-    return a && repo.update_bots.length ? found(a, 'dependency audit and update bot') : fail({ note: 'missing dependency audit step or update bot' });
+    const r = a && repo.update_bots.length ? found(a, 'dependency audit and update bot') : fail({ note: 'missing dependency audit step or update bot' });
+    return withCounts(r, repo, ['osv']);
   },
   DOP14: (repo, ctx) => {
     if (!ctx.artifact) return open('artifact kind not stated');
@@ -104,7 +115,7 @@ export const PREDICATES = {
     const u = firstUse(repo, /codeql|semgrep/i);
     const r = firstRun(repo, /semgrep/i);
     const hit = u ?? r;
-    return hit ? found(hit, 'static analysis in CI') : fail({ note: 'no CodeQL or Semgrep in CI' });
+    return withCounts(hit ? found(hit, 'static analysis in CI') : fail({ note: 'no CodeQL or Semgrep in CI' }), repo, ['semgrep']);
   },
   DOP16: (repo) => {
     const bad = [...repo.config.hardcoded.map((h) => ({ path: h.path, line: h.line, note: `hardcoded ${h.kind}` })), ...repo.supervisor.flatMap((s) => s.homePaths.map((h) => ({ ...h, note: 'absolute home path' })))];
@@ -133,7 +144,7 @@ export const PREDICATES = {
       ...(i.backend?.locking && i.backend.encryption ? [] : [{ path: i.path, line: i.backend?.line, note: 'backend lacks locking or encryption' }]),
     ]);
     if (!firstRun(repo, /terraform (validate|plan)|tflint/)) bad.push({ note: 'no workflow validates the IaC' });
-    return bad.length ? fail(...bad) : pass('IaC validated, locked and encrypted');
+    return withCounts(bad.length ? fail(...bad) : pass('IaC validated, locked and encrypted'), repo, ['checkov']);
   },
   DOP21: (repo) => {
     const bad = repo.mongo.uris.filter((u) => u.credentials);

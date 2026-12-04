@@ -1,0 +1,99 @@
+// Findings of installed scanners into facts.json. Only READS the target repos; a finding keeps
+// path, line and kind, never a secret value, a match or a message text.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseSarif } from './sarif.mjs';
+
+const NOT_JSON = { ran: false, reason: 'output not JSON' };
+const rel = (p, root) => (isAbsolute(p) ? relative(root, p) : p).replace(/\\/g, '/').replace(/^\.?\//, '');
+
+// Runs one tool; exit codes in `ok` still carry a report on stdout.
+function exec(cmd, args, cwd, ok) {
+  try {
+    return { out: execFileSync(cmd, args, { cwd, timeout: 600000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) };
+  } catch (e) {
+    if (e.code === 'ENOENT') return { skip: { ran: false, reason: 'not installed' } };
+    if (ok.includes(e.status)) return { out: String(e.stdout ?? '') };
+    return { skip: { ran: false, reason: `exit ${e.status ?? e.code}` } };
+  }
+}
+
+function json(text) {
+  try { return { value: JSON.parse(text) }; } catch { return null; }
+}
+
+// Runs a command and maps its JSON output to findings.
+function viaJson(cmd, args, repo, ok, map) {
+  const r = exec(cmd, args, repo.root, ok);
+  if (r.skip) return r.skip;
+  const j = json(r.out);
+  return j ? { ran: true, findings: map(j.value) } : NOT_JSON;
+}
+
+const SCANNERS = {
+  gitleaks(repo) {
+    const dir = mkdtempSync(join(tmpdir(), 'gitleaks-'));
+    const report = join(dir, 'report.json');
+    try {
+      const args = [repo.commit ? 'git' : 'dir', repo.root, '--report-format', 'json', '--report-path', report, '--redact', '--no-banner', '--exit-code', '0'];
+      const r = exec('gitleaks', args, repo.root, [1]);
+      if (r.skip) return r.skip;
+      let text = '[]';
+      try { text = readFileSync(report, 'utf8') || '[]'; } catch { /* no report written: treated as clean */ }
+      const j = json(text);
+      // Whitelist the fields: the report also holds Secret and Match.
+      return j ? { ran: true, findings: (j.value ?? []).map((f) => ({ path: f.File, line: f.StartLine, rule: f.RuleID, commit: f.Commit })) } : NOT_JSON;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  osv: (repo) => viaJson('osv-scanner', ['scan', 'source', '-r', repo.root, '--format', 'json'], repo, [1], (v) =>
+    (v.results ?? []).flatMap((res) => (res.packages ?? []).map((p) => ({
+      path: rel(res.source?.path ?? '', repo.root), package: p.package?.name, version: p.package?.version, ecosystem: p.package?.ecosystem, ids: (p.vulnerabilities ?? []).map((x) => x.id),
+    })))),
+  hadolint(repo) {
+    if (!repo.dockerfiles.length) return { ran: true, findings: [] };
+    const findings = [];
+    for (const d of repo.dockerfiles) {
+      const r = viaJson('hadolint', ['--format', 'json', d.path], repo, [1], (v) => v.map((f) => ({ path: d.path, line: f.line, rule: f.code, level: f.level })));
+      if (!r.ran) return r;
+      findings.push(...r.findings);
+    }
+    return { ran: true, findings };
+  },
+  actionlint: (repo) => viaJson('actionlint', ['-format', '{{json .}}'], repo, [1], (v) => (v ?? []).map((f) => ({ path: f.filepath, line: f.line, rule: f.kind }))),
+  zizmor: (repo) => viaJson('zizmor', ['--offline', '--format=sarif', '.'], repo, [0, 10, 11, 12, 13, 14], (v) => parseSarif(v, repo.root)),
+  semgrep: (repo) => viaJson('semgrep', ['scan', '--config', 'p/default', '--sarif', '--metrics', 'off', '.'], repo, [1], (v) => parseSarif(v, repo.root)),
+  checkov: (repo) => viaJson('checkov', ['-d', '.', '-o', 'json', '--soft-fail', '--compact', '--quiet'], repo, [0, 1], (v) =>
+    [v].flat().flatMap((rep) => (rep?.results?.failed_checks ?? []).map((c) => ({ path: String(c.file_path).replace(/^\//, ''), line: c.file_line_range?.[0], rule: c.check_id })))),
+};
+
+// Which scanners apply to a repo; the rest are recorded as not run.
+const applies = (name, repo) => {
+  if (name === 'actionlint' || name === 'zizmor') return repo.ci.some((c) => c.system === 'github') || 'no GitHub workflows';
+  if (name === 'checkov') return repo.iac.length > 0 || repo.dockerfiles.length > 0 || 'no IaC or Dockerfiles';
+  return true;
+};
+
+export function runScanners(facts) {
+  for (const repo of facts.repos) {
+    repo.scanners = {};
+    for (const [name, run] of Object.entries(SCANNERS)) {
+      const ok = applies(name, repo);
+      repo.scanners[name] = ok === true ? run(repo) : { ran: false, reason: ok };
+    }
+  }
+  return facts;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const outAt = args.indexOf('--out');
+  const input = args[0];
+  if (!input || input.startsWith('--')) { console.error('usage: scanners.mjs <facts.json> [--out facts.json]'); process.exit(2); }
+  const out = outAt >= 0 ? args[outAt + 1] : input;
+  writeFileSync(out, JSON.stringify(runScanners(JSON.parse(readFileSync(input, 'utf8'))), null, 2) + '\n');
+}
