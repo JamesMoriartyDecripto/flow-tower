@@ -12,9 +12,16 @@ export function parseChecklist(md) {
     if (line.startsWith('## ')) area = line.slice(3).trim();
     if (!line.startsWith('|')) continue;
     const cells = line.split('|').slice(1, -1).map((c) => c.trim());
-    if (cells[0] === 'Id') header = cells.includes('Level') ? cells : null;
+    if (cells[0] === 'Id' && cells.includes('Level')) {
+      header = cells;
+      // A missing column would read undefined and silently turn the tier into NaN.
+      for (const name of ['Id', 'Check', 'Level', 'Tier', 'Owner']) {
+        if (!header.includes(name)) throw new Error(`checklist table is missing the ${name} column`);
+      }
+    } else if (cells[0] === 'Id') header = null;
     if (!header || !/^DOP\d\d$/.test(cells[0])) continue;
     const col = (name) => cells[header.indexOf(name)];
+    if (!/^[0-3]$/.test(col('Tier'))) throw new Error(`${cells[0]}: Tier must be 0-3, got "${col('Tier')}"`);
     const appliesTo = col('Applies to').split(', ');
     rows.push({ id: col('Id'), title: col('Check'), level: col('Level'), tier: Number(col('Tier')), decidedBy: col('Decided by').split(' ')[0], appliesTo, owner: col('Owner'), source: col('Source'), area });
   }

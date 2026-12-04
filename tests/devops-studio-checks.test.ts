@@ -205,3 +205,18 @@ describe('devops-studio checks', () => {
     expect(at().status).toBe('open');
   });
 });
+
+describe('parseChecklist validation', () => {
+  const table = (head: string, row: string) => `## Area\n\n${head}\n|---|\n${row}\n`;
+  it('throws naming a missing Tier column', { timeout: 20000 }, () => {
+    const t = table('| Id | Check | Level | Owner | Applies to | Decided by | Source |', '| DOP01 | c | must | dev | all | code | s |');
+    expect(() => parseChecklist(t)).toThrow(/Tier/);
+  });
+  it('throws naming the id of a row with Tier 7', { timeout: 20000 }, () => {
+    const t = table('| Id | Check | Level | Tier | Owner | Applies to | Decided by | Source |', '| DOP01 | c | must | 7 | dev | all | code | s |');
+    expect(() => parseChecklist(t)).toThrow(/DOP01/);
+  });
+  it('still parses the real checklist to 42 checks', { timeout: 20000 }, () => {
+    expect(parseChecklist(md)).toHaveLength(42);
+  });
+});

@@ -19,6 +19,7 @@ export const PLATFORM_SIGNALS = [
   { card: 'RUN-K8S', step: 'nomad', path: /\.nomad(\.hcl)?$/ },
   { card: 'RUN-K8S', step: 'ingress-nginx-retired', text: /ingressClassName:\s*["']?nginx/m, inPath: /\.ya?ml$/ },
   { card: 'TOPO-EDGE', step: 'proxy', path: /(^|\/)(Caddyfile|haproxy\.cfg|traefik\.(ya?ml|toml)|nginx[^/]*\.conf)$|(^|\/)conf\.d\/[^/]+\.conf$/ },
+  { card: 'TOPO-EDGE', step: 'proxy', text: /^\s*-?\s*["']?(traefik\.http\.routers\.|caddy(\.reverse_proxy)?:)/m, inPath: /(^|\/)(docker-)?compose[^/]*\.ya?ml$/ },
   { card: 'TOPO-EDGE', step: 'certificates', text: /^kind:\s*(Certificate|ClusterIssuer|Issuer)\s*$/m, inPath: /\.ya?ml$/ },
   { card: 'TOPO-EDGE', step: 'cloud-edge', text: /resource "(aws_lb|aws_alb|aws_wafv2_web_acl|aws_cloudfront_distribution|cloudflare_record|cloudflare_dns_record|cloudflare_ruleset|google_compute_security_policy)"/m, inPath: /\.tf$/ },
   { card: 'TOPO-SERVERS', step: 'spread', text: /(PodDisruptionBudget|topologySpreadConstraints)/m, inPath: /\.ya?ml$/ },
@@ -114,5 +115,4 @@ export const PLATFORM_SIGNALS = [
   { card: 'SEC-API', step: 'mcp-server', text: /"@modelcontextprotocol\/sdk"\s*:/m, inPath: /(^|\/)package\.json$/ },
   { card: 'SEC-API', step: 'mcp-server', text: /^(mcp|fastmcp)\b/m, inPath: /(^|\/)requirements[^/]*\.txt$/ },
   { card: 'SEC-API', step: 'contract-tests', text: /(schemathesis|zap-api-scan|zaproxy)/m, inPath: /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$|(^|\/)\.gitlab-ci\.yml$/ },
-  { card: 'TOPO-EDGE', step: 'proxy', text: /^\s*-?\s*["']?(traefik\.http\.routers\.|caddy(\.reverse_proxy)?:)/m, inPath: /(^|\/)(docker-)?compose[^/]*\.ya?ml$/ },
 ];
