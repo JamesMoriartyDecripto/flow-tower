@@ -72,6 +72,7 @@ agents:
     model: claude-sonnet-5-5
     runtime: harness
     tools: [Read, Grep, Glob]
+    skills: [grafana/k6]
     effect: read
   release:
     name: Release expert
@@ -86,6 +87,7 @@ agents:
     model: claude-sonnet-5-5
     runtime: harness
     tools: [Read, Grep, Glob]
+    skills: [docker/docker-build-strategies, hashicorp/terraform-style-guide]
     effect: read
   data:
     name: MongoDB expert
@@ -93,6 +95,7 @@ agents:
     model: claude-sonnet-5-5
     runtime: harness
     tools: [Read, Grep, Glob]
+    skills: [mongodb/mongodb-schema-design, mongodb/mongodb-query-optimizer, mongodb/mongodb-connection]
     effect: read
   security:
     name: Security expert
@@ -100,6 +103,7 @@ agents:
     model: claude-opus-5-5
     runtime: harness
     tools: [Read, Grep, Glob]
+    skills: [getsentry/security-review, trailofbits/sarif-parsing]
     effect: read
   observability:
     name: Observability expert
@@ -121,6 +125,7 @@ agents:
     model: claude-opus-5-5
     runtime: harness
     tools: [Read, Write]
+    skills: [grafana/k6, docker/docker-build-strategies]
     files: [report-template.md]
     evals:
       - { name: grounded findings, target: 100, unit: "%", description: "Share of findings whose cited file, line or fact exists; checked by script before a person reads them." }
@@ -184,8 +189,9 @@ layers:
         label: Scanners
         status: planned
         description: >-
-          Runs the ones installed, skips the rest and says so: gitleaks, trivy fs, osv-scanner, hadolint,
-          actionlint. Their JSON goes into the facts as findings with path and rule.
+          Runs the ones installed, skips the rest and says so: gitleaks, osv-scanner, hadolint, actionlint,
+          zizmor, checkov, semgrep. Their JSON goes into the facts as findings with path and rule; experts read
+          the findings, they never run a scanner.
         runtime: laptop
         effect: read
       - id: map
@@ -363,7 +369,68 @@ layers:
       - "roadmap -> branch: accepted files"
       - branch -> pr
 
+  # 7 ───────────────────────────────────────────────────────────────
+  - id: kit
+    title: 7 · Skills, CLIs & MCP
+    description: >-
+      Existing tools, not new ones. Vendor skills give experts current practice; CLIs do the scanning; MCP
+      servers are optional, only for a live staging system, and always in read-only mode.
+    nodes:
+      - id: skills
+        type: memory
+        label: Vendor skills
+        description: >-
+          Agent Skills from MongoDB, Docker, HashiCorp, Grafana, Sentry and Trail of Bits, installed at a pinned
+          release into the user's harness, never copied into this repo. The list, licenses and install lines are
+          in skills.md.
+        files: [skills.md]
+      - id: clis
+        type: tool
+        label: Scanner CLIs
+        description: >-
+          gitleaks, osv-scanner, hadolint, actionlint, zizmor, checkov, semgrep; kubeconform and terraform
+          validate for drafted files. Open source, offline by default.
+        runtime: laptop
+        effect: read
+      - id: gh
+        type: tool
+        label: gh api (GET)
+        description: >-
+          Branch protection and environment reviewers for DOP06 and DOP18. GET requests only; the GitHub MCP
+          server in read-only mode is the alternative for a harness that denies Bash.
+        runtime: github
+        effect: read
+      - id: mongo_mcp
+        type: tool
+        label: MongoDB MCP
+        status: experimental
+        description: >-
+          Optional, only when the user gives a staging connection: indexes, collection stats, explain plans.
+          Always `--readOnly`, a read-only database user and telemetry off.
+        effect: read
+        credentials: user
+      - id: grafana_mcp
+        type: tool
+        label: Grafana MCP
+        status: experimental
+        description: "Optional, only when the team runs Grafana: existing dashboards, alert rules and SLOs. Always `--disable-write` with a Viewer token."
+        effect: read
+        credentials: user
+      - id: tf_mcp
+        type: tool
+        label: Terraform MCP
+        status: experimental
+        description: "Optional: checks that pinned providers and modules are current. Registry toolset only, no Terraform operations."
+        effect: read
+
 links:
+  - "inventory.tools -> kit.clis [call]: installed ones"
+  - "panel.lead -> kit.gh [call]: protection, environments"
+  - { from: panel.data, to: kit.mongo_mcp, kind: call, protocol: mcp, label: staging only }
+  - { from: panel.observability, to: kit.grafana_mcp, kind: call, protocol: mcp, label: if Grafana }
+  - { from: panel.runtime, to: kit.tf_mcp, kind: call, protocol: mcp, label: registry }
+  - "panel.lead -> kit.skills [data]: experts load them"
+  - "synthesis.lint -> kit.clis [call]: drafted files"
   - "intake.consent -> inventory.scan: approved paths"
   - "inventory.facts -> checks.evaluate [data]"
   - "checks.scorecard -> panel.lead [data]: open and failed checks"

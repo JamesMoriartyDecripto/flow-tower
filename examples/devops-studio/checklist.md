@@ -44,7 +44,7 @@ A check passes only on evidence: a path and a line, or a scanner result. No evid
 | Id | Check | Level | Decided by | Owner | Source |
 |---|---|---|---|---|---|
 | DOP16 | Configuration comes from the environment; no hosts, ports or credentials in code | blocker | hint | release | engineering judgement |
-| DOP17 | A staging environment runs the same artifact and infrastructure code as production | blocker | expert | release | DORA Art. 8 |
+| DOP17 | A staging environment runs the same artifact and infrastructure code as production | blocker | expert | release | DORA Art. 24-25 |
 | DOP18 | A production deploy needs the approval of a second person | blocker | code | release | DORA Art. 9 (change management) |
 | DOP19 | Database migrations are versioned, run by the pipeline and backward compatible; rollback is documented | blocker | hint | release | engineering judgement |
 | DOP20 | Infrastructure is code in a repo and validated in CI | should | code | runtime | SSDF PO.5 |

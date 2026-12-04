@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+
+- `examples/devops-studio`: a production-readiness review of a service from its repos (#476). Scripts read the repos and check a 32-item checklist (CI/CD, tests, supply chain, environments and release, MongoDB, API security, observability, compliance). A panel of DevOps experts, run as subagents of the user's own session, gets only the checks code cannot decide. A script verifies every citation in the report, and the accepted pipeline files go to a draft PR. A nested tower draws the reference pipeline for a regulated API.
+
 ### Fixed
 
 - The autopilot's time limit (`runner.minutes`) now cuts a running stage (#464, #471). Role runs, `steps.sh` and review passes run as async children in their own process group; at the deadline the whole group is killed and the issue stops with `timeout after N min`. Before, every stage ran through `spawnSync`, so a stalled coder held a run for 50 minutes and the limit was checked only between stages.
