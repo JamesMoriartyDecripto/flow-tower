@@ -170,7 +170,6 @@ layers:
       - id: scan
         type: process
         label: inventory.mjs
-        status: planned
         description: >-
           Per repo: a guessed role (service, mcp-server, iac, ops, static-site, library), manifests and
           lockfiles, CI workflows, process supervisors (pm2, systemd) or Dockerfiles, IaC, tests, env files and
@@ -180,7 +179,6 @@ layers:
       - id: tools
         type: process
         label: Scanners
-        status: planned
         description: >-
           Runs the ones installed, skips the rest and says so: gitleaks, osv-scanner, hadolint, actionlint,
           zizmor, checkov, semgrep. Their JSON goes into the facts as findings with path and rule; experts read
@@ -190,10 +188,9 @@ layers:
       - id: map
         type: process
         label: System map
-        status: planned
         description: >-
-          Across repos: which service calls which (base URLs and env vars), shared databases and collections,
-          queues, shared libraries. Feeds the experts the system, not a pile of repos.
+          Across repos: HTTP links (a URL whose host names another repo) and schema files that two repos
+          share by name, identical or not. The lead adds what the context says about the rest.
         runtime: laptop
         effect: read
       - id: facts
@@ -202,9 +199,9 @@ layers:
         description: "One JSON per run: every fact with repo, path and line. The only input the checks read."
         data: { sensitivity: confidential, retention: 30d, description: "Paths and code excerpts; no secret values." }
     edges:
-      - scan -> tools
-      - tools -> map
+      - scan -> map
       - "map -> facts [data]: write"
+      - "tools -> facts [data]: scanner findings"
 
   # 3 ───────────────────────────────────────────────────────────────
   - id: checks
@@ -228,10 +225,10 @@ layers:
       - id: evaluate
         type: process
         label: checks.mjs
-        status: planned
         description: >-
           Reads facts.json and the context; returns each check per repo as pass, fail, open, n/a, unavailable
-          (the plan lacks the feature) or not-run (the scanner is missing), with the facts it used.
+          (the plan lacks the feature) or not-run (gitleaks did not run), with the facts it used, and lists
+          every scanner that did not run.
         runtime: laptop
         effect: read
       - id: scorecard
@@ -303,10 +300,10 @@ layers:
       - id: grounded
         type: guard
         label: Grounded?
-        status: planned
         description: >-
-          A script drops any finding whose cited path, line or fact id does not exist at the pinned commit,
-          and lists what it dropped. A model never checks its own citations.
+          A script flags every citation whose path or line does not exist at the reviewed commit, and every
+          finding without one; the lead fixes or drops them and lists the dropped ones. A model never checks
+          its own citations.
         runtime: laptop
       - id: lint
         type: guard
@@ -388,7 +385,8 @@ layers:
         type: tool
         label: gh api (GET)
         description: >-
-          Branch protection and environment reviewers for DOP06 and DOP18. GET requests only; the GitHub MCP
+          The lead checks branch protection and environment reviewers (DOP06, DOP18) by hand: the scripts do not
+          call the code host. GET requests only; the GitHub MCP
           server in read-only mode is the alternative for a harness that denies Bash.
         runtime: github
         effect: read

@@ -25,7 +25,7 @@ read-only, and save the filled context form there as `context.md`.
 Run them from the root of this repo. Add the project's own key formats to `<run>/gitleaks.toml` (the default
 rules miss keys that look like UUIDs); the config path must be absolute, because gitleaks runs inside each repo.
 Roles in the context form override the guessed ones: show the user the final roles and fix the form if one is
-wrong, since a wrong role puts checks on the wrong repos. Name every scanner that did not run. Read the scorecard summary, not the whole facts file. Never print a secret value.
+wrong, since a wrong role puts checks on the wrong repos. Name every scanner that did not run. Check branch protection and environment reviewers yourself with `gh api` (read-only) when you have access: the scripts leave DOP06 open. Read the scorecard summary, not the whole facts file. Never print a secret value.
 
 ## 3. Panel
 
@@ -52,7 +52,7 @@ still open as a question.
 ## 5. Synthesis
 
 Give the synthesizer the scorecard, the findings and the context. It returns the report as text: write it to
-`<run>/report.md` yourself. Run `node scripts/check-grounded.mjs <run>/report.md <run>/facts.json` and the
+`<run>/report.md` yourself. Run `node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json` and the
 linters on each drafted file; send failures back at most twice. Then show the user the report and ask for a
 decision on each roadmap item and each drafted file.
 

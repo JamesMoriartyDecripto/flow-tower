@@ -41,4 +41,4 @@ What no one could decide from the code (a restore drill, an SLO, a contract with
 
 ## Dropped
 
-Findings the grounding check removed, with the reason.
+Findings the lead removed after the grounding check flagged them, with the reason.

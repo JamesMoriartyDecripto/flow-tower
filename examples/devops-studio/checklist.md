@@ -22,8 +22,8 @@ the lead confirms the repo roles the inventory guessed.
   gates accept either form.
 - **Artifact**: `commit` (the host runs a git checkout), `image` (containers) or `package`. Supply-chain checks
   follow it.
-- **Plan features**: whether the code host offers branch protection, environment reviewers and code scanning on
-  these repos. A feature the plan does not offer makes its check `unavailable`, never `fail`.
+- **Plan features**: whether the code host offers branch protection and environment reviewers on these repos.
+  A feature the plan does not offer makes its check (DOP06, DOP18) `unavailable`, never `fail`.
 - **Repo roles**: `service` (a deployed API or worker), `mcp-server` (a deployed MCP server; also a service),
   `iac` (infrastructure code), `ops` (automation, docs, decisions), `static-site` (published files),
   `library`. A repo can have more than one.
@@ -37,7 +37,7 @@ the lead confirms the repo roles the inventory guessed.
 | `open` | code cannot decide; the owner expert must |
 | `n/a` | the check does not apply to this repo's role, stage or artifact |
 | `unavailable` | the rule needs a feature the plan does not offer; the expert proposes a compensating control |
-| `not-run` | the scanner the check needs is not installed; never read as a pass |
+| `not-run` | DOP12 only: gitleaks did not run (not installed, failed, or its config is missing); never read as a pass. The other scanners add findings or counts to their checks when they run, and the scorecard lists every scanner that did not run |
 
 Across repos a check is `fail` if any repo where it applies fails; the evidence keeps the repo of each item.
 
@@ -134,33 +134,33 @@ Written so the script and its tests share one table: `scripts/checks.mjs` reads 
 | DOP03 | `ci[].uses[]` | every action outside the repo has a 40-character SHA ref |
 | DOP04 | `ci[].permissions` | every workflow sets `permissions` at the top or on every job |
 | DOP05 | `ci[].uses[]`, `ci[].secrets[]`, `ci[].idToken` | hint: a cloud login action with an access-key secret fails, with `id-token: write` passes; no cloud login is `n/a` |
-| DOP06 | `repo.protection`, `context.plan` | required checks and one required review; `unavailable` when the API answers that the plan does not offer it; `open` without `gh` access |
+| DOP06 | `repo.protection`, `context.plan` | `unavailable` when the context says the plan has no branch protection; otherwise `open`: the scripts do not call the code host, the lead checks the settings with `gh api` |
 | DOP07 | `tests.suites[]`, `ci[].runs` | a test command exists and a workflow runs it |
-| DOP08 | `tests.integration`, `ci[].services[]` | hint: a database service container or Testcontainers in a workflow that also runs |
+| DOP08 | `ci[].services[]` | hint: a database service container in a workflow; Testcontainers is not detected (`open`) |
 | DOP09 | `ci[].runs` | a coverage flag or report step |
 | DOP10 | `openapi[]` | hint: a spec exists; tests against it are an expert's call |
 | DOP11 | `supervisor[]`, `dockerfiles[]`, `scanners.hadolint` | each pm2 app or systemd unit sets a non-root user and a restart limit and has no `/root` or other-home path; each Dockerfile: `USER` not root, base by digest or exact tag, more than one `FROM`, no hadolint error |
 | DOP12 | `scanners.gitleaks`, `env_files[]` | gitleaks ran with no finding and every `.env*` file except examples is ignored; `not-run` without gitleaks |
 | DOP13 | `ci[].runs`, `ci[].uses[]`, `update_bots[]` | a dependency audit step (`npm audit`, osv-scanner, trivy) and a Dependabot or Renovate config |
-| DOP14 | `context.artifact`, `deploy.tags`, `health[].revision`, `ci[].runs` | `commit`: a deploy script or runbook that tags, and a health or boot log that reports the revision; `image`/`package`: an SBOM step and a Cosign or attestation step |
+| DOP14 | `context.artifact`, `deploy.tags`, `health[].revision`, `ci[].runs` | `commit`: a deploy script that tags (runbooks are not read) and a health route file that mentions a revision; `image`/`package`: an SBOM step and a Cosign or attestation step |
 | DOP15 | `ci[].uses[]`, `ci[].runs` | CodeQL or Semgrep in a workflow |
-| DOP16 | `config.hardcoded[]`, `supervisor[].paths` | hint: no literal credentials, non-loopback hosts or absolute home paths in code and runtime config; loopback binds pass |
-| DOP18 | `ci[].environments[]`, `deploy.runbooks[]`, `context.deploy` | `pipeline`: a production environment with reviewers (`unavailable` if the plan lacks them); `manual`: a runbook that records the go and the revision |
+| DOP16 | `config.hardcoded[]`, `supervisor[].homePaths` | hint: no literal credentials, non-loopback hosts or absolute home paths in code and runtime config; loopback binds pass |
+| DOP18 | `ci[].environments[]`, `deploy.runbooks[]`, `context.deploy` | `pipeline`: a production environment exists (`unavailable` if the plan lacks reviewers; whether it has them is the lead's `gh api` check); `manual`: a deploy, rollback or runbook file exists (its content is the expert's call) |
 | DOP19 | `migrations` | hint: a migration tool, or a scripts folder with an applied-changes record; `fail` when change scripts are git-ignored |
 | DOP20 | `iac[]`, `ci[].runs` | a workflow validates the IaC, the provider lock is committed, the backend sets locking and encryption |
-| DOP21 | `mongo.uris[]`, `mongo.options` | hint: no credentials in a literal URI; `tls` or `mongodb+srv`; read as "no evidence of failure", the cluster settings stay open |
-| DOP23 | `mongo.indexes[]`, `ci[].runs`, `deploy.steps` | hint: index declarations exist and a step verifies unique indexes per environment |
+| DOP21 | `mongo.uris[]` | hint: no credentials in a literal URI; `tls` or `mongodb+srv`; read as "no evidence of failure", the cluster settings stay open |
+| DOP23 | `mongo.indexes[]`, `ci[].runs` | hint: index declarations exist and a CI step mentions indexes |
 | DOP24 | `mongo.writeConcern[]`, `mongo.transactions[]` | hint: write concern and transaction use on the write paths |
 | DOP27 | `ci[].uses[]`, `ci[].runs` | a ZAP step |
 | DOP28 | `health[]` | hint: a health route exists and its code returns a non-2xx status on a failed dependency check; the probe is an expert's call |
 | DOP29 | `logging.requestId`, `logging.redaction` | hint: a request id middleware and a redaction step |
-| DOP32 | `ci[].runs`, `load_tests[]` | k6, Gatling or Locust scripts with thresholds and a step or runbook that runs them |
-| DOP33 | `security.rateLimits[]`, `security.credentialLookups[]` | hint: a limiter mounted before the credential check, and no credential lookup that loads many rows and compares each with a slow hash |
-| DOP34 | `config.envReads[]`, `env_files[]`, `config.bootCheck` | hint: every variable the code reads is in the example file and a boot check rejects missing values |
+| DOP32 | `ci[].runs`, `load_tests[]` | a k6, JMeter or Locust file and a CI step that runs k6, Gatling or Locust; thresholds are the expert's call |
+| DOP33 | `security.rateLimits[]`, `security.credentialLookups[]` | hint: fails on a lookup that loads many rows and compares each with a slow hash; otherwise a rate-limit call passes (its order and body limits are the expert's call) |
+| DOP34 | `env_files[]`, `config.bootCheck` | hint: an example env file and a boot check exist; whether they cover every variable is the expert's call |
 | DOP35 | `logging.libs[]`, `supervisor[].logRotation` | hint: a structured logger and log rotation |
-| DOP38 | `shutdown[]`, `supervisor[].stopTimeout` | hint: a SIGTERM handler that closes the server, and a supervisor stop timeout |
-| DOP39 | `runtime.versions` | hint: the CI version, `engines` and the version the units or images name agree |
-| DOP40 | `mongo.schemas[]` | hint: no schema file copied between repos, or a CI step diffs the copies |
+| DOP38 | `shutdown[]`, `supervisor[].stopTimeout` | hint: a SIGTERM handler; a missing stop timeout is a note |
+| DOP39 | `runtime.nvmrc`, `runtime.engines`, `runtime.ciVersions`, `supervisor[].nodeVersion` | fail when the `engines` floor is below `.nvmrc` or CI, or a unit's Node major differs from CI; otherwise `open` (images are not read) |
+| DOP40 | `mongo.schemas[]` | pass with no schema file; otherwise `open` for the expert, with `map.sharedSchemas` |
 | DOP41 | `mcp.defaultScopes`, `mcp.transportAuth`, `mcp.audit` | hint: default scopes are read-only, the HTTP transport requires a token, tool calls are logged |
 
 Checks not in this table (DOP17, DOP22, DOP25, DOP26, DOP30, DOP31, DOP36, DOP37, DOP42) are `expert`: always open, sent to their owner.

@@ -47,12 +47,12 @@ work offline, apart from vulnerability databases and schema downloads.
 | CLI | Checks | Used by |
 |---|---|---|
 | [gitleaks](https://github.com/gitleaks/gitleaks) | secrets in the repo and its history (DOP12), with the extra rules in `gitleaks.toml` | security |
-| [osv-scanner](https://google.github.io/osv-scanner/) | known vulnerabilities in dependencies (DOP13) | security |
+| [osv-scanner](https://google.github.io/osv-scanner/) | known vulnerabilities in dependencies (DOP13: count shown, the expert reads them) | security |
 | [hadolint](https://github.com/hadolint/hadolint) | Dockerfiles (DOP11) | runtime |
-| [actionlint](https://github.com/rhysd/actionlint) | workflow syntax and types | cicd |
+| [actionlint](https://github.com/rhysd/actionlint) | workflow syntax and types (read by the expert) | cicd |
 | [zizmor](https://github.com/zizmorcore/zizmor) | workflow security: unpinned actions, permissions, injection (DOP03, DOP04) | cicd |
-| [checkov](https://github.com/bridgecrewio/checkov) | IaC, Kubernetes and Dockerfile misconfiguration (DOP20) | runtime |
-| [semgrep](https://github.com/semgrep/semgrep) | static analysis (DOP15) | security |
+| [checkov](https://github.com/bridgecrewio/checkov) | IaC, Kubernetes and Dockerfile misconfiguration (DOP20: count shown, the expert reads them) | runtime |
+| [semgrep](https://github.com/semgrep/semgrep) | static analysis (DOP15: count shown, the expert reads them) | security |
 | [kubeconform](https://github.com/yannh/kubeconform), `terraform validate` | drafted manifests and IaC | synthesizer |
 
 Use the semgrep CLI with open rules. Semgrep's own skills are under the Semgrep Rules License, which is

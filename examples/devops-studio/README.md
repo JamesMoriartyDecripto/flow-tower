@@ -34,8 +34,8 @@ offers. A team that deploys by hand with pm2 or systemd gets advice for that, no
 - **A reference pipeline to compare against.** A nested tower draws it: PR checks, build once with an SBOM
   and a signature, integration tests on a real MongoDB, staging, DAST and load tests, a second-person
   approval, canary, rollback. Each stage names the checks it closes.
-- **Grounded output.** `check-grounded.mjs` drops findings whose cited file or line does not exist at the
-  reviewed commit. Drafted files pass their linters (actionlint, hadolint, kubeconform, terraform validate)
+- **Grounded output.** `check-grounded.mjs` flags every citation whose file or line does not exist at the
+  reviewed commit; the lead fixes or drops those findings. Drafted files pass their linters (actionlint, hadolint, kubeconform, terraform validate)
   before you see them.
 - **Private code stays private.** The lead is your own session, so code goes only to the model vendor you
   already use. The scripts never install or run the target repos' code. Scanners report secrets by path and

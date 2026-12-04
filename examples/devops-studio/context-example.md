@@ -4,7 +4,7 @@ The facts the code cannot give. Copy this file next to your run and fill it; lea
 The values below are illustrative.
 
 - **Service**: a payments-status API for partner banks.
-- **Repos and roles**: `api` (service), `worker` (service), `infra` (iac), `ops` (ops: decisions, runbooks, automation).
+- **Repos and roles**: `api` (service), `worker` (service), `infra` (iac), `ops` (ops). Roles in parentheses, comma-separated.
 - **Goal**: ship.
 - **Stage**: pre-production (nothing real in production yet; first customer planned).
 - **Deploy model**: manual (a person runs the deploy from a runbook); no deploy from CI.
