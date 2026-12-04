@@ -1,13 +1,15 @@
 # yaml-language-server: $schema=../../schema/flow-tower.schema.json
 version: 1
 name: DevOps Studio
-tags: [method, devops, ci-cd, production-readiness, security, regulated, mongodb]
+tags: [method, devops, ci-cd, production-readiness, platform, security, regulated]
 description: >-
-  A production-readiness review of a service, from its repositories. Scripts read one or more repos and
-  check a written checklist (DOP01-DOP42); a lead in the user's own harness sends the open questions to a
-  panel of DevOps experts; every finding names a file or a fact, and the result is a report (what is
-  already good, what to improve, with which tool and how), a phased roadmap and draft pipeline files a
-  person approves. Nothing is deployed.
+  A DevOps advisor for a web app or an API, from its repositories and the team's situation. Scripts read
+  one or more repos and check a written checklist (DOP01-DOP42); the project's profile (team, budget, load,
+  promised uptime, regulation, data) places it on a maturity tier, which decides what applies now. A lead in
+  the user's own harness sends the open questions to a panel of DevOps experts, who answer from researched
+  decision cards: the smallest setup that works, when to move up and when not to. Every finding names a
+  file or a fact; the result is a report (what is already good, the target platform, what to improve, with
+  which tool and how), a phased roadmap and draft files a person approves. Nothing is deployed.
 
 budget: { usd: 15, per: run, on_exceed: pause, description: "Illustrative: a review of 3-5 repos with 4-6 experts. Scripts cost nothing." }
 limits: { timeout: 90m, max_iterations: 2, description: "At most two expert rounds: the second only for gaps the lead names." }
@@ -145,9 +147,10 @@ layers:
         type: memory
         label: Context
         description: >-
-          What the code cannot say: the stage (prototype, pre-production, production), the deploy model
-          (manual or pipeline), the artifact (commit, image, package), the code host plan's features, the
-          platform and the team. A level means "before launch" or "now" depending on the stage.
+          What the code cannot say: the profile (organisation, team, budget, load, availability, regulation,
+          data, deadline, skills, cloud) and the maturity tier it gives (0 prototype to 3 enterprise or
+          regulated), the stage, the deploy model, the artifact and the code host plan's features. A level
+          means "before launch" or "now" depending on the stage.
         files: [context-example.md]
       - id: consent
         type: human
@@ -212,8 +215,8 @@ layers:
         type: memory
         label: Checklist
         description: >-
-          DOP01-DOP42 in eight areas, each with a level read against the stage, the repo roles it applies
-          to, the facts it reads, the expert who owns it and a source.
+          DOP01-DOP42 in eight areas, each with a level read against the stage, the tier from which it
+          applies, the repo roles it applies to, the facts it reads, the expert who owns it and a source.
         files: [checklist.md]
       - id: pipeline
         type: memory
@@ -226,17 +229,33 @@ layers:
         type: process
         label: checks.mjs
         description: >-
-          Reads facts.json and the context; returns each check per repo as pass, fail, open, n/a, unavailable
+          Reads facts.json and the context; a check above the project's tier becomes `later`, with the tier
+          it starts at. Returns each check per repo as pass, fail, open, n/a, unavailable
           (the plan lacks the feature) or not-run (gitleaks did not run), with the facts it used, and lists
           every scanner that did not run.
         runtime: laptop
         effect: read
+      - id: cards
+        type: memory
+        label: Decision cards
+        description: >-
+          One researched card per question a DevOps engineer gets asked (where to run it, how many servers,
+          Kubernetes or not, IaC, release, logs and alerts, backups, secrets, cost, who is on call): a ladder
+          from the smallest setup to the heaviest, the default per tier, signals to move up, when not to
+          adopt, the minimum good configuration, where to look and dated sources.
+        files: [cards/README.md]
+      - id: architectures
+        type: memory
+        label: Ref. architectures
+        status: planned
+        description: "Three target platforms (startup, scale-up, enterprise or regulated) assembled from the cards' defaults."
       - id: scorecard
         type: memory
         label: Scorecard
         description: "Every check with status, evidence and owner: the 'already good' list is its passes, never a model's opinion."
     edges:
       - "checklist -> evaluate [data]"
+      - "cards -> architectures [data]: defaults per tier"
       - "evaluate -> scorecard [data]: write"
 
   # 4 ───────────────────────────────────────────────────────────────
@@ -250,14 +269,15 @@ layers:
         agent: lead
         label: Lead
         description: >-
-          Confirms the repo roles with the user, picks the experts the goal needs (review: every owner with an
+          States the tier from the profile and why, confirms it and the repo roles with the user, picks the
+          experts the goal needs (review: every owner with an
           open or failed check; test: testing, cicd, data; ship: release, runtime, security, observability), at
           most 7 per round, and briefs each one.
       - { id: cicd, agent: cicd, label: CI/CD }
       - { id: testing, agent: testing, label: Tests }
       - { id: release, agent: release, label: Release & envs }
       - { id: runtime, agent: runtime, label: Runtime & IaC }
-      - { id: data, agent: data, label: MongoDB }
+      - { id: data, agent: data, label: Data }
       - { id: security, agent: security, label: Security }
       - { id: observability, agent: observability, label: Observability }
       - id: coverage
@@ -426,6 +446,9 @@ links:
   - "checks.scorecard -> panel.lead [data]: open and failed checks"
   - "intake.context -> panel.lead [data]"
   - "checks.pipeline -> panel.lead [data]: compare against"
+  - "checks.cards -> panel.lead [data]: cards per expert"
+  - "checks.architectures -> synthesis.synthesize [data]: target platform"
+  - "intake.context -> checks.evaluate [data]: tier"
   - "panel.coverage -> synthesis.synthesize: synthesize"
   - "checks.scorecard -> synthesis.synthesize [data]: passes"
   - "synthesis.review -> delivery.report: accepted"
