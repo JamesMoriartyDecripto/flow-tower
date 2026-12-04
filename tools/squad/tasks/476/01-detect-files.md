@@ -1,58 +1,54 @@
-# 476-01: detect-files.mjs: facts from file names and manifests
+# 476-01: facts.d.mts and detect-files.mjs: facts from file names and manifests
 
-Rules: English only; edit only Files; preserve existing work; write the minimum. Plain Node 22 ESM, no dependencies: node:fs, node:path, node:child_process only. Comments explain why.
-Size: each file you write stays under 150 lines. Write a file with write_file in parts of at most 80 lines: the first part with write_file, each next part appended with edit_file (old = the file's last line). A longer single call gets cut and is lost.
-Verify: run test on tests/devops-studio-inventory.test.ts; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file, append cases. Write the minimum. Plain Node 22 ESM, no dependencies (node:fs, node:path, node:child_process, node:crypto only). Comments explain why. Size: each file under 200 lines; write a file in parts of at most 80 lines (first part with write_file, each next part appended with edit_file, old = the file's current last line): a longer single call gets cut and is lost. Types: every .mjs a test imports has a sibling .d.mts declaring its exports (see examples/tower-optimizer/scripts/check-quotes.d.mts); `npm run typecheck` covers tests: no implicit any, and narrow possibly-null values before use. Tests: each `it` with { timeout: 20000 }; build inputs with strings or temp dirs (mkdtempSync under os.tmpdir()), never read files outside the temp dir except the example's own checklist.md. Verify: run test on the step's test file; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
 
-Why (#476): the DevOps Studio's facts come from code, never from a model. The scripts only READ the target repos: never install, build or run anything from them.
+Why (#476): the DevOps Studio (examples/devops-studio) decides every check code can decide from facts, never from a model. The scripts only READ the target repos: never install, build or run anything from them. Never store a secret value: a credential is recorded as path, line and kind.
 
-Read examples/tower-optimizer/scripts/check-quotes.mjs (style: exported pure functions, JSDoc), examples/devops-studio/checklist.md (section "Facts each check reads").
-
-Data shape (write it as JSDoc typedefs in detect.mjs and as interfaces in inventory.d.mts). Every `path` is relative to the repo root with `/` separators; every `line` is 1-based.
+Facts shape (the contract for every step; declared in examples/devops-studio/scripts/facts.d.mts, written in step 01). `path` is repo-relative with `/`; `line` is 1-based. Loc = { path: string, line: number }.
 
 ```
-Facts = { version: 1, generated: string /* ISO */, repos: RepoFacts[], map: { links: { from: string, to: string, via: string, path: string, line: number }[] } }
+Facts = { version: 2, generated: string, context: Context, repos: RepoFacts[], map: { links: { from, to, via, path, line }[], sharedSchemas: { repos: string[], paths: string[], identical: boolean }[] } }
+Context = { stage: 'prototype'|'pre-production'|'production'|null, deploy: 'manual'|'pipeline'|null, artifact: 'commit'|'image'|'package'|null,
+            plan: { protection: boolean|null, environments: boolean|null, codeScanning: boolean|null }, roles: Record<string, string[]> }
 RepoFacts = {
-  name: string,               // folder basename
-  root: string,               // absolute path
-  commit: string | null,      // `git rev-parse HEAD`, null when not a git repo
-  languages: Record<string, number>,   // file extension (without dot) -> file count, only source extensions: js ts mjs cjs jsx tsx py go java kt rb php cs rs
-  manifests: { path, kind: 'npm'|'pip'|'poetry'|'go'|'maven'|'gradle'|'cargo'|'composer'|'bundler', lockfile: string|null }[],
-  dockerfiles: { path, from: { image: string, line: number, pinned: 'digest'|'tag'|'none' }[], user: string|null, userLine: number|null, stages: number }[],
-  ci: { path, system: 'github'|'gitlab', triggers: string[], uses: { action: string, ref: string, pinned: boolean, line: number }[], permissions: 'top'|'jobs'|'partial'|'none', idToken: boolean, environments: { name: string, line: number }[], runs: { text: string, line: number }[], secrets: string[] }[],
-  iac: { path, kind: 'terraform'|'helm'|'k8s'|'compose' }[],
-  tests: { unit: { frameworks: string[], dirs: string[] }, integration: { testcontainers: boolean, mongoService: boolean, evidence: { path, line }[] } },
-  openapi: string[],          // paths of openapi/swagger yaml or json files (top-level key `openapi:` or `swagger:`)
-  env_files: { path, ignored: boolean }[],   // .env and .env.* files; `.env.example`, `.env.sample`, `.env.template` are listed with ignored: true
-  update_bots: string[],      // .github/dependabot.yml|yaml, renovate.json, .renovaterc, .renovaterc.json, .github/renovate.json
-  migrations: { tool: string, path: string }[],   // migrate-mongo (migrate-mongo-config.js), mongock (dependency), a `migrations/` dir ('folder')
-  mongo: { drivers: string[], uris: { path, line, credentials: boolean, tls: boolean, srv: boolean }[], indexes: { path, line }[], transactions: { path, line }[], writeConcern: { path, line }[] },
-  health: { path, line, route: string }[],
-  logging: { lib: string, path: string }[],   // from manifests: pino, winston, bunyan, structlog, loguru, zap, zerolog, logback, log4j
-  load_tests: string[],       // files importing k6, *.jmx, locustfile.py, gatling simulations
-  config: { hardcoded: { path, line, kind: 'mongo-uri'|'host' }[] },
-  protection: null,           // filled by a later step through gh; always null here
+  name, root, commit: string|null, roles: string[],            // guessed: service, mcp-server, iac, ops, static-site, library
+  languages: Record<string, number>,
+  manifests: { path, kind, dependencies: number, lockfile: string|null }[],
+  dockerfiles: { path, from: { image, line, pinned: 'digest'|'tag'|'none' }[], user: string|null, userLine: number|null, stages: number }[],
+  iac: { path, kind: 'terraform'|'helm'|'k8s'|'compose', lockfile: string|null, backend: { line, locking: boolean, encryption: boolean }|null }[],
+  ci: { path, system: 'github'|'gitlab', triggers: string[], uses: { action, ref, pinned: boolean, line }[], permissions: 'top'|'jobs'|'partial'|'none',
+        idToken: boolean, environments: { name, line }[], runs: { text, line }[], secrets: string[], services: { image, line }[] }[],
+  supervisor: { kind: 'pm2'|'systemd', path, line, name: string|null, user: string|null, restartLimit: boolean, stopTimeout: string|null,
+                logRotation: boolean, hardening: string[], homePaths: Loc[], nodeVersion: string|null }[],
+  runtime: { nvmrc: string|null, engines: string|null, ciVersions: string[] },
+  tests: { suites: { command: string, path: string }[], integration: { testcontainers: boolean, services: boolean, evidence: Loc[] } },
+  openapi: string[], env_files: { path, ignored: boolean }[], update_bots: string[], load_tests: string[],
+  migrations: { tool: string|null, folder: string|null, ignored: boolean, record: Loc|null },
+  deploy: { runbooks: string[], scripts: string[], tags: boolean },
+  mongo: { drivers: string[], uris: { path, line, credentials: boolean, tls: boolean, srv: boolean }[], indexes: Loc[], transactions: Loc[], writeConcern: Loc[], schemas: { path, sha256: string }[] },
+  health: { path, line, route: string, failStatus: boolean|null, revision: boolean }[],
+  config: { hardcoded: { path, line, kind: 'mongo-uri'|'host' }[], envReads: { name: string, path, line }[], bootCheck: Loc|null },
+  logging: { libs: string[], requestId: Loc|null, redaction: Loc|null },
+  security: { rateLimits: Loc[], credentialLookups: Loc[] },
+  shutdown: Loc[],
+  mcp: { defaultScopes: { path, line, write: boolean }|null, transportAuth: Loc|null, audit: Loc|null } | null,
+  protection: null, scanners: {},
 }
 ```
 
+Read examples/devops-studio/checklist.md ("Context the checks read", "Facts each check reads"), examples/tower-optimizer/scripts/check-quotes.mjs (style).
 
-Write examples/devops-studio/scripts/inventory.d.mts with the Facts and RepoFacts interfaces above (all of them, exported).
-In detect-files.mjs export pure functions, each taking (relPath, text) or (relPaths) and returning only its part of RepoFacts, following detection rules 2, 3, 5, 6 (unit frameworks and dirs, and testcontainers from manifests), part of 7 (drivers from manifests) and logging libs from manifests:
-Rules for detection (keep each a small pure function in detect.mjs taking (path, text) and returning partial facts; inventory.mjs walks and merges):
-1. Walk with readdirSync recursively; skip `.git`, `node_modules`, `vendor`, `dist`, `build`, `.venv`, `target`, and files over 1 MB. Never follow symlinks (lstat).
-2. Lockfiles next to the manifest: npm -> package-lock.json|yarn.lock|pnpm-lock.yaml|bun.lockb|bun.lock; pip (requirements.txt) -> null unless it pins every line with `==` (then the manifest itself); poetry (pyproject.toml with [tool.poetry]) -> poetry.lock; go.mod -> go.sum; cargo -> Cargo.lock; composer -> composer.lock; bundler (Gemfile) -> Gemfile.lock; maven/gradle -> null.
-3. Dockerfiles: `Dockerfile`, `Dockerfile.*`, `*.Dockerfile`. `FROM image[@sha256:...][ AS x]`: pinned 'digest' with @sha256, 'tag' with a tag other than `latest`, else 'none'; a FROM naming an earlier stage is not listed. `user`: the last USER value.
-4. GitHub workflows `.github/workflows/*.yml|yaml`, line-based (no YAML parser): triggers from `on:` (scalar, list or map keys at the next indent); `uses: owner/repo@ref` lines (skip `./` local actions and `docker://`), pinned when ref is 40 hex chars; permissions 'top' if a top-level `permissions:` exists, 'jobs' if every job has one, 'partial' if some, 'none'; idToken when `id-token: write` appears; `environment:` values (scalar or `name:` under it); `run:` lines (single line, or the first line of a `|` block); secrets from `secrets.NAME`. GitLab `.gitlab-ci.yml`: system 'gitlab', triggers ['merge_request_event'] when that string appears, `script:` lines as runs, `environment:` names.
-5. IaC: `*.tf` -> terraform; `Chart.yaml` -> helm; yaml with `apiVersion:` and `kind:` at top level -> k8s; `docker-compose*.yml|yaml`, `compose.yml|yaml` -> compose.
-6. Tests: unit frameworks from manifests (jest, vitest, mocha, ava, pytest, go test when `_test.go` files exist, junit); dirs named test, tests, __tests__, spec. Integration: `testcontainers` or `@testcontainers/mongodb` in a manifest or import -> testcontainers; a CI workflow with a `services:` entry whose image starts with `mongo` -> mongoService.
-7. Mongo: drivers from manifests (mongodb, mongoose, pymongo, motor, mongo-driver, spring-boot-starter-data-mongodb); uris: string literals matching `mongodb(\+srv)?://` in source and config (credentials when `user:pass@` with a non-placeholder password, i.e. not `${`, `<`, `$`, `***`); tls from `tls=true` / `ssl=true` in the URI or `tls: true` near it; indexes: `createIndex(`, `.index(`, `index: true`, `create_index(`; transactions: `startSession(` / `withTransaction(` / `start_transaction(`; writeConcern: `writeConcern` / `w: 'majority'` / `w=majority`.
-8. Health: route strings `/health`, `/healthz`, `/ready`, `/readyz`, `/livez` in source files.
-9. config.hardcoded: mongo URIs (kind 'mongo-uri') and `http(s)://` hosts that are not localhost, example.com, or in test/fixture paths, inside source files (kind 'host'). Skip test dirs.
-10. Never store a secret value: a URI with credentials is recorded with credentials: true and no URI text.
-11. map.links: for each repo, a string literal or env default containing another repo's name as a hostname (`http://<name>` or `<name>:port`) -> link from this repo to that one, via 'http'.
+1. Write examples/devops-studio/scripts/facts.d.mts with every interface above, exported.
+2. detect-files.mjs exports pure functions on (relPaths: string[], read: (p) => string|null):
+   - `manifests`: package.json (npm; dependencies = keys of dependencies + devDependencies), requirements.txt (pip; non-comment lines), pyproject.toml (poetry), go.mod, Cargo.toml, composer.json, Gemfile, pom.xml, build.gradle. Lockfile next to it: npm package-lock.json|yarn.lock|pnpm-lock.yaml|bun.lock|bun.lockb; pip only when every line pins `==` (then itself); poetry.lock; go.sum; Cargo.lock; composer.lock; Gemfile.lock; maven/gradle null.
+   - `dockerfiles`: Dockerfile, Dockerfile.*, *.Dockerfile; FROM pins (digest @sha256, tag other than latest, else none), stage names not listed, last USER.
+   - `iac`: *.tf folders as one entry per folder (lockfile = that folder's .terraform.lock.hcl if listed; backend = the `backend "..."` line, locking when `use_lockfile = true` or a dynamodb_table, encryption when an `encryption {` block or `encrypt = true` is in the folder), Chart.yaml helm, yaml with top-level apiVersion and kind k8s, docker-compose*.y*ml / compose.y*ml.
+   - `envFiles(relPaths, gitignoreText)`: .env and .env.*; ignored by .gitignore patterns (plain names, `*` globs, trailing `/`); examples (.env.example, .env.sample, .env.template) ignored: true.
+   - `updateBots`, `openapi` (yaml/json with a top-level openapi: or swagger: key), `loadTests` (files importing k6, *.jmx, locustfile.py).
+   - `testSuites`: from package.json scripts whose name starts with test (command `npm run <name>`, path package.json), pytest.ini/pyproject [tool.pytest], *_test.go.
+   - `migrationsInfo(relPaths, gitignoreText, read)`: tool migrate-mongo (migrate-mongo-config.js) or mongock (in a manifest); folder = a `migrations` dir; ignored true when .gitignore names a migrations folder or a migrate script; record = the first line containing `_migrations` or `changelog` collection names in a migrations folder, else null.
+   - `loggingLibs` from manifests: pino, winston, bunyan, structlog, loguru, zap, zerolog, logback, log4j.
+   - `guessRoles(facts-so-far)`: iac when only IaC files; static-site when an index.html at root or in public/ and no server framework; service when a manifest depends on express, fastify, koa, hapi, @nestjs/core, flask, fastapi, django, gin, echo or spring-boot; mcp-server when it depends on @modelcontextprotocol/sdk or mcp; library when a manifest has `main`/`exports` and no server framework; ops otherwise. Several roles allowed (mcp-server is also service).
+Tests (tests/devops-studio-files.test.ts): package.json with express, mongoose, pino, jest and package-lock.json -> dependencies 4, lockfile set, role service; a package.json with no dependencies -> dependencies 0, lockfile null; requirements.txt unpinned -> lockfile null; Dockerfile `FROM node:22-alpine AS build` + `FROM node:22-alpine@sha256:` + 64 hex + `USER node`; a tf folder with main.tf containing `backend "s3" {` and `use_lockfile = true` and `encryption {` and a committed .terraform.lock.hcl -> lockfile and backend locking/encryption true; .env ignored by `.env` in .gitignore; a package.json depending on @modelcontextprotocol/sdk -> roles include mcp-server and service.
 
-
-Only rules 2, 3, 5, 6, 7 (drivers), and the env_files / update_bots / openapi / migrations / load_tests fields belong in this file. `envFiles(relPaths, gitignoreText)`: ignored is decided by the .gitignore patterns (support plain names, `*` globs and a trailing `/`).
-
-Tests (tests/devops-studio-inventory.test.ts, each `it` with { timeout: 20000 }): call the functions on strings, no file system: package.json with express, mongoose, pino, jest and a package-lock.json next to it; requirements.txt without pins -> lockfile null; a Dockerfile with `FROM node:22-alpine AS build`, `FROM node:22-alpine@sha256:` + 64 hex and `USER node` -> pins tag then digest, the stage name not listed, user 'node'; `FROM python:latest` -> 'none'; `.env` ignored by a .gitignore containing `.env`, `.env.example` ignored true; a Chart.yaml -> helm.
-Files: examples/devops-studio/scripts/detect-files.mjs, examples/devops-studio/scripts/inventory.d.mts, tests/devops-studio-inventory.test.ts, examples/devops-studio/scripts/detect-files.d.mts
+Files: examples/devops-studio/scripts/facts.d.mts, examples/devops-studio/scripts/detect-files.mjs, examples/devops-studio/scripts/detect-files.d.mts, tests/devops-studio-files.test.ts
