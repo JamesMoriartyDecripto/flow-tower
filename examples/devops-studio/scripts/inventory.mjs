@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseGithubWorkflow, parseGitlabCi } from './detect-ci.mjs';
 import { scanSource } from './detect-code.mjs';
+import { detectPlatform } from './detect-platform.mjs';
 import * as files from './detect-files.mjs';
 import { parsePm2, parseSystemdUnit, runtimeVersions, deployFiles } from './detect-runtime.mjs';
 
@@ -150,6 +151,7 @@ export function inventoryRepo(dir) {
     load_tests: files.loadTests(relPaths, read),
     migrations: files.migrationsInfo(relPaths, gitignore, read),
     deploy: deployFiles(relPaths, read),
+    platform: detectPlatform(relPaths.map((path) => ({ path, read: () => read(path) }))),
     mongo: {
       drivers: manifests.length ? ['mongodb', 'mongoose'].filter((d) => read('package.json')?.includes(`"${d}"`)) : [],
       uris: mongoUris,

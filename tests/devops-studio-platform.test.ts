@@ -1,0 +1,58 @@
+import { describe, it, expect } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { inventoryRepo } from '../examples/devops-studio/scripts/inventory.mjs';
+import { detectPlatform } from '../examples/devops-studio/scripts/detect-platform.mjs';
+import { PLATFORM_SIGNALS } from '../examples/devops-studio/scripts/platform-signals.mjs';
+
+const put = (root: string, rel: string, text: string) => {
+  mkdirSync(join(root, rel, '..'), { recursive: true });
+  writeFileSync(join(root, rel), text);
+};
+
+describe('platform signals', () => {
+  it('finds the steps a repo is on', { timeout: 20000 }, () => {
+    const root = mkdtempSync(join(tmpdir(), 'plat-'));
+    put(root, 'fly.toml', 'app = "x"\n');
+    put(root, 'Dockerfile', 'FROM node:22\n');
+    put(root, 'k8s/web.yaml', 'apiVersion: apps/v1\nkind: Deployment\nspec:\n  ingressClassName: nginx\n');
+    put(root, 'main.tf', 'terraform {\n  backend "s3" {}\n}\nresource "aws_db_instance" "db" {}\n');
+    put(root, 'package.json', '{\n "dependencies": {\n  "pino": "1",\n  "@opentelemetry/api": "1"\n }\n}\n');
+    put(root, 'node_modules/x/fly.toml', '');
+    put(root, 'real/Caddyfile', 'x');
+    symlinkSync(join(root, 'real/Caddyfile'), join(root, 'Caddyfile'));
+    const got = inventoryRepo(root).platform;
+    const pairs = got.filter((h) => !h.path.startsWith('real/')).map((h) => `${h.card} ${h.step}`);
+    expect(pairs).toEqual([
+      'DATA-HOSTING managed-db',
+      'IAC-STATE remote-state',
+      'IAC-TOOLS terraform',
+      'OBS-LOGS structured-logger',
+      'OBS-TRACING opentelemetry',
+      'RUN-CONTAINERS image',
+      'RUN-K8S ingress-nginx-retired',
+      'RUN-K8S manifests',
+      'RUN-WHERE paas',
+    ]);
+    const line = (card: string, step: string) => got.find((h) => h.card === card && h.step === step)?.line;
+    expect(line('RUN-K8S', 'manifests')).toBe(2);
+    expect(line('RUN-K8S', 'ingress-nginx-retired')).toBe(4);
+    expect(line('IAC-STATE', 'remote-state')).toBe(2);
+    expect(line('DATA-HOSTING', 'managed-db')).toBe(4);
+    expect(line('OBS-TRACING', 'opentelemetry')).toBe(4);
+    expect(line('RUN-WHERE', 'paas')).toBeNull();
+    expect(got.some((h) => h.path.startsWith('node_modules'))).toBe(false);
+  });
+
+  it('ignores node_modules', { timeout: 20000 }, () => {
+    const hits = detectPlatform([{ path: 'node_modules/a/fly.toml', read: () => '' }]);
+    expect(hits).toEqual([]);
+  });
+
+  it('uses only card ids from the Index', { timeout: 20000 }, () => {
+    const md = readFileSync('examples/devops-studio/cards/README.md', 'utf8');
+    const ids = new Set([...md.matchAll(/^\| \[([A-Z0-9-]+)\]/gm)].map((m) => m[1]));
+    for (const s of PLATFORM_SIGNALS) expect(ids.has(s.card), s.card).toBe(true);
+  });
+});

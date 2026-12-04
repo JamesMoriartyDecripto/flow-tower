@@ -89,6 +89,7 @@ export interface RepoFacts {
   load_tests: string[];
   migrations: { tool: string | null; folder: string | null; ignored: boolean; record: Loc | null };
   deploy: { runbooks: string[]; scripts: string[]; tags: boolean };
+  platform: { card: string; step: string; path: string; line: number | null }[];
   mongo: MongoFact;
   health: HealthFact[];
   config: {
