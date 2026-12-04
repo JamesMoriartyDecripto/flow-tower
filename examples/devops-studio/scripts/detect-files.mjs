@@ -91,7 +91,9 @@ export function iac(relPaths, read) {
       }
     }
     const lock = join(dir, '.terraform.lock.hcl');
-    out.push({ path: dir, kind: 'terraform', lockfile: set.has(lock) ? lock : null, backend });
+    // A lock file only exists when some provider is declared.
+    const providers = /required_providers\s*\{|^\s*provider\s+"/m.test(all);
+    out.push({ path: dir, kind: 'terraform', lockfile: set.has(lock) ? lock : null, providers, backend });
   }
   for (const p of relPaths) {
     const b = basename(p);
@@ -109,17 +111,23 @@ const EXAMPLES = /^\.env\.(example|sample|template)$/;
 
 function gitignored(path, gitignoreText) {
   const parts = path.split('/');
-  return gitignoreText.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).some((pat) => {
+  // The last matching pattern wins, so a later `!pattern` re-includes the file.
+  let ignored = false;
+  for (const raw of gitignoreText.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))) {
+    const negate = raw.startsWith('!');
+    const pat = negate ? raw.slice(1) : raw;
     const dirOnly = pat.endsWith('/');
     const re = new RegExp('^' + pat.replace(/^\//, '').replace(/\/$/, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '$');
-    return parts.some((seg, i) => re.test(seg) && (!dirOnly || i < parts.length - 1));
-  });
+    if (parts.some((seg, i) => re.test(seg) && (!dirOnly || i < parts.length - 1))) ignored = !negate;
+  }
+  return ignored;
 }
 
 export function envFiles(relPaths, gitignoreText) {
   return relPaths.filter((p) => /^\.env(\..+)?$/.test(basename(p))).map((p) => ({
     path: p,
-    ignored: EXAMPLES.test(basename(p)) || gitignored(p, gitignoreText),
+    ignored: gitignored(p, gitignoreText),
+    example: EXAMPLES.test(basename(p)),
   }));
 }
 

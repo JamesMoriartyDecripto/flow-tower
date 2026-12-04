@@ -66,4 +66,51 @@ describe('devops-studio checks', () => {
     expect(c.perRepo).toEqual({ bad: 'fail', good: 'pass' });
     expect(c.evidence[0].repo).toBe('bad');
   });
+
+  const run = (id: string, over: object = {}) => PREDICATES[id](repo('r', over), facts([]).context);
+  const sup = (over: object = {}) => ({ kind: 'systemd', path: 'a.service', line: 1, name: 'a', user: 'app', restartLimit: true, stopTimeout: null, logRotation: false, hardening: [], homePaths: [], nodeVersion: null, ...over });
+
+  it('DOP03 and DOP04 are n/a without a workflow', { timeout: 20000 }, () => {
+    expect(run('DOP03', { ci: [] }).status).toBe('n/a');
+    expect(run('DOP04', { ci: [] }).status).toBe('n/a');
+  });
+  it('DOP02 and DOP20 need a lock only with providers', { timeout: 20000 }, () => {
+    const tf = (providers: boolean) => ({ path: 'infra', kind: 'terraform', lockfile: null, providers, backend: { line: 1, locking: true, encryption: true } });
+    expect(run('DOP02', { iac: [tf(false)] }).status).toBe('pass');
+    expect(run('DOP02', { iac: [tf(true)] }).status).toBe('fail');
+    expect(run('DOP20', { iac: [tf(false)], ci: [ci({ runs: [{ text: 'terraform validate', line: 1 }] })] }).status).toBe('pass');
+  });
+  it('DOP12 skips examples and lists history-only findings last', { timeout: 20000 }, () => {
+    const r = run('DOP12', {
+      env_files: [{ path: '.env.example', ignored: false, example: true }],
+      scanners: { gitleaks: { ran: true, findings: [{ path: 'old.ts', line: 1, rule: 'k', atHead: false }, { path: 'src/a.ts', line: 2, rule: 'k', atHead: true }] } },
+    });
+    expect(r.evidence.map((e) => e.path)).toEqual(['src/a.ts', 'old.ts']);
+    expect(r.evidence[1].note).toContain('history only');
+  });
+  it('DOP34 passes with a boot check', { timeout: 20000 }, () => {
+    const r = run('DOP34', { env_files: [{ path: '.env.example', ignored: false, example: true }], config: { hardcoded: [], envReads: [{ name: 'A', path: 'a.ts', line: 1 }], bootCheck: { path: 'a.ts', line: 1 } } });
+    expect(r.status).toBe('pass');
+  });
+  it('DOP38 passes with a handler but no stop timeout', { timeout: 20000 }, () => {
+    const r = run('DOP38', { shutdown: [{ path: 'a.ts', line: 3 }], supervisor: [sup()] });
+    expect(r.status).toBe('pass');
+    expect(r.evidence.some((e) => e.note === 'no stop timeout set')).toBe(true);
+    expect(run('DOP38').status).toBe('fail');
+  });
+  it('DOP39 fails on engines below CI and on a supervisor mismatch', { timeout: 20000 }, () => {
+    const rt = (engines: string | null) => ({ nvmrc: null, engines, ciVersions: ['22'] });
+    const a = run('DOP39', { runtime: rt('>=18') });
+    expect(a.status).toBe('fail');
+    expect(a.evidence[0].note).toContain('22');
+    expect(run('DOP39', { runtime: rt('>=22') }).status).toBe('open');
+    expect(run('DOP39', { runtime: rt(null), supervisor: [sup({ nodeVersion: '20.1.0' })] }).status).toBe('fail');
+  });
+  it('DOP11 ignores home paths of a user unit', { timeout: 20000 }, () => {
+    const r = run('DOP11', { supervisor: [sup({ homePaths: [] })] });
+    expect(r.status).toBe('pass');
+  });
+  it('DOP35 passes for a journald unit', { timeout: 20000 }, () => {
+    expect(run('DOP35', { logging: { libs: ['pino'], requestId: null, redaction: null }, supervisor: [sup({ logRotation: true })] }).status).toBe('pass');
+  });
 });

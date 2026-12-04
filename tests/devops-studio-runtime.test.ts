@@ -32,4 +32,13 @@ describe('detect-runtime', () => {
     const d = deployFiles(Object.keys(files), (p) => files[p] ?? null);
     expect(d).toEqual({ runbooks: ['docs/deploy.md'], scripts: ['deploy.sh'], tags: true });
   });
+
+  it('treats a unit without User= as a user unit logging to journald', { timeout: 20000 }, () => {
+    const u = parseSystemdUnit('a.service', 'ExecStart=/home/me/app/run\n');
+    expect(u.homePaths).toEqual([]);
+    expect(u.logRotation).toBe(true);
+    const f = parseSystemdUnit('b.service', 'User=app\nStandardOutput=append:/var/log/b.log\nExecStart=/home/me/run\n');
+    expect(f.logRotation).toBe(false);
+    expect(f.homePaths).toHaveLength(1);
+  });
 });

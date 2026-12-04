@@ -46,9 +46,11 @@ export function parseSystemdUnit(relPath, text) {
     user: val('User'),
     restartLimit: set('StartLimitBurst') || set('StartLimitIntervalSec'),
     stopTimeout: val('TimeoutStopSec'),
-    logRotation: false,
+    // Without file output the unit logs to journald, which rotates.
+    logRotation: !/^\s*StandardOutput\s*=\s*(file|append):/m.test(text),
     hardening: ['NoNewPrivileges', 'PrivateTmp', 'ProtectSystem', 'ProtectHome', 'MemoryMax', 'UMask'].filter(set),
-    homePaths: lines.flatMap((l, i) => (homeKeys.test(l) && HOME.test(l) ? [{ path: relPath, line: i + 1 }] : [])),
+    // A user unit (no User=) runs as its owner, so its own home is not another one.
+    homePaths: val('User') === null ? [] : lines.flatMap((l, i) => (homeKeys.test(l) && HOME.test(l) ? [{ path: relPath, line: i + 1 }] : [])),
     nodeVersion: nodeLine ? NODE_VERSION.exec(nodeLine)[1] : null,
   };
 }

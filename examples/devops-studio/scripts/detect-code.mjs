@@ -17,7 +17,8 @@ export function scanSource(relPath, text, { isTest }) {
     bootCheck: [], requestId: [], redaction: [], rateLimits: [], credentialLookups: [], shutdown: [],
     mcpDefaultScopes: [], mcpTransportAuth: [], mcpAudit: [],
   };
-  const hasFail = FAIL_STATUS.test(text);
+  // A degraded state answered with 200 is not a failure status, whatever else the file sets.
+  const hasFail = FAIL_STATUS.test(text) && !(/['"]degraded['"]/.test(text) && !/503/.test(text));
   const hasRevision = /GIT_SHA|APP_VERSION|COMMIT|version/.test(text);
   const isMcp = /mcp/i.test(text);
   lines.forEach((l, i) => {
@@ -34,7 +35,8 @@ export function scanSource(relPath, text, { isTest }) {
     if (/startSession\(|withTransaction\(|\$transaction\(/.test(l)) out.transactions.push(at);
     if (/writeConcern|w:\s*['"]majority['"]|w=majority/.test(l)) out.writeConcern.push(at);
     const route = HEALTH.exec(l);
-    if (route) out.health.push({ ...at, route: '/' + route[1], failStatus: hasFail, revision: hasRevision });
+    // Only a route definition is a health fact; a skip-list that names the path is not.
+    if (route && /\.get\(|\.route\(|router\.|app\./.test(l)) out.health.push({ ...at, route: '/' + route[1], failStatus: hasFail, revision: hasRevision });
     for (const m of l.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)(?::(\d+))?/gi)) {
       if (RESERVED_HOST.test(m[1])) continue; // RFC 2606 / 6761 names are never real hosts
       out.hosts.push(m[1]);
@@ -42,13 +44,15 @@ export function scanSource(relPath, text, { isTest }) {
     }
     for (const m of l.matchAll(ENV_READ)) out.envReads.push({ name: m[1] ?? m[2] ?? m[3] ?? m[4], ...at });
     const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
-    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || /requiredEnv|REQUIRED_ENV/.test(l)) out.bootCheck.push(at);
+    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || /requireEnv\(|requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)
+      || (/if\s*\(\s*!process\.env\./.test(l) && /\bthrow\b/.test(lines.slice(i, i + 4).join('\n')))) out.bootCheck.push(at);
     if (/x-request-id|correlationId|requestId/i.test(l)) out.requestId.push(at);
     if (/redact|sanitize/i.test(l) && /log|logger/i.test(near)) out.redaction.push(at);
-    if (/rateLimit\(|express-rate-limit|rate_limit|limiter/.test(l)) out.rateLimits.push(at);
+    // Calls only: the word alone also appears in enums and strings.
+    if (/[rR]ateLimit\(|slowDown\(|[lL]imiter\(|(?:app|router)\.use\(\s*\w*Limiter\b/.test(l)) out.rateLimits.push(at);
     if (/findMany\(/.test(l)) {
-      const win = lines.slice(i, i + 11).join('\n');
-      if (/bcrypt\.compare\(|argon2\.verify\(/.test(win) && /\bfor\b|\.some\(|\.find\(/.test(win)) out.credentialLookups.push(at);
+      const win = lines.slice(i, i + 26).join('\n');
+      if (/compare\(|verify\(/.test(win) && /\bfor\b|\.some\(|\.find\(|\.forEach\(/.test(win)) out.credentialLookups.push(at);
     }
     if (/process\.(on|once)\(\s*['"]SIGTERM['"]/.test(l)) out.shutdown.push(at);
     if (/DEFAULT_SCOPES\s*=/.test(l)) out.mcpDefaultScopes.push({ ...at, write: /write/.test(l.split('=').slice(1).join('=')) });

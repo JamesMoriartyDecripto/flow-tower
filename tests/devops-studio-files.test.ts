@@ -59,4 +59,14 @@ describe('devops-studio file facts', () => {
     const roles = guessRoles({ relPaths: ['package.json'], read, manifests: m, iac: [] });
     expect(roles).toEqual(expect.arrayContaining(['mcp-server', 'service']));
   });
+
+  it('records providers on terraform folders', { timeout: 20000 }, () => {
+    const files = { 'a/main.tf': 'provider "aws" {}', 'b/main.tf': 'resource "x" "y" {}' };
+    const out = iac(Object.keys(files), reader(files));
+    expect(out.map((i) => i.providers)).toEqual([true, false]);
+  });
+  it('computes ignored for every env file with negations', { timeout: 20000 }, () => {
+    const out = envFiles(['.env', '.env.example'], '.env*\n!.env.example\n');
+    expect(out).toEqual([{ path: '.env', ignored: true, example: false }, { path: '.env.example', ignored: false, example: true }]);
+  });
 });

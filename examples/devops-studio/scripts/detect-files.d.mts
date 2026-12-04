@@ -5,7 +5,7 @@ export type Read = (p: string) => string | null;
 export function manifests(relPaths: string[], read: Read): ManifestFact[];
 export function dockerfiles(relPaths: string[], read: Read): DockerfileFact[];
 export function iac(relPaths: string[], read: Read): IacFact[];
-export function envFiles(relPaths: string[], gitignoreText: string): { path: string; ignored: boolean }[];
+export function envFiles(relPaths: string[], gitignoreText: string): { path: string; ignored: boolean; example: boolean }[];
 export function updateBots(relPaths: string[]): string[];
 export function openapi(relPaths: string[], read: Read): string[];
 export function loadTests(relPaths: string[], read: Read): string[];

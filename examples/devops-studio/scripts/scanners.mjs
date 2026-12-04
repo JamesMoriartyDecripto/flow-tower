@@ -45,7 +45,15 @@ const SCANNERS = {
       try { text = readFileSync(report, 'utf8') || '[]'; } catch { /* no report written: treated as clean */ }
       const j = json(text);
       // Whitelist the fields: the report also holds Secret and Match.
-      return j ? { ran: true, findings: (j.value ?? []).map((f) => ({ path: f.File, line: f.StartLine, rule: f.RuleID, commit: f.Commit })) } : NOT_JSON;
+      // atHead: the path exists at the reviewed commit; the finding's own commit always has it.
+      const atHead = (f) => {
+        if (!repo.commit) return true;
+        try {
+          execFileSync('git', ['cat-file', '-e', `${repo.commit}:${f.File}`], { cwd: repo.root, stdio: 'ignore' });
+          return true;
+        } catch { return false; }
+      };
+      return j ? { ran: true, findings: (j.value ?? []).map((f) => ({ path: f.File, line: f.StartLine, rule: f.RuleID, commit: f.Commit, atHead: atHead(f) })) } : NOT_JSON;
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

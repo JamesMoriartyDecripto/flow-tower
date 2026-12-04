@@ -45,4 +45,22 @@ describe('scanSource', () => {
   it('skips reserved host names', { timeout: 20000 }, () => {
     expect(scan("a('https://cdn.test.invalid/x.png'); b('http://api.test/');").hosts).toEqual([]);
   });
+  it('reads health only from route definitions', { timeout: 20000 }, () => {
+    expect(scan("const skip = ['/health'];").health).toEqual([]);
+    expect(scan("app.get('/health', (q, r) => r.status(503).end());").health[0].failStatus).toBe(true);
+    expect(scan("app.get('/health', (q, r) => r.json({ status: 'degraded' }));\nr.status(500);").health[0].failStatus).toBe(false);
+  });
+  it('matches rate limiter calls only', { timeout: 20000 }, () => {
+    expect(scan("const s = 'rate_limited';").rateLimits).toEqual([]);
+    expect(scan('app.use(apiLimiter);').rateLimits).toHaveLength(1);
+    expect(scan('const l = rateLimit({});').rateLimits).toHaveLength(1);
+  });
+  it('finds credential lookups within 25 lines', { timeout: 20000 }, () => {
+    const t = 'const u = await db.findMany();\n' + '\n'.repeat(15) + 'for (const x of u) { if (await compare(p, x.h)) ok(); }';
+    expect(scan(t).credentialLookups).toEqual([{ path: 'src/a.ts', line: 1 }]);
+  });
+  it('accepts more boot checks', { timeout: 20000 }, () => {
+    expect(scan('requireEnv("A");').bootCheck).toHaveLength(1);
+    expect(scan('if (!process.env.A) {\n  throw new Error("x");\n}').bootCheck).toHaveLength(1);
+  });
 });

@@ -49,7 +49,7 @@ describe('devops-studio scanners', () => {
     for (const bad of ['SECRET-VALUE', 'MATCH-VALUE', 'LINE-VALUE', 'MESSAGE-TEXT', 'SNIPPET']) expect(text).not.toContain(bad);
     const repo = JSON.parse(text).repos[0];
     const s = repo.scanners;
-    expect(s.gitleaks).toEqual({ ran: true, findings: [{ path: 'a.env', line: 2, rule: 'aws-key', commit: 'abc' }] });
+    expect(s.gitleaks).toEqual({ ran: true, findings: [{ path: 'a.env', line: 2, rule: 'aws-key', commit: 'abc', atHead: false }] });
     expect(s.osv.findings[0]).toEqual({ path: 'package-lock.json', package: 'lodash', version: '1.0.0', ecosystem: 'npm', ids: ['GHSA-1'] });
     expect(s.hadolint.findings[0]).toEqual({ path: 'Dockerfile', line: 3, rule: 'DL3002', level: 'error' });
     expect(s.actionlint.findings[0]).toEqual({ path: '.github/workflows/ci.yml', line: 4, rule: 'syntax' });

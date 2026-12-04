@@ -1,4 +1,5 @@
 // One predicate per check the facts can decide. They only read facts: nothing from a target repo runs.
+import { RUNTIME_PREDICATES } from './checks-rules-runtime.mjs';
 const pass = (note, path, line) => ({ status: 'pass', evidence: [{ ...(path ? { path } : {}), ...(line ? { line } : {}), note }] });
 const fail = (...evidence) => ({ status: 'fail', evidence });
 const open = (note) => ({ status: 'open', evidence: [{ note }] });
@@ -23,11 +24,12 @@ export const PREDICATES = {
   DOP02: (repo) => {
     const bad = [
       ...repo.manifests.filter((m) => m.dependencies > 0 && !m.lockfile).map((m) => ({ path: m.path, note: 'dependencies without a lockfile' })),
-      ...repo.iac.filter((i) => i.kind === 'terraform' && !i.lockfile).map((i) => ({ path: i.path, note: 'no .terraform.lock.hcl' })),
+      ...repo.iac.filter((i) => i.kind === 'terraform' && i.providers && !i.lockfile).map((i) => ({ path: i.path, note: 'no .terraform.lock.hcl' })),
     ];
     return bad.length ? fail(...bad) : pass('every manifest with dependencies has a lockfile');
   },
   DOP03: (repo) => {
+    if (!repo.ci.length) return st('n/a', 'no workflow');
     const bad = [
       ...uses(repo).filter((u) => !u.pinned && !u.action.startsWith('./')).map((u) => ({ path: u.path, line: u.line, note: `${u.action}@${u.ref} is not pinned to a SHA` })),
       ...zizmorBad(repo, 'unpinned-uses', 'unpinned-uses'),
@@ -35,7 +37,7 @@ export const PREDICATES = {
     return bad.length ? fail(...bad) : pass('every action is pinned');
   },
   DOP04: (repo) => {
-    if (!repo.ci.length) return open('no workflow');
+    if (!repo.ci.length) return st('n/a', 'no workflow');
     const bad = [
       ...repo.ci.filter((c) => c.permissions === 'none' || c.permissions === 'partial').map((c) => ({ path: c.path, note: `permissions ${c.permissions}` })),
       ...zizmorBad(repo, 'excessive-permissions', 'excessive-permissions'),
@@ -71,23 +73,7 @@ export const PREDICATES = {
     return r ? found(r, 'coverage step') : fail({ note: 'no coverage step in CI' });
   },
   DOP10: (repo) => (repo.openapi.length ? pass('spec exists', repo.openapi[0]) : open('no API spec found')),
-  DOP11: (repo) => {
-    const bad = [];
-    for (const s of repo.supervisor) {
-      const at = { path: s.path, line: s.line };
-      if (!s.user || s.user === 'root') bad.push({ ...at, note: 'runs as root' });
-      if (!s.restartLimit) bad.push({ ...at, note: 'no restart limit' });
-      for (const h of s.homePaths) bad.push({ ...h, note: 'path into another home' });
-    }
-    for (const d of repo.dockerfiles) {
-      if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? 1, note: 'container runs as root' });
-      for (const f of d.from) if (f.pinned === 'none') bad.push({ path: d.path, line: f.line, note: 'base image not pinned' });
-      if (d.stages < 2) bad.push({ path: d.path, note: 'single-stage build' });
-    }
-    for (const f of found_(repo, 'hadolint')) if (f.level === 'error') bad.push({ path: f.path, line: f.line, note: `hadolint ${f.rule}` });
-    if (bad.length) return fail(...bad);
-    return repo.supervisor.length || repo.dockerfiles.length ? pass('unprivileged and supervised') : open('no supervisor or Dockerfile found');
-  },
+  DOP11: (repo) => RUNTIME_PREDICATES.DOP11(repo, found_),
   DOP12: (repo) => {
     const g = repo.scanners.gitleaks;
     if (!g || g.ran === false) return st('not-run', 'gitleaks not run');
@@ -95,9 +81,10 @@ export const PREDICATES = {
     // Tests and docs last: real source findings are the ones to read first.
     const minor = (e) => /\.md$/i.test(e.path) || e.path.split('/').slice(0, -1).some((s) => /^(tests?|__tests__|spec|fixtures)$/.test(s));
     const bad = [
-      ...(g.findings ?? []).map((f) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}` })),
-      ...repo.env_files.filter((e) => !e.ignored && !isExample(e.path)).map((e) => ({ path: e.path, note: '.env file not git-ignored' })),
-    ].sort((a, b) => minor(a) - minor(b));
+      ...(g.findings ?? []).map((f) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}${f.atHead === false ? ' (history only)' : ''}`, history: f.atHead === false })),
+      ...repo.env_files.filter((e) => !e.ignored && !e.example).map((e) => ({ path: e.path, note: '.env file not git-ignored' })),
+    ].sort((a, b) => (a.history ?? false) - (b.history ?? false) || minor(a) - minor(b))
+      .map(({ history, ...e }) => e);
     return bad.length ? fail(...bad) : pass('gitleaks clean and .env files ignored');
   },
   DOP13: (repo) => {
@@ -142,7 +129,7 @@ export const PREDICATES = {
     const roots = repo.iac.filter((i) => i.kind === 'terraform');
     if (!roots.length) return st('n/a', 'no terraform');
     const bad = roots.flatMap((i) => [
-      ...(i.lockfile ? [] : [{ path: i.path, note: 'no provider lock' }]),
+      ...(i.lockfile || !i.providers ? [] : [{ path: i.path, note: 'no provider lock' }]),
       ...(i.backend?.locking && i.backend.encryption ? [] : [{ path: i.path, line: i.backend?.line, note: 'backend lacks locking or encryption' }]),
     ]);
     if (!firstRun(repo, /terraform (validate|plan)|tflint/)) bad.push({ note: 'no workflow validates the IaC' });
@@ -177,12 +164,9 @@ export const PREDICATES = {
     if (!repo.config.envReads.length) return open('no env reads');
     return ex.length && repo.config.bootCheck ? found(repo.config.bootCheck, 'boot check and example file') : fail({ note: 'no example file or boot check for env reads' });
   },
-  DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? pass('structured logger and rotation') : open('no structured logger or rotation seen')),
-  DOP38: (repo) => (repo.shutdown.length && repo.supervisor.some((s) => s.stopTimeout) ? found(repo.shutdown[0], 'SIGTERM handler and stop timeout') : open('no shutdown handler or stop timeout')),
-  DOP39: (repo) => {
-    const r = repo.runtime;
-    return r.nvmrc || r.engines || r.ciVersions.length ? open('a version is stated; agreement with the hosts is the expert\'s call') : open('no runtime version stated');
-  },
+  DOP35: RUNTIME_PREDICATES.DOP35,
+  DOP38: RUNTIME_PREDICATES.DOP38,
+  DOP39: RUNTIME_PREDICATES.DOP39,
   DOP40: (repo) => (repo.mongo.schemas.length ? open('schema files present; drift check is the expert\'s call') : pass('no schema files')),
   DOP41: (repo) => {
     const m = repo.mcp;
