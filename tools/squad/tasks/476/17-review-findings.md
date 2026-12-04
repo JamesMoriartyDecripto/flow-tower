@@ -1,0 +1,17 @@
+# 476-17: review and security findings
+
+Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file, append cases. Write the minimum. Plain Node 22 ESM, no dependencies (node:fs, node:path, node:child_process, node:crypto only). Comments explain why. Size: each file under 200 lines; write a file in parts of at most 80 lines (first part with write_file, each next part appended with edit_file, old = the file's current last line): a longer single call gets cut and is lost. Types: every .mjs a test imports has a sibling .d.mts declaring its exports (see examples/tower-optimizer/scripts/check-quotes.d.mts); `npm run typecheck` covers tests: no implicit any, and narrow possibly-null values before use. Tests: each `it` with { timeout: 20000 }; build inputs with strings or temp dirs (mkdtempSync under os.tmpdir()), never read files outside the temp dir except the example's own checklist.md. Verify: run test on the step's test file; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#476): the DevOps Studio (examples/devops-studio) decides every check code can decide from facts, never from a model. The scripts only READ the target repos: never install, build or run anything from them. Never store a secret value: a credential is recorded as path, line and kind.
+
+Read examples/devops-studio/scripts/inventory.mjs, check-grounded.mjs, checks.mjs, checks-rules.mjs, and their tests.
+
+Findings of the review and security passes, each verified in the code. Fix at the cause; append tests (never rewrite the files).
+1. (high, security) inventory.mjs `read(p)` opens any fixed name (`.nvmrc`, `.node-version`, `package.json`, `.gitignore`...) with readFileSync, which follows symlinks: a reviewed repo can make `.nvmrc` a symlink to a private file of the reviewer and its content lands in facts.json. `read` must return null for a path that is not in the symlink-free walked file set, and must check that realpathSync of the file stays inside realpathSync(root).
+2. check-grounded.mjs: the git branch must use the normalized relative path (posix separators, no `./`, `..` rejected) in `git show <commit>:<path>`. A citation with lines must resolve to a blob (`git cat-file -t <commit>:<path>` is `blob`); a directory is accepted only without lines.
+3. check-grounded.mjs: valid check ids come from the scorecard when given, else from the checklist (parseChecklist from checks.mjs on examples/devops-studio/checklist.md): no hard-coded 1..42 range.
+4. checks-rules.mjs DOP05: only secrets used in the same workflow file as the cloud login action count; an unrelated API_KEY in another workflow does not fail it.
+5. checks.mjs and inventory.mjs CLI guard: `process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)` (as check-grounded.mjs does), so importing them never throws.
+Tests: a temp repo with `.nvmrc` symlinked to a file outside it -> runtime.nvmrc null and the outside text absent from the JSON; a cited directory with a line -> missing; `repo/./src/a.js:2` resolves; DOP99 unknown without a scorecard (from the checklist); DOP05 with a login in one workflow and API_KEY in another -> not fail.
+
+Files: examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/check-grounded.mjs, examples/devops-studio/scripts/checks.mjs, examples/devops-studio/scripts/checks-rules.mjs, tests/devops-studio-inventory.test.ts, tests/devops-studio-grounded.test.ts, tests/devops-studio-checks.test.ts
