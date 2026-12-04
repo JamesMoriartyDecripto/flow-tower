@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Added
 
-- `examples/devops-studio`: a production-readiness review of a service from its repos (#476). Scripts read the repos and check a 32-item checklist (CI/CD, tests, supply chain, environments and release, MongoDB, API security, observability, compliance). A panel of DevOps experts, run as subagents of the user's own session, gets only the checks code cannot decide. A script verifies every citation in the report, and the accepted pipeline files go to a draft PR. A nested tower draws the reference pipeline for a regulated API.
+- `examples/devops-studio`: a production-readiness review of a service from its repos (#476). Scripts read the repos, run the open-source scanners that are installed (gitleaks with extra rules for UUID-format keys, osv-scanner, semgrep, zizmor, actionlint, hadolint, checkov) and score a 42-item checklist (CI/CD, tests, supply chain, environments and release, runtime, MongoDB, API security, observability). Each check applies to the repo roles it fits and is read against the project's stage, deploy model and code host plan; besides pass, fail and open a check can be n/a, unavailable on the plan or not run, and a failed or missing scanner is never a clean result. A panel of DevOps experts, run as subagents of the user's own session, gets only what code cannot decide; a script verifies every citation in the report at the reviewed commit. Tuned on a real five-repo project. A nested tower draws the reference pipeline.
 
 ### Fixed
 
