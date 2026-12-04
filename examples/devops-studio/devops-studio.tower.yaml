@@ -174,9 +174,10 @@ layers:
         type: process
         label: inventory.mjs
         description: >-
-          Per repo: a guessed role (service, mcp-server, iac, ops, static-site, library), manifests and
-          lockfiles, CI workflows, process supervisors (pm2, systemd) or Dockerfiles, IaC, tests, env files and
-          the variables the code reads, MongoDB use, health routes, deploy scripts and runbooks.
+          Per repo: a guessed role, manifests and lockfiles, CI and the Actions lockfile, supervisors or
+          Dockerfiles, IaC, tests, env variables, database use, health routes and runbooks; the profile and tier;
+          and which step of each decision card the repo is on, from path and content signals (hints, never a
+          check).
         runtime: laptop
         effect: read
       - id: tools
