@@ -1,9 +1,9 @@
 // Walks the target repos (read only) and writes facts.json. Never installs, builds or runs anything from them.
-import { readdirSync, lstatSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
-import { join, basename, resolve } from 'node:path';
+import { readdirSync, lstatSync, readFileSync, existsSync, writeFileSync, realpathSync } from 'node:fs';
+import { join, basename, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { parseGithubWorkflow, parseGitlabCi } from './detect-ci.mjs';
 import { scanSource } from './detect-code.mjs';
 import * as files from './detect-files.mjs';
@@ -69,11 +69,15 @@ export function inventoryRepo(dir) {
   const root = resolve(dir);
   const relPaths = walk(root);
   const cache = new Map();
-  // Each file is read once, on first use; unreadable files count as absent.
+  const walked = new Set(relPaths);
+  const realRoot = realpathSync(root);
+  // Each file is read once, on first use; files outside the symlink-free walk or resolving outside the root count as absent.
   const read = (p) => {
     if (!cache.has(p)) {
       let text = null;
-      try { text = readFileSync(join(root, p), 'utf8'); } catch { /* absent */ }
+      try {
+        if (walked.has(p) && realpathSync(join(root, p)).startsWith(realRoot + sep)) text = readFileSync(join(root, p), 'utf8');
+      } catch { /* absent */ }
       cache.set(p, text);
     }
     return cache.get(p);
@@ -185,7 +189,7 @@ export function inventory(dirs, context) {
   return { version: 2, generated: new Date().toISOString(), context, repos, map: { links, sharedSchemas } };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const opt = (flag) => {
     const i = args.indexOf(flag);

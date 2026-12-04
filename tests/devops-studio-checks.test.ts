@@ -128,6 +128,11 @@ describe('devops-studio checks', () => {
     expect(notes(true)).not.toContain('runs as root');
     expect(notes(false)).toContain('runs as root');
   });
+  it('DOP05 ignores a key secret of another workflow', { timeout: 20000 }, () => {
+    const login = ci({ uses: [{ action: 'aws-actions/configure-aws-credentials', ref: 'x', pinned: false, line: 3 }] });
+    const other = ci({ path: '.github/workflows/other.yml', secrets: ['API_KEY'] });
+    expect(PREDICATES.DOP05(repo('a', { ci: [login, other] }), facts([]).context).status).not.toBe('fail');
+  });
   it('lists a scanner that did not run in the summary', { timeout: 20000 }, () => {
     const card = score(facts([repo('a', { scanners: { checkov: { ran: false, reason: 'not installed' } } })]), checks);
     // checks.d.mts is outside this task's files, so the new field is read through a cast.

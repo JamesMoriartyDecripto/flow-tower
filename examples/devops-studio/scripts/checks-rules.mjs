@@ -49,7 +49,7 @@ export const PREDICATES = {
     const login = firstUse(repo, /configure-aws-credentials|google-github-actions\/auth|azure\/login/);
     if (!login) return st('n/a', 'no cloud login action');
     if (repo.ci.some((c) => c.idToken)) return found(login, 'cloud login with id-token');
-    const key = repo.ci.flatMap((c) => c.secrets).find((s) => /KEY|SECRET|CREDENTIAL/i.test(s));
+    const key = repo.ci.filter((c) => c.path === login.path).flatMap((c) => c.secrets).find((s) => /KEY|SECRET|CREDENTIAL/i.test(s));
     return key ? fail({ path: login.path, line: login.line, note: 'cloud login with a stored key secret' }) : open('cloud login without id-token');
   },
   DOP06: (repo, ctx) => {

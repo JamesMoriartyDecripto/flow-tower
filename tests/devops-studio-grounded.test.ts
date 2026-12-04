@@ -94,4 +94,13 @@ describe('check-grounded', () => {
     const r = checkGrounded('`api/src/{a,b}.js` `api/src/*.js`', facts);
     expect(r.missing.map((m) => m.reason)).toEqual(['one path per citation', 'one path per citation']);
   });
+
+  it('rejects a directory with a line and normalizes ./', { timeout: 20000 }, () => {
+    expect(missingOf('`api/src:1`')).toEqual(['api/src:1']);
+    expect(missingOf('`api/./src/a.js:2`')).toEqual([]);
+  });
+
+  it('takes valid check ids from the checklist without a scorecard', { timeout: 20000 }, () => {
+    expect(missingOf('`DOP01` `DOP99`')).toEqual(['DOP99']);
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -92,5 +92,16 @@ describe('devops-studio inventory', () => {
     const r = join(mkdtempSync(join(tmpdir(), 'inv-')), 'r');
     put(r, 'src/__tests__/db.test.js', "const u = 'mongodb://user:s3cretpw@db.host/app';\n");
     expect(inventory([r], parseContext('')).repos[0].mongo.uris).toEqual([]);
+  });
+
+  it('does not follow a symlinked fixed file out of the repo', { timeout: 20000 }, () => {
+    const base = mkdtempSync(join(tmpdir(), 'inv-'));
+    writeFileSync(join(base, 'private.txt'), '20.1.1-private\n');
+    const r = join(base, 'r');
+    put(r, 'package.json', '{}');
+    symlinkSync(join(base, 'private.txt'), join(r, '.nvmrc'));
+    const out = inventory([r], parseContext(''));
+    expect(out.repos[0].runtime.nvmrc).toBeNull();
+    expect(JSON.stringify(out)).not.toContain('private');
   });
 });

@@ -2,19 +2,28 @@
 // Verifies every citation in a report against the facts: code decides, never a model.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
-import { resolve, sep, normalize } from 'node:path';
+import { resolve, sep, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseChecklist } from './checks.mjs';
+
+const CHECKLIST = resolve(dirname(fileURLToPath(import.meta.url)), '../checklist.md');
 
 const countLines = (text) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
 
 /** Text of the file, or { error } when it cannot be read inside the repo. */
-function readCited(repo, path) {
+function readCited(repo, path, withLines = false) {
   const rel = normalize(path);
-  if (rel.startsWith('..') || rel.startsWith(sep) || /^[a-zA-Z]:/.test(rel)) return { error: 'outside the repo' };
+  if (rel === '..' || rel.startsWith('../') || rel.startsWith('..\\') || rel.startsWith(sep) || /^[a-zA-Z]:/.test(rel)) return { error: 'outside the repo' };
   if (repo.commit) {
+    const gitPath = rel.split(sep).join('/');
     try {
+      const git = (args) => execFileSync('git', args, {
+        cwd: repo.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
+      });
+      const type = git(['cat-file', '-t', `${repo.commit}:${gitPath}`]).trim();
+      if (type !== 'blob') return withLines || type !== 'tree' ? { error: 'not a file' } : { text: '' };
       // The commit, not the working tree: later edits must not make a citation resolve.
-      const text = execFileSync('git', ['show', `${repo.commit}:${path}`], {
+      const text = execFileSync('git', ['show', `${repo.commit}:${gitPath}`], {
         cwd: repo.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
       });
       return { text };
@@ -43,7 +52,7 @@ function hasCommit(root, commit) {
 
 /** Reason the citation fails, or null when it resolves. */
 function pathProblem(repo, path, lines) {
-  const read = readCited(repo, path);
+  const read = readCited(repo, path, lines.length > 0);
   if (read.error) return read.error;
   if (lines.length && Math.max(...lines) > countLines(read.text)) return 'line beyond end of file';
   return null;
@@ -51,7 +60,9 @@ function pathProblem(repo, path, lines) {
 
 export function checkGrounded(reportText, facts, scorecard) {
   const repos = new Map(facts.repos.map((r) => [r.name, r]));
-  const known = scorecard ? new Set(JSON.stringify(scorecard).match(/DOP\d\d/g) ?? []) : null;
+  const known = scorecard
+    ? new Set(JSON.stringify(scorecard).match(/DOP\d\d/g) ?? [])
+    : new Set(parseChecklist(readFileSync(CHECKLIST, 'utf8')).map((c) => c.id));
   const verdicts = new Map(); // cite -> reason | null, so each is checked once
   const missing = [];
 
@@ -60,8 +71,7 @@ export function checkGrounded(reportText, facts, scorecard) {
     if (verdicts.has(cite)) return verdicts.get(cite);
     let reason;
     if (/^DOP\d\d$/.test(cite)) {
-      const n = Number(cite.slice(3));
-      reason = (known ? known.has(cite) : n >= 1 && n <= 42) ? null : 'unknown check';
+      reason = known.has(cite) ? null : 'unknown check';
     } else {
       const m = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/.exec(cite);
       const repo = m && repos.get(m[1]);

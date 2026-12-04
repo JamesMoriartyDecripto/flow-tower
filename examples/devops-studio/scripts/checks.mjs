@@ -1,6 +1,6 @@
 // Decides every check code can decide from facts.json; never runs anything from a target repo.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PREDICATES } from './checks-rules.mjs';
 
@@ -61,7 +61,7 @@ export function score(facts, checks) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
   const factsPath = args[0];
