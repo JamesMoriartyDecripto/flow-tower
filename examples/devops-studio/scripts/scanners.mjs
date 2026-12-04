@@ -1,9 +1,9 @@
 // Findings of installed scanners into facts.json. Only READS the target repos; a finding keeps
 // path, line and kind, never a secret value, a match or a message text.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, isAbsolute } from 'node:path';
+import { join, relative, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSarif } from './sarif.mjs';
 
@@ -38,11 +38,20 @@ const SCANNERS = {
     const dir = mkdtempSync(join(tmpdir(), 'gitleaks-'));
     const report = join(dir, 'report.json');
     try {
-      const args = [repo.commit ? 'git' : 'dir', repo.root, '--report-format', 'json', '--report-path', report, '--redact', '--no-banner', '--exit-code', '0'];
-      const r = exec('gitleaks', args, repo.root, [1]);
-      if (r.skip) return r.skip;
-      let text = '[]';
-      try { text = readFileSync(report, 'utf8') || '[]'; } catch { /* no report written: treated as clean */ }
+      // gitleaks runs with cwd = the repo, so a relative config must be made absolute here.
+      const config = process.env.GITLEAKS_CONFIG ? resolve(process.cwd(), process.env.GITLEAKS_CONFIG) : null;
+      if (config && !existsSync(config)) return { ran: false, reason: `config not found: ${config}` };
+      const args = [repo.commit ? 'git' : 'dir', repo.root, '--report-format', 'json', '--report-path', report, '--redact', '--no-banner', '--exit-code', '0', ...(config ? ['--config', config] : [])];
+      try {
+        execFileSync('gitleaks', args, { cwd: repo.root, timeout: 600000, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
+      } catch (e) {
+        if (e.code === 'ENOENT') return { ran: false, reason: 'not installed' };
+        const first = String(e.stderr ?? '').split('\n').find((l) => l.trim()) ?? `exit ${e.status ?? e.code}`;
+        return { ran: false, reason: `gitleaks failed: ${first.trim()}` };
+      }
+      // With --exit-code 0 a success always writes the report: a missing one is a failure, not a clean run.
+      let text;
+      try { text = readFileSync(report, 'utf8'); } catch { return { ran: false, reason: 'gitleaks failed: no report written' }; }
       const j = json(text);
       // Whitelist the fields: the report also holds Secret and Match.
       // atHead: the path exists at the reviewed commit; the finding's own commit always has it.

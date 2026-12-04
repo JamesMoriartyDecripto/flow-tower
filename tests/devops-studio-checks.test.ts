@@ -120,4 +120,14 @@ describe('devops-studio checks', () => {
   it('DOP35 passes for a journald unit', { timeout: 20000 }, () => {
     expect(run('DOP35', { logging: { libs: ['pino'], requestId: null, redaction: null }, supervisor: [sup({ logRotation: true })] }).status).toBe('pass');
   });
+  it('DOP11 accepts a user unit without User= and fails a system unit', { timeout: 20000 }, () => {
+    const notes = (userUnit: boolean) => run('DOP11', { supervisor: [sup({ user: null, userUnit })] }).evidence.map((e) => e.note);
+    expect(notes(true)).not.toContain('runs as root');
+    expect(notes(false)).toContain('runs as root');
+  });
+  it('lists a scanner that did not run in the summary', { timeout: 20000 }, () => {
+    const card = score(facts([repo('a', { scanners: { checkov: { ran: false, reason: 'not installed' } } })]), checks);
+    // checks.d.mts is outside this task's files, so the new field is read through a cast.
+    expect((card.summary as unknown as { scanners: Record<string, unknown> }).scanners.checkov).toEqual({ ran: 0, notRun: [{ repo: 'a', reason: 'not installed' }] });
+  });
 });

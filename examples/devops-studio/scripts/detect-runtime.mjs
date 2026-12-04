@@ -28,6 +28,7 @@ export function parsePm2(relPath, text) {
       homePaths: block.flatMap((l, i) =>
         /["'`]\/(?:root|home)\//.test(l) ? [{ path: relPath, line: start + i + 1 }] : []),
       nodeVersion: null,
+      userUnit: false,
     };
   });
 }
@@ -44,6 +45,8 @@ export function parseSystemdUnit(relPath, text) {
     line: 1,
     name: basename(relPath),
     user: val('User'),
+    // WantedBy=default.target without User= is a user unit: it runs as its owner, not root.
+    userUnit: val('User') === null && /^\s*WantedBy\s*=\s*default\.target\s*$/m.test(text),
     restartLimit: set('StartLimitBurst') || set('StartLimitIntervalSec'),
     stopTimeout: val('TimeoutStopSec'),
     // Without file output the unit logs to journald, which rotates.

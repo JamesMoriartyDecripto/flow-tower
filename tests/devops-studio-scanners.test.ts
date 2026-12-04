@@ -77,4 +77,31 @@ describe('devops-studio scanners', () => {
     const { text } = run(bin, facts);
     expect(JSON.parse(text).repos[0].scanners.osv).toEqual({ ran: true, findings: [] });
   });
+
+  const runEnv = (bin: string, facts: string, cwd: string, extra: Record<string, string>) => {
+    spawnSync(process.execPath, [join(process.cwd(), SCRIPT), facts], { cwd, env: { PATH: `${bin}:${dirname(process.execPath)}`, ...extra }, encoding: 'utf8' });
+    return JSON.parse(readFileSync(facts, 'utf8')).repos[0].scanners.gitleaks;
+  };
+
+  it('records a failing gitleaks as not run, never as clean', { timeout: 20000 }, () => {
+    const { bin, facts } = setup();
+    writeFileSync(join(bin, 'gitleaks'), '#!/usr/bin/env node\nconsole.error("boom\\nmore");process.exit(1);\n');
+    expect(run(bin, facts).text).toContain('"reason": "gitleaks failed: boom"');
+  });
+
+  it('passes a relative GITLEAKS_CONFIG to gitleaks as an absolute path', { timeout: 20000 }, () => {
+    const { tmp, bin, facts } = setup();
+    const argv = join(tmp, 'argv.json');
+    writeFileSync(join(tmp, 'g.toml'), '');
+    writeFileSync(join(bin, 'gitleaks'), `#!/usr/bin/env node\nconst a=process.argv;require('node:fs').writeFileSync(${JSON.stringify(argv)},JSON.stringify(a));require('node:fs').writeFileSync(a[a.indexOf('--report-path')+1],'[]');\n`);
+    expect(runEnv(bin, facts, tmp, { GITLEAKS_CONFIG: 'g.toml' }).ran).toBe(true);
+    const a = JSON.parse(readFileSync(argv, 'utf8')) as string[];
+    expect(a[a.indexOf('--config') + 1]).toBe(join(tmp, 'g.toml'));
+  });
+
+  it('records a missing GITLEAKS_CONFIG as not run', { timeout: 20000 }, () => {
+    const { tmp, bin, facts } = setup();
+    const r = runEnv(bin, facts, tmp, { GITLEAKS_CONFIG: 'nope.toml' });
+    expect(r).toEqual({ ran: false, reason: `config not found: ${join(tmp, 'nope.toml')}` });
+  });
 });

@@ -36,6 +36,7 @@ export interface SupervisorFact {
   line: number;
   name: string | null;
   user: string | null;
+  userUnit: boolean;
   restartLimit: boolean;
   stopTimeout: string | null;
   logRotation: boolean;

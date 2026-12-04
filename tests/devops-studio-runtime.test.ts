@@ -41,4 +41,10 @@ describe('detect-runtime', () => {
     expect(f.logRotation).toBe(false);
     expect(f.homePaths).toHaveLength(1);
   });
+
+  it('marks only WantedBy=default.target without User= as a user unit', { timeout: 20000 }, () => {
+    expect(parseSystemdUnit('a.service', 'ExecStart=/x\n[Install]\nWantedBy=default.target\n').userUnit).toBe(true);
+    expect(parseSystemdUnit('b.service', 'ExecStart=/x\n[Install]\nWantedBy=multi-user.target\n').userUnit).toBe(false);
+    expect(parseSystemdUnit('c.service', 'ExecStart=/x\n').userUnit).toBe(false);
+  });
 });

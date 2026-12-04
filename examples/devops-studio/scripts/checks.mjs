@@ -43,13 +43,21 @@ export function score(facts, checks) {
     return { id, title, area, level, owner, decidedBy, status: combine(Object.values(perRepo)), perRepo, evidence };
   });
   const n = (s) => results.filter((c) => c.status === s).length;
+  const scanners = {};
+  for (const repo of facts.repos) {
+    for (const [name, s] of Object.entries(repo.scanners ?? {})) {
+      const e = (scanners[name] ??= { ran: 0, notRun: [] });
+      if (s.ran) e.ran++;
+      else e.notRun.push({ repo: repo.name, reason: s.reason });
+    }
+  }
   return {
     version: 2,
     generated: facts.generated,
     context: facts.context,
     commits: Object.fromEntries(facts.repos.map((r) => [r.name, r.commit ?? null])),
     checks: results,
-    summary: { pass: n('pass'), fail: n('fail'), open: n('open'), na: n('n/a'), unavailable: n('unavailable'), notRun: n('not-run') },
+    summary: { pass: n('pass'), fail: n('fail'), open: n('open'), na: n('n/a'), unavailable: n('unavailable'), notRun: n('not-run'), scanners },
   };
 }
 
@@ -67,5 +75,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const json = JSON.stringify(card, null, 2) + '\n';
   if (opt('--out')) writeFileSync(opt('--out'), json);
   else process.stdout.write(json);
-  for (const [k, v] of Object.entries(card.summary)) console.error(`${k}: ${v}`);
+  for (const [k, v] of Object.entries(card.summary)) if (k !== 'scanners') console.error(`${k}: ${v}`);
+  for (const [name, s] of Object.entries(card.summary.scanners)) {
+    if (s.notRun.length) console.error(`not run: ${name} in ${s.notRun.length} repos (${[...new Set(s.notRun.map((x) => x.reason))].join(', ')})`);
+  }
 }

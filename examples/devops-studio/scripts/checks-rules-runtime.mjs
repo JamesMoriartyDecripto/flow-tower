@@ -12,7 +12,7 @@ export const RUNTIME_PREDICATES = {
     const bad = [];
     for (const s of repo.supervisor) {
       const at = { path: s.path, line: s.line };
-      if (!s.user || s.user === 'root') bad.push({ ...at, note: 'runs as root' });
+      if ((!s.user && !s.userUnit) || s.user === 'root') bad.push({ ...at, note: 'runs as root' });
       if (!s.restartLimit) bad.push({ ...at, note: 'no restart limit' });
       for (const h of s.homePaths) bad.push({ ...h, note: 'path into another home' });
     }
