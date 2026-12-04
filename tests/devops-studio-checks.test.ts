@@ -196,4 +196,12 @@ describe('devops-studio checks', () => {
     expect(r.evidence[0].line).toBe(4);
     expect(run('DOP03', { ci: [step], ci_lockfile: false }).status).toBe('fail');
   });
+  it('DOP06 is unavailable for a solo team only', { timeout: 20000 }, () => {
+    const at = (profile?: object) => PREDICATES.DOP06(repo('a'), { ...facts([]).context, profile });
+    const solo = at({ org: ' Solo ' });
+    expect(solo.status).toBe('unavailable');
+    expect(solo.evidence[0].note).toBe('one-person team: required checks plus a recorded self-review compensate');
+    expect(at({ org: 'startup' }).status).toBe('open');
+    expect(at().status).toBe('open');
+  });
 });

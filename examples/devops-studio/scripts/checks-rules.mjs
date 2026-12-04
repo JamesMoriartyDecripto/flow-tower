@@ -55,6 +55,7 @@ export const PREDICATES = {
   },
   DOP06: (repo, ctx) => {
     if (ctx.plan.protection === false) return st('unavailable', 'the plan has no branch protection');
+    if (String(ctx.profile?.org ?? '').trim().toLowerCase() === 'solo') return st('unavailable', 'one-person team: required checks plus a recorded self-review compensate');
     const p = repo.protection;
     if (p == null) return open('no gh access to branch protection');
     return p.requiredChecks && p.requiredReviews >= 1 ? pass('checks and a review are required') : fail({ note: 'default branch lacks required checks or a review' });
