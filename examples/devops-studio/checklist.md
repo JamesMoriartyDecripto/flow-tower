@@ -28,7 +28,8 @@ the lead confirms the repo roles the inventory guessed.
 - **Artifact**: `commit` (the host runs a git checkout), `image` (containers) or `package`. Supply-chain checks
   follow it.
 - **Plan features**: whether the code host offers branch protection and environment reviewers on these repos.
-  A feature the plan does not offer makes its check (DOP06, DOP18) `unavailable`, never `fail`.
+  A feature the plan does not offer makes its check (DOP06, DOP18) `unavailable`, never `fail`; so does a second
+  reviewer for a one-person team (DOP06 when `org` is `solo`).
 - **Repo roles**: `service` (a deployed API or worker), `mcp-server` (a deployed MCP server; also a service),
   `iac` (infrastructure code), `ops` (automation, docs, decisions), `static-site` (published files),
   `library`. A repo can have more than one.
@@ -139,7 +140,7 @@ Written so the script and its tests share one table: `scripts/checks.mjs` reads 
 | DOP03 | `ci[].uses[]`, `ci_lockfile` | with `.github/workflows/actions.lock`, every reusable workflow (`.github/workflows/` in the path) has a 40-character SHA ref; without it, every action outside the repo has one |
 | DOP04 | `ci[].permissions` | every workflow sets `permissions` at the top or on every job |
 | DOP05 | `ci[].uses[]`, `ci[].secrets[]`, `ci[].idToken` | hint: a cloud login action with an access-key secret fails, with `id-token: write` passes; no cloud login is `n/a` |
-| DOP06 | `repo.protection`, `context.plan` | `unavailable` when the context says the plan has no branch protection; otherwise `open`: the scripts do not call the code host, the lead checks the settings with `gh api` |
+| DOP06 | `repo.protection`, `context.plan`, `context.profile.org` | `unavailable` when the context says the plan has no branch protection, or the profile's `org` is `solo` (no second person can review: required checks plus a recorded self-review compensate); otherwise `open`: the scripts do not call the code host, the lead checks the settings with `gh api` |
 | DOP07 | `tests.suites[]`, `ci[].runs` | a test command exists and a workflow runs it |
 | DOP08 | `ci[].services[]` | hint: a database service container in a workflow; Testcontainers is not detected (`open`) |
 | DOP09 | `ci[].runs` | a coverage flag or report step |
