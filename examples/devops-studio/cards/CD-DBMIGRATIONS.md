@@ -82,7 +82,7 @@ MongoDB (the stack in `checklist.md`): no DDL, so the shape lives in code. Use t
 declare indexes in a versioned migration (migrate-mongo or the app's own), and build them before the code
 that needs them ships (DOP23).
 
-CI (step 3), after the service container from CD-PIPELINE:
+CI (step 3), after the service container from [CD-PIPELINE](CD-PIPELINE.md):
 
 ```yaml
       - run: npm run migrate:up          # fresh database, every migration from zero
@@ -91,7 +91,7 @@ CI (step 3), after the service container from CD-PIPELINE:
       # PostgreSQL: npx squawk migrations/*.sql (flags locking and breaking DDL)
 ```
 
-Deploy order (CD-RELEASE runbook): back up or confirm the latest backup, run migrations (expand only),
+Deploy order ([CD-RELEASE](CD-RELEASE.md) runbook): back up or confirm the latest backup, run migrations (expand only),
 deploy code, watch, later deploy the contract. Each migration file states its rollback: "compatible: roll
 the code back" or "needs restore: <why>".
 

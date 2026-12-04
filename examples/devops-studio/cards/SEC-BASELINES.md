@@ -32,7 +32,7 @@ logs, patching, tested backups, change records and an incident process with repo
 |---|---|---|---|
 | **GDPR** ([Reg. 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng)) | anyone processing personal data of people in the EU | Art. 32: measures appropriate to the risk, such as encryption, ongoing confidentiality, integrity, availability and resilience, ability to restore data in time, regular testing | Art. 33: notify the supervisory authority without undue delay and where feasible within 72 hours of becoming aware of a breach |
 | **NIS2** ([Dir. 2022/2555](https://eur-lex.europa.eu/eli/dir/2022/2555/oj/eng)) | medium-sized and larger entities in the listed sectors (digital infrastructure, cloud, managed services and more); "medium" per [Rec. 2003/361](https://eur-lex.europa.eu/eli/reco/2003/361/oj/eng) means 50 or more staff, or above EUR 10 million turnover and balance sheet; some entities regardless of size (to verify in Art. 2); national laws differ | Art. 21(2): risk analysis, incident handling, business continuity and backups, supply-chain security, vulnerability handling, effectiveness checks, cyber hygiene and training, cryptography, access control and asset management, MFA; Art. 20: management approves the measures and is trained | Art. 23(4): early warning within 24 hours of a significant incident, notification within 72 hours, final report within one month |
-| **DORA** ([Reg. 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng)) | EU financial entities and, through contracts and oversight, their ICT providers; applies since 2025-01-17 | Art. 9: least-privilege access, strong authentication, documented patch policies; Art. 12: backups and periodic restore tests; Art. 24: a resilience testing programme; Art. 26: threat-led penetration testing at least every 3 years for selected entities; Art. 16: a simplified framework for some small entities | Art. 19: major ICT incidents reported with initial, intermediate and final reports (time limits in the delegated acts, to verify) |
+| **DORA** ([Reg. 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng)) | EU financial entities and, through contracts and oversight, their ICT providers; applies since 2025-01-17 | Art. 9: least-privilege access, strong authentication, documented patch policies; Art. 12: backups and periodic restore tests; Art. 24: a resilience testing programme; Art. 26: threat-led penetration testing at least every 3 years for selected entities; Art. 16: a simplified framework for some small entities | Art. 19 with [Delegated Reg. 2025/301](https://eur-lex.europa.eu/eli/reg_del/2025/301/oj/eng): major ICT incidents get an initial report within 4 h of classification and at most 24 h after awareness, an intermediate report within 72 h, a final report within one month |
 | **PCI DSS v4.0.1** ([PCI SSC](https://www.pcisecuritystandards.org/standards/pci-dss/)) | anyone storing, processing or transmitting card data, or able to affect its security | segmentation, hardening, patching, MFA, logging and review, vulnerability scans and tests; future-dated requirements effective since 2025-03-31 | SAQ A (fully outsourced payment page) dropped 6.4.3 and 11.6.1 but requires confirming the site is not susceptible to script attacks ([PCI SSC](https://blog.pcisecuritystandards.org/important-updates-announced-for-merchants-validating-to-self-assessment-questionnaire-a)) |
 | **HIPAA Security Rule** ([45 CFR 164.312](https://www.law.cornell.edu/cfr/text/45/164.312)) | US covered entities and their business associates handling ePHI | unique user IDs and an emergency access procedure (required); audit controls; authentication; encryption at rest and in transit "addressable" today | a 2025 proposed rule would tighten it; HHS now projects the final rule for July 2027, an aspirational date ([DWT, law firm](https://www.dwt.com/blogs/privacy--security-law-blog/2026/07/hhs-updates-rulemaking-timeframes)) |
 | **SOC 2** ([AICPA](https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2)) | voluntary; a CPA's report on controls against the Trust Services Criteria (security, availability, processing integrity, confidentiality, privacy) | the controls you claim, operating over the period: access reviews, change approvals, monitoring, backups, incident response, vendor review | Type 2 covers a period (AWS's reports cover 12 months, [AWS](https://aws.amazon.com/compliance/soc-faqs/)); a first report often uses a shorter period (to verify with the auditor) |
@@ -80,10 +80,10 @@ Most of the operations evidence any frame asks for already exists if the other c
 
 | Evidence | Card and check | What to keep |
 |---|---|---|
-| access control and MFA, access reviews, leavers | SEC-ACCESS; DOP06 | MFA enforcement screenshots or API output, quarterly review notes, offboarding tickets |
-| secrets and keys managed | SEC-SECRETS; DOP05, DOP12 | scanner runs, rotation records |
-| vulnerability and patch management | SEC-PATCHING; DOP13 | bot and scan history, triage rule, exceptions with expiry |
-| network exposure | SEC-NETWORK | firewall rules as code, periodic external scan |
+| access control and MFA, access reviews, leavers | [SEC-ACCESS](SEC-ACCESS.md); DOP06 | MFA enforcement screenshots or API output, quarterly review notes, offboarding tickets |
+| secrets and keys managed | [SEC-SECRETS](SEC-SECRETS.md); DOP05, DOP12 | scanner runs, rotation records |
+| vulnerability and patch management | [SEC-PATCHING](SEC-PATCHING.md); DOP13 | bot and scan history, triage rule, exceptions with expiry |
+| network exposure | [SEC-NETWORK](SEC-NETWORK.md) | firewall rules as code, periodic external scan |
 | change management | DOP06, DOP18 | PR reviews, deploy approvals, deploy log |
 | backups and restore tests | DOP22 | backup job logs, dated restore test with the time it took |
 | logging and monitoring | DOP29, DOP36 | log retention settings, alert routing |
@@ -92,7 +92,8 @@ Most of the operations evidence any frame asks for already exists if the other c
 | suppliers | none | list of providers that hold data, their reports (SOC 2, ISO 27001), data processing agreements |
 
 Write a one-page incident notice procedure: who decides whether an incident is notifiable, which authority,
-which clock (GDPR 72 h; NIS2 24 h and 72 h; contractual notice to customers), and the template.
+which clock (GDPR 72 h; NIS2 24 h and 72 h; DORA 4 h after classification and at most 24 h after awareness,
+then 72 h and one month; contractual notice to customers), and the template.
 
 ## Automate
 
@@ -120,6 +121,7 @@ which clock (GDPR 72 h; NIS2 24 h and 72 h; contractual notice to customers), an
 | Failure | How it shows | First response |
 |---|---|---|
 | Personal data breach | leak, exposed database, stolen laptop | contain; start the GDPR 72 h clock from awareness; record facts as you go; decide notification with the privacy owner |
+| Major ICT incident at a DORA financial entity | outage or compromise classified as major | initial report within 4 h of classification (at most 24 h after awareness), intermediate within 72 h, final within a month |
 | Significant incident at an NIS2 entity | outage or compromise with material impact | early warning within 24 h, notification within 72 h, final report within a month |
 | Control failed during an audit period | missed access review, unapproved change | record it, fix it, show the corrective action; hiding it is worse in the report |
 | Scope creep in PCI | card data appears in logs or your own forms | stop logging it, purge, move to hosted fields or page, reassess the SAQ |
@@ -135,15 +137,19 @@ which clock (GDPR 72 h; NIS2 24 h and 72 h; contractual notice to customers), an
 
 - [GDPR, Reg. (EU) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng) · EUR-Lex · Art. 32 measures, Art. 33 72-hour notification (read 2026-12-04)
 - [NIS2, Dir. (EU) 2022/2555](https://eur-lex.europa.eu/eli/dir/2022/2555/oj/eng) · EUR-Lex · Art. 20, 21(2), 23(4); size criterion by reference (read 2026-12-04)
+- [Delegated Regulation (EU) 2025/301](https://eur-lex.europa.eu/eli/reg_del/2025/301/oj/eng) · EUR-Lex · DORA incident report time limits: initial 4 h after classification and at most 24 h after awareness, intermediate 72 h, final one month (read 2026-12-04)
 - [Recommendation 2003/361/EC](https://eur-lex.europa.eu/eli/reco/2003/361/oj/eng) · EUR-Lex · small and medium enterprise thresholds (read 2026-12-04)
 - [DORA, Reg. (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) · EUR-Lex · Art. 9, 12, 16, 19, 24, 26; application from 2025-01-17 (Art. 64) (read 2026-12-04)
 - [Cyber Resilience Act](https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act) · European Commission · dates and scope (read 2026-12-04)
-- [PCI DSS](https://www.pcisecuritystandards.org/standards/pci-dss/), [SAQ A updates](https://blog.pcisecuritystandards.org/important-updates-announced-for-merchants-validating-to-self-assessment-questionnaire-a) · PCI SSC · v4.x, SAQ A changes effective 2025-03-31 (read 2026-12-04)
+- [PCI DSS](https://www.pcisecuritystandards.org/standards/pci-dss/) · PCI SSC · v4.x, SAQ A changes effective 2025-03-31 (read 2026-12-04)
+- [SAQ A updates](https://blog.pcisecuritystandards.org/important-updates-announced-for-merchants-validating-to-self-assessment-questionnaire-a) · PCI SSC · v4.x, SAQ A changes effective 2025-03-31 (read 2026-12-04)
 - [45 CFR 164.312](https://www.law.cornell.edu/cfr/text/45/164.312) · Cornell LII (US CFR text) · technical safeguards, required versus addressable (read 2026-12-04; hhs.gov refused automated reads)
 - [HHS updates rulemaking timeframes](https://www.dwt.com/blogs/privacy--security-law-blog/2026/07/hhs-updates-rulemaking-timeframes) · Davis Wright Tremaine (law firm blog) · Security Rule final action projected July 2027 (read 2026-12-04)
 - [SOC 2](https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2) · AICPA · SOC as CPA assurance, five trust services categories (read 2026-12-04)
 - [SOC FAQs](https://aws.amazon.com/compliance/soc-faqs/) · AWS · a SOC 2 report covering 12 months (read 2026-12-04)
 - [ISO/IEC 27001 offering](https://learn.microsoft.com/en-us/compliance/regulatory/offering-iso-27001) · Microsoft · what the standard requires, yearly audits by an accredited body (read 2026-12-04; iso.org refused automated reads)
-- [CIS Benchmarks](https://www.cisecurity.org/cis-benchmarks), [FAQ](https://cisecurity.org/cis-benchmarks/cis-benchmarks-faq), [Ubuntu benchmark](https://www.cisecurity.org/benchmark/ubuntu_linux) · CIS · scope, Level 1 and 2, free PDFs, Ubuntu 24.04 and 26.04 benchmarks (read 2026-12-04)
+- [CIS Benchmarks](https://www.cisecurity.org/cis-benchmarks) · CIS · scope, Level 1 and 2, free PDFs, Ubuntu 24.04 and 26.04 benchmarks (read 2026-12-04)
+- [FAQ](https://cisecurity.org/cis-benchmarks/cis-benchmarks-faq) · CIS · scope, Level 1 and 2, free PDFs, Ubuntu 24.04 and 26.04 benchmarks (read 2026-12-04)
+- [Ubuntu benchmark](https://www.cisecurity.org/benchmark/ubuntu_linux) · CIS · scope, Level 1 and 2, free PDFs, Ubuntu 24.04 and 26.04 benchmarks (read 2026-12-04)
 - [CIS Controls IG1](https://www.cisecurity.org/controls/implementation-groups/ig1) · CIS · 56 safeguards for small organisations (read 2026-12-04)
 - [Prowler](https://github.com/prowler-cloud/prowler) · Prowler · Apache-2.0, compliance mappings (read 2026-12-04)

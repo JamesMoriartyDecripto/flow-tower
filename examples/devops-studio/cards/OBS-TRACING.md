@@ -17,7 +17,7 @@ and add tail sampling only with a team that can run it.
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 0 · no tracing | request id in every log line (OBS-LOGS), duration histogram per route (OBS-METRICS) | one service, tier 0-1 | 0 | none | done with logging |
+| 0 · no tracing | request id in every log line ([OBS-LOGS](OBS-LOGS.md)), duration histogram per route ([OBS-METRICS](OBS-METRICS.md)) | one service, tier 0-1 | 0 | none | done with logging |
 | 1 · zero-code to a backend | OTel auto-instrumentation (Java agent, Node/Python/.NET packages, Go eBPF) exporting OTLP straight to Grafana Cloud Traces, Honeycomb, a cloud trace service, or Jaeger all-in-one for dev | 2-5 services, unexplained latency, tier 1-2 | 0 inside free tiers (Grafana Cloud: 50 GB traces/month, 14 days; Honeycomb: 20M events/month) | one developer | a day |
 | 2 · Collector and self-run backend | OTel Collector (agent per host or gateway) with batching, redaction, head sampling; Grafana Tempo (object storage) or Jaeger v2 (Elasticsearch/OpenSearch, Cassandra, ClickHouse, Badger) | tier 2, many services, data must stay inside, or backend independence | object storage + one VM; tens to hundreds | someone who runs the Collector and backend | days to weeks |
 | 3 · tail sampling and correlation | Collector gateway tier with the tail sampling processor (keep errors and slow traces), trace-to-logs and trace-to-metrics links, span metrics | high volume (~1,000+ traces/s), many teams, SLO debugging | stateful Collector nodes; hundreds+ | platform team | weeks |
@@ -110,7 +110,7 @@ already runs. Keep traces 7-14 days (illustrative): they serve debugging, not au
   `--require`); alert on spans received per service dropping to zero.
 - **Collector out of memory or dropping data**: `memory_limiter` set, queue metrics watched; scale the
   gateway or lower sampling.
-- **Sensitive data found in spans**: same response as logs (OBS-LOGS); add the attribute to the
+- **Sensitive data found in spans**: same response as logs ([OBS-LOGS](OBS-LOGS.md)); add the attribute to the
   Collector's delete list and expire the data in the backend.
 - **Bill spike**: a new high-volume endpoint (health checks, polling) traced at 100%; exclude health routes
   from instrumentation or sample them out.

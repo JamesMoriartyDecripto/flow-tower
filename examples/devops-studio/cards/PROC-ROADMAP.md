@@ -18,9 +18,9 @@ Each step is a bundle of work; a team does them in order and stops at the step i
 
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 · Go live safely | Secrets out of the repo and history (DOP12); authentication and authorization on every route (DOP26); automatic backups off the host plus one restore (DOP22); TLS at the edge; health route probed from outside, alert to a phone (DOP28, DOP36); deploy and rollback as one command, written down (DOP31); one budget alert (COST-FINOPS) | Every tier, before real users or real data | Free to tens: an uptime monitor free tier, object storage for backups | One developer | 2-5 days |
+| 1 · Go live safely | Secrets out of the repo and history (DOP12); authentication and authorization on every route (DOP26); automatic backups off the host plus one restore (DOP22); TLS at the edge; health route (`/readyz` or `/healthz`) probed from outside, alert to a phone (DOP28, DOP36); with real data, the database apart from the app host and managed ([DATA-HOSTING](DATA-HOSTING.md)); deploy and rollback as one command, written down (DOP31); one budget alert ([COST-FINOPS](COST-FINOPS.md)) | Every tier, before real users or real data | Free to tens: an uptime monitor free tier, object storage for backups | One developer | 2-5 days |
 | 2 · First month | CI on every pull request with tests and lockfiles (DOP01, DOP02, DOP07); integration tests against the real database version (DOP08); dependency scanning and update bot (DOP13); branch protection with review (DOP06); config from the environment, refusing unsafe values (DOP16, DOP34); migrations versioned (DOP19); request ids and no secrets in logs (DOP29); unprivileged, supervised process (DOP11); rate limits before credential checks (DOP33) | Tier 1: real users, `99%` | CI minutes on the code host's free or team plan | The developers; a reviewer for each change | 2-4 weeks alongside product work |
-| 3 · First quarter | Staging running the same artifact and infrastructure code (DOP17); infrastructure as code with locked state (DOP20); identifiable artifacts (DOP14); structured, bounded logs (DOP35); SLIs measured, then SLOs (DOP30); a load test stating capacity (DOP32); on-call rotation and blameless reviews (PROC-TEAM); monthly cost review | Tier 2 or a tier 1 that is growing | Staging on demand; observability volume grows | Developers, or the first ops hire | A quarter |
+| 3 · First quarter | Staging running the same artifact and infrastructure code (DOP17); infrastructure as code with locked state (DOP20); identifiable artifacts (DOP14); structured, bounded logs (DOP35); SLIs measured, then SLOs (DOP30); a load test stating capacity (DOP32); on-call rotation and blameless reviews ([PROC-TEAM](PROC-TEAM.md)); monthly cost review | Tier 2 or a tier 1 that is growing | Staging on demand; observability volume grows | Developers, or the first ops hire | A quarter |
 | 4 · Growth hardening | No single point of failure that matters (redundant app instances, a database standby); recorded production approvals (DOP18); burn-rate alerts; capacity for 10x tested; commitments on steady compute | Tier 2, `99.9%` | Roughly doubles the always-on footprint | An ops or platform owner | A quarter or two |
 | 5 · Audited operations | Separation of duties with evidence; tested recovery objectives on a schedule; dynamic scans in staging (DOP27); field-level protection where needed (DOP25); vendor and change records for the frame (DORA, SOC 2, PCI DSS) | Tier 3 | Audit, tooling and people | A security and compliance owner beside ops | Quarters |
 
@@ -33,11 +33,13 @@ Each step is a bundle of work; a team does them in order and stops at the step i
 | Tier 3 · enterprise or regulated | Steps 1-3, and step 5 items the frame demands before go-live | Step 4 | Step 5 complete, audited |
 | `deadline` days | Step 1 only; write the step 2 list as issues on launch day | Step 2 | As tier |
 | `data` `sensitive` | Step 1 plus encryption at rest and access logging, at least tier 1 | Step 2 | As tier |
-| `ops` 0 | Step 1 on managed services (COST-TCO step 1) | Step 2 | Step 3 with managed observability |
+| `ops` 0 | Step 1 on managed services ([COST-TCO](COST-TCO.md) step 1) | Step 2 | Step 3 with managed observability |
 
 Downtime that the promise allows, per 30-day month (arithmetic): `99%` about 7.2 hours, `99.9%` about 43
-minutes, `99.95%` about 22 minutes. A promise at or above `99.9%` cannot rely on a person waking up and
-fixing it by hand; that is why steps 3-4 come before such a promise, not after.
+minutes, `99.95%` about 22 minutes. A promise at or above `99.9%` around the clock cannot rely on a person
+waking up and fixing it by hand: it needs redundancy that heals without a human (managed HA, two instances
+behind a health-checked load balancer) plus a business-hours response promise, or a staffed rotation
+([PROC-TEAM](PROC-TEAM.md)). That is why steps 3-4 come before such a promise, not after.
 
 ## Move up when
 - **1 to 2**: the first real user or the first personal data; or a second developer commits.
@@ -54,7 +56,7 @@ Skip these on purpose and write the revisit trigger in the decision log:
 
 | Skip | Until | Instead |
 |---|---|---|
-| Kubernetes | Several services and a team that already runs it, or a platform team (PROC-TEAM step 4) | One VM with systemd or Docker, or a managed container service |
+| Kubernetes | Several services and a team that already runs it, or a platform team ([PROC-TEAM](PROC-TEAM.md) step 4) | A PaaS or managed container service ([RUN-WHERE](RUN-WHERE.md)), or one VM with systemd or Docker if [RUN-WHERE](RUN-WHERE.md) chose a VM |
 | Multi-region | A contract term, a residency rule or a measured regional outage cost above the second region's cost | One region, multi-zone database standby at step 4, tested restore to another region |
 | Microservices | Teams block each other on one codebase | A modular monolith with clear module owners |
 | Service mesh | Many services with mutual TLS and traffic policy needs that a load balancer cannot meet | TLS at the edge, private network between hosts |
@@ -73,7 +75,7 @@ The go-live list as a pull request template or launch issue, checked before the 
 - [ ] every route authenticated and authorized; tests prove it (DOP26)
 - [ ] backup runs automatically to storage off the host; one restore done on <date>, took <minutes> (DOP22)
 - [ ] TLS on the public edge; HTTP redirects to HTTPS
-- [ ] /health fails when the database is down; an outside probe pages <person> (DOP28, DOP36)
+- [ ] /readyz (or /healthz) fails when the database is down; an outside probe pages <person> (DOP28, DOP36)
 - [ ] deploy and rollback: one command each, written in docs/runbooks/ (DOP31)
 - [ ] budget alert at 80% forecast to <person>
 - [ ] what happens if the machine dies: <rebuild steps and time>
@@ -102,7 +104,7 @@ the database; an alert that emails a shared inbox; "we will add auth after launc
   `.github/ISSUE_TEMPLATE/launch*`, `LAUNCH.md`, `.env.example`.
 - **Outside the repo** (read-only): `gh api repos/{owner}/{repo}/rulesets`; `gh issue list --label launch`;
   the uptime monitor's check list; the backup bucket's newest object date; the provider's budget list
-  (COST-FINOPS); DNS records for the production name (`dig +short`).
+  ([COST-FINOPS](COST-FINOPS.md)); DNS records for the production name (`dig +short`).
 
 ## Operate it
 | Failure | How it shows up | First response |

@@ -6,7 +6,8 @@
 - **Last checked**: 2026-12-04
 
 ## Short answer
-With one or two VMs, a **`cloud-init.yaml` in the repo** (users, SSH keys, firewall, packages, the app's unit or
+This card applies if [RUN-WHERE](RUN-WHERE.md) chose a VM (step 3-4); on a PaaS, the tier 0-1 default, there
+are no hosts to configure. With one or two VMs, a **`cloud-init.yaml` in the repo** (users, SSH keys, firewall, packages, the app's unit or
 Compose file) plus **automatic security updates** is the minimum: test it by building a fresh host from the repo
 alone. When hosts live long and there are more than a few, add **Ansible** playbooks for everything inside the
 host, run from CI with `--check --diff` first. Move to **immutable images (Packer)** when hosts are replaced
@@ -29,11 +30,11 @@ needs the container runtime, users, firewall and updates. Keep the host layer as
 ## Default by profile
 | Profile | Step | Why |
 |---|---|---|
-| Tier 0 · prototype | 2 (1 at worst, with the runbook) | rebuildable in an hour is the whole goal |
-| Tier 1 · first customers | 2, or 3 with more than ~3 hosts | recovery in hours means a new host from the repo, not from memory |
-| Tier 2 · growth | 3 for long-lived hosts, 4 for replaceable fleets | repeatable changes; no snowflake servers; patching on a schedule |
-| Tier 3 · enterprise or regulated | 4 + 5 | a hardened, versioned baseline (CIS-style), evidence of patch status, no change made by hand |
-| PaaS or managed Kubernetes | image build in CI only | the provider patches the hosts; patch the base image instead |
+| Tier 0 · prototype, if RUN-WHERE chose a VM | 2 (1 at worst, with the runbook) | rebuildable in an hour is the whole goal |
+| Tier 1 · first customers, if RUN-WHERE chose a VM | 2, or 3 with more than ~3 hosts; SSH never open to the internet ([SEC-NETWORK](SEC-NETWORK.md) step 2) | recovery in hours means a new host from the repo, not from memory |
+| Tier 2 · growth, if RUN-WHERE chose VMs | 3 for long-lived hosts, 4 for replaceable fleets | repeatable changes; no snowflake servers; patching on a schedule |
+| Tier 3 · enterprise or regulated, if RUN-WHERE chose VMs | 4 + 5 | a hardened, versioned baseline (CIS-style), evidence of patch status, no change made by hand |
+| PaaS or managed Kubernetes | n/a: image build in CI only | the provider patches the hosts; patch the base image instead |
 | `ops: 0` | prefer PaaS; otherwise 2 with automatic reboots in a window | a host nobody patches is the most common small-team breach path |
 
 ## Move up when
@@ -50,7 +51,7 @@ needs the container runtime, users, firewall and updates. Keep the host layer as
 ## Do not adopt when
 - **Packer for one or two pet VMs**: an image pipeline, its storage and its rotation cost more than a cloud-init
   rebuild.
-- **Ansible to create cloud resources** at scale: use OpenTofu/Terraform (IAC-TOOLS) and Ansible inside the host.
+- **Ansible to create cloud resources** at scale: use OpenTofu/Terraform ([IAC-TOOLS](IAC-TOOLS.md)) and Ansible inside the host.
 - **Puppet or Chef agents for a handful of hosts**: an agent and a server to run; agentless Ansible covers it.
 - **Configuration drift fixes by SSH "just this once"**: the next rebuild loses it. Change the repo, re-run.
 - **Immutable images without a way to roll out** (no load balancer, no second host): replacing the only host is
@@ -76,7 +77,11 @@ write_files:
       Unattended-Upgrade::Automatic-Reboot-Time "04:30";
 runcmd:
   - [ufw, default, deny, incoming]
-  - [ufw, allow, OpenSSH]
+  # SSH only from an admin IP (placeholder) or a tunnel/VPN, never from the internet (SEC-NETWORK step 2);
+  # with Tailscale use [ufw, allow, in, on, tailscale0, to, any, port, "22"] instead
+  - [ufw, allow, from, 203.0.113.10, to, any, port, "22", proto, tcp]
+  # 80 for HTTP-01 certificate issuance and the HTTP to HTTPS redirect, 443 for the app
+  - [ufw, allow, "80/tcp"]
   - [ufw, allow, "443/tcp"]
   - [ufw, --force, enable]
 ```
@@ -99,14 +104,14 @@ runcmd:
   build date as image tags.
 - Rebuild images on a schedule (weekly, illustrative) and on critical CVEs, not only on app changes; scan the
   image; keep N-2 images for rollback, delete older ones.
-- Packer is BSL 1.1 since 1.10.0 (like Terraform; see IAC-TOOLS).
+- Packer is BSL 1.1 since 1.10.0 (like Terraform; see [IAC-TOOLS](IAC-TOOLS.md)).
 
 **Rebuild from the repo alone (every step):** at least once per quarter (illustrative) and before calling a host
 production-ready, create a new host with only the repo, the secret manager and the backup: provision (IaC),
 configure (cloud-init/Ansible/image), deploy the app, restore data (DOP22), switch DNS or the load balancer. Time
 it; that is the real recovery time for a lost host.
 
-**Dangerous defaults:** password SSH login, root login, `PermitRootLogin yes`; no automatic reboot after kernel
+**Dangerous defaults:** password SSH login, SSH port 22 open to the internet, root login, `PermitRootLogin yes`; no automatic reboot after kernel
 updates; hand edits on the host; base images pulled as "latest" without an owner filter; long-lived SSH keys
 shared by the team (use per-person keys or a cloud session manager).
 

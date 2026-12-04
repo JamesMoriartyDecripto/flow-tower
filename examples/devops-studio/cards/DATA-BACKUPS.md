@@ -20,8 +20,8 @@ restore environment), and ransomware risk (immutable copies).
 | 1 | Provider automated backups + PITR, default retention | any managed database with real data (tier 0-1) | included up to a free allowance (RDS: backup storage equal to provisioned storage per region); Supabase PITR $100 per 7 days of retention (read 2026-12-04) | none | minutes |
 | 2 | Step 1 + a nightly logical dump (`pg_dump -Fc`, `mysqldump --single-transaction`, `mongodump`, an RDB copy) to object storage in another account, encrypted | first customers; protects against losing the provider account or the instance's own backups | object storage for a few dumps: a few dollars | a developer; a scheduled job | a day |
 | 3 | Step 2 + an automated restore drill (weekly or monthly) with data checks and an alert on failure or backup age | `99.9%`, a stated RTO, several services depend on the data | a scratch instance for an hour per drill | someone who owns the drill and its alert | days |
-| 4 | Immutable and segregated copies: object lock (S3 Object Lock compliance mode, Atlas Backup Compliance Policy, Cloud SQL enhanced backups in a vault), cross-region copy, restore into an isolated account | tier 3, `regulated`, ransomware in the threat model | storage of the locked copies; cross-region transfer | security and data owners agree retention; separation of duties | weeks |
-| Self-run | Physical backups with WAL or binlog archiving: pgBackRest or WAL-G (PostgreSQL), XtraBackup or MySQL Enterprise Backup + binlogs (MySQL), Ops Manager or filesystem snapshots (MongoDB), RDB + AOF copies (Redis); CloudNativePG with the Barman Cloud plugin on Kubernetes | you self-run (DATA-HOSTING step 4-5) | object storage and the people | someone who has restored it this quarter | days to weeks |
+| 4 | Immutable and segregated copies: object lock (S3 Object Lock compliance mode, Atlas Backup Compliance Policy, Cloud SQL enhanced backups in a vault), cross-region copy, restore into an isolated account | the separate-account, object-locked copy from tier 2 and for `data` sensitive ([INC-DR](INC-DR.md) step 3); the full step at tier 3, `regulated`, ransomware in the threat model | storage of the locked copies; cross-region transfer | security and data owners agree retention; separation of duties | weeks |
+| Self-run | Physical backups with WAL or binlog archiving: pgBackRest or WAL-G (PostgreSQL), XtraBackup or MySQL Enterprise Backup + binlogs (MySQL), Ops Manager or filesystem snapshots (MongoDB), RDB + AOF copies (Redis); CloudNativePG with the Barman Cloud plugin on Kubernetes | you self-run ([DATA-HOSTING](DATA-HOSTING.md) step 4-5) | object storage and the people | someone who has restored it this quarter | days to weeks |
 
 ## Default by profile
 | Profile | Step | Why |
@@ -29,7 +29,8 @@ restore environment), and ransomware risk (immutable copies).
 | Tier 0 · prototype, no real data | 1 | seed scripts rebuild the data; only real data needs backups |
 | Tier 0 with any real user data | 1 + one manual restore test | DOP22 is a blocker as soon as real data exists |
 | Tier 1 · first customers | 2, plus a restore drill each quarter | recover from any failure in hours, including a lost account |
-| Tier 2 · growth | 3 | measured RTO; an alert when a backup is late or a drill fails |
+| Tier 2 · growth | 3 + a copy in a separate account with separate credentials and object lock (from 4) | measured RTO; an alert when a backup is late or a drill fails; one stolen key cannot delete production and backups ([INC-DR](INC-DR.md)) |
+| `data` sensitive | 2 + the separate-account, object-locked copy (from 4), at tier 1 too | same rule as [INC-DR](INC-DR.md): encrypted, separate credentials, immutable retention |
 | Tier 3 · enterprise or regulated | 4 | DORA Art. 12: periodic testing, restore on systems "physically and logically segregated from the source"; GDPR Art. 32(1)(c)-(d): restore availability in a timely manner and test regularly |
 | Redis or Valkey used only as a cache | none | rebuild from the source of truth; note it in the runbook |
 | Redis used as a primary store (sessions that matter, queues, counters) | AOF `everysec` + RDB copies off the host, or a managed tier with persistence | default AOF policy can lose about one second of writes |
@@ -47,7 +48,7 @@ restore environment), and ransomware risk (immutable copies).
 - A second backup product on top of a managed service's PITR at tier 0: it adds a job to watch and gives
   little. Do one restore test of the provider's backups instead.
 - Long retention "just in case" for personal data: backups hold personal data too; keep only what the
-  retention policy allows (DATA-LIFECYCLE).
+  retention policy allows ([DATA-LIFECYCLE](DATA-LIFECYCLE.md)).
 - Logical dumps as the only backup of a large database: `mongodump` is documented for "small MongoDB
   deployments" and has no PITR; `pg_dump` "cannot be used as part of a continuous-archiving solution".
 - Restoring a drill into the production account or network: a restore must never be able to overwrite
@@ -107,7 +108,7 @@ delete it.
 
 ## Automate
 - Step 1: backups by the provider; retention and PITR set in IaC.
-- Step 2: the dump job in CI on a schedule or a systemd timer, with a heartbeat to a dead man's switch
+- Step 2: the dump job in CI on a schedule, the platform's scheduler, or a systemd timer on a VM, with a heartbeat to a dead man's switch
   (Healthchecks.io or the monitoring tool) so a missed backup raises an alert (DOP36).
 - Step 3: the restore drill as a scheduled pipeline that fails loudly; an alert on backup age (newest backup
   older than 26 h for daily, or WAL archive older than 15 min; illustrative).
@@ -140,7 +141,7 @@ delete it.
   (`pg_restore -j`), or a warm standby.
 - **Provider account lost or compromised**: restore from the off-site copy into a new account; this is why the
   copy's credentials and keys live elsewhere.
-- **Erasure requests after a restore**: re-apply the deletions recorded since the backup (DATA-LIFECYCLE).
+- **Erasure requests after a restore**: re-apply the deletions recorded since the backup ([DATA-LIFECYCLE](DATA-LIFECYCLE.md)).
 
 ## Cost levers
 - Retention: keep daily backups for the PITR window and fewer, older copies (weekly, monthly) for longer;

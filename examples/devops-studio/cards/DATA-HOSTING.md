@@ -2,7 +2,7 @@
 
 - **Area**: data
 - **Owner**: data
-- **Related checks**: DOP21, DOP22, DOP20
+- **Related checks**: DOP21, DOP22, DOP20, DOP24
 - **Last checked**: 2026-12-04
 
 ## Short answer
@@ -17,8 +17,8 @@ the engine or extension you need is not offered managed.
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
 | 1 | Serverless or starter managed tier: Neon, Supabase, Atlas Free/Flex, a single-node DigitalOcean or similar managed database | prototype, `load` tiny, `budget` <100 | Neon Launch $0.106 per CU-hour + $0.35 per GB-month; Supabase Pro from $25; Atlas Flex $8-30; DigitalOcean managed PostgreSQL/MySQL from $15.15, Valkey from $15 (all read 2026-12-04) | none beyond the app developers | hours |
-| 2 | Managed single instance with automated backups and PITR: RDS, Cloud SQL, Azure Database, Atlas Dedicated M10, managed Redis/Valkey | first customers, `99%` | Atlas Dedicated from $56.94 (read 2026-12-04); RDS and Cloud SQL from tens of dollars for a small instance (to verify in the provider's calculator) | a developer who owns the runbook (DATA-BACKUPS) | a day |
-| 3 | Managed high availability: RDS Multi-AZ, Cloud SQL HA, Aurora, Atlas replica set across zones | `99.9%`, a failover in minutes is acceptable, a database outage is a paging incident | about 2x the single instance (a standby costs like the primary; illustrative) | someone on call who has practised a failover | days |
+| 2 | Managed single instance with automated backups and PITR: RDS, Cloud SQL, Azure Database, Atlas Dedicated M10, managed Redis/Valkey | first customers, `99%` | Atlas Dedicated from $56.94 (read 2026-12-04); RDS and Cloud SQL from tens of dollars for a small instance (to verify in the provider's calculator) | a developer who owns the runbook ([DATA-BACKUPS](DATA-BACKUPS.md)) | a day |
+| 3 | Managed high availability: RDS Multi-AZ, Cloud SQL HA, Aurora, Atlas replica set across zones | `99.9%`, a failover in minutes is acceptable, a database outage is a paging incident | about 2x the single instance (a standby costs like the primary; illustrative) | the managed failover heals without a human; `99.9%` around the clock also needs a business-hours response promise or a staffed rotation ([PROC-TEAM](PROC-TEAM.md)); someone who has practised a failover | days |
 | 4 | Self-run on VMs: PostgreSQL with Patroni or repmgr and pgBackRest, MySQL with replication and XtraBackup, MongoDB replica set, Redis with Sentinel | data must stay on your hardware, or a large stable workload where the people already exist | VM and disk cost only; plus the people (below) | at least two people who can restore, fail over and upgrade the engine; on-call | weeks |
 | 5 | Self-run on Kubernetes with an operator: CloudNativePG (PostgreSQL), vendor operators for MySQL, MongoDB, Redis | the team already runs Kubernetes in production for stateful workloads | node, volume and object storage cost; plus the people | Kubernetes **and** database skills; storage classes, volume snapshots, operator upgrades | weeks to months |
 
@@ -32,11 +32,11 @@ premium is smaller than that share of a salary, managed wins.
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 | free or near-free, backups by the provider; protect the connection string |
-| Tier 1 · first customers | 2 | restore from any failure in hours; PITR is the defence against a bad migration or a deleted table |
+| Tier 1 · first customers | 2, apart from the app host | restore from any failure in hours; PITR is the defence against a bad migration or a deleted table. Self-run (on the app VM or its own) only with `budget` <100, Linux skills and a tested restore ([COST-TCO](COST-TCO.md) step 3) |
 | Tier 2 · growth | 3 | no single point of failure that matters; failover without a human |
 | Tier 3 · enterprise or regulated | 3, self-run (4-5) only when residency or a contract requires it | audited change, customer-managed keys, tested recovery objectives; managed services carry the provider's certifications |
 | No ops people (`team.ops` 0) | 1-3, never 4-5 | nobody to page at night for a self-run primary |
-| `data` sensitive | 2 at least, encryption at rest with a customer-managed key, private network | see DATA-LIFECYCLE |
+| `data` sensitive | 2 at least, encryption at rest with a customer-managed key, private network | see [DATA-LIFECYCLE](DATA-LIFECYCLE.md) |
 | `lock-in: avoid` | managed **open** engine (PostgreSQL, MySQL, MongoDB, Valkey) at step 2-3 | the escape route is a dump and restore, not a rewrite; avoid proprietary-only APIs |
 | `budget` >10k and a steady large workload | compare 3 with 4 on a full-cost sheet | self-run can pay off only at this scale and only with the people |
 
@@ -72,7 +72,7 @@ For any managed database:
   `--ssl-mode=VERIFY_IDENTITY` on clients, MongoDB `tls=true` or `mongodb+srv` (DOP21).
 - One database user per service with least privilege; the admin user is never in the app's environment
   (MongoDB security checklist; OWASP).
-- Automated backups on, PITR on, retention at least 7 days (DATA-BACKUPS). On RDS the console default is 7
+- Automated backups on, PITR on, retention at least 7 days ([DATA-BACKUPS](DATA-BACKUPS.md)). On RDS the console default is 7
   days and the API or CLI default is 1 day: set it explicitly in infrastructure code.
 - Deletion protection on, and a final snapshot on delete; on RDS, automated backups are deleted with the
   instance unless "retain automated backups" is chosen.
@@ -101,6 +101,13 @@ Self-run (step 4) adds: a supervised service under a dedicated OS user, `listen_
 private interface only, a backup tool with PITR (pgBackRest, WAL-G, XtraBackup, Ops Manager or filesystem
 snapshots for MongoDB), an alert on backup age, and a written failover and restore runbook.
 
+**Write durability** (DOP24): keep the engine defaults that make a commit durable, and use transactions where
+several rows or documents must change together (money, stock, state machines). See
+[DATA-SCALING](DATA-SCALING.md) for the per-engine settings.
+
+**User files** (uploads, exports) live in a private object storage bucket, never on the app host's disk or
+in the database: see [DATA-FILES](DATA-FILES.md).
+
 ## Automate
 - Step 1-3: the instance, parameters, users and network rules in IaC; backup retention and deletion
   protection checked in CI (`terraform plan` review, policy as code with Checkov or tfsec).
@@ -128,8 +135,8 @@ snapshots for MongoDB), an alert on backup age, and a written failover and resto
   event, restart app instances that do not reconnect, then review retry settings.
 - **Storage full**: writes fail; RDS stops automated backups while the instance is in `storage_full`. Turn on
   storage autoscaling or alert at 80% disk.
-- **Connection limit reached**: see DATA-SCALING.
-- **Provider incident in the region**: restore from a cross-region copy (DATA-BACKUPS) or wait; decide in
+- **Connection limit reached**: see [DATA-SCALING](DATA-SCALING.md).
+- **Provider incident in the region**: restore from a cross-region copy ([DATA-BACKUPS](DATA-BACKUPS.md)) or wait; decide in
   advance which, per the RTO.
 - **Self-run primary lost**: follow the failover runbook; never promote a replica without checking its lag,
   and fence the old primary so two primaries never accept writes.

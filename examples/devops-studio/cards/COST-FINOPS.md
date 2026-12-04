@@ -23,8 +23,11 @@ usage; a FinOps practice and tooling only when the bill passes about 10k a month
 | 5 · FinOps practice | Allocation to owners, showback or chargeback, forecasts, cost KPIs per the FinOps Framework; FOCUS billing exports; tooling (OpenCost, Infracost, cloud cost tools) | Budget `>10k`, several teams or products share accounts | Tool cost varies; the main cost is people | A part-time or full-time FinOps practitioner with engineering and finance | Months; crawl, walk, run |
 
 Provider prices that shift the ladder (illustrative, read 2026-12-04, excluding VAT):
-- Hetzner Cloud CX23 (2 vCPU, 4 GB, 40 GB, 20 TB traffic) €5.99/month in EU locations (the page marked these plans "currently unavailable" that day); extra traffic €1.00
-  per TB in EU and US, €7.40 in Singapore; US CPX plans include only 1-5 TB (hetzner.com/cloud pages).
+- Hetzner Cloud CX23 (cost-optimized, 2 vCPU, 4 GB, 40 GB, 20 TB traffic) €5.99/month in the EU locations
+  (Germany, Finland); CPX02 (1 vCPU, 1 GB) €5.49 in Helsinki. Availability varies; check before quoting: on
+  2026-12-04 the cost-optimized and regular plans showed as "currently unavailable". Alternatives: a
+  DigitalOcean Droplet (below) or an OVHcloud VPS (price to verify). Extra traffic €1.00 per TB in EU and
+  US, €7.40 in Singapore; US CPX plans include only 1-5 TB (hetzner.com/cloud pages).
 - DigitalOcean Droplet 1 GiB at $6/month with 1,000 GiB transfer, pooled per team; overage $0.01 per GiB;
   managed PostgreSQL from $15.15/month for 1 vCPU, 1 GiB (digitalocean.com pricing pages).
 - AWS NAT gateway $0.045 per hour plus $0.045 per GB processed (US East Ohio example), about $33 per month
@@ -43,7 +46,7 @@ Provider prices that shift the ladder (illustrative, read 2026-12-04, excluding 
 | Tier 1 · first customers | 2 | Tags and idle shutdown are free and stop the two commonest leaks: forgotten environments and unbounded logs |
 | Tier 2 · growth | 3, then 4 once usage is steady | Rightsizing first (never commit to waste), then commit to the measured floor |
 | Tier 3 · enterprise or regulated | 4-5 | Allocation and forecasts are asked by finance; commitments are worth a process |
-| Budget `<100`, `solo` | 1 on a flat-price provider | A fixed-price VM with included traffic has no surprise line; on a hyperscaler, avoid NAT gateways and managed extras |
+| Budget `<100`, `solo` | 1; a flat-price provider if [RUN-WHERE](RUN-WHERE.md) chose a VM | A fixed-price VM with included traffic has no surprise line; a PaaS starter plan is also a fixed price; on a hyperscaler, avoid NAT gateways and managed extras |
 | `ops` 0 | 1-2 only | Commitments and FinOps tooling need someone who owns them; without one they rot |
 | `regulated` with data residency | 2-4 | Region choice is fixed by the frame: optimize size and rate, not location |
 
@@ -69,7 +72,7 @@ Provider prices that shift the ladder (illustrative, read 2026-12-04, excluding 
   tier 0-1.
 - **A FinOps tool or a cost platform under 1k a month**: the provider's own bill view and budget are enough.
 - **Moving providers to save money without a TCO**: the bill is one line; people time and migration risk
-  usually dominate (see COST-TCO).
+  usually dominate (see [COST-TCO](COST-TCO.md)).
 - **Budget actions that stop production**: an automatic stop protects a prototype, not a paying customer.
 
 ## Minimum good setup
@@ -144,8 +147,8 @@ nobody reads.
 ## Cost levers
 - **Provider and region**: the biggest lever for a small team. A flat-price VM with included traffic
   (Hetzner, OVHcloud, DigitalOcean; check each plan's traffic terms, which differ by region) and a fixed
-  bill fits tier 0-1 with Linux skills; a hyperscaler pays back when its managed services replace
-  people time (COST-TCO). Lower-cost regions for non-production, where the data rules allow.
+  bill fits tier 0-1 with Linux skills, when [RUN-WHERE](RUN-WHERE.md) chose a VM; a PaaS or a hyperscaler
+  pays back when its managed services replace people time ([COST-TCO](COST-TCO.md)). Lower-cost regions for non-production, where the data rules allow.
 - **Always-on size**: rightsize on 14 days of metrics (Compute Optimizer's default lookback) and leave
   headroom; ARM instances are usually cheaper per vCPU (Fargate ARM about $0.0324 per vCPU-hour against $0.0405 x86).
 - **Database**: the largest line once the app is live. Single-zone until the availability promise needs a
@@ -175,7 +178,9 @@ nobody reads.
 - [EC2 On-Demand pricing](https://aws.amazon.com/ec2/pricing/on-demand/) · AWS · 100 GB free internet egress per month (read 2026-12-04)
 - [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/) · AWS · per-second vCPU and memory rates, Fargate Spot (read 2026-12-04)
 - [Amazon CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/) · AWS · log ingestion, storage, custom metrics, free tier (read 2026-12-04)
-- [Hetzner Cloud cost-optimized](https://www.hetzner.com/cloud/cost-optimized/) and [regular performance](https://www.hetzner.com/cloud/regular-performance/) · Hetzner · plan prices, included traffic, extra traffic (read 2026-12-04)
-- [Droplet pricing](https://www.digitalocean.com/pricing/droplets) and [bandwidth billing](https://docs.digitalocean.com/platform/billing/bandwidth/) · DigitalOcean · plan prices, pooled transfer, overage (read 2026-12-04)
+- [Hetzner Cloud cost-optimized](https://www.hetzner.com/cloud/cost-optimized/) · Hetzner · plan prices, locations, availability, included and extra traffic (read 2026-12-04)
+- [Hetzner Cloud regular performance](https://www.hetzner.com/cloud/regular-performance/) · Hetzner · plan prices, US traffic, availability (read 2026-12-04)
+- [Droplet pricing](https://www.digitalocean.com/pricing/droplets) · DigitalOcean · plan prices (read 2026-12-04)
+- [Bandwidth billing](https://docs.digitalocean.com/platform/billing/bandwidth/) · DigitalOcean · pooled transfer, overage (read 2026-12-04)
 - [Managed database pricing](https://www.digitalocean.com/pricing/managed-databases) · DigitalOcean · managed PostgreSQL entry price (read 2026-12-04)
 - [R2 pricing](https://developers.cloudflare.com/r2/pricing/) · Cloudflare · zero egress storage (read 2026-12-04)

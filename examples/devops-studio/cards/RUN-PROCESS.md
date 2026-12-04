@@ -6,7 +6,8 @@
 - **Last checked**: 2026-12-04
 
 ## Short answer
-On a Linux VM, run the app as a **systemd service**: a dedicated non-root user, `Restart=on-failure` with a
+This card applies only if [RUN-WHERE](RUN-WHERE.md) chose a VM (step 3-4); at tier 0-1 the default is a PaaS,
+where the platform runs the process. On a Linux VM, run the app as a **systemd service**: a dedicated non-root user, `Restart=on-failure` with a
 start limit, sandboxing (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`), secrets
 through `LoadCredential=` or a root-only `EnvironmentFile=`, logs to the journal with a size cap, and a
 reverse proxy (Caddy or nginx) in front for TLS. systemd is already on the host and needs no extra daemon.
@@ -20,7 +21,7 @@ identical across hosts.
 |---|---|---|---|---|---|
 | 1 | **systemd unit** per process + reverse proxy (Caddy for automatic HTTPS, or nginx + certbot) on one VM | 1-3 processes, one runtime, Linux skills | the VM: 5-50 | one person who reads `journalctl` and patches the OS | hours |
 | 2 | **pm2 under systemd** (Node.js), cluster mode for multi-core | Node team already on pm2, needs zero-downtime `pm2 reload` on one host | same | Node developer | hours |
-| 3 | **Same unit on 2+ VMs behind a load balancer**, deployed by a script, Ansible or Kamal | `99.9%`, a VM shop | 50-500 | part-time ops | days |
+| 3 | **Same unit on 2+ VMs behind a load balancer**, deployed by a script, Ansible or Kamal | `99.9%`, a VM shop | 50-500 | `99.9%` around the clock needs redundancy that heals without a human (two VMs behind a health-checked load balancer) plus a business-hours promise, or a staffed rotation ([PROC-TEAM](PROC-TEAM.md)); never one part-time person | days |
 | 4 | **Golden image** (Packer) or OS package per release, VMs replaced not patched | many VMs, audited change | 200+ | ops person with IaC | weeks |
 | next | containers ([RUN-CONTAINERS](RUN-CONTAINERS.md)) or a PaaS ([RUN-WHERE](RUN-WHERE.md)) | several runtimes per host, drift between hosts | | | |
 
@@ -31,10 +32,11 @@ with limits.
 ## Default by profile
 | Profile | Step | Why |
 |---|---|---|
-| Tier 0 · prototype | 1 | one unit file, restart on crash, HTTPS by Caddy |
-| Tier 1 · first customers | 1 hardened (below), outside uptime probe, backups ([DATA-BACKUPS](DATA-BACKUPS.md)) | recover in hours, know when it is down |
-| Tier 2 · growth | 3 | no single VM whose loss is an outage |
-| Tier 3 · enterprise or regulated | 4, or containers on a managed service | immutable, reviewed artifacts; CIS-hardened images; change records |
+| On a PaaS ([RUN-WHERE](RUN-WHERE.md) step 1-2) | n/a | the platform restarts, logs and drains the process; keep graceful shutdown and the pinned runtime |
+| Tier 0 · prototype, if RUN-WHERE chose a VM | 1 | one unit file, restart on crash, HTTPS by Caddy |
+| Tier 1 · first customers, if RUN-WHERE chose a VM | 1 hardened (below), outside uptime probe, the database apart from the host and managed (self-run only with budget `<100`, Linux skills and a tested restore, [COST-TCO](COST-TCO.md)), backups ([DATA-BACKUPS](DATA-BACKUPS.md)) | recover in hours, know when it is down |
+| Tier 2 · growth, if RUN-WHERE chose a VM | 3 | no single VM whose loss is an outage |
+| Tier 3 · enterprise or regulated, if RUN-WHERE chose a VM | 4, or containers on a managed service | immutable, reviewed artifacts; CIS-hardened images; change records |
 | Node.js team on pm2 | 2, pm2 started by `pm2 startup systemd` as a non-root user | keep what works, add the limits |
 | No Linux skills | do not run a VM: PaaS ([RUN-WHERE](RUN-WHERE.md)) | patching and TLS will be skipped |
 
@@ -119,7 +121,8 @@ Notes on the settings:
   `StateDirectory=`.
 - **Restart limits**: systemd defaults are `Restart=no`, `RestartSec=100ms`, 5 starts per 10 s
   (`DefaultStartLimitBurst`, `DefaultStartLimitIntervalSec`), stop timeout 90 s. Set them explicitly.
-- **Bind to loopback** (`127.0.0.1:3000`) and let the proxy face the internet; open only 22, 80, 443.
+- **Bind to loopback** (`127.0.0.1:3000`) and let the proxy face the internet; open 80 and 443 to
+  the internet, and 22 only from a tunnel, VPN or admin IPs ([SEC-NETWORK](SEC-NETWORK.md) step 2).
 
 **Graceful shutdown** (DOP38): on SIGTERM, stop accepting connections, finish in-flight requests, close the DB
 pool, exit within `TimeoutStopSec`. systemd then sends SIGKILL. Under pm2 the default signal is SIGINT and the
@@ -141,22 +144,23 @@ files with `pm2-logrotate` (defaults 10 MB, 30 files, daily, not compressed), or
 **Logs** (DOP35): write JSON lines to stdout; the journal stores them. journald defaults cap disk use at 10%
 of the filesystem (max 4 GB) with no time limit; set `SystemMaxUse=` and `MaxRetentionSec=` in
 `/etc/systemd/journald.conf.d/app.conf` to match the retention decision, and ship logs off the host from
-tier 1 ([OBS-LOGS](OBS-LOGS.md)).
+tier 1 when there is more than one host, or when logs must survive a rebuild ([OBS-LOGS](OBS-LOGS.md)).
 
 **Runtime version pinning** (DOP39): one source of truth in the repo (`.nvmrc` or `.node-version`,
 `engines` in `package.json`, `.python-version`, `.tool-versions`, `go.mod` `toolchain`) read by CI and by the
 host install. Install the runtime from a versioned tarball or the vendor's package repo into
 `/opt/app/runtime`, not the distribution's default package. Use only Active or Maintenance LTS Node.js lines
-for production (v22, v24 and v26 are LTS on 2026-12-04; v20 reached end of life in March 2026). Node.js 27
+for production (v22, v24 and v26 are LTS on 2026-12-04; v20 reached end of life on 2026-04-30). Node.js 27
 starts a yearly release cycle.
 
-**Host basics**: unattended security updates, SSH keys only and no root login, a firewall, time sync, and
+**Host basics**: unattended security updates, SSH keys only and no root login, SSH reachable only
+from a tunnel, VPN or admin IPs, a firewall, time sync, and
 the reverse proxy config in the repo. Caddy obtains and renews certificates automatically once DNS points to
 the host and ports 80/443 are open.
 
 ## Automate
 - Deploy script or Kamal/Ansible: upload the release to `/opt/app/releases/<sha>`, switch the `current`
-  symlink, `systemctl restart app` (or `pm2 reload api`), check the health route, switch back on failure.
+  symlink, `systemctl restart app` (or `pm2 reload api`), check `/readyz`, switch back on failure.
 - Security updates: `unattended-upgrades` (Debian/Ubuntu) or `dnf-automatic`. Keep kernel reboots and OS
   major upgrades manual and scheduled.
 - `systemd-analyze security app.service` in a CI or host check; fail if the exposure score rises.

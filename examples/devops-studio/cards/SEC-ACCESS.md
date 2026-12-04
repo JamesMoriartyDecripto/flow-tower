@@ -10,7 +10,8 @@
 Every person signs in as themselves, with MFA, to every system that can change production: code host, cloud
 or hosting console, DNS registrar, database console, CI. No shared logins except a sealed break-glass account.
 For a small team that is the whole step: MFA everywhere (passkeys or security keys for admins), the cloud root
-or owner account locked away, production separated from everything else, and a written offboarding list.
+or owner account locked away, production apart (its own project or account on a hyperscaler, or its own app or
+team on a PaaS), and a written offboarding list.
 Add single sign-on when people join and leave often enough that removing them system by system gets missed,
 or when a customer or auditor asks for it.
 
@@ -18,8 +19,8 @@ or when a customer or auditor asks for it.
 
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 · named accounts + MFA | personal accounts with MFA on code host, cloud, registrar, DNS, CI, monitoring, email; root/owner credentials sealed; production in its own project or account; SSH keys per person or a session manager | solo to about 5 people | 0; security keys about 25-60 per person once (illustrative) | the founder or tech lead | a day |
-| 2 · roles and separate environments | least-privilege roles (read-only by default, deploy role, admin role); production in a separate cloud account or project from staging and dev; humans use temporary credentials, workloads use roles; CI uses OIDC | 3+ engineers, a staging environment, customers with real data | 0 on AWS (billing is by resource use, not by account count); GCP projects and Azure subscriptions, to verify | one person who writes IAM | days |
+| 1 · named accounts + MFA | personal accounts with MFA on code host, cloud, registrar, DNS, CI, monitoring, email; root/owner credentials sealed; production in its own project or account (on a PaaS, its own app or team); SSH keys per person or a session manager | solo to about 5 people | 0; security keys about 25-60 per person once (illustrative) | the founder or tech lead | a day |
+| 2 · roles and separate environments | least-privilege roles (read-only by default, deploy role, admin role); production in separate accounts from staging and dev, with separate credentials; humans use temporary credentials, workloads use roles; CI deploys with OIDC where the target supports it, otherwise a deploy-scoped platform token in the environment's secrets | 3+ engineers, a staging environment, customers with real data | 0 on AWS (billing is by resource use, not by account count); GCP projects and Azure subscriptions, to verify | one person who writes IAM | days |
 | 3 · single sign-on | an identity provider (Google Workspace, Microsoft Entra ID, Okta, open-source Keycloak or authentik) federated into cloud (AWS IAM Identity Center, GCP Workforce Identity, Entra), code host and tools; groups map to roles; one place to disable a person | 10+ people, frequent joiners and leavers, SOC 2 or ISO 27001 asked | IdP and SSO tiers of SaaS tools, per user (to verify per vendor; SSO tiers often cost more than the base plan) | someone who owns the IdP | weeks |
 | 4 · just-in-time and privileged access | standing access to production is zero; time-boxed elevation with approval (Entra PIM, AWS temporary elevated access, Teleport, StrongDM), session recording, access reviews each quarter, phishing-resistant MFA required | enterprise, regulated, `99.95%+`, separation of duties is a control | per-user licences (to verify); people time for reviews | security or platform team | months |
 
@@ -28,8 +29,8 @@ or when a customer or auditor asks for it.
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 | MFA and a sealed root account cost nothing and stop the commonest takeover |
-| Tier 1 · first customers | 1, with production in its own account or project | a mistake in dev cannot touch customer data |
-| Tier 2 · growth | 2, 3 when headcount churns | roles per job, one place to remove a person |
+| Tier 1 · first customers | 1, production in its own project or account (on a PaaS, its own app or team); the production go is a recorded go (PR comment or issue, DOP18 manual form) unless the repo is public or on GitHub Enterprise | a mistake in dev cannot touch customer data |
+| Tier 2 · growth | 2 (separate accounts, separate credentials), 3 when headcount churns | roles per job, one place to remove a person |
 | Tier 3 · enterprise or regulated | 3 and 4 | auditors test access reviews, approvals and logs over the period |
 | `ops` = 0 | 1-2 with managed session access (no bastion to run) | nothing extra to patch |
 | `data` = `sensitive` | at least 2; production data access logged and time-boxed | a breach investigation needs to know who read what |
@@ -81,7 +82,7 @@ or sealed envelope, an alert on root sign-in, and a yearly test.
 
 **Host access**: no password SSH, no root login, one key per person, removed on offboarding; better, a
 session manager (AWS SSM, GCP IAP with `roles/iap.tunnelResourceAccessor`, Azure Bastion) or a zero-trust
-network with SSH (see SEC-NETWORK). Session Manager does not log the content of sessions that tunnel SSH or
+network with SSH (see [SEC-NETWORK](SEC-NETWORK.md)). Session Manager does not log the content of sessions that tunnel SSH or
 port forwarding; use its native shell when you need command logs.
 
 ```text
@@ -93,7 +94,9 @@ AllowGroups ssh-users
 ```
 
 **Code host** (DOP04, DOP06, DOP18): default `GITHUB_TOKEN` read-only, branch protection with review by
-someone other than the author, production environment with required reviewers; org owners kept to two.
+someone other than the author; a production environment with required reviewers where the plan allows it (on
+private repos only GitHub Enterprise; Free, Pro and Team: public repos only), otherwise a recorded go in a PR
+or issue before the deploy; org owners kept to two.
 
 **Database** (DOP21): one user per service with only the rights it needs; humans read production through a
 read-only role, time-boxed where the database supports it.
@@ -151,4 +154,5 @@ their domains, repos and cloud resources, remove from on-call and from the break
 - [SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) · NIST · phishing resistance, SMS restricted (read 2026-12-04)
 - [CloudTrail event history](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html) · AWS · 90 days of management events, free (read 2026-12-04)
 - [45 CFR 164.312](https://www.law.cornell.edu/cfr/text/45/164.312) · Cornell LII (US CFR text) · unique user identification and emergency access required (read 2026-12-04)
+- [Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · GitHub · required reviewers public-only on Free, Pro and Team (read 2026-12-04)
 - [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) · GitHub · read-only `GITHUB_TOKEN`, OIDC (read 2026-12-04)

@@ -2,7 +2,7 @@
 
 - **Area**: observability
 - **Owner**: observability
-- **Related checks**: DOP28, DOP36, DOP30 (DOP31 runbooks: the incidents cards)
+- **Related checks**: DOP28, DOP36, DOP30 (DOP31 runbooks: [INC-RUNBOOKS](INC-RUNBOOKS.md))
 - **Last checked**: 2026-12-04
 
 ## Short answer
@@ -12,19 +12,22 @@ for user impact (the site is down, errors or latency over a threshold), never fo
 Once there is real traffic, write one SLO per user journey (availability and latency over 28 days) and
 replace threshold pages with multiwindow burn-rate alerts. The `availability` promise sets who must be
 reachable: at `99.9%` a month allows about 43 minutes of downtime, which a single person who sleeps cannot
-guarantee.
+guarantee. Around the clock it needs redundancy that heals without a human (managed HA, two instances behind
+a health-checked load balancer) plus a business-hours response promise, or a staffed rotation
+([PROC-TEAM](PROC-TEAM.md)).
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 · outside probe | uptime probe from another provider (UptimeRobot, Better Stack, Grafana Cloud synthetic checks, self-run Uptime Kuma or blackbox_exporter on a different host) on `/healthz`; dead man's switch for jobs (Healthchecks.io or self-hosted Healthchecks); push or SMS to a phone | tier 0-1, every deployed service | 0 (UptimeRobot free: 50 monitors at 5 min; Healthchecks.io free: 20 checks) | anyone | an hour |
-| 2 · symptom alerts | thresholds on error ratio and latency from metrics (Prometheus + Alertmanager, Grafana Alerting, CloudWatch alarms), grouped and routed: page vs chat | tier 1-2, real traffic, metrics in place (OBS-METRICS) | 0 to tens (CloudWatch $0.10 per alarm metric-month after 10 free) | one developer owns the rules | a day |
+| 1 · outside probe | uptime probe from another provider (UptimeRobot, Better Stack, Grafana Cloud synthetic checks, self-run Uptime Kuma or blackbox_exporter on a different host) on `/readyz` (or `/healthz`); dead man's switch for jobs (Healthchecks.io or self-hosted Healthchecks); push or SMS to a phone | tier 0-1, every deployed service | 0 (UptimeRobot free: 50 monitors at 5 min; Healthchecks.io free: 20 checks) | anyone | an hour |
+| 2 · symptom alerts | thresholds on error ratio and latency from metrics (Prometheus + Alertmanager, Grafana Alerting, CloudWatch alarms), grouped and routed: page vs chat | tier 1-2, real traffic, metrics in place ([OBS-METRICS](OBS-METRICS.md)) | 0 to tens (CloudWatch $0.10 per alarm metric-month after 10 free) | one developer owns the rules | a day |
 | 3 · SLOs and burn rate | SLIs recorded, SLO per journey, error budget and a written budget policy, multiwindow multi-burn-rate alerts (Sloth or Pyrra generate the rules; Grafana SLO or vendor SLO features); an on-call rotation with a paging tool | tier 2, `99.9%`, several services, a team | paging tool per user (vendor pricing) | a rotation (see People) | a week, then a monthly review |
 | 4 · organisation-wide | SLOs per customer-facing journey and per dependency, error budget policy signed by product, alert review in each postmortem, follow-the-sun routing | tier 3, `99.95%+`, many teams, regulated incident reporting | tool licences per responder | multiple rotations, incident commander role | ongoing |
 
-**People**: the Google SRE book sizes a sustainable 24/7 rotation at 8 engineers on one site (6 per site
-with two sites) and at most 2 incidents per 12-hour shift. A smaller team can offer business-hours response
-plus best-effort nights, and must say so in the `availability` it promises.
+**People**: a sustainable 24/7 rotation needs at least 6 people per site, 8 when one site covers the nights
+alone, and at most 2 incidents per 12-hour shift (Google SRE book, Being On-Call). A smaller team offers
+business-hours response plus best-effort nights, and promises `99.9%` around the clock only on top of
+redundancy that heals without a human; it says so in the `availability` it promises.
 
 **Downtime budget** (arithmetic): over 30 days, `99%` = 7.2 hours, `99.9%` = 43.2 minutes, `99.95%` =
 21.6 minutes; over a 28-day window `99.9%` = 40.3 minutes.
@@ -34,7 +37,7 @@ plus best-effort nights, and must say so in the `availability` it promises.
 |---|---|---|
 | Tier 0 · prototype | 1 | know it is down before a user tells you; free |
 | Tier 1 · first customers | 1 + 2 (error ratio and latency pages, disk and backup alerts as tickets) | `99%` gives hours per month: one person can answer a phone alert in time |
-| Tier 2 · growth | 3 | `99.9%` leaves ~43 min/month: burn-rate alerts and a rotation, budget decides release pace |
+| Tier 2 · growth | 3 | `99.9%` leaves ~43 min/month: burn-rate alerts, self-healing redundancy plus business-hours response or a staffed rotation; budget decides release pace |
 | Tier 3 · enterprise or regulated | 4 | documented thresholds, audited response, incident classification and reporting (DORA, NIS2, contracts) |
 | `ops` = 0 | 1 + 2 to the developers' phones, business hours promised | no rotation means no 24/7 promise |
 | low traffic (`load` = `tiny`) | 1 + 2 with longer windows | one failed request is 10% of an hour's traffic at 10 req/h; use probes as synthetic traffic, longer windows, or a lower SLO |
@@ -62,10 +65,11 @@ plus best-effort nights, and must say so in the `availability` it promises.
 - **100% as a target**: it leaves no room for change (SRE workbook).
 
 ## Minimum good setup
-**Health endpoints** (DOP28): `/healthz` answers 200 with `{"status":"ok","version":"<git sha>"}` only if
-the process can serve (DB ping with a short timeout, required queues); otherwise 503 with the failed check.
-It reveals no secrets or internal hostnames. On Kubernetes split it: `/livez` (process only, for the
-liveness probe) and `/readyz` (dependencies, for readiness and the external probe). Probe once or twice a
+**Health endpoints** (DOP28), the same names in every card: `/livez` (process only, for a liveness or
+restart probe), `/readyz` (dependencies: DB ping with a short timeout, required queues; for readiness, the
+load balancer and the external probe), and `/healthz` where the platform takes a single combined probe.
+`/readyz` and `/healthz` answer 200 with `{"status":"ok","version":"<git sha>"}` only if the process can
+serve, otherwise 503 with the failed check. None reveals secrets or internal hostnames. Probe once or twice a
 minute: the SRE book calls more than that unnecessary for `99.9%`.
 
 **Silent failures** (DOP36): each cron job, backup and queue worker pings a dead man's switch on success
@@ -130,7 +134,7 @@ Prometheus sends to all of them.
   `hc-ping.com` or healthchecks URLs in cron scripts and systemd timers; IaC for probes and alarms
   (`uptimerobot_monitor`, `aws_cloudwatch_metric_alarm`, `google_monitoring_uptime_check_config`,
   `grafana_synthetic_monitoring_check`, `pagerduty_*`); runbooks (`runbooks/`, `docs/runbook*`).
-- **Outside the repo** (read-only): `curl -fsS https://<host>/healthz`; the probe service's monitor list and
+- **Outside the repo** (read-only): `curl -fsS https://<host>/readyz` (or `/healthz`); the probe service's monitor list and
   last 30 days of uptime; `amtool alert query`, `amtool silence query`; Prometheus `/api/v1/rules` (rules
   loaded, last evaluation); the paging tool's on-call schedule and the last month of pages.
 
@@ -143,7 +147,7 @@ Prometheus sends to all of them.
 - **Nobody answered a page**: the rotation or escalation is missing; add an escalation step to a second
   person after N minutes (illustrative: 15).
 - **Budget exhausted**: apply the written policy (freeze risky deploys, reliability work first), review in
-  the postmortem (incidents cards).
+  the postmortem ([INC-POSTMORTEM](INC-POSTMORTEM.md)).
 
 ## Cost levers
 - Probes and dead man's switches are nearly free (free tiers above); pay for 1-minute checks only when the
@@ -154,7 +158,7 @@ Prometheus sends to all of them.
 
 ## Sources
 - [Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) · Google SRE book · symptoms vs causes, actionable pages, probe frequency (read 2026-12-04)
-- [Being On-Call](https://sre.google/sre-book/being-on-call/) · Google SRE book · 8 per site (6 per site dual-site), 2 incidents per 12 h shift (read 2026-12-04)
+- [Being On-Call](https://sre.google/sre-book/being-on-call/) · Google SRE book · 8 on one site or 6 per site on two, 2 incidents per 12 h shift (read 2026-12-04)
 - [Implementing SLOs](https://sre.google/workbook/implementing-slos/) · Google SRE workbook · SLI types, where to measure, 4-week window, error budget policy (read 2026-12-04)
 - [Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/) · Google SRE workbook · multiwindow multi-burn-rate table, low-traffic options (read 2026-12-04)
 - [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/) · Prometheus · grouping, inhibition, silences, HA without load balancer (read 2026-12-04)

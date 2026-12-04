@@ -6,36 +6,39 @@
 - **Last checked**: 2026-12-04
 
 ## Short answer
-One server (or one managed app instance) plus tested off-host backups is the right start for `best-effort`
-and `99%`: 99% allows 7.2 hours of downtime a month, which a rebuild from code and backups fits in. A
+[RUN-WHERE](RUN-WHERE.md) picks the platform (a PaaS by default at tier 0-1); this card counts instances.
+One app instance plus tested off-host backups is the right start for `best-effort` and `99%`: 99% allows
+7.2 hours of downtime a month, which a rebuild from code and backups fits in. With real data the database
+lives apart from the app host and is managed by default. A
 `99.9%` promise (43 minutes a month) needs no single point of failure on the request path: at least two
 app instances behind a load balancer in two availability zones, and a managed database with a standby.
 `99.95%+` adds capacity that survives the loss of a zone without scaling (static stability), tested
-failover, and people on call. A second region is worth it only when a contract, a regulator or a recovery
+failover, and a staffed on-call rotation. A second region is worth it only when a contract, a regulator or a recovery
 objective demands it. The app tier must be stateless before any of this works.
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 · one host | One VM or one PaaS instance runs proxy, app and (optionally) the database; nightly off-host backups. Examples: a Hetzner, OVH or DigitalOcean VM; Render, Fly.io, Railway, Cloud Run with one instance | `best-effort`, `99%`; tier 0-1 | 5-50 | one developer with basic Linux, or none on a PaaS | a day |
-| 2 · app and data apart | The database moves to a managed service (RDS, Cloud SQL, Azure Database, Neon, Supabase, a provider's managed Postgres/Mongo) or its own VM; app host is disposable and rebuilt from code | real customer data, `99%`, deploys that must not risk the data | 30-200 | same, plus restore practice | days |
-| 3 · two app instances behind a load balancer | 2+ stateless app instances in different zones behind a load balancer with health checks; database with a synchronous standby in another zone (Multi-AZ, HA option) | `99.9%`; zero-downtime deploys; tier 2 | 100-1k | 1 person who owns production part-time; IaC | 1-3 weeks |
-| 4 · zone-loss proof (static stability) | 3 zones, each able to carry the load if one zone is lost (about 150% of peak in total), cross-zone health checks, failover drills | `99.95%+`, revenue loss per hour is large; tier 3 | 1k-10k | on-call rota (at least 2-3 people), SLOs, game days | 1-3 months |
+| 1 · one host | One PaaS instance, or (if [RUN-WHERE](RUN-WHERE.md) chose a VM) one VM running proxy, app and, at tier 0 only, the database; nightly off-host backups. Examples: Render, Fly.io, Railway, Cloud Run with one instance; a Hetzner shared plan such as CX23 in an EU location (location to verify; availability varies, check before quoting: on 2026-12-04 the shared plans showed as unavailable), or a DigitalOcean or OVHcloud VM | `best-effort`, `99%`; tier 0, tier 1 without real data | 5-50 | none on a PaaS; basic Linux on a VM | a day |
+| 2 · app and data apart | The database moves to a managed service (RDS, Cloud SQL, Azure Database, Neon, Supabase, a provider's managed Postgres/Mongo); its own self-run VM only per [COST-TCO](COST-TCO.md); app host is disposable and rebuilt from code | real customer data, `99%`, deploys that must not risk the data; tier 1 default | 30-200 | same, plus restore practice | days |
+| 3 · two app instances behind a load balancer | 2+ stateless app instances in different zones behind a load balancer with health checks; database with a synchronous standby in another zone (Multi-AZ, HA option) | `99.9%`; zero-downtime deploys; tier 2 | 100-1k | 99.9% around the clock needs redundancy that heals without a human (managed HA, two instances behind a health-checked load balancer) plus a business-hours promise, or a staffed rotation ([PROC-TEAM](PROC-TEAM.md)); never one part-time person; IaC | 1-3 weeks |
+| 4 · zone-loss proof (static stability) | 3 zones, each able to carry the load if one zone is lost (about 150% of peak in total), cross-zone health checks, failover drills | `99.95%+`, revenue loss per hour is large; tier 3 | 1k-10k | staffed on-call rotation (at least 6 people per site, [PROC-TEAM](PROC-TEAM.md)), SLOs, game days | 1-3 months |
 | 5 · multi-region | Warm standby or pilot light in a second region; or active/active with a data model that allows it | contract or regulator requires surviving a region loss; data residency in two jurisdictions | 2x step 4 or more | dedicated platform team | quarters |
 
 Costs are illustrative except where a source states a price: a Hetzner LB11 load balancer is EUR 7.49 a
-month excluding VAT (read 2026-12-04).
+month excluding VAT, offered in FSN1, NBG1, HEL1, HIL, ASH and SIN (read 2026-12-04; availability varies,
+check before quoting). Alternatives: a DigitalOcean or OVHcloud load balancer (price to verify).
 
 ## Default by profile
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 | Anything more is cost with no user to protect; keep secrets and any real data backed up |
-| Tier 1 · first customers, `99%` | 1, or 2 when the data matters | 99% is 7.2 h a month: a scripted rebuild plus restore fits; separating data makes the app host disposable |
-| Tier 2 · growth, `99.9%` | 3 | 43 min a month cannot absorb a host rebuild or a restore; one zone is a single point of failure (AWS REL10-BP01 risk: high) |
+| Tier 1 · first customers, `99%` | 2 with real data (managed database); 1 only with `budget <100`, Linux skills and a tested restore ([COST-TCO](COST-TCO.md) step 3) | 99% is 7.2 h a month: a scripted rebuild plus restore fits; separating data makes the app host disposable |
+| Tier 2 · growth, `99.9%` | 3, with self-healing redundancy and a business-hours promise or a staffed rotation | 43 min a month cannot absorb a host rebuild or a restore; one zone is a single point of failure (AWS REL10-BP01 risk: high) |
 | Tier 3 · enterprise or `99.95%+` | 4 | 21.6 min a month; capacity must already exist when a zone fails, because the control plane is least reliable then |
 | Regulated (DORA, PCI DSS, HIPAA) | 3 at least, 4 if the availability target says so | Regulation asks for tested recovery, not for a number of servers; size from the recovery objectives the contract or register states |
 | Data residency in one country | 3 or 4, never 5 abroad | Multi-zone inside the region is the recommended way to raise availability without moving data (Azure availability-zone guidance) |
-| No ops people (`ops: 0`) | 1 or 2 on a PaaS or managed DB | Pay the provider to run the redundant parts; do not run a database cluster nobody can repair |
+| No ops people (`ops: 0`) | 2 on a PaaS with a managed DB | Pay the provider to run the redundant parts; do not run a database cluster nobody can repair |
 | `availability: unknown` | 1 for tier 0, 2 for tier 1 | Ask for the promise in writing before buying redundancy |
 
 ## Move up when
@@ -76,8 +79,9 @@ month excluding VAT (read 2026-12-04).
 - The host is rebuilt from code (IaC or a script in the repo), never repaired by hand.
 
 **Step 1**
-- Supervisor with restart limits (systemd or the container runtime), unattended security updates, a
-  firewall that only opens 80/443 and SSH (or SSH only through a VPN or tunnel).
+- On a VM (if [RUN-WHERE](RUN-WHERE.md) chose one): supervisor with restart limits (systemd or the container runtime),
+  unattended security updates, a firewall that opens 80 and 443 only; SSH (22) only from a tunnel, VPN or
+  admin IPs ([SEC-NETWORK](SEC-NETWORK.md) step 2), never open to the internet from tier 1.
 - Database bound to localhost or a private network, never public; dumps copied off the host daily.
 
 **Step 3**
@@ -110,7 +114,7 @@ month excluding VAT (read 2026-12-04).
   `aws_lb`, `aws_autoscaling_group`, `multi_az`, `availability_zone`, `google_compute_region_instance_group_manager`,
   `azurerm_*` `zones`; `render.yaml` / `fly.toml` (`min_machines_running`, `[[vm]]`, regions);
   Kubernetes `replicas`, `topologySpreadConstraints`, `PodDisruptionBudget`; a health route
-  (`/health`, `/healthz`, `/ready`); session store config (`express-session`, `connect-redis`); local
+  (`/livez`, `/readyz`, `/healthz`, or older `/health`, `/ready`); session store config (`express-session`, `connect-redis`); local
   upload paths.
 - **Outside the repo** (read-only): `aws ec2 describe-instances --query 'Reservations[].Instances[].Placement'`,
   `aws elbv2 describe-target-health`, `aws rds describe-db-instances --query 'DBInstances[].MultiAZ'`;
@@ -149,4 +153,6 @@ month excluding VAT (read 2026-12-04).
 - [Static stability using Availability Zones](https://builder.aws.com/content/3K9SiqiJ369TGkkGzqPM95BuYWI/static-stability-using-availability-zones) · Amazon Builders' Library · 3 zones at 150%, each at 66% of tested load (read 2026-12-04)
 - [Amazon Compute SLA](https://aws.amazon.com/compute/sla/) · AWS · 99.5% per instance, 99.99% per region only when spread over two or more AZs (read 2026-12-04)
 - [What are Azure availability zones?](https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview) · Microsoft · zonal vs zone-redundant, ~2 ms inter-zone latency target, no inter-zone transfer charge, multi-zone for residency-bound workloads (read 2026-12-04)
-- [Hetzner Cloud Load Balancer](https://www.hetzner.com/cloud/load-balancer) · Hetzner · LB11 price, health checks, proxy protocol (read 2026-12-04)
+- [Hetzner Cloud](https://www.hetzner.com/cloud) · Hetzner · plan lines; Cost-Optimized shown as currently not available (read 2026-12-04)
+- [Being On-Call](https://sre.google/sre-book/being-on-call/) · Google SRE book · at least 8 engineers for one site, 6 per site for two sites (read 2026-12-04)
+- [Hetzner Cloud Load Balancer](https://www.hetzner.com/cloud/load-balancer) · Hetzner · LB11 price and locations, health checks, proxy protocol (read 2026-12-04)

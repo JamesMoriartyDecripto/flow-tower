@@ -21,7 +21,7 @@ legal retention duties (invoices, audit logs) that override deletion.
 | 1 | Baseline: TLS verified on every connection, encryption at rest on (provider default or disk encryption), no personal data in logs, seed data for dev | any data, any tier | none | a developer | hours |
 | 2 | Retention table + automatic expiry (TTL indexes, Redis `EXPIRE`, a nightly delete job) + an erasure procedure | real users (`data` personal), tier 1 | none | a developer and whoever answers privacy requests | days |
 | 3 | Lifecycle by design: partitions dropped by age, archive to cheaper storage, masked copies for staging (PostgreSQL Anonymizer, Neon schema-only branches, a masking job), erasure tracked and re-applied after restores | tier 2, large tables, several services holding personal data | archive storage; a masking job | a data owner; someone who keeps the data map current | weeks |
-| 4 | Field-level protection: application-side encryption of named fields (MongoDB Queryable Encryption or CSFLE, envelope encryption with a KMS), customer-managed keys, crypto-shredding by per-tenant or per-user key | `data` sensitive (health, finance, credentials), `regulated`, insider or DBA access in the threat model | KMS keys and requests (to verify per provider) | security and data owners; key management runbook | weeks to months |
+| 4 | Field-level protection: application-side encryption of named fields (MongoDB Queryable Encryption or CSFLE, envelope encryption with a KMS), customer-managed keys, crypto-shredding by per-tenant or per-user key | tier 3, or named fields at tier 1-2 that must stay unreadable to someone with database or backup access; insider or DBA access in the threat model | KMS keys and requests (to verify per provider) | security and data owners; key management runbook | weeks to months |
 
 ## Default by profile
 | Profile | Step | Why |
@@ -30,7 +30,8 @@ legal retention duties (invoices, audit logs) that override deletion.
 | Tier 1 · first customers | 2 | GDPR Art. 5(1)(e) storage limitation and Art. 17 erasure apply from the first EU user |
 | Tier 2 · growth | 3 | deletions cheap at scale; staging without production personal data (DOP17) |
 | Tier 3 · enterprise or regulated | 3 + 4 for the named fields | defence in depth, customer-managed keys, audit of who decrypted what |
-| `data` sensitive | 4 for those fields, at any tier | disk encryption does not protect against someone with database or backup access |
+| `data` sensitive, tier 1-2 | 2 + encryption at rest with a customer-managed key + access logging; 4 only for named fields | field-level encryption breaks queries (Do not adopt); keep card numbers off-site with the payment provider's hosted page and hash credentials, so few fields are left to encrypt |
+| `data` sensitive, tier 3 | 3 + 4 for the named fields | disk encryption does not protect against someone with database or backup access (DOP25) |
 | `data` public or internal only | 1 | retention still matters for cost, not for privacy |
 | Logs and analytics with user identifiers | 2 with short retention (for example 30-90 days, illustrative) | logs are often the largest copy of personal data |
 
@@ -131,7 +132,7 @@ terminal after seven days; restrict who can disable or schedule deletion of data
 
 ## Operate it
 - **Erasure request**: run the erasure job, record it, confirm within one month; check third parties.
-- **Restore from backup**: replay the erasure log before traffic returns (DATA-BACKUPS).
+- **Restore from backup**: replay the erasure log before traffic returns ([DATA-BACKUPS](DATA-BACKUPS.md)).
 - **TTL not deleting**: documents lack the date field or it is not a date; check the index and sample
   documents; on replica sets only the primary deletes.
 - **Delete job falls behind**: rows keep growing; batch smaller, run more often, or move to partitions.

@@ -21,6 +21,7 @@ and the synthesizer use the cost and process cards to build the target platform 
 | [COST-FINOPS](COST-FINOPS.md) | What drives our cloud bill, and how do we keep it in check? | lead, synthesizer, runtime |
 | [COST-TCO](COST-TCO.md) | Managed service or run it ourselves: which costs less in total? | lead, synthesizer, runtime |
 | [DATA-BACKUPS](DATA-BACKUPS.md) | How do we back up the data, and how do we know a restore works? | data |
+| [DATA-FILES](DATA-FILES.md) | Where do user files (uploads, exports, attachments) live, and who can read them? | data |
 | [DATA-HOSTING](DATA-HOSTING.md) | Who runs our database: a managed service or us? | data |
 | [DATA-LIFECYCLE](DATA-LIFECYCLE.md) | How long do we keep each kind of data, and how do we delete and protect it? | data |
 | [DATA-SCALING](DATA-SCALING.md) | The database is slow or full: what do we do first? | data |
@@ -43,11 +44,13 @@ and the synthesizer use the cost and process cards to build the target platform 
 | [RUN-PROCESS](RUN-PROCESS.md) | How do we run the app directly on a VM? | runtime |
 | [RUN-WHERE](RUN-WHERE.md) | Where do we run the web app or API? | runtime |
 | [SEC-ACCESS](SEC-ACCESS.md) | Who can touch production, how do they prove it, and how do we take it away? | security |
+| [SEC-API](SEC-API.md) | How do we keep our API (and any MCP server we expose) from being abused? | security, testing |
 | [SEC-BASELINES](SEC-BASELINES.md) | Which security frames apply to us, what do they ask of operations, and when do we meet them? | security |
 | [SEC-NETWORK](SEC-NETWORK.md) | What is reachable from the internet, and how do we reach the rest? | security |
 | [SEC-PATCHING](SEC-PATCHING.md) | How do we keep the OS, images, runtimes and dependencies patched without breaking production? | security |
 | [SEC-SECRETS](SEC-SECRETS.md) | Where do our secrets live, who can read them, and what happens when one leaks? | security |
 | [TOPO-EDGE](TOPO-EDGE.md) | What sits between the internet and our app? | runtime |
+| [TOPO-EMAIL](TOPO-EMAIL.md) | How does our app send email (sign-up, password reset, receipts) and land in the inbox? | runtime |
 | [TOPO-ENVIRONMENTS](TOPO-ENVIRONMENTS.md) | Which environments do we need besides production? | release, testing |
 | [TOPO-SCALING](TOPO-SCALING.md) | How much capacity do we need, and how do we grow it? | testing, runtime |
 | [TOPO-SERVERS](TOPO-SERVERS.md) | How many servers do we need, and where? | runtime |

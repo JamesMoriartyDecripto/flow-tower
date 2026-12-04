@@ -11,8 +11,9 @@ services (same database engine and version). Add a staging environment as soon a
 it runs the same artifact and infrastructure code as production on synthetic data, and it can be created on
 demand and destroyed after the test (DOP17). Preview environments per pull request pay off when several
 people review UI changes or the product owner must see a change before merge. Production data never goes to
-non-production as is; pseudonymised data is still personal data under GDPR. Production and non-production
-live in separate accounts or projects from tier 2.
+non-production as is; pseudonymised data is still personal data under GDPR. Production lives apart: at tier 1
+in its own project or account on a hyperscaler, or its own app or team on a PaaS; at tier 2 in separate
+accounts with separate credentials ([SEC-ACCESS](SEC-ACCESS.md)).
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
@@ -27,7 +28,7 @@ live in separate accounts or projects from tier 2.
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 | A staging nobody uses drifts; parity of local services matters more |
-| Tier 1 · first customers | 2 | Test migrations and releases on a real copy of the infrastructure without paying for it all month |
+| Tier 1 · first customers | 2, production in its own project/account (or PaaS app/team) | Test migrations and releases on a real copy of the infrastructure without paying for it all month |
 | Tier 2 · growth | 3, plus 4 for frontend-heavy teams | Several people deploying need a shared place where `main` is proven before production |
 | Tier 3 · enterprise or regulated | 5 | Change control and segregation are audited (DOP18); performance tests need production scale |
 | Static site or frontend only | 4 alone | Previews are cheap on the hosting platforms and replace staging |
@@ -42,7 +43,7 @@ live in separate accounts or projects from tier 2.
 - **Reviewers ask for screenshots or a call to see a change** more than a few times a week → step 4.
 - **An auditor, customer security questionnaire or regulation asks for separated environments and
   approvals** → separate accounts/projects (AWS SEC01-BP01 risk: high) and step 5.
-- **A load test is needed** (TOPO-SCALING) → create a production-sized environment for the test only.
+- **A load test is needed** ([TOPO-SCALING](TOPO-SCALING.md)) → create a production-sized environment for the test only.
 
 ## Do not adopt when
 - **Staging that is not production-shaped** (different database engine, version, proxy, size class or
@@ -69,8 +70,8 @@ live in separate accounts or projects from tier 2.
 
 **Staging (steps 2-3)**
 - Same IaC modules as production with variables for size; separate state per environment (DOP20).
-- Separate cloud account, project or subscription from production at tier 2+, so a staging credential
-  cannot touch production.
+- Production apart, so a staging credential cannot touch it: tier 1, a separate project or account on a
+  hyperscaler, or a separate app or team on a PaaS; tier 2+, separate accounts with separate credentials.
 - Synthetic seed data from a script in the repo (`db/seed`, factories); seed users with obviously fake
   identities; email to a sink (Mailpit, a test inbox), payments in sandbox mode.
 - `robots.txt` disallow and authentication in front of non-production URLs.
@@ -103,7 +104,9 @@ Protection (all plans) protects every deployment except production domains.
 
 **Production gate (with DOP18)**
 - GitHub environments: required reviewers (up to 6, one approval), prevent self-review, deployment branch
-  rules. Private repositories need GitHub Team or Pro; on Free they work only on public repositories.
+  rules. Required reviewers on private repositories need GitHub Enterprise (Free, Pro and Team: public
+  repositories only); Team and Pro get environments, branch rules and secrets on private repositories.
+  Below that, the manual form is a recorded go (a PR comment or an issue) before the production deploy.
 
 **Data in non-production**
 | Need | Use | Note |
@@ -160,7 +163,8 @@ Protection (all plans) protects every deployment except production domains.
 - [SEC01-BP01 Separate workloads using accounts](https://docs.aws.amazon.com/wellarchitected/latest/framework/sec01-bp01.html) · AWS Well-Architected · separate dev/staging/prod accounts, risk high (read 2026-12-04)
 - [REL07-BP04 Load test your workload](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel07-bp04.html) · AWS Well-Architected · production-like test environments on demand (read 2026-12-04)
 - [Instance Scheduler on AWS](https://docs.aws.amazon.com/solutions/latest/instance-scheduler-on-aws/solution-overview.html) · AWS · stop non-production off hours, up to 70% savings example (read 2026-12-04)
-- [Managing environments for deployment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) · GitHub · required reviewers, prevent self-review, branch rules, plan availability (read 2026-12-04)
+- [Managing environments for deployment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) · GitHub · environments on private repos for Team and Pro, prevent self-review, branch rules (read 2026-12-04)
+- [Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · GitHub · required reviewers and wait timers public-only on Free, Pro and Team (read 2026-12-04)
 - [Review apps](https://docs.gitlab.com/ci/review_apps/) · GitLab · environment per merge request, on_stop, auto_stop_in (read 2026-12-04)
 - [Preview environments](https://render.com/docs/preview-environments) · Render · previews in render.yaml, expiry, empty datastores, billing, Pro plan (read 2026-12-04)
 - [Deployment Protection](https://vercel.com/docs/deployment-protection) · Vercel · Standard Protection on all plans, password protection pricing (read 2026-12-04)

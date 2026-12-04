@@ -8,7 +8,8 @@
 ## Short answer
 
 Keep every secret out of the repo and its history, give the running service only the secrets it needs, and
-let CI reach the cloud through OIDC instead of stored keys. For one service on a host or a PaaS, the
+let CI deploy through OIDC where the target supports it (otherwise a deploy-scoped platform token in the
+environment's secrets) instead of a broad stored key. For one service on a host or a PaaS, the
 platform's secret settings (or a root-owned file outside the repo) plus a leak scanner in pre-commit and CI
 are enough. Encrypt secrets into the repo with SOPS + age when configuration lives in git (IaC, GitOps) or
 several people deploy. Move to a cloud secret manager when you run on that cloud and need audit or automatic
@@ -28,7 +29,7 @@ rotation; run Vault or OpenBao only for dynamic credentials or PKI, with someone
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 | nothing to rotate yet; what matters is that no secret reaches git or a client bundle |
-| Tier 1 · first customers | 1, or 2 if config is in git | add the leak scanner in CI and OIDC for deploys; write the leak runbook |
+| Tier 1 · first customers | 1, or 2 if config is in git | add the leak scanner in CI; deploy with OIDC where the target supports it, otherwise a deploy-scoped platform token in the environment's secrets; write the leak runbook |
 | Tier 2 · growth | 2 or 3 | several services and deployers: one store with per-service access and an access log |
 | Tier 3 · enterprise or regulated | 3, 4 only for dynamic credentials or PKI | audit trail of reads, rotation evidence, separation of admin and consumer roles |
 | `ops` = 0 | 1 to 3, never 4 | a self-hosted secrets platform is a production system of its own; a managed store is not |
@@ -89,7 +90,9 @@ creation_rules:
 when a key was removed, `sops rotate` to renew the data key ([SOPS key management](https://getsops.io/docs/usage/key-management/)).
 The private key lives in `~/.config/sops/age/keys.txt` or `SOPS_AGE_KEY_FILE`, never in the repo.
 
-**CI to cloud with OIDC** (DOP05): no long-lived cloud key in CI secrets. The job asks GitHub for a token
+**CI to cloud with OIDC** (DOP05): no long-lived cloud key in CI secrets. Where the target has no OIDC
+trust (many PaaS), use a token scoped to deploying that one service, stored in the production environment's
+secrets and rotated on any leaver. The job asks GitHub for a token
 valid for that job only ([GitHub OIDC](https://docs.github.com/en/actions/concepts/security/openid-connect)).
 
 ```yaml
@@ -175,15 +178,24 @@ runners could read, and the advisory's first step after upgrading was to rotate 
 
 - [Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) · OWASP · centralisation, rotation by risk, CI with OIDC, leak response order (read 2026-12-04)
 - [SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) · NIST · no periodic password change, change on compromise (read 2026-12-04)
-- [SOPS docs](https://getsops.io/docs/), [age](https://getsops.io/docs/usage/identities/age/), [key management](https://getsops.io/docs/usage/key-management/) · SOPS project · backends, `.sops.yaml`, `updatekeys`, `rotate` (read 2026-12-04)
-- [OpenID Connect](https://docs.github.com/en/actions/concepts/security/openid-connect), [OIDC reference](https://docs.github.com/en/actions/reference/security/oidc), [Secure use](https://docs.github.com/en/actions/reference/security/secure-use) · GitHub · short-lived job tokens, `id-token: write`, `sub` claim, SHA pinning (read 2026-12-04)
+- [SOPS docs](https://getsops.io/docs/) · SOPS project · backends, `.sops.yaml`, `updatekeys`, `rotate` (read 2026-12-04)
+- [age](https://getsops.io/docs/usage/identities/age/) · SOPS project · backends, `.sops.yaml`, `updatekeys`, `rotate` (read 2026-12-04)
+- [key management](https://getsops.io/docs/usage/key-management/) · SOPS project · backends, `.sops.yaml`, `updatekeys`, `rotate` (read 2026-12-04)
+- [OpenID Connect](https://docs.github.com/en/actions/concepts/security/openid-connect) · GitHub · short-lived job tokens, `id-token: write`, `sub` claim, SHA pinning (read 2026-12-04)
+- [OIDC reference](https://docs.github.com/en/actions/reference/security/oidc) · GitHub · short-lived job tokens, `id-token: write`, `sub` claim, SHA pinning (read 2026-12-04)
+- [Secure use](https://docs.github.com/en/actions/reference/security/secure-use) · GitHub · short-lived job tokens, `id-token: write`, `sub` claim, SHA pinning (read 2026-12-04)
 - [Credentials](https://systemd.io/CREDENTIALS/) · systemd · `LoadCredential=`, not inherited, `systemd-creds encrypt` (read 2026-12-04)
 - [Build secrets](https://docs.docker.com/build/building/secrets/) · Docker · build args persist in the image; `--mount=type=secret` (read 2026-12-04)
-- [Secrets Manager pricing](https://aws.amazon.com/secrets-manager/pricing/), [Systems Manager pricing](https://aws.amazon.com/systems-manager/pricing/) · AWS · $0.40/secret, $0.05/10k calls; standard parameters free (read 2026-12-04)
+- [Secrets Manager pricing](https://aws.amazon.com/secrets-manager/pricing/) · AWS · $0.40/secret, $0.05/10k calls; standard parameters free (read 2026-12-04)
+- [Systems Manager pricing](https://aws.amazon.com/systems-manager/pricing/) · AWS · $0.40/secret, $0.05/10k calls; standard parameters free (read 2026-12-04)
 - [Secret Manager pricing](https://cloud.google.com/secret-manager/pricing) · Google Cloud · $0.06/version, $0.03/10k accesses, free tier (read 2026-12-04; its price table did not render, so the figures come from search results quoting it: to verify)
 - [Infisical pricing](https://infisical.com/pricing) · Infisical · free 5 identities, Pro price, MIT core (read 2026-12-04)
-- [OpenBao](https://openbao.org/), [repository](https://github.com/openbao/openbao) · OpenSSF · Vault fork, MPL-2.0 (read 2026-12-04)
+- [OpenBao](https://openbao.org/) · OpenSSF · Vault fork, MPL-2.0 (read 2026-12-04)
+- [repository](https://github.com/openbao/openbao) · OpenSSF · Vault fork, MPL-2.0 (read 2026-12-04)
 - [Vault LICENSE](https://raw.githubusercontent.com/hashicorp/vault/main/LICENSE) · HashiCorp/IBM · BSL 1.1 from 1.15, internal use allowed (read 2026-12-04)
-- [gitleaks](https://github.com/gitleaks/gitleaks), [Betterleaks](https://github.com/betterleaks/betterleaks), [TruffleHog](https://github.com/trufflesecurity/trufflehog) · projects · licences, modes, feature-complete notice, live verification (read 2026-12-04)
-- [GitHub Security plans](https://github.com/security/plans), [push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) · GitHub · prices, free on public repos (read 2026-12-04)
+- [gitleaks](https://github.com/gitleaks/gitleaks) · projects · licences, modes, feature-complete notice, live verification (read 2026-12-04)
+- [Betterleaks](https://github.com/betterleaks/betterleaks) · projects · licences, modes, feature-complete notice, live verification (read 2026-12-04)
+- [TruffleHog](https://github.com/trufflesecurity/trufflehog) · projects · licences, modes, feature-complete notice, live verification (read 2026-12-04)
+- [GitHub Security plans](https://github.com/security/plans) · GitHub · prices, free on public repos (read 2026-12-04)
+- [push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) · GitHub · prices, free on public repos (read 2026-12-04)
 - [GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23) · Aqua Security · CI secret theft through hijacked action tags (read 2026-12-04)

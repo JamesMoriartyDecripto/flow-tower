@@ -8,8 +8,8 @@
 ## Short answer
 State goes in a **remote backend with locking, versioning and encryption** from the first day a second person
 or CI runs the tool: an object-storage bucket (S3 with `use_lockfile = true`, GCS, Azure Blob) is enough and
-costs cents. Keep **one state per environment** (separate root folders, separate backends; production in its own
-account or project when possible), commit `.terraform.lock.hcl`, pin module versions, and post `plan` on every
+costs cents. Keep **one state per environment** (separate root folders, separate backends; production in a
+separate project or account from tier 1, separate accounts with separate credentials from tier 2), commit `.terraform.lock.hcl`, pin module versions, and post `plan` on every
 pull request. Secrets never go in `.tfvars` or the state: use write-only arguments or ephemeral resources, or let
 the secret manager generate them. Policy as code, drift schedules and a TACOS come at tier 2-3.
 
@@ -19,11 +19,14 @@ the secret manager generate them. Policy as code, drift schedules and a TACOS co
 | 1 | Local state, one person, not committed | a throwaway prototype only | 0 | one person | none |
 | 2 | Remote backend in object storage: versioning on, encryption on, native lock (`use_lockfile`), public access blocked | first shared use, tier 1 | under $1 for storage (illustrative) | basic cloud IAM | an hour |
 | 3 | Separate state per environment and per component (network, data, app); modules pinned; lock file committed | staging + production, tier 1-2 | same | HCL module design | a day or two |
-| 4 | Plan in PR from CI with OIDC, apply after review; lint and security scan (tflint, Checkov or Trivy) | 2+ people change infra, DOP18 | CI minutes | CI, OIDC | 1-3 days |
+| 4 | Plan in PR from CI with OIDC (or a scoped token where the target has no OIDC), apply after review; lint and security scan (tflint, Checkov or Trivy) | 2+ people change infra, DOP18 | CI minutes | CI, OIDC | 1-3 days |
 | 5 | Client-side state encryption (OpenTofu `encryption` block with KMS), scheduled drift detection | `data: sensitive`, regulated, or state holds connection details | KMS key, cents to a few dollars | KMS | a day |
 | 6 | Policy as code on the plan (OPA/Conftest, Sentinel/OPA in HCP Terraform), TACOS with run history and RBAC (HCP Terraform, Spacelift, env0, Scalr, or Atlantis self-hosted) | tier 3, several teams, auditors | HCP Terraform free to 500 resources then per resource-hour; others to verify | platform owner | weeks |
 
 ## Default by profile
+This table applies once [IAC-TOOLS](IAC-TOOLS.md) step 4 (OpenTofu or Terraform) is chosen; before that
+(runbook, bootstrap scripts or a PaaS config file) there is no state file to keep.
+
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 2 (1 only if it is truly throwaway) | the bucket costs nothing and a lost laptop otherwise loses the map of the infra |

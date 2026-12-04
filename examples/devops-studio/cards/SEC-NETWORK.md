@@ -8,7 +8,7 @@
 ## Short answer
 
 Only the edge listens on the internet: ports 80 and 443 on the load balancer, reverse proxy or PaaS. The
-database, caches, queues, admin panels and SSH are never public. For one server that means a provider
+database, caches, queues, admin panels and SSH are never public. For one server (if [RUN-WHERE](RUN-WHERE.md) chose a VM) that means a provider
 firewall (free on most VPS clouds) allowing 80/443 only, services bound to localhost or a private network,
 and SSH reached through a zero-trust tool or a session manager instead of an open port 22. Add a WAF when you
 see real attack traffic or a frame asks for one, and egress control when the data is sensitive or regulated.
@@ -17,9 +17,9 @@ see real attack traffic or a frame asks for one, and egress control when the dat
 
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 · default deny inbound | provider firewall or security group: inbound 80/443 only (plus SSH from your IPs if you have nothing better); app, database and cache bound to `127.0.0.1` or the private network; managed database with public access off | every project, from day one | 0 (Hetzner Cloud Firewalls are free; cloud security groups and firewall rules carry no separate charge, to verify per provider) | anyone who deploys | an hour |
+| 1 · default deny inbound | provider firewall or security group: inbound 80/443 only (on a VM, SSH 22 only from a tunnel, VPN or admin IPs; any host serving TLS opens both 80 and 443); app, database and cache bound to `127.0.0.1` or the private network; managed database with public access off | every project, from day one | 0 (Hetzner Cloud Firewalls are free; cloud security groups and firewall rules carry no separate charge, to verify per provider) | anyone who deploys | an hour |
 | 2 · private admin access | no public SSH or admin UI: Tailscale (Personal free up to 6 users, non-commercial use only; Standard $8, Premium $18 per user per month), Cloudflare Access (free up to 50 users, then $7 per user per month), AWS SSM Session Manager, GCP IAP, Azure Bastion (to verify); or WireGuard you run yourself | more than one admin, any real data, any admin panel | 0 with Cloudflare Access, cloud session managers or WireGuard; a 5-person company on Tailscale Standard: $40 | one person who sets up the tunnel or the identity rules | a day |
-| 3 · edge protection | CDN and WAF in front: Cloudflare (free plan includes DDoS protection; WAF rule sets per plan to verify), AWS WAF ($5 per web ACL and $1 per rule per month plus $0.60 per million requests until 31 January 2027; from 1 February 2027 only the request fee remains), Google Cloud Armor, Azure Front Door (to verify); rate limits at the edge | public signup or login pages under attack, scraping, a frame or customer that asks for a WAF, PCI DSS public web apps | from 0 to tens a month for small traffic (illustrative) | someone who reads WAF logs and tunes false positives | days |
+| 3 · edge protection | CDN and WAF in front: Cloudflare (free plan includes DDoS protection; WAF rule sets per plan to verify), AWS WAF ($5 per web ACL and $1 per rule per month plus $0.60 per million requests until 31 January 2027; from 1 February 2027 $0.01 per protected resource per hour plus $0.60 per million requests, $5 per million premium requests on top), Google Cloud Armor, Azure Front Door (to verify); rate limits at the edge | public signup or login pages under attack, scraping, a frame or customer that asks for a WAF, PCI DSS public web apps | from 0 to tens a month for small traffic (illustrative) | someone who reads WAF logs and tunes false positives | days |
 | 4 · segmented network with egress control | private subnets per tier, no public IPs on workloads, private endpoints to cloud services, outbound only through a proxy or firewall with an allow-list (AWS Network Firewall, GCP Secure Web Proxy, Azure Firewall, all to verify), flow logs | `data` = `sensitive`, PCI DSS cardholder environment, DORA, enterprise policy | NAT gateways and firewall endpoints are billed per hour and per GB (to verify per cloud); often hundreds a month | a platform or network engineer | weeks |
 
 ## Default by profile
@@ -27,7 +27,7 @@ see real attack traffic or a frame asks for one, and egress control when the dat
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 | an exposed database is the commonest small-team breach; closing it costs nothing |
-| Tier 1 · first customers | 1 + 2 | no SSH or admin panel on the internet; one fewer thing to patch in a hurry |
+| Tier 1 · first customers | 1 + 2 if [RUN-WHERE](RUN-WHERE.md) chose a VM; on a PaaS, the PaaS row plus admin panels behind SSO or Cloudflare Access | no SSH or admin panel on the internet; one fewer thing to patch in a hurry |
 | Tier 2 · growth | 2 + 3 | the edge absorbs abuse; rate limits before credential checks (DOP33) |
 | Tier 3 · enterprise or regulated | 3 + 4 | segmentation and egress control are expected by PCI DSS, DORA and most enterprise reviews |
 | `ops` = 0 | 1 + 2 with a managed tool, 3 only as a CDN/WAF service | nothing to patch on your side |
@@ -118,7 +118,7 @@ an allow-list of the APIs the app calls (payment, email, telemetry).
 
 | Failure | How it shows | First response |
 |---|---|---|
-| Database or cache found public | scanner alert, ransom note in the database, provider abuse email | close the port, rotate credentials, check logs for reads, treat as a breach if data was personal (see SEC-BASELINES) |
+| Database or cache found public | scanner alert, ransom note in the database, provider abuse email | close the port, rotate credentials, check logs for reads, treat as a breach if data was personal (see [SEC-BASELINES](SEC-BASELINES.md)) |
 | Locked yourself out with a rule | SSH or console unreachable | provider web console or rescue mode; keep the session manager or tunnel as a second path |
 | WAF blocks real users | 403 spikes on a route after a rule change | switch the rule to count, add an exception, then re-enable |
 | Origin bypassing the CDN | attack traffic on the origin IP | allow only CDN ranges or use a tunnel; rotate the origin IP |
@@ -137,11 +137,12 @@ an allow-list of the APIs the app calls (payment, email, telemetry).
 ## Sources
 
 - [Cloud Firewalls overview](https://docs.hetzner.com/cloud/firewalls/overview/) · Hetzner · free, inbound blocked by default, limits (read 2026-12-04)
-- [Packet filtering and firewalls](https://docs.docker.com/engine/network/packet-filtering-firewalls/), [Port publishing](https://docs.docker.com/engine/network/port-publishing/) · Docker · published ports bypass ufw; insecure by default; bind to 127.0.0.1 (read 2026-12-04)
+- [Packet filtering and firewalls](https://docs.docker.com/engine/network/packet-filtering-firewalls/) · Docker · published ports bypass ufw; insecure by default; bind to 127.0.0.1 (read 2026-12-04)
+- [Port publishing](https://docs.docker.com/engine/network/port-publishing/) · Docker · published ports bypass ufw; insecure by default; bind to 127.0.0.1 (read 2026-12-04)
 - [Working with a DB instance in a VPC](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html) · AWS · public access option, private subnets, security groups (read 2026-12-04)
 - [Session Manager](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html) · AWS · no inbound ports or bastion (read 2026-12-04)
 - [Using IAP for TCP forwarding](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding) · Google Cloud · source range and role (read 2026-12-04)
 - [Tailscale pricing](https://tailscale.com/pricing) · Tailscale · plans and per-user prices (read 2026-12-04)
 - [SASE and Zero Trust plans](https://www.cloudflare.com/plans/sase-zero-trust/) · Cloudflare · free to 50 users, $7 per user (read 2026-12-04)
 - [Free plan](https://www.cloudflare.com/plans/free/) · Cloudflare · DDoS protection on the free plan (read 2026-12-04)
-- [AWS WAF pricing](https://aws.amazon.com/waf/pricing/) · AWS · current prices and the 1 February 2027 change (read 2026-12-04)
+- [AWS WAF pricing](https://aws.amazon.com/waf/pricing/) · AWS · current prices and the 1 February 2027 model: protected resources, base and premium requests (read 2026-12-04)

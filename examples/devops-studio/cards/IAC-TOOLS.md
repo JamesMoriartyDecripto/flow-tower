@@ -10,7 +10,7 @@ One server or one PaaS app: a short `README` runbook plus a `cloud-init.yaml` (o
 repo is enough; nothing is created by clicking without being written down. As soon as there are two environments
 (staging and production, DOP17), more than a handful of cloud resources, or a second person changing them, move
 the cloud resources to **OpenTofu or Terraform** and the inside of the hosts to cloud-init or Ansible
-(IAC-HOSTS). Pick Pulumi only when the team will not learn HCL and wants a general-purpose language; pick
+([IAC-HOSTS](IAC-HOSTS.md)). Pick Pulumi only when the team will not learn HCL and wants a general-purpose language; pick
 Bicep or AWS CDK only when `lock-in: fine` and the team lives in one cloud. What changes the answer: `skills`
 (use the tool the team already runs well) and `cloud` plus `lock-in`.
 
@@ -33,7 +33,7 @@ cloud-init configures their inside. Do not use Ansible to create cloud resources
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 or 2 | the cost of IaC is higher than the cost of re-clicking one app; write it down so it is recoverable |
-| Tier 1 · first customers | 2, plus 4 for cloud resources if on a cloud with more than one environment | recovery in hours needs the setup in the repo; a VPS with cloud-init meets that |
+| Tier 1 · first customers | 2 (on a PaaS, the tier 0-1 default of [RUN-WHERE](RUN-WHERE.md): its config file), plus 4 for cloud resources if on a cloud with more than one environment | recovery in hours needs the setup in the repo; a VPS with cloud-init meets that |
 | Tier 2 · growth | 4 (OpenTofu by default) + 3 or immutable images for hosts | repeatable environments, review of infra changes, drift visible |
 | Tier 3 · enterprise or regulated | 4 + 5 | audited change and separation of duties (DOP18) need plan-in-PR, policy as code and a record of every apply |
 | No ops people (`ops: 0`) | prefer PaaS with a config file (step 2) over step 4 | a Terraform setup nobody owns rots; a managed platform removes most resources to describe |
@@ -44,9 +44,9 @@ cloud-init configures their inside. Do not use Ansible to create cloud resources
 - **A second environment appears** (staging, DOP17): step 2 to step 4, so both come from the same code with
   different variables.
 - **Someone asks "who changed this?"** and nobody knows, or an outage came from a console change: step 4 with
-  plan in PR (IAC-STATE).
+  plan in PR ([IAC-STATE](IAC-STATE.md)).
 - **More than ~3 long-lived hosts** configured by hand or by per-host scripts (illustrative threshold): add
-  Ansible (step 3) or move to images (IAC-HOSTS).
+  Ansible (step 3) or move to images ([IAC-HOSTS](IAC-HOSTS.md)).
 - **Two teams change the same infrastructure**, or an auditor asks for change records: step 5 (policy, plan in
   PR, run history).
 - **HCL becomes a programming problem** (deep loops, generated configs, unit tests of logic): consider Pulumi or
@@ -60,7 +60,7 @@ cloud-init configures their inside. Do not use Ansible to create cloud resources
 - **CDK for Terraform (CDKTF)**: HashiCorp sunset it on 2025-12-10 (no further fixes) and the repository is now
   archived. Do not start on it; migrate with `cdktf synth --hcl` to plain HCL, or to Pulumi.
 - **Pulumi Cloud or HCP Terraform for a single developer**: a self-managed S3/GCS backend is free and enough
-  (IAC-STATE).
+  ([IAC-STATE](IAC-STATE.md)).
 - **Platform step (5) below tier 2**: TACOS, module registries and policy engines cost more than they protect
   when one or two people change infra.
 
@@ -72,7 +72,7 @@ cloud-init configures their inside. Do not use Ansible to create cloud resources
   product.
 - **OpenTofu** is the MPL 2.0 fork, in the Linux Foundation and a CNCF Sandbox project since 2025-04-23. It
   reads the same HCL, uses its own registry, and adds features Terraform lacks (client-side state encryption
-  since 1.7, see IAC-STATE). Latest stable at the time of reading: OpenTofu v1.13.11, Terraform v1.17.3; the
+  since 1.7, see [IAC-STATE](IAC-STATE.md)). Latest stable at the time of reading: OpenTofu v1.13.11, Terraform v1.17.3; the
   two drift apart slowly, so do not assume every new feature exists in both.
 - Default: **OpenTofu** for new projects (open license, state encryption built in); **stay on Terraform** if the
   team already uses HCP Terraform or Terraform Enterprise and is not a competitor. Migration between the two is
@@ -89,8 +89,9 @@ infra/
 - Pin the tool: `required_version` in `terraform {}` and a `.opentofu-version` / `.terraform-version` or a
   `mise.toml` so CI and laptops run the same binary.
 - CI on every PR: `tofu fmt -check`, `tofu validate`, `tflint`, a scanner (Checkov or Trivy), `tofu plan`
-  posted to the PR (IAC-STATE).
-- Cloud credentials in CI via OIDC, never long-lived keys (DOP05).
+  posted to the PR ([IAC-STATE](IAC-STATE.md)).
+- Cloud credentials in CI via OIDC where the target supports it, otherwise a deploy-scoped token in the
+  environment's secrets; never long-lived personal or admin keys (DOP05).
 
 **Dangerous defaults:** local state on a laptop (lost laptop, lost infra map); secrets in `.tfvars` committed;
 `terraform apply -auto-approve` from a laptop on production; provisioners (`remote-exec`) used as
@@ -137,7 +138,8 @@ configuration management.
 - [OpenTofu LICENSE](https://github.com/opentofu/opentofu/blob/main/LICENSE) · OpenTofu · MPL 2.0 (read 2026-12-04)
 - [OpenTofu at CNCF](https://www.cncf.io/projects/opentofu/) · CNCF · Sandbox since 2025-04-23 (read 2026-12-04)
 - [OpenTofu 1.7.0 release](https://opentofu.org/blog/opentofu-1-7-0/) · OpenTofu · state encryption, removed block, loopable imports (read 2026-12-04)
-- [OpenTofu releases](https://github.com/opentofu/opentofu/releases) and [Terraform releases](https://github.com/hashicorp/terraform/releases) · GitHub · current versions (read 2026-12-04)
+- [OpenTofu releases](https://github.com/opentofu/opentofu/releases) · GitHub · current version (read 2026-12-04)
+- [Terraform releases](https://github.com/hashicorp/terraform/releases) · GitHub · current version (read 2026-12-04)
 - [Pulumi LICENSE](https://github.com/pulumi/pulumi/blob/master/LICENSE) · Pulumi · Apache 2.0 (read 2026-12-04)
 - [Pulumi pricing](https://www.pulumi.com/pricing/) · Pulumi · Free, Essentials $40, Pro $400, per-resource rates, free self-managed backend (read 2026-12-04)
 - [HCP Terraform plans](https://developer.hashicorp.com/terraform/cloud-docs/overview) · HashiCorp · Free up to 500 managed resources, concurrency per plan (read 2026-12-04)

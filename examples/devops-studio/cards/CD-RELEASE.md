@@ -17,7 +17,7 @@ approval for every production change), and `ops` (with nobody on call, deploy in
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 | Manual deploy from a runbook: a script (`deploy.sh <tag>`) run by a person, the go recorded (PR comment, ticket) | prototype, or first customers before CI deploys are trusted | 0 | one developer, shell and SSH | hours |
+| 1 | Manual deploy from a runbook: a script (`deploy.sh <tag>`) run by a person, the go recorded (PR comment, ticket) | prototype, or first customers before CI deploys are trusted | 0 | one developer; the platform CLI on a PaaS, shell and SSH through a tunnel or VPN on a VM | hours |
 | 2 | CD on merge or on tag: CI deploys to staging, then production behind an environment with required reviewers; restart in place or rolling | real customers, deploys at least weekly | 0 on public repos; environment reviewers on private repos need a paid plan (GitHub Enterprise; GitLab Premium protected environments) | the same | a day or two |
 | 3 | Zero-downtime: rolling with health checks and connection draining (Kubernetes Deployment, ECS, Cloud Run revisions, two VMs behind a load balancer), or blue/green | `availability` 99.9%+, or deploys during traffic hours | a second instance or environment during the deploy | someone who knows the platform | days |
 | 4 | Feature flags (OpenFeature API; flagd, Unleash, Flipt self-hosted; LaunchDarkly and similar managed) | unfinished work must merge daily, or risky changes need a kill switch | 0 self-hosted to per-seat or per-usage managed (to verify per vendor) | discipline to remove flags | days |
@@ -27,7 +27,7 @@ approval for every production change), and `ops` (with nobody on call, deploy in
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 (or 2 if the platform deploys on push, e.g. a PaaS) | Shipping matters; write the three lines of runbook anyway |
-| Tier 1 · first customers | 2 to staging, 1 or 2 to production; tag every deploy | Recover in hours: you must know what is running and how to go back |
+| Tier 1 · first customers | 2 to staging, 1 or 2 to production; tag every deploy; on a private repo below GitHub Enterprise, the production go is recorded in the PR or an issue | Recover in hours: you must know what is running and how to go back |
 | Tier 2 · growth | 2 + 3; 4 for risky changes | Repeatable deploys; no downtime per deploy |
 | Tier 3 · enterprise or regulated | 2 with required reviewers who are not the author, deploy history kept, change records; 3 | Separation of duties and an audit trail (EU DORA Art. 9, SOC 2 CC8.1, PCI DSS change control) |
 | No ops people, nobody on call | deploy only in working hours, never on Friday afternoon | Someone must be awake to roll back |
@@ -52,7 +52,7 @@ hours, with no code freezes, and warns that running the old process more often i
 - **Canary with low traffic**: below roughly a few requests per second the canary sees too few requests for a
   signal (Google SRE: a handful of queries is not a useful signal). Use a staging soak plus flags.
 - **Blue/green with a shared database and non-backward-compatible migrations**: switching back breaks. Do
-  expand and contract first (CD-DBMIGRATIONS).
+  expand and contract first ([CD-DBMIGRATIONS](CD-DBMIGRATIONS.md)).
 - **A flag platform for two flags**: an environment variable or a config row is enough until flags need
   per-user targeting or a non-developer flips them.
 - **Required reviewers who rubber-stamp**: if the approver cannot see the diff and the checks, it is theatre.
@@ -62,7 +62,7 @@ hours, with no code freezes, and warns that running the old process more often i
 
 ## Minimum good setup
 Runbook (`docs/runbooks/deploy.md`, or the `ops` repo), at step 1 and kept at every step:
-1. Preconditions: CI green on the commit, migrations reviewed (CD-DBMIGRATIONS), go recorded (who, when, link).
+1. Preconditions: CI green on the commit, migrations reviewed ([CD-DBMIGRATIONS](CD-DBMIGRATIONS.md)), go recorded (who, when, link).
 2. `./deploy.sh v2026.12.04-1` : tags, deploys that exact tag, waits for health, prints the running revision.
 3. Verify: the health route reports the new revision (DOP14); error rate and latency for 15 minutes.
 4. Rollback: `./deploy.sh <previous tag>`; if a migration ran, read the migration's rollback note first.
@@ -79,7 +79,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: production          # required reviewers, prevent self-review, branch/tag rule: v*
-    permissions: { contents: read, id-token: write }   # OIDC to the cloud, no stored keys
+    permissions: { contents: read, id-token: write }   # OIDC where the target supports it; else a deploy-scoped token from the environment's secrets
     steps:
       - uses: actions/checkout@<sha> # vX.Y.Z
       - run: ./deploy.sh "${GITHUB_REF_NAME}"
@@ -92,6 +92,11 @@ triggerer cannot approve their own deployment.
 Rolling on Kubernetes: Deployment defaults are `maxSurge: 25%`, `maxUnavailable: 25%`; set readiness probes,
 `terminationGracePeriodSeconds` longer than the drain time (DOP38), and know that `progressDeadlineSeconds`
 (600 s) marks a stuck rollout but does not roll back; `kubectl rollout undo deployment/<name>` does.
+
+Long-lived connections (websockets, server-sent events, streaming): a deploy cuts them. Stop sending new
+connections to the old instance first (readiness `/readyz` fails, or the load balancer deregisters it), wait a
+drain time longer than the proxy's idle timeout, and make clients reconnect with backoff and jitter so the
+new instances do not take every reconnect at once (engineering judgement).
 
 Feature flags: evaluate through the OpenFeature SDK so the vendor can change; every release flag gets an owner
 and an expiry date, and a test that fails after it (Pete Hodgson's "time bomb").
@@ -123,7 +128,7 @@ requests; secrets for production available to every environment.
 |---|---|---|
 | Bad deploy | Error rate or latency up right after the revision changes | Roll back first (previous tag, `rollout undo`, flip the flag), investigate after |
 | Half-done deploy | Mixed revisions, health flapping | Re-run the same tag; never start a second deploy over it (concurrency group) |
-| Rollback blocked by a migration | Old code fails on the new schema | Roll forward with a fix; restore only for data loss (CD-DBMIGRATIONS) |
+| Rollback blocked by a migration | Old code fails on the new schema | Roll forward with a fix; restore only for data loss ([CD-DBMIGRATIONS](CD-DBMIGRATIONS.md)) |
 | Approval nobody gives | Deploy waits for hours | Name a backup reviewer; GitHub environments accept up to six users or teams |
 | Stale flags | Code paths nobody tests | Expiry tests; remove the flag in the next sprint |
 

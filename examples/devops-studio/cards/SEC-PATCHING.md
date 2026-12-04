@@ -27,8 +27,8 @@ the OS for them (PaaS, managed containers, managed databases).
 
 | Profile | Step | Why |
 |---|---|---|
-| Tier 0 · prototype | 1, or 2 if on a VPS | automatic security updates and a bot cost nothing |
-| Tier 1 · first customers | 2 | one person can keep up with weekly grouped PRs |
+| Tier 0 · prototype | 1 on a PaaS; 2 if [RUN-WHERE](RUN-WHERE.md) chose a VM | automatic security updates and a bot cost nothing |
+| Tier 1 · first customers | 1 + the bot and CI scan of step 2 on a PaaS; 2 if RUN-WHERE chose a VM | one person can keep up with weekly grouped PRs |
 | Tier 2 · growth | 3 | images and many services need a triage rule, not reading every CVE |
 | Tier 3 · enterprise or regulated | 3 + 4 | auditors ask for timelines met and exceptions approved |
 | `ops` = 0 | 1 | patching hosts is the work that silently stops first |
@@ -170,9 +170,13 @@ patching as routine preventive maintenance with planned windows ([SP 800-40r4](h
 - [Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) · CISA · prioritisation input, JSON/CSV feed (read 2026-12-04)
 - [BOD 26-04](https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk) · CISA · issued 2026-06-10, three days plus forensic triage for the worst tier; binding only on US federal agencies (read 2026-12-04)
 - [EPSS](https://www.first.org/epss/) · FIRST · 30-day exploitation probability, daily scores, API (read 2026-12-04)
-- [Dependabot security updates](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/about-dependabot-security-updates), [options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference), [GitHub Security plans](https://github.com/security/plans) · GitHub · grouping, cooldown, free on all plans (read 2026-12-04)
+- [Dependabot security updates](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/about-dependabot-security-updates) · GitHub · grouping, cooldown, free on all plans (read 2026-12-04)
+- [options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference) · GitHub · grouping, cooldown, free on all plans (read 2026-12-04)
+- [GitHub Security plans](https://github.com/security/plans) · GitHub · grouping, cooldown, free on all plans (read 2026-12-04)
 - [Security presets](https://docs.renovatebot.com/presets-security/) · Renovate · 3-day minimum release age presets (read 2026-12-04)
 - [OSV-Scanner usage](https://google.github.io/osv-scanner/usage/) · Google · source and image scan commands (read 2026-12-04)
-- [Trivy docs](https://trivy.dev/docs/latest/), [GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23) · Aqua Security · scan targets; the March 2026 compromise and its remediation (read 2026-12-04)
+- [Trivy docs](https://trivy.dev/docs/latest/) · Aqua Security · scan targets; the March 2026 compromise and its remediation (read 2026-12-04)
+- [GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23) · Aqua Security · scan targets; the March 2026 compromise and its remediation (read 2026-12-04)
 - [Docker Hardened Images](https://docs.docker.com/dhi/) · Docker · free tier, Apache 2.0, SBOM and provenance, paid CVE SLA (read 2026-12-04)
-- [Node.js releases](https://nodejs.org/en/about/previous-releases), [endoflife.date Node.js](https://endoflife.date/api/v1/products/nodejs) · OpenJS, endoflife.date · LTS status, EOL dates, annual releases from 27 (read 2026-12-04)
+- [Node.js releases](https://nodejs.org/en/about/previous-releases) · OpenJS, endoflife.date · LTS status, EOL dates, annual releases from 27 (read 2026-12-04)
+- [endoflife.date Node.js](https://endoflife.date/api/v1/products/nodejs) · OpenJS, endoflife.date · LTS status, EOL dates, annual releases from 27 (read 2026-12-04)

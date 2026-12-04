@@ -31,7 +31,7 @@ Notes on the steps:
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 | stdout plus rotation; spend the time on the request id and redaction, they are hard to add later |
-| Tier 1 · first customers | 1 on one host, 2 on more | logs must survive the loss of a host you will rebuild; a free tier covers small volumes |
+| Tier 1 · first customers | 1 on one host or the PaaS log view, 2 on more; error tracking (below) | logs must survive the loss of a host you will rebuild; a free tier covers small volumes |
 | Tier 2 · growth | 2 or 3 | central search across services, logs joined with traces by `trace_id`, retention set per stream |
 | Tier 3 · enterprise or regulated | 3 or 4, plus a separate audit/security log | access to logs restricted and logged, tamper evidence, retention by law; often a SIEM |
 | `ops` = 0 | 1, then 2 (managed) | never self-run a log cluster nobody owns |
@@ -56,7 +56,7 @@ Notes on the steps:
 - **Debug level in production by default**: volume (and cost) multiplies; turn it on per request or for
   minutes, behind a flag.
 - **Logs as the metrics system**: counting errors by scanning logs is slow and expensive; emit a counter
-  (OBS-METRICS) and keep logs for the details.
+  ([OBS-METRICS](OBS-METRICS.md)) and keep logs for the details.
 
 ## Minimum good setup
 **What every line carries** (JSON, one object per line, to stdout):
@@ -66,7 +66,7 @@ Notes on the steps:
 
 **Request id** (DOP29): read `X-Request-Id` only from a trusted proxy, otherwise generate one (a UUID);
 put it in the log context for the whole request, return it in the response header, pass it to outgoing
-calls. With OpenTelemetry the W3C `traceparent` header does this job (OBS-TRACING); log its `trace_id`.
+calls. With OpenTelemetry the W3C `traceparent` header does this job ([OBS-TRACING](OBS-TRACING.md)); log its `trace_id`.
 
 **Redaction** (DOP29): never log passwords, tokens, session ids, connection strings, keys, card data or
 health data (OWASP list in Sources). Redact in the logger, not in the pipeline, so the secret never
@@ -106,6 +106,16 @@ access logs 30-90 days, security and audit events as long as the frame requires 
 don't destroy before, don't keep after). Personal data in logs follows the same storage limits as the
 database.
 
+**Error tracking** (Sentry, or a similar service or its self-hosted form), often the first signal of a bad
+deploy for a small team; worth adding from tier 1:
+- Tag every event with the release (`release` = the deployed commit or tag, `SENTRY_RELEASE` in the
+  environment) and the environment, so a new error is tied to the deploy that brought it (DOP14).
+- Same redaction rules as the logs: limit what the SDK collects (`dataCollection`, in older SDKs
+  `sendDefaultPii`; check the default of your SDK version); strip anything left in `beforeSend`; keep the server-side
+  scrubbing (on by default: passwords, tokens, card-like numbers) and add your own field names.
+- Alert on a **new** issue and on a resolved issue that comes back, routed like other alerts
+  ([OBS-ALERTS-SLO](OBS-ALERTS-SLO.md)); not on every event.
+
 ## Automate
 - Step 1: rotation settings in the provisioning (Ansible, cloud-init, IaC), not edited by hand.
 - Step 2-3: the shipping agent config in the repo; retention set in IaC (log group `retention_in_days`,
@@ -132,7 +142,7 @@ database.
   `du` on the Docker containers dir; vacuum (`journalctl --vacuum-size=1G`), set rotation, then find the
   noisy logger.
 - **A secret or personal data found in logs**: treat it as an incident: rotate the secret, delete or expire
-  the affected streams where the store allows, fix the redaction, check who had access (security card).
+  the affected streams where the store allows, fix the redaction, check who had access ([SEC-ACCESS](SEC-ACCESS.md)).
 - **Logs missing after a reboot or redeploy**: volatile journald or container logs removed with the
   container: enable persistent storage or ship them (step 2).
 - **Shipper falls behind or drops lines**: the agent's own metrics (queue, retries); journald rate limiting
@@ -164,4 +174,8 @@ database.
 - [Cloud Logging quotas and limits](https://docs.cloud.google.com/logging/quotas) · Google Cloud · `_Default` 30 days, `_Required` 400 days (read 2026-12-04)
 - [Grafana Cloud pricing](https://grafana.com/pricing/) · Grafana Labs · free tier 50 GB logs/14 days, Pro per-GB prices (read 2026-12-04)
 - [Datadog pricing](https://www.datadoghq.com/pricing/) · Datadog · log ingestion and indexing prices (read 2026-12-04)
+- [Releases](https://docs.sentry.io/product/releases/) · Sentry · regressions and suspect commits per release (read 2026-12-04)
+- [Configuration options (Node)](https://docs.sentry.io/platforms/javascript/guides/node/configuration/options/) · Sentry · `release`, `environment`, `dataCollection` and deprecated `sendDefaultPii`, `beforeSend` (read 2026-12-04)
+- [Server-side data scrubbing](https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/) · Sentry · on by default, fields scrubbed (read 2026-12-04)
+- [Alert types](https://docs.sentry.io/product/alerts/alert-types/) · Sentry · alerts on new and regressed issues (read 2026-12-04)
 - [Redaction](https://raw.githubusercontent.com/pinojs/pino/main/docs/redaction.md) · pino · `redact` paths, `censor`, `remove` (read 2026-12-04)

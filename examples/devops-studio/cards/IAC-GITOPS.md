@@ -7,7 +7,8 @@
 
 ## Short answer
 For most small teams, **push-based CD from CI** is the default: the pipeline builds, tests and deploys with
-short-lived OIDC credentials, behind a protected environment for production. **GitOps (Argo CD or Flux)** pays off
+short-lived OIDC credentials where the target supports them (otherwise a deploy-scoped platform token in the
+environment's secrets), behind a protected environment for production. **GitOps (Argo CD or Flux)** pays off
 when you already run **Kubernetes** and have several clusters, environments or teams, when CI must not hold
 production credentials, or when drift on the cluster must be corrected automatically. Without Kubernetes, the
 pull model is a timer on the host running `git pull` + `docker compose up` or `ansible-pull`, worth it only
@@ -17,20 +18,20 @@ for fleets or hosts CI cannot reach. What changes the answer: `skills` (Kubernet
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
 | 1 | Manual deploy from a runbook (`ssh` + script, `git pull`, platform CLI) with the revision recorded | tier 0, one host or PaaS | 0 | one person | an hour |
-| 2 | **Push from CI**: workflow deploys on merge, OIDC to the cloud, production behind an environment with reviewers | tier 1-2, any runtime (PaaS, VM, containers, Kubernetes) | CI minutes | CI, the runtime | a day |
+| 2 | **Push from CI**: workflow deploys on merge, OIDC to the cloud (or a deploy-scoped platform token), production behind an environment with a recorded go | tier 1-2, any runtime (PaaS, VM, containers, Kubernetes) | CI minutes | CI, the runtime | a day |
 | 3 | Host-side pull without Kubernetes: systemd timer or `ansible-pull` reconciles a host from a Git repo or a pinned image tag | hosts behind NAT/firewall CI cannot reach, edge fleets, many identical VMs | 0 | Linux, systemd, Ansible | days |
-| 4 | **GitOps on Kubernetes, one cluster**: Flux or Argo CD watches a config repo, CI only builds and updates the image tag in Git | Kubernetes already in use (see runtime cards), 1 cluster, a few apps | controllers' CPU/RAM on the cluster; a few tens of dollars (illustrative) | Kubernetes, Kustomize or Helm | 1-2 weeks |
+| 4 | **GitOps on Kubernetes, one cluster**: Flux or Argo CD watches a config repo, CI only builds and updates the image tag in Git | Kubernetes already in use (see [RUN-K8S](RUN-K8S.md)), 1 cluster, a few apps | controllers' CPU/RAM on the cluster; a few tens of dollars (illustrative) | Kubernetes, Kustomize or Helm | 1-2 weeks |
 | 5 | **GitOps multi-cluster / multi-tenant**: Argo CD ApplicationSets or Flux multi-tenancy, HA install, SSO, RBAC, notifications | several clusters, regions or teams; tier 2-3 | HA Argo CD needs at least three nodes; or a managed Argo CD/Flux offering (price to verify) | platform team | weeks to months |
 
 ## Default by profile
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 or 2 | anything automated beats a cluster controller you do not need |
-| Tier 1 · first customers | 2 | one pipeline, one place to look; OIDC keeps keys out of CI |
+| Tier 1 · first customers | 2; the production go is a recorded go (PR comment or issue, DOP18 manual form) unless the repo is public or on GitHub Enterprise | one pipeline, one place to look; OIDC where the target supports it, otherwise a deploy-scoped token in the environment's secrets |
 | Tier 2 · growth, on Kubernetes | 4 | config repo as the record of what runs; drift self-heals; rollback is a git revert |
 | Tier 2 · growth, not on Kubernetes | 2 (3 for unreachable hosts) | Argo CD and Flux are Kubernetes controllers; do not adopt Kubernetes to get GitOps |
 | Tier 3 · enterprise or regulated, on Kubernetes | 5 | separation of duties: CI never holds cluster-admin, every change is a reviewed commit, the cluster reports drift |
-| Tier 3 · regulated, not on Kubernetes | 2 with protected environments and audit logs | DOP18 is met with required reviewers and run history; GitOps is not required by any frame |
+| Tier 3 · regulated, not on Kubernetes | 2 with protected environments and audit logs | DOP18 is met with required reviewers (GitHub Enterprise for private repos) and run history; GitOps is not required by any frame |
 | `ops: 0` | 2, or the PaaS's built-in Git deploy | a GitOps controller is one more system to upgrade and debug |
 
 ## Move up when
@@ -57,8 +58,10 @@ for fleets or hosts CI cannot reach. What changes the answer: `skills` (Kubernet
 
 ## Minimum good setup
 **Push from CI (step 2):**
-- Deploy job on the default branch only, `permissions` minimal, `id-token: write` for OIDC (DOP04, DOP05).
-- Production behind a GitHub/GitLab environment with required reviewers (DOP18); the deploy records the commit
+- Deploy job on the default branch only, `permissions` minimal, `id-token: write` for OIDC where the target
+  supports it, otherwise a deploy-scoped platform token in the environment's secrets (DOP04, DOP05).
+- Production behind a GitHub/GitLab environment (DOP18). GitHub required reviewers on private repos need
+  Enterprise (Free, Pro and Team: public repos only); below that, a recorded go (PR or issue) is the manual form; the deploy records the commit
   and image digest (DOP14).
 - Same artifact promoted from staging to production; never rebuild for production (DOP17).
 
@@ -88,7 +91,7 @@ OnUnitActiveSec=5min
   can push to; image automation writing to the production branch.
 
 ## Automate
-- Step 2: build, test, deploy staging on merge, production after approval; post-deploy health check and rollback.
+- Step 2: build, test, deploy staging on merge, production after a recorded go; post-deploy `/readyz` check and rollback.
 - Step 4-5: image tag bumps by PR (Renovate, Flux image automation or Argo CD Image Updater) for non-production;
   alerts on `OutOfSync`/`Degraded` or failed reconciliation to the on-call channel.
 - Leave manual on purpose: production promotion PR approval, controller upgrades (read release notes), disabling

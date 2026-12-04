@@ -8,9 +8,10 @@
 ## Short answer
 The developers who build the service run it, from day one: every service and every alert has a named owner,
 and every production change has a second pair of eyes recorded in the code host. Change management is peer
-review plus automated checks, not a board. A real 24/7 on-call rotation needs about eight people on one site
-(Google SRE); below that, promise business-hours response and best effort outside it, and buy availability
-from managed services. Hire the first ops person when production work takes more than half of someone's time
+review plus automated checks, not a board. A real 24/7 on-call rotation needs at least 6 people per site, 8
+when one site covers the nights alone (Google SRE); below that, promise business-hours response and best
+effort outside it, and buy redundancy that heals without a human (managed HA, two instances behind a
+health-checked load balancer). Hire the first ops person when production work takes more than half of someone's time
 or the promise needs 24/7; build a platform team only when several product teams repeat the same work.
 
 ## The ladder
@@ -18,9 +19,9 @@ or the promise needs 24/7; build a platform team only when several product teams
 |---|---|---|---|---|---|
 | 1 · Founder runs it | One owner; alerts to their phone; runbook in the repo; best-effort out of hours | `solo` or 1-3 developers, `availability` `best-effort` or `99%` | An uptime monitor and paging on free tiers | One developer, Linux basics | A day |
 | 2 · Developers on call | You build it, you run it: weekly rotation among developers, business-hours response, a written escalation; CODEOWNERS; peer review as change approval | 3-8 developers, `99%` to `99.9%` in business hours | A paging tool per seat (check current plans); on-call pay per local rules | All developers; one keeps the runbooks current | 1-2 weeks |
-| 3 · First ops hire | A DevOps or SRE engineer owns the pipeline, infrastructure code, observability and the incident process; developers stay on call for their services | Production work takes more than half of one person's time, or several services, or `99.9%` around the clock | One salary; tooling grows with services | One experienced generalist (Linux, a cloud, IaC, CI) | A hiring cycle, then a quarter |
+| 3 · First ops hire | A DevOps or SRE engineer owns the pipeline, infrastructure code, observability and the incident process; developers stay on call for their services | Production work takes more than half of one person's time, or several services, or `99.9%` around the clock | One salary; tooling grows with services | One experienced generalist (Linux, a cloud, IaC, CI); `99.9%` around the clock still needs self-healing redundancy plus a business-hours promise, or step 5 | A hiring cycle, then a quarter |
 | 4 · Platform team | A small team ships a thinnest viable platform (golden paths for build, deploy, observe) as an internal product to several stream-aligned teams | 3+ product teams repeat the same infrastructure work; cognitive load slows them | Several salaries | Platform engineers and a product owner for the platform | Quarters; expect a J-curve dip |
-| 5 · SRE and 24/7 rotations | Dedicated SRE with error budgets, follow-the-sun or two-site rotations, ops work capped at 50% | `99.95%+`, contractual penalties, `large` load | Two sites of 5-6 engineers, or one site of 8 | SRE team with project time protected | Quarters to years |
+| 5 · SRE and 24/7 rotations | Dedicated SRE with error budgets, follow-the-sun or two-site rotations, ops work capped at 50% | `99.95%+`, contractual penalties, `large` load | At least 6 people per site on two sites, or 8 on one site | SRE team with project time protected | Quarters to years |
 
 ## Default by profile
 | Profile | Step | Why |
@@ -31,7 +32,7 @@ or the promise needs 24/7; build a platform team only when several product teams
 | Tier 3 · enterprise or regulated | 3-5 | Separation of duties, audited change and tested recovery need roles, not heroes |
 | `ops` 0 | 1-2, managed services, no 24/7 promise | Nobody to staff nights; sell `99%` or business-hours support |
 | `regulated` (DORA, SOC 2, PCI DSS) | Step 2 at least, with recorded peer approval | Auditors ask that the author is not the only approver; the code host records it |
-| `availability` `99.95%+` with fewer than 8 responders | Re-negotiate the promise or buy managed availability | A rotation that small burns people out and still misses pages |
+| `availability` `99.9%+` around the clock without a staffed rotation (6 per site, 8 on one site) | Redundancy that heals without a human (managed HA, two instances behind a health-checked load balancer) plus a business-hours response promise; otherwise re-negotiate the promise | A rotation that small burns people out and still misses pages |
 
 ## Move up when
 - **1 to 2**: a second developer joins, or customers pay. Add a rotation, CODEOWNERS and branch protection
@@ -43,7 +44,7 @@ or the promise needs 24/7; build a platform team only when several product teams
   while each team's code does not, or teams wait on the ops person. Start a platform team with one golden
   path for the most common workflow.
 - **4 to 5**: a contract carries uptime penalties or `99.95%+`; page load is steady at night. Staff two sites
-  of at least five to six, or one site of eight.
+  of at least 6 people each, or one site of 8.
 
 ## Do not adopt when
 - **A separate ops team that receives handoffs from developers**: it slows delivery and removes the feedback
@@ -61,7 +62,9 @@ or the promise needs 24/7; build a platform team only when several product teams
 1. **Ownership in the repo**: `.github/CODEOWNERS` (or `OWNERS`, a Backstage `catalog-info.yaml`) names the
    owner of each service and of the infrastructure code. Every alert routes to an owner and a channel (DOP36).
 2. **Change approval = peer review**: branch protection requires checks and a review by someone other than the
-   author (DOP06); production deploys go through an environment with a reviewer or a recorded go (DOP18).
+   author (DOP06); production deploys need a recorded go (DOP18): at tier 1 a PR comment or issue (the DOP18
+   manual form), unless the repo is public or on GitHub Enterprise, where environment required reviewers
+   work on private repos (Free, Pro and Team: public repos only).
    Classify changes: low risk (code behind tests) goes through review; high risk (schema change, data
    migration, network or IAM change) adds a named second reviewer and a rollback plan in the pull request.
    Emergency changes follow the same path, faster, never around it.
@@ -134,3 +137,4 @@ person with production access and no second approver; on-call without an escalat
 - [Being On-Call](https://sre.google/sre-book/being-on-call/) · Google SRE book · 25% on call, 50% ops cap, response times, eight engineers single-site (read 2026-12-04)
 - [Eliminating Toil](https://sre.google/sre-book/eliminating-toil/) · Google SRE book · toil and the 50% cap (read 2026-12-04)
 - [Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) · Google SRE book · every page actionable (read 2026-12-04)
+- [Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · GitHub · required reviewers on private repos only with Enterprise (read 2026-12-04)

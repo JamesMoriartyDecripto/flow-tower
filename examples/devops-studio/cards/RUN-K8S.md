@@ -13,8 +13,9 @@ platform, **portability across clouds or on-premises** is a requirement, or the 
 If you adopt it, use a **managed control plane** (GKE, EKS, AKS) or an autopilot mode, keep **at least two
 people** able to operate it, and start from the minimum below: requests and limits, three kinds of probes,
 PodDisruptionBudgets, one namespace per app and environment with Pod Security `restricted`, least-privilege
-RBAC, default-deny network policies, manifests in Git (Kustomize or Helm), Gateway API for ingress, and a
-plan to upgrade every year.
+RBAC, default-deny network policies, manifests in Git (Kustomize or Helm), Gateway API for ingress, and an
+upgrade plan: Kubernetes ships about three minors a year, each patched about a year upstream (14 months in
+EKS standard support), so plan at least one upgrade a year, usually two.
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
@@ -37,10 +38,10 @@ nodes)"; Standard and Premium prices are in the Azure calculator (to verify).
 |---|---|---|
 | Tier 0 · prototype | 0 | a cluster is weeks of work with no user value |
 | Tier 1 · first customers | 0 (1 if on VMs) | same; spend the time on backups and alerts |
-| Tier 2 · growth | 0 or managed container service; 3 if 10+ services or the team knows Kubernetes | measured reliability without a platform team |
+| Tier 2 · growth | 0 or managed container service; 3 only if 10+ services or the team knows Kubernetes, and at least two people can operate it on call | measured reliability without a platform team |
 | Tier 3 · enterprise or regulated | 4 (or 5 on-prem) if a platform team exists; otherwise a managed container service | policy as code, audit logs, network isolation; Kubernetes adds controls but also attack surface |
 | `skills` includes Kubernetes and a platform team exists | 3 or 4 | use what the team runs well |
-| `ops: 0` | 0 | nobody to upgrade the cluster three times a year |
+| `ops: 0` | 0 | nobody to upgrade the cluster once or twice a year |
 | `lock-in: avoid` | 0 or 1 with portable images, or 3-4 | Kubernetes is portable, but so is a container image on any container service |
 
 ## Move up when
@@ -103,9 +104,9 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
-          startupProbe:   { httpGet: { path: /health/live, port: 3000 }, periodSeconds: 5, failureThreshold: 30 }
-          livenessProbe:  { httpGet: { path: /health/live, port: 3000 }, periodSeconds: 10, failureThreshold: 3 }
-          readinessProbe: { httpGet: { path: /health/ready, port: 3000 }, periodSeconds: 5 }
+          startupProbe:   { httpGet: { path: /livez, port: 3000 }, periodSeconds: 5, failureThreshold: 30 }
+          livenessProbe:  { httpGet: { path: /livez, port: 3000 }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /readyz, port: 3000 }, periodSeconds: 5 }
           lifecycle: { preStop: { sleep: { seconds: 5 } } }   # endpoints removal races SIGTERM
 ```
 - **Requests** drive scheduling and HPA CPU percentages (no request, no CPU autoscaling). **Memory limits** are

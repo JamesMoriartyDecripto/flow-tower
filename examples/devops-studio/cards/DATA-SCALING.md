@@ -31,7 +31,7 @@ stale reads (replicas earlier).
 | Tier 0 · prototype | 1 | indexes for the queries you have; no extra moving parts |
 | Tier 1 · first customers | 1-3 | measure, index, pool, size up; a bigger instance is cheaper than an engineer-week |
 | Tier 2 · growth | 1-5 as measured | replicas for read-only paths and reporting; a cache where the hit ratio pays |
-| Tier 3 · enterprise or regulated | as tier 2; 6 for retention by partition | partitions make deletion by age cheap (DATA-LIFECYCLE) |
+| Tier 3 · enterprise or regulated | as tier 2; 6 for retention by partition | partitions make deletion by age cheap ([DATA-LIFECYCLE](DATA-LIFECYCLE.md)) |
 | Serverless app (Lambda, Vercel, Cloud Run with many instances) | 2 first | each instance opens its own pool; total connections are instances x pool size |
 | `load` large with multi-tenant data | 6, then 7 by tenant | only with measured limits of a single primary |
 | No ops people | managed versions of each step (provider pooler, managed replicas, managed cache) | fewer systems to run |
@@ -100,6 +100,18 @@ PostgreSQL, long queries on a standby can be cancelled by replay conflicts (`max
 `hot_standby_feedback` trades this for bloat on the primary). An RDS Multi-AZ instance standby serves no
 reads; a read replica or a Multi-AZ DB cluster does.
 
+**Durable writes and transactions** (DOP24), per engine:
+- **MongoDB**: keep write concern `w: "majority"` (the implicit default; it falls back to `w: 1` when a
+  replica set has arbiters and too few data-bearing members, so avoid arbiters) on writes that move money or
+  state; `w: 1` writes "can be rolled back" on failover. Use a multi-document transaction only when several
+  documents must change together; one document is already atomic, and embedding often removes the need.
+  Retryable writes are on by default in drivers for 4.2+ (replica set or sharded cluster, never a standalone).
+- **PostgreSQL**: `synchronous_commit` stays `on` (the default; `off` can lose the last commits after a
+  crash, without corruption); wrap multi-row changes in one transaction; retry serialization failures.
+- **MySQL (InnoDB)**: `innodb_flush_log_at_trx_commit=1` and `sync_binlog=1` for full durability (both the
+  defaults in 8.x: to verify on your server with `SELECT @@innodb_flush_log_at_trx_commit, @@sync_binlog;`).
+- **Redis/Valkey** is not the store of record for money or state unless AOF is on ([DATA-BACKUPS](DATA-BACKUPS.md)).
+
 **Load test** before and after a change, against a restored copy, with thresholds (DOP32, k6).
 
 ## Automate
@@ -143,7 +155,7 @@ reads; a read replica or a Multi-AZ DB cluster does.
 - One size up is usually cheaper than a replica plus the routing code (illustrative); measure after.
 - Replicas and caches each add an instance to pay, patch and watch; remove ones with low traffic.
 - Committed-use or reserved pricing once the size is stable.
-- Partition and drop old data instead of growing storage forever (DATA-LIFECYCLE).
+- Partition and drop old data instead of growing storage forever ([DATA-LIFECYCLE](DATA-LIFECYCLE.md)).
 
 ## Sources
 - [pg_stat_statements](https://www.postgresql.org/docs/current/pgstatstatements.html) · PostgreSQL · setup, columns (read 2026-12-04)
@@ -156,5 +168,10 @@ reads; a read replica or a Multi-AZ DB cluster does.
 - [Multi-AZ DB instance deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html) · AWS · standby serves no reads (read 2026-12-04)
 - [MongoDB connection pool overview](https://www.mongodb.com/docs/manual/administration/connection-pool-overview/) · MongoDB · `maxPoolSize` 100, one client per app (read 2026-12-04)
 - [MongoDB sharding](https://www.mongodb.com/docs/manual/sharding/) · MongoDB · vertical vs horizontal, considerations, scatter/gather (read 2026-12-04)
+- [Write concern](https://www.mongodb.com/docs/manual/reference/write-concern/) · MongoDB · implicit default `majority`, arbiter exception, journaling (read 2026-12-04)
+- [Transactions](https://www.mongodb.com/docs/manual/core/transactions/) · MongoDB · when to use multi-document transactions, rollback with `w: 1` (read 2026-12-04)
+- [Retryable writes](https://www.mongodb.com/docs/manual/core/retryable-writes/) · MongoDB · on by default for 4.2+ drivers, not on standalone (read 2026-12-04)
+- [Write ahead log settings](https://www.postgresql.org/docs/current/runtime-config-wal.html) · PostgreSQL · `synchronous_commit` default `on` (read 2026-12-04)
+- [Asynchronous commit](https://www.postgresql.org/docs/current/wal-async-commit.html) · PostgreSQL · risk is loss of the last transactions, not corruption (read 2026-12-04)
 - [Redis key eviction](https://redis.io/docs/latest/develop/reference/eviction/) · Redis · `maxmemory`, policies, hit ratio (read 2026-12-04)
 - [DigitalOcean managed databases pricing](https://www.digitalocean.com/pricing/managed-databases) · DigitalOcean · managed Valkey entry price (read 2026-12-04)

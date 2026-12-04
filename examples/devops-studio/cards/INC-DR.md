@@ -9,7 +9,7 @@
 Write two numbers per service with whoever owns the business: **RTO** (how long it may be down) and **RPO**
 (how much recent data it may lose). For almost every small team the answer is **backup and restore**:
 automatic, off-site, encrypted backups of the database *and* of everything needed to rebuild (IaC and its
-state, config, secrets, DNS, container images; database specifics in DATA-BACKUPS), plus a restore drill that measures the real recovery time.
+state, config, secrets, DNS, container images; database specifics in [DATA-BACKUPS](DATA-BACKUPS.md)), plus a restore drill that measures the real recovery time.
 A backup that has never been restored is a hope, not a backup. Go beyond (pilot light, warm standby,
 multi-region) only when the RTO is shorter than a rebuild from backups can achieve, or a contract or regulator
 requires a second region. Replication is not a backup: it copies deletions and corruption too.
@@ -18,7 +18,7 @@ requires a second region. Replication is not a backup: it copies deletions and c
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
 | 1 · off-site backups | managed-DB automated backups/PITR, or a dump (`pg_dump`, `mongodump`) shipped by restic/borg to object storage in another provider or account; 3-2-1 (3 copies, 2 media, 1 off-site) | every service with data you cannot regenerate | 0-20 | 1 person | a day |
-| 2 · rebuildable + drilled | step 1 plus: IaC for all infrastructure, state versioned and backed up, secrets exported to an encrypted escrow, config in the repo; a restore drill on a schedule with the time measured; written RTO/RPO | tier 1+, `99%`, RTO in hours | storage + a scratch environment for the drill | 1-2 people, IaC | 1-2 weeks |
+| 2 · rebuildable + drilled | step 1 plus: the infrastructure rebuildable from the repo (the PaaS config file or bootstrap scripts at first, [IAC-TOOLS](IAC-TOOLS.md) step 2; IaC with state versioned and backed up once [IAC-TOOLS](IAC-TOOLS.md) step 4 is chosen), secrets exported to an encrypted escrow, config in the repo; a restore drill on a schedule with the time measured; written RTO/RPO | tier 1+, `99%`, RTO in hours | storage + a scratch environment for the drill | 1-2 people, scripts or IaC | 1-2 weeks |
 | 3 · isolated and immutable copies | backups in a separate account/project with separate credentials, object lock / immutable retention, cross-region copy; ransomware and account compromise covered | `sensitive` data, tier 2+, account takeover is a credible threat | storage x2 + replication fees | IAM skills | days |
 | 4 · pilot light | data replicated live to a second region, core infrastructure defined but switched off or scaled to zero, failover scripted | RTO under a few hours that a rebuild cannot meet; region loss in scope | replicated database + idle core (tens to hundreds) | IaC, failover drills | weeks |
 | 5 · warm standby | scaled-down but working copy in a second region, scaled up on failover | RTO in minutes to an hour | a second (smaller) production | on-call that has practised failover | weeks-months |
@@ -36,10 +36,10 @@ then the moment before the damage, not zero.
 | Tier 2 · growth | 2 + 3 | separate account and immutable copies stop one stolen key from deleting prod and backups |
 | Tier 3 · enterprise or regulated | 3, plus 4-5 only where the RTO or a regulator demands | DORA asks for tested restore on segregated systems and yearly tests, not for active/active |
 | `data` = `sensitive` | at least 3 | encryption, separate credentials, immutable retention; restored data gets the same controls as production |
-| `ops` = 0 | 1-2 on managed services | managed DB backups + PITR + IaC gives most of the value with no one to run a standby |
+| `ops` = 0 | 1-2 on managed services | managed DB backups + PITR + a rebuildable config (PaaS file, scripts or IaC) gives most of the value with no one to run a standby |
 
 ## Move up when
-- The measured restore time in the last drill exceeds the RTO: speed the rebuild first (IaC, pre-built images, smaller restore units); only then add a standby (step 4-5).
+- The measured restore time in the last drill exceeds the RTO: speed the rebuild first (scripts or IaC, pre-built images, smaller restore units); only then add a standby (step 4-5).
 - The RPO is shorter than the backup interval: enable PITR / continuous WAL or oplog archiving before adding a region.
 - One set of credentials can delete both production and backups: step 3 now.
 - A contract, SLA (`99.95%+`) or regulator names region loss or a secondary site: steps 4-6, priced against the penalty.
@@ -67,7 +67,7 @@ configuration too):
 |---|---|---|
 | database | managed backups + PITR, or dump + WAL/oplog archiving | test restore to a scratch instance |
 | object storage (uploads) | versioning + replication or a copy job to another account | versioning undoes deletes |
-| IaC state | remote backend with versioning (Terraform S3 backend: bucket versioning "highly recommended"; `use_lockfile = true`, DynamoDB locking is deprecated) | state holds secrets: encrypt, restrict |
+| IaC state (once IaC is used) | remote backend with versioning (Terraform S3 backend: bucket versioning "highly recommended"; `use_lockfile = true`, DynamoDB locking is deprecated) | state holds secrets: encrypt, restrict |
 | secrets | export from the secret manager to an encrypted escrow (SOPS, age, a sealed vault) held by two people | test that a new environment can be bootstrapped from it |
 | config and code | in git, mirrored to a second host | the repo is part of the restore |
 | images and artifacts | registry with retention; rebuild path documented | pin base images |
@@ -121,10 +121,11 @@ CISA asks small businesses to be able to roll back at least seven days and to ke
 ## Sources
 - [Disaster recovery options in the cloud](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html) · AWS whitepaper · four strategies, back up config and IaC, replication vs point-in-time, manual failover, scheduled restores (read 2026-12-04)
 - [DR planning guide](https://docs.cloud.google.com/architecture/dr-scenarios-planning-guide) · Google Cloud · RTO/RPO definitions, cost vs objectives, cold/warm/hot, test regularly, secure restored data (read 2026-12-04)
-- [SP 800-34 Rev. 1](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) ([PDF](https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-34r1.pdf)) · NIST, 2010, still current · seven-step process, MTD/RTO/RPO, exercise depth by impact level, annual test attestation in templates (read 2026-12-04)
+- [SP 800-34 Rev. 1](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) · NIST, 2010, still current; PDF linked from the page · seven-step process, MTD/RTO/RPO, exercise depth by impact level, annual test attestation in templates (read 2026-12-04)
 - [Back Up Business Data](https://www.cisa.gov/audiences/small-and-medium-businesses/secure-your-business/back-up-business-data) · CISA · 3-2-1, seven-day rollback, offline copies, scheduled recovery tests (read 2026-12-04)
 - [S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3) · HashiCorp · bucket versioning for state recovery, `use_lockfile`, DynamoDB locking deprecated (read 2026-12-04)
 - [Accelerating SREs to On-Call](https://sre.google/sre-book/accelerating-sre-on-call/) · Google SRE book · disaster role playing, breaking things on purpose (read 2026-12-04)
 - [DORA, Regulation (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) · EU · Art. 11(6), Art. 12 (read 2026-12-04)
 - [45 CFR 164.308](https://www.law.cornell.edu/cfr/text/45/164.308) · HIPAA Security Rule (LII copy) · contingency plan specifications (read 2026-12-04)
-- [restic](https://github.com/restic/restic), [SOPS](https://github.com/getsops/sops) · projects · encrypted off-site backups; encrypted secret files (read 2026-12-04)
+- [restic](https://github.com/restic/restic) · project · encrypted off-site backups (read 2026-12-04)
+- [SOPS](https://github.com/getsops/sops) · project · encrypted secret files (read 2026-12-04)
