@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest';
+import { scanSource } from '../examples/devops-studio/scripts/detect-code.mjs';
+
+const scan = (t: string, isTest = false) => scanSource('src/a.ts', t, { isTest });
+
+describe('scanSource', () => {
+  it('flags credentialed srv uri without leaking it', { timeout: 20000 }, () => {
+    const r = scan("const u = 'mongodb+srv://user:s3cret@cluster0.example.net/app';");
+    expect(r.uris[0]).toMatchObject({ credentials: true, srv: true });
+    expect(JSON.stringify(r)).not.toContain('s3cret');
+  });
+  it('treats placeholders as no credentials', { timeout: 20000 }, () => {
+    const r = scan('const u = `mongodb://${USER}:${PASS}@db/app?tls=true`;');
+    expect(r.uris[0]).toMatchObject({ credentials: false, tls: true });
+  });
+  it('reads health fail status', { timeout: 20000 }, () => {
+    expect(scan("app.get('/health', (q, res) => res.status(503).end());").health[0].failStatus).toBe(true);
+    expect(scan("app.get('/health', (q, res) => res.json({}));").health[0].failStatus).toBe(false);
+  });
+  it('collects hosts', { timeout: 20000 }, () => {
+    const t = "fetch('http://repo-b:8080/')";
+    expect(scan(t).hosts).toEqual(['repo-b']);
+    expect(scan(t).hardcoded).toHaveLength(1);
+    expect(scan(t, true).hardcoded).toHaveLength(0);
+  });
+  it('reads env', { timeout: 20000 }, () => {
+    expect(scan('const s = process.env.JWT_SECRET;').envReads[0].name).toBe('JWT_SECRET');
+  });
+  it('finds credential lookups', { timeout: 20000 }, () => {
+    const r = scan('const u = await db.findMany();\nfor (const x of u) {\n  await bcrypt.compare(p, x.h);\n}');
+    expect(r.credentialLookups).toEqual([{ path: 'src/a.ts', line: 1 }]);
+  });
+  it('finds shutdown and mcp scopes', { timeout: 20000 }, () => {
+    expect(scan("process.on('SIGTERM', stop);").shutdown).toHaveLength(1);
+    expect(scan("export const DEFAULT_SCOPES = ['read:entities', 'write:entities']").mcpDefaultScopes[0].write).toBe(true);
+  });
+});

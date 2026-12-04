@@ -1,0 +1,53 @@
+// Facts from one source file. Line regexes are hints; a credential is recorded as path/line/kind, never its value.
+const PLACEHOLDER = /\$\{|<|\$|\*\*\*|password/i;
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|([a-z0-9-]+\.)*example\.(com|org|net))$/i;
+const HEALTH = /['"`]\/(healthz|health|readyz|ready|livez)\b/;
+const FAIL_STATUS = /\.status\(503\)|status\(500\)|statusCode\s*=\s*503/;
+const ENV_READ = /process\.env\.([A-Za-z_]\w*)|process\.env\[['"]([^'"]+)['"]\]|os\.environ\[['"]([^'"]+)['"]\]|os\.getenv\(['"]([^'"]+)['"]/g;
+
+export function scanSource(relPath, text, { isTest }) {
+  const lines = text.split('\n');
+  const out = {
+    uris: [], indexes: [], transactions: [], writeConcern: [], health: [], hardcoded: [], hosts: [], envReads: [],
+    bootCheck: [], requestId: [], redaction: [], rateLimits: [], credentialLookups: [], shutdown: [],
+    mcpDefaultScopes: [], mcpTransportAuth: [], mcpAudit: [],
+  };
+  const hasFail = FAIL_STATUS.test(text);
+  const hasRevision = /GIT_SHA|APP_VERSION|COMMIT|version/.test(text);
+  const isMcp = /mcp/i.test(text);
+  lines.forEach((l, i) => {
+    const line = i + 1;
+    const at = { path: relPath, line };
+    const uri = /mongodb(\+srv)?:\/\/([^\s'"`]*)/.exec(l);
+    if (uri) {
+      const cred = /^([^:@/]+):([^@/]+)@/.exec(uri[2]);
+      const credentials = !!cred && !PLACEHOLDER.test(cred[2]);
+      out.uris.push({ ...at, credentials, tls: /(tls|ssl)=true/.test(uri[2]), srv: !!uri[1] });
+      if (credentials && !isTest) out.hardcoded.push({ ...at, kind: 'mongo-uri' });
+    }
+    if (/createIndex\(|\.index\(|index:\s*true|@unique|@@index|@@unique/.test(l)) out.indexes.push(at);
+    if (/startSession\(|withTransaction\(|\$transaction\(/.test(l)) out.transactions.push(at);
+    if (/writeConcern|w:\s*['"]majority['"]|w=majority/.test(l)) out.writeConcern.push(at);
+    const route = HEALTH.exec(l);
+    if (route) out.health.push({ ...at, route: '/' + route[1], failStatus: hasFail, revision: hasRevision });
+    for (const m of l.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)/gi)) {
+      out.hosts.push(m[1]);
+      if (!LOCAL_HOST.test(m[1]) && !isTest) out.hardcoded.push({ ...at, kind: 'host' });
+    }
+    for (const m of l.matchAll(ENV_READ)) out.envReads.push({ name: m[1] ?? m[2] ?? m[3] ?? m[4], ...at });
+    const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
+    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || /requiredEnv|REQUIRED_ENV/.test(l)) out.bootCheck.push(at);
+    if (/x-request-id|correlationId|requestId/i.test(l)) out.requestId.push(at);
+    if (/redact|sanitize/i.test(l) && /log|logger/i.test(near)) out.redaction.push(at);
+    if (/rateLimit\(|express-rate-limit|rate_limit|limiter/.test(l)) out.rateLimits.push(at);
+    if (/findMany\(/.test(l)) {
+      const win = lines.slice(i, i + 11).join('\n');
+      if (/bcrypt\.compare\(|argon2\.verify\(/.test(win) && /\bfor\b|\.some\(|\.find\(/.test(win)) out.credentialLookups.push(at);
+    }
+    if (/process\.(on|once)\(\s*['"]SIGTERM['"]/.test(l)) out.shutdown.push(at);
+    if (/DEFAULT_SCOPES\s*=/.test(l)) out.mcpDefaultScopes.push({ ...at, write: /write/.test(l.split('=').slice(1).join('=')) });
+    if (isMcp && /Authorization|Bearer/.test(l)) out.mcpTransportAuth.push(at);
+    if (isMcp && /audit\w*\(/i.test(l)) out.mcpAudit.push(at);
+  });
+  return out;
+}
