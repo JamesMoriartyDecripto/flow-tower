@@ -46,7 +46,7 @@ work offline, apart from vulnerability databases and schema downloads.
 
 | CLI | Checks | Used by |
 |---|---|---|
-| [gitleaks](https://github.com/gitleaks/gitleaks) | secrets in the repo and its history (DOP12) | security |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | secrets in the repo and its history (DOP12), with the extra rules in `gitleaks.toml` | security |
 | [osv-scanner](https://google.github.io/osv-scanner/) | known vulnerabilities in dependencies (DOP13) | security |
 | [hadolint](https://github.com/hadolint/hadolint) | Dockerfiles (DOP11) | runtime |
 | [actionlint](https://github.com/rhysd/actionlint) | workflow syntax and types | cicd |

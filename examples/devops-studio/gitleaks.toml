@@ -1,0 +1,19 @@
+# Extra gitleaks rules for API keys in UUID format, which the default rules miss.
+# Use it with GITLEAKS_CONFIG=examples/devops-studio/gitleaks.toml; add your own key formats below.
+title = "default rules plus key formats of the project"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "uuid-api-key"
+description = "An API key in UUID format assigned to a key-like name"
+regex = '''(?i)(?:api[_-]?key|x-api-key|token|secret)["'\s:=]{1,6}["']?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'''
+secretGroup = 1
+keywords = ["key", "token", "secret"]
+
+[[rules]]
+id = "uuid-api-key-map"
+description = "A map of API keys in UUID format (for example one key per plan)"
+regex = '''(?i)api[_-]?keys\s*[:=]\s*[\{\[][^\}\]]*?["']([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})["']'''
+secretGroup = 1
+keywords = ["api_keys", "apikeys", "api-keys"]

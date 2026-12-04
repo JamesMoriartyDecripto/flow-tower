@@ -17,9 +17,10 @@ Clone into a run folder outside any repo (for example the flow-tower user folder
 ## 2. Facts
 
     node scripts/inventory.mjs <repo>... --context <run>/context.md --out <run>/facts.json
-    node scripts/scanners.mjs <run>/facts.json
+    GITLEAKS_CONFIG=gitleaks.toml node scripts/scanners.mjs <run>/facts.json
     node scripts/checks.mjs <run>/facts.json --out <run>/scorecard.json
 
+Add the project's own key formats to `gitleaks.toml` first: the default rules miss keys that look like UUIDs.
 Show the user the repo roles the inventory guessed and fix them before going on: a wrong role puts checks on the
 wrong repos. Read the scorecard summary, not the whole facts file. Never print a secret value.
 
