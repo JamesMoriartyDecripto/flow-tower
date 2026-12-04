@@ -108,4 +108,9 @@ describe('check-grounded', () => {
   it('takes valid check ids from the checklist without a scorecard', { timeout: 20000 }, () => {
     expect(missingOf('`DOP01` `DOP99`')).toEqual(['DOP99']);
   });
+
+  it('ignores check ids that only appear in scorecard evidence', { timeout: 20000 }, () => {
+    const card = { checks: [{ id: 'DOP01', evidence: 'see DOP99' }] };
+    expect(checkGrounded('`DOP01` `DOP99`', facts, card).missing.map((m) => m.cite)).toEqual(['DOP99']);
+  });
 });

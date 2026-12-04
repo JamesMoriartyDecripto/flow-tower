@@ -64,10 +64,17 @@ export function runtimeVersions(read, relPaths = []) {
   let engines = null;
   try { engines = JSON.parse(read('package.json') ?? '').engines?.node ?? null; } catch { /* no manifest */ }
   const ci = relPaths.filter((p) => /^\.github\/workflows\/.+\.ya?ml$/.test(p) || p === '.gitlab-ci.yml');
-  const ciVersions = ci.flatMap((p) => (read(p) ?? '').split('\n').flatMap((l) => {
-    const m = /\bnode-version(-file)?:\s*(.+?)\s*(?:#.*)?$/.exec(l);
+  const ciVersions = ci.flatMap((p) => (read(p) ?? '').split('\n').flatMap((l, i, all) => {
+    const m = /\bnode-version:\s*(.*?)\s*(?:#.*)?$/.exec(l);
     if (!m) return [];
-    return m[1] ? ['file'] : [m[2].replace(/^["']|["']$/g, '')];
+    // A matrix list yields each version; expressions resolve only at run time.
+    if (!m[1]) {
+      const items = [];
+      for (let j = i + 1; j < all.length && /^\s*-\s/.test(all[j]); j++) items.push(all[j].replace(/^\s*-\s+/, '').replace(/\s*#.*/, ''));
+      return items.map((v) => v.trim().replace(/^["']|["']$/g, '')).filter((v) => v && !v.includes('${{'));
+    }
+    return m[1].replace(/^\[|\]$/g, '').split(',').map((v) => v.trim().replace(/^["']|["']$/g, ''))
+      .filter((v) => v && !v.includes('${{'));
   }));
   return { nvmrc, engines, ciVersions };
 }

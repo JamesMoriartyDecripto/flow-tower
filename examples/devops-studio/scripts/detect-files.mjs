@@ -53,9 +53,11 @@ export function dockerfiles(relPaths, read) {
     const names = new Set();
     let user = null;
     let userLine = null;
+    let stages = 0;
     lines.forEach((l, i) => {
       const f = /^\s*FROM\s+(?:--\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?/i.exec(l);
       if (f) {
+        stages++;
         if (f[2]) names.add(f[2]);
         const image = f[1];
         if (names.has(image)) return; // a stage reference, not an image
@@ -66,7 +68,7 @@ export function dockerfiles(relPaths, read) {
       const u = /^\s*USER\s+(\S+)/i.exec(l);
       if (u) { user = u[1]; userLine = i + 1; }
     });
-    return { path: p, from, user, userLine, stages: lines.filter((l) => /^\s*FROM\s/i.test(l)).length };
+    return { path: p, from, user, userLine, stages };
   });
 }
 

@@ -75,7 +75,7 @@ export const PREDICATES = {
   DOP10: (repo) => (repo.openapi.length ? pass('spec exists', repo.openapi[0]) : open('no API spec found')),
   DOP11: (repo) => RUNTIME_PREDICATES.DOP11(repo, found_),
   DOP12: (repo) => {
-    const g = repo.scanners.gitleaks;
+    const g = repo.scanners?.gitleaks;
     if (!g || g.ran === false) return st('not-run', 'gitleaks not run');
     // Only path, line and kind are kept: never the secret value.
     // Tests and docs last: real source findings are the ones to read first.

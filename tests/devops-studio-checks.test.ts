@@ -143,6 +143,11 @@ describe('devops-studio checks', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('usage');
   });
+  it('gives DOP12 not-run for facts without a scanners key', { timeout: 20000 }, () => {
+    const r = repo('a');
+    delete (r as { scanners?: unknown }).scanners;
+    expect(get(score(facts([r]), checks), 'DOP12').status).toBe('not-run');
+  });
   it('lists a scanner that did not run in the summary', { timeout: 20000 }, () => {
     const card = score(facts([repo('a', { scanners: { checkov: { ran: false, reason: 'not installed' } } })]), checks);
     // checks.d.mts is outside this task's files, so the new field is read through a cast.

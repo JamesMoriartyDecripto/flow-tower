@@ -24,7 +24,16 @@ describe('detect-runtime', () => {
       '.github/workflows/ci.yml': 'steps:\n  - uses: actions/setup-node@v4\n    with:\n      node-version-file: .nvmrc\n',
     };
     const r = runtimeVersions((p) => files[p] ?? null, Object.keys(files));
-    expect(r).toEqual({ nvmrc: '24', engines: '>=20', ciVersions: ['file'] });
+    expect(r).toEqual({ nvmrc: '24', engines: '>=20', ciVersions: [] });
+  });
+
+  it('reads a node-version matrix and skips expressions', { timeout: 20000 }, () => {
+    const files: Record<string, string> = {
+      '.github/workflows/a.yml': 'node-version: [20, 22]\nnode-version: ${{ matrix.n }}\nnode-version-file: .nvmrc\n',
+      '.github/workflows/b.yml': 'node-version:\n  - 18\n  - "20"\n',
+    };
+    const r = runtimeVersions((p) => files[p] ?? null, Object.keys(files));
+    expect(r.ciVersions).toEqual(['20', '22', '18', '20']);
   });
 
   it('finds deploy files', { timeout: 20000 }, () => {

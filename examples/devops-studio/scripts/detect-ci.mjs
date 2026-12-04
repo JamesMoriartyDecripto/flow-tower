@@ -43,6 +43,18 @@ function permissions(lines) {
   return withPerm === starts.length ? 'jobs' : 'partial';
 }
 
+// A credential typed into a command must not reach facts.json; `$VAR` and `${{ }}` references stay.
+export function redactCommand(text) {
+  return text
+    .replace(/(:\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1***@')
+    .replace(/\b(Bearer|Basic)\s+(?!\$)\S+/g, '$1 ***')
+    .replace(/\b(token|password|passwd|secret|apikey|api_key)=(?!\$)[^\s"']+/gi, '$1=***')
+    .replace(/(\s--(?:password|token)\s+)(?!\$)[^\s"']+/g, '$1***')
+    .replace(/(\s-p)(?!\s|\$)[^\s"']+/g, '$1***')
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '***')
+    .replace(/[A-Za-z0-9+_=-]{32,}/g, '***');
+}
+
 function runs(lines, gitlab) {
   const out = [];
   lines.forEach((l, i) => {
@@ -53,7 +65,7 @@ function runs(lines, gitlab) {
       for (const j of block(lines, i, m[1].length + (/^\s*-/.test(l) ? 2 : 0))) out.push({ text: lines[j].trim(), line: j + 1 });
     } else if (m[2].trim()) out.push({ text: unquote(m[2]), line: i + 1 });
   });
-  if (!gitlab) return out;
+  if (!gitlab) return out.map((r) => ({ ...r, text: redactCommand(r.text) }));
   lines.forEach((l, i) => {
     const m = /^(\s*)script:\s*$/.exec(l);
     if (!m) return;
@@ -61,7 +73,7 @@ function runs(lines, gitlab) {
       if (!blank(lines[j])) out.push({ text: unquote(lines[j].replace(/^\s*-\s+/, '')), line: j + 1 });
     }
   });
-  return out;
+  return out.map((r) => ({ ...r, text: redactCommand(r.text) }));
 }
 
 function environments(lines) {

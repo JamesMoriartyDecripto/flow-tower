@@ -59,7 +59,7 @@ function pathProblem(repo, path, lines) {
 export function checkGrounded(reportText, facts, scorecard) {
   const repos = new Map(facts.repos.map((r) => [r.name, r]));
   const known = scorecard
-    ? new Set(JSON.stringify(scorecard).match(/DOP\d\d/g) ?? [])
+    ? new Set(scorecard.checks.map((c) => c.id))
     : new Set(parseChecklist(readFileSync(CHECKLIST, 'utf8')).map((c) => c.id));
   const verdicts = new Map(); // cite -> reason | null, so each is checked once
   const missing = [];

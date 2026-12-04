@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseGithubWorkflow } from '../examples/devops-studio/scripts/detect-ci.mjs';
+import { parseGithubWorkflow, redactCommand } from '../examples/devops-studio/scripts/detect-ci.mjs';
 
 const SHA = 'a'.repeat(40);
 const MAIN = `name: ci
@@ -46,5 +46,18 @@ describe('detect-ci github', () => {
 
   it('keeps pull_request_target', { timeout: 20000 }, () => {
     expect(parseGithubWorkflow('w.yml', 'on: pull_request_target\n').triggers).toEqual(['pull_request_target']);
+  });
+
+  it('redacts credentials in commands', { timeout: 20000 }, () => {
+    expect(redactCommand('curl -H "Authorization: Bearer abcdef123456"')).not.toContain('abcdef123456');
+    expect(redactCommand('mongodb://u:p@h/db')).toBe('mongodb://***@h/db');
+    expect(redactCommand('npm publish --token xyz')).toBe('npm publish --token ***');
+    expect(redactCommand(`echo ${'a1'.repeat(20)}`)).toBe('echo ***');
+    expect(redactCommand('echo ${{ secrets.X }}')).toBe('echo ${{ secrets.X }}');
+  });
+
+  it('keeps a Bearer token out of the facts', { timeout: 20000 }, () => {
+    const f = parseGithubWorkflow('w.yml', 'on: push\njobs:\n  a:\n    steps:\n      - run: curl -H "Authorization: Bearer s3cretTok"\n');
+    expect(JSON.stringify(f)).not.toContain('s3cretTok');
   });
 });
