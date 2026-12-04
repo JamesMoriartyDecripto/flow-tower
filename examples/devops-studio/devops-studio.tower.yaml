@@ -1,0 +1,374 @@
+# yaml-language-server: $schema=../../schema/flow-tower.schema.json
+version: 1
+name: DevOps Studio
+tags: [method, devops, ci-cd, production-readiness, security, regulated, mongodb]
+description: >-
+  A production-readiness review of a service, from its repositories. Scripts read one or more repos and
+  check a written checklist (DOP01-DOP32); a lead in the user's own harness sends the open questions to a
+  panel of DevOps experts; every finding names a file or a fact, and the result is a report (what is
+  already good, what to improve, with which tool and how), a phased roadmap and draft pipeline files a
+  person approves. Nothing is deployed.
+
+budget: { usd: 15, per: run, on_exceed: pause, description: "Illustrative: a review of 3-5 repos with 4-6 experts. Scripts cost nothing." }
+limits: { timeout: 90m, max_iterations: 2, description: "At most two expert rounds: the second only for gaps the lead names." }
+
+runtimes:
+  laptop:
+    kind: local
+    label: User machine
+    description: >-
+      Node 22, git, the flow-tower CLI and the scanners that are installed. The repos are cloned here and
+      never leave the machine except as the excerpts the experts read.
+  harness:
+    kind: local
+    label: Lead session
+    description: >-
+      The user's own harness (Claude Code, Codex, Pi): the lead is the session, the experts are its subagents.
+      Code goes only to the model vendor the user already uses.
+  github:
+    kind: saas
+    label: GitHub
+    provider: github
+    description: "Where the target repos live; the draft PR with the proposed pipeline files goes there."
+
+prompts:
+  lead: { file: prompts/lead.md, description: "The run procedure: scope, scripts, expert selection, rounds, synthesis." }
+  cicd: { file: prompts/expert-cicd.md, description: "CI/CD pipelines and their security." }
+  testing: { file: prompts/expert-testing.md, description: "Test strategy across unit, integration, contract, e2e, load." }
+  release: { file: prompts/expert-release.md, description: "Environments, promotion, release strategy, rollback." }
+  runtime: { file: prompts/expert-runtime.md, description: "Containers, orchestration, infrastructure as code." }
+  data: { file: prompts/expert-data.md, description: "MongoDB in production: security, backups, migrations, indexes." }
+  security: { file: prompts/expert-security.md, description: "API security and software supply chain." }
+  observability: { file: prompts/expert-observability.md, description: "Logs, metrics, traces, SLOs, alerting, incidents." }
+  compliance: { file: prompts/expert-compliance.md, description: "Maps findings to the regulatory frame; advisory only." }
+  synthesizer: { file: prompts/synthesizer.md, description: "One report and one roadmap from the scorecard and the expert notes." }
+
+agents:
+  lead:
+    name: Lead
+    description: >-
+      The user's own session. Runs the scripts, reads the scorecard, picks the experts the goal needs, sends
+      each one its open checks and the facts, and decides whether a second round is needed.
+    prompt: lead
+    model: claude-opus-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob, Bash, Task]
+    sandbox:
+      network: allowlist
+      allow: [github.com, api.github.com]
+      filesystem: workspace
+      description: "Bash runs the studio's scripts, the scanners, git and gh. It never installs or runs the target repos' own code: their build scripts are untrusted input."
+    limits: { max_iterations: 2 }
+  cicd:
+    name: CI/CD expert
+    prompt: cicd
+    model: claude-sonnet-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  testing:
+    name: Test strategy expert
+    prompt: testing
+    model: claude-sonnet-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  release:
+    name: Release expert
+    prompt: release
+    model: claude-sonnet-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  runtime:
+    name: Runtime & IaC expert
+    prompt: runtime
+    model: claude-sonnet-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  data:
+    name: MongoDB expert
+    prompt: data
+    model: claude-sonnet-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  security:
+    name: Security expert
+    prompt: security
+    model: claude-opus-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  observability:
+    name: Observability expert
+    prompt: observability
+    model: claude-sonnet-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  compliance:
+    name: Compliance mapper
+    prompt: compliance
+    model: claude-opus-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  synthesizer:
+    name: Synthesizer
+    prompt: synthesizer
+    model: claude-opus-5-5
+    runtime: harness
+    tools: [Read, Write]
+    files: [report-template.md]
+    evals:
+      - { name: grounded findings, target: 100, unit: "%", description: "Share of findings whose cited file, line or fact exists; checked by script before a person reads them." }
+
+layers:
+  # 1 ───────────────────────────────────────────────────────────────
+  - id: intake
+    title: 1 · Intake
+    description: Which repos, which question, which constraints, and what a model may read.
+    nodes:
+      - id: request
+        type: entry
+        label: Review my service
+        description: >-
+          The user names one or more repos (local paths or git URLs) and a goal: `review` (what is good, what
+          is missing), `test` (a test strategy and pipeline) or `ship` (the path to production).
+        trigger: { kind: chat, source: user }
+      - id: repos
+        type: memory
+        label: Repos
+        description: "Shallow clones on the user's machine, at a pinned commit so every finding cites the same code."
+        runtime: laptop
+        data: { sensitivity: confidential, description: "Source code of a private service." }
+      - id: context
+        type: memory
+        label: Context
+        description: >-
+          What the code cannot say: target platform, regulatory frame (DORA, PCI DSS, GDPR), data classes,
+          team size, current hosting. Written by the user in a short form; unknowns stay unknown.
+        files: [context-example.md]
+      - id: consent
+        type: human
+        label: Consent
+        description: >-
+          The user agrees which paths the experts may read (`include` / `exclude` globs). Scripts read everything
+          locally; secrets found by scanners are reported by path and rule, never by value.
+        approval: { by: user, actions: [approve, edit, reject] }
+    edges:
+      - request -> repos
+      - request -> context
+      - "repos -> consent: paths"
+      - "context -> consent"
+
+  # 2 ───────────────────────────────────────────────────────────────
+  - id: inventory
+    title: 2 · Inventory (scripted)
+    description: Facts only, per repo and across repos. No model is involved.
+    nodes:
+      - id: scan
+        type: process
+        label: inventory.mjs
+        status: planned
+        description: >-
+          Per repo: languages, manifests and lockfiles, Dockerfiles, CI workflows (triggers, actions and their
+          refs, permissions, environments), IaC, test folders and frameworks, OpenAPI specs, env files and
+          whether git ignores them, MongoDB driver use and connection options, health endpoints.
+        runtime: laptop
+        effect: read
+      - id: tools
+        type: process
+        label: Scanners
+        status: planned
+        description: >-
+          Runs the ones installed, skips the rest and says so: gitleaks, trivy fs, osv-scanner, hadolint,
+          actionlint. Their JSON goes into the facts as findings with path and rule.
+        runtime: laptop
+        effect: read
+      - id: map
+        type: process
+        label: System map
+        status: planned
+        description: >-
+          Across repos: which service calls which (base URLs and env vars), shared databases and collections,
+          queues, shared libraries. Feeds the experts the system, not a pile of repos.
+        runtime: laptop
+        effect: read
+      - id: facts
+        type: memory
+        label: facts.json
+        description: "One JSON per run: every fact with repo, path and line. The only input the checks read."
+        data: { sensitivity: confidential, retention: 30d, description: "Paths and code excerpts; no secret values." }
+    edges:
+      - scan -> tools
+      - tools -> map
+      - "map -> facts [data]: write"
+
+  # 3 ───────────────────────────────────────────────────────────────
+  - id: checks
+    title: 3 · Readiness checks
+    description: A written checklist checked by code; what code cannot decide goes to the experts as an open question.
+    nodes:
+      - id: checklist
+        type: memory
+        label: Checklist
+        description: >-
+          DOP01-DOP32 in eight areas, each with a level (blocker before production, should, later), the facts
+          it reads, the expert who owns it and a source.
+        files: [checklist.md]
+      - id: pipeline
+        type: memory
+        label: Ref. pipeline
+        description: >-
+          The pipeline the panel compares the repos against: PR checks, build once with SBOM and signature,
+          integration tests on a real database, staging, DAST and load tests, approval, canary, rollback.
+        tower: towers/reference-pipeline.tower.yaml
+      - id: evaluate
+        type: process
+        label: checks.mjs
+        status: planned
+        description: >-
+          Reads facts.json and returns each check as pass, fail or open, with the facts it used. Pass and fail
+          come with evidence; open means code cannot tell (a backup restore drill, an SLO) and an expert must.
+        runtime: laptop
+        effect: read
+      - id: scorecard
+        type: memory
+        label: Scorecard
+        description: "Every check with status, evidence and owner: the 'already good' list is its passes, never a model's opinion."
+    edges:
+      - "checklist -> evaluate [data]"
+      - "evaluate -> scorecard [data]: write"
+
+  # 4 ───────────────────────────────────────────────────────────────
+  - id: panel
+    title: 4 · Expert panel
+    description: >-
+      The lead sends each expert only its open and failed checks plus the facts; experts read the repos
+      read-only and return findings that cite a file and line.
+    nodes:
+      - id: lead
+        agent: lead
+        label: Lead
+        description: >-
+          Picks the experts the goal needs (review: all with open checks; test: testing, cicd, data; ship:
+          release, runtime, security, observability, compliance), at most 6 per round, and briefs each one.
+      - { id: cicd, agent: cicd, label: CI/CD }
+      - { id: testing, agent: testing, label: Tests }
+      - { id: release, agent: release, label: Release & envs }
+      - { id: runtime, agent: runtime, label: Runtime & IaC }
+      - { id: data, agent: data, label: MongoDB }
+      - { id: security, agent: security, label: Security }
+      - { id: observability, agent: observability, label: Observability }
+      - { id: compliance, agent: compliance, label: Compliance }
+      - id: coverage
+        type: decision
+        label: Gaps left?
+        description: >-
+          The lead reads the returns: an open check with no finding, or two experts who disagree, starts one
+          more round for those experts only. Otherwise, or after round 2, on to synthesis with the gaps listed.
+        decision: { output: binary, candidates: [synthesize, another round], fail: open }
+        limits: { max_iterations: 2 }
+    edges:
+      - "lead -> cicd [spawn]"
+      - "lead -> testing [spawn]"
+      - "lead -> release [spawn]"
+      - "lead -> runtime [spawn]"
+      - "lead -> data [spawn]"
+      - "lead -> security [spawn]"
+      - "lead -> observability [spawn]"
+      - "lead -> compliance [spawn]"
+      - "cicd -> coverage [return]: findings"
+      - "testing -> coverage [return]: findings"
+      - "release -> coverage [return]: findings"
+      - "runtime -> coverage [return]: findings"
+      - "data -> coverage [return]: findings"
+      - "security -> coverage [return]: findings"
+      - "observability -> coverage [return]: findings"
+      - "compliance -> coverage [return]: findings"
+      - "coverage -> lead [return]: gaps, max 2 rounds"
+
+  # 5 ───────────────────────────────────────────────────────────────
+  - id: synthesis
+    title: 5 · Synthesis & checks
+    description: One plan from many notes, then code checks that drop what is not grounded or does not lint.
+    nodes:
+      - id: synthesize
+        agent: synthesizer
+        label: Synthesize
+        description: >-
+          Merges the scorecard and the findings into the report and a roadmap in three phases (before
+          production, first 30 days, later), and drafts the pipeline files the roadmap's first phase needs.
+      - id: grounded
+        type: guard
+        label: Grounded?
+        status: planned
+        description: >-
+          A script drops any finding whose cited path, line or fact id does not exist at the pinned commit,
+          and lists what it dropped. A model never checks its own citations.
+        runtime: laptop
+      - id: lint
+        type: guard
+        label: Files lint?
+        description: >-
+          Each drafted file passes its linter before a person sees it: actionlint for workflows, hadolint for
+          Dockerfiles, kubeconform or helm lint for manifests, terraform validate for IaC.
+        runtime: laptop
+      - id: review
+        type: human
+        label: Review
+        description: "The user reads the report and accepts, edits or drops each roadmap item and each drafted file."
+        approval: { by: user, actions: [approve, edit, reject], per: roadmap item }
+    edges:
+      - synthesize -> grounded
+      - grounded -> lint
+      - "lint -> synthesize [return]: lint errors, max 2"
+      - lint -> review
+      - "review -> synthesize [return]: edits"
+
+  # 6 ───────────────────────────────────────────────────────────────
+  - id: delivery
+    title: 6 · Delivery
+    description: A report to keep, and the accepted files as a draft PR in the target repo. Nothing is deployed.
+    nodes:
+      - id: report
+        type: output
+        label: Readiness report
+        description: >-
+          Markdown, optionally a PDF with `flow-tower report`: per area what is already good (with evidence),
+          what to improve, with which tool and how, and the gaps no one could close from the code.
+        files: [report-template.md]
+      - id: roadmap
+        type: output
+        label: Roadmap
+        description: "The accepted items in three phases, each with the check it closes, the tool and the expert who proposed it."
+      - id: branch
+        type: process
+        label: Draft PR
+        description: >-
+          Writes the accepted pipeline files on a new branch of the target repo and opens a draft PR. A branch
+          and a draft are undone by closing them; merging and deploying stay the team's own steps.
+        runtime: github
+        effect: reversible
+        approval: { by: user, actions: [approve, reject] }
+      - id: pr
+        type: output
+        label: Pipeline PR
+        description: "A draft PR per repo with the workflows, Dockerfile changes and config, linked to the report."
+    edges:
+      - report -> roadmap
+      - "roadmap -> branch: accepted files"
+      - branch -> pr
+
+links:
+  - "intake.consent -> inventory.scan: approved paths"
+  - "inventory.facts -> checks.evaluate [data]"
+  - "checks.scorecard -> panel.lead [data]: open and failed checks"
+  - "intake.context -> panel.lead [data]"
+  - "checks.pipeline -> panel.lead [data]: compare against"
+  - "panel.coverage -> synthesis.synthesize: synthesize"
+  - "checks.scorecard -> synthesis.synthesize [data]: passes"
+  - "synthesis.review -> delivery.report: accepted"
