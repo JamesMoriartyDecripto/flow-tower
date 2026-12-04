@@ -1,0 +1,36 @@
+import type { Evidence, Status } from './checks-rules.mjs';
+
+export interface ChecklistRow {
+  id: string;
+  title: string;
+  level: string;
+  decidedBy: 'code' | 'hint' | 'expert';
+  appliesTo: string[];
+  owner: string;
+  source: string;
+  area: string;
+}
+
+export interface CheckResult {
+  id: string;
+  title: string;
+  area: string;
+  level: string;
+  owner: string;
+  decidedBy: string;
+  status: Status;
+  perRepo: Record<string, Status>;
+  evidence: (Evidence & { repo: string })[];
+}
+
+export interface Scorecard {
+  version: 2;
+  generated: string;
+  context: any;
+  commits: Record<string, string | null>;
+  checks: CheckResult[];
+  summary: { pass: number; fail: number; open: number; na: number; unavailable: number; notRun: number };
+}
+
+export function parseChecklist(md: string): ChecklistRow[];
+export function score(facts: any, checks: ChecklistRow[]): Scorecard;
