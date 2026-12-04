@@ -13,7 +13,6 @@ const found_ = (repo, name) => repo.scanners?.[name]?.findings ?? [];
 // A count note for scanners whose findings do not change the status.
 const withCounts = (r, repo, names) => ({ ...r, evidence: [...r.evidence, ...names.filter((n) => repo.scanners?.[n]?.ran).map((n) => ({ note: `${n}: ${found_(repo, n).length} findings` }))] });
 const zizmorBad = (repo, rule, what) => found_(repo, 'zizmor').filter((f) => f.rule === rule).map((f) => ({ path: f.path, line: f.line, note: `zizmor ${what}` }));
-const isExample = (p) => /example|sample|template/i.test(p);
 
 export const PREDICATES = {
   DOP01: (repo) => {
@@ -161,7 +160,7 @@ export const PREDICATES = {
     return s.rateLimits.length ? found(s.rateLimits[0], 'rate limiter mounted') : open('no rate limiter seen');
   },
   DOP34: (repo) => {
-    const ex = repo.env_files.filter((e) => isExample(e.path));
+    const ex = repo.env_files.filter((e) => e.example);
     if (!repo.config.envReads.length) return open('no env reads');
     return ex.length && repo.config.bootCheck ? found(repo.config.bootCheck, 'boot check and example file') : fail({ note: 'no example file or boot check for env reads' });
   },

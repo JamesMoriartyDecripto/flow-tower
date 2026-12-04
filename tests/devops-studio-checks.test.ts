@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { describe, it, expect } from 'vitest';
 import { parseChecklist, score } from '../examples/devops-studio/scripts/checks.mjs';
 import { PREDICATES } from '../examples/devops-studio/scripts/checks-rules.mjs';
@@ -132,6 +133,15 @@ describe('devops-studio checks', () => {
     const login = ci({ uses: [{ action: 'aws-actions/configure-aws-credentials', ref: 'x', pinned: false, line: 3 }] });
     const other = ci({ path: '.github/workflows/other.yml', secrets: ['API_KEY'] });
     expect(PREDICATES.DOP05(repo('a', { ci: [login, other] }), facts([]).context).status).not.toBe('fail');
+  });
+  it('DOP12 fails on an unignored env file under templates/', { timeout: 20000 }, () => {
+    const r = run('DOP12', { env_files: [{ path: 'templates/.env', ignored: false, example: false }], scanners: { gitleaks: { ran: true, findings: [] } } });
+    expect(r.status).toBe('fail');
+  });
+  it('exits 1 when --out has no value', { timeout: 20000 }, () => {
+    const r = spawnSync(process.execPath, ['examples/devops-studio/scripts/checks.mjs', 'facts.json', '--out'], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('usage');
   });
   it('lists a scanner that did not run in the summary', { timeout: 20000 }, () => {
     const card = score(facts([repo('a', { scanners: { checkov: { ran: false, reason: 'not installed' } } })]), checks);

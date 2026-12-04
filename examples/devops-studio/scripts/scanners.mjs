@@ -13,11 +13,12 @@ const rel = (p, root) => (isAbsolute(p) ? relative(root, p) : p).replace(/\\/g, 
 // Runs one tool; exit codes in `ok` still carry a report on stdout.
 function exec(cmd, args, cwd, ok) {
   try {
-    return { out: execFileSync(cmd, args, { cwd, timeout: 600000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) };
+    return { out: execFileSync(cmd, args, { cwd, timeout: 600000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
   } catch (e) {
     if (e.code === 'ENOENT') return { skip: { ran: false, reason: 'not installed' } };
-    if (ok.includes(e.status)) return { out: String(e.stdout ?? ''), status: e.status };
-    return { skip: { ran: false, reason: `exit ${e.status ?? e.code}` } };
+    // stderr is only inspected by callers, never stored in facts.
+    if (ok.includes(e.status)) return { out: String(e.stdout ?? ''), err: String(e.stderr ?? ''), status: e.status };
+    return { skip: { ran: false, reason: `${cmd} failed (exit ${e.status ?? e.code})` } };
   }
 }
 
@@ -46,12 +47,11 @@ const SCANNERS = {
         execFileSync('gitleaks', args, { cwd: repo.root, timeout: 600000, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
       } catch (e) {
         if (e.code === 'ENOENT') return { ran: false, reason: 'not installed' };
-        const first = String(e.stderr ?? '').split('\n').find((l) => l.trim()) ?? `exit ${e.status ?? e.code}`;
-        return { ran: false, reason: `gitleaks failed: ${first.trim()}` };
+        return { ran: false, reason: `gitleaks failed (exit ${e.status ?? e.code})` };
       }
       // With --exit-code 0 a success always writes the report: a missing one is a failure, not a clean run.
       let text;
-      try { text = readFileSync(report, 'utf8'); } catch { return { ran: false, reason: 'gitleaks failed: no report written' }; }
+      try { text = readFileSync(report, 'utf8'); } catch { return { ran: false, reason: 'gitleaks failed (no report written)' }; }
       const j = json(text);
       // Whitelist the fields: the report also holds Secret and Match.
       // atHead: the path exists at the reviewed commit; the finding's own commit always has it.
@@ -71,8 +71,10 @@ const SCANNERS = {
   osv(repo) {
     const r = exec('osv-scanner', ['scan', 'source', '-r', repo.root, '--format', 'json'], repo.root, [1, 128]);
     if (r.skip) return r.skip;
-    // Exit 128 ("no package sources found") has no JSON report: a clean run.
-    if (r.status === 128) return { ran: true, findings: [] };
+    // Only that message makes 128 a clean run; any other 128 is a failure.
+    if (r.status === 128) {
+      return /no package sources found/i.test(`${r.out}\n${r.err}`) ? { ran: true, findings: [] } : { ran: false, reason: 'osv-scanner failed (exit 128)' };
+    }
     const j = json(r.out);
     if (!j) return NOT_JSON;
     return { ran: true, findings: (j.value.results ?? []).flatMap((res) => (res.packages ?? []).map((p) => ({

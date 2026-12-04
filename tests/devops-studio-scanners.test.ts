@@ -73,9 +73,23 @@ describe('devops-studio scanners', () => {
 
   it('records osv exit 128 (no package sources) as a clean run', { timeout: 20000 }, () => {
     const { bin, facts } = setup();
-    writeFileSync(join(bin, 'osv-scanner'), '#!/usr/bin/env node\nprocess.exit(128);\n');
+    writeFileSync(join(bin, 'osv-scanner'), '#!/usr/bin/env node\nconsole.error("No package sources found");process.exit(128);\n');
     const { text } = run(bin, facts);
     expect(JSON.parse(text).repos[0].scanners.osv).toEqual({ ran: true, findings: [] });
+  });
+
+  it('records osv exit 128 with other text as not run', { timeout: 20000 }, () => {
+    const { bin, facts } = setup();
+    writeFileSync(join(bin, 'osv-scanner'), '#!/usr/bin/env node\nconsole.error("other");process.exit(128);\n');
+    expect(JSON.parse(run(bin, facts).text).repos[0].scanners.osv).toEqual({ ran: false, reason: 'osv-scanner failed (exit 128)' });
+  });
+
+  it('never stores scanner stderr in the reason', { timeout: 20000 }, () => {
+    const { bin, facts } = setup();
+    writeFileSync(join(bin, 'gitleaks'), '#!/usr/bin/env node\nconsole.error("SECRET_TEXT");process.exit(1);\n');
+    const { text } = run(bin, facts);
+    expect(text).not.toContain('SECRET_TEXT');
+    expect(text).toContain('gitleaks failed (exit 1)');
   });
 
   const runEnv = (bin: string, facts: string, cwd: string, extra: Record<string, string>) => {
@@ -86,7 +100,7 @@ describe('devops-studio scanners', () => {
   it('records a failing gitleaks as not run, never as clean', { timeout: 20000 }, () => {
     const { bin, facts } = setup();
     writeFileSync(join(bin, 'gitleaks'), '#!/usr/bin/env node\nconsole.error("boom\\nmore");process.exit(1);\n');
-    expect(run(bin, facts).text).toContain('"reason": "gitleaks failed: boom"');
+    expect(run(bin, facts).text).toContain('"reason": "gitleaks failed (exit 1)"');
   });
 
   it('passes a relative GITLEAKS_CONFIG to gitleaks as an absolute path', { timeout: 20000 }, () => {

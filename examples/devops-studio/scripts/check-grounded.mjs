@@ -23,9 +23,7 @@ function readCited(repo, path, withLines = false) {
       const type = git(['cat-file', '-t', `${repo.commit}:${gitPath}`]).trim();
       if (type !== 'blob') return withLines || type !== 'tree' ? { error: 'not a file' } : { text: '' };
       // The commit, not the working tree: later edits must not make a citation resolve.
-      const text = execFileSync('git', ['show', `${repo.commit}:${gitPath}`], {
-        cwd: repo.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
-      });
+      const text = git(['show', `${repo.commit}:${gitPath}`]);
       return { text };
     } catch {
       return { error: 'file not found' };
@@ -76,7 +74,10 @@ export function checkGrounded(reportText, facts, scorecard) {
       const m = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/.exec(cite);
       const repo = m && repos.get(m[1]);
       if (m && repo) {
+        // A range "a-b" must run forward; line numbers start at 1.
+        const badLine = !!m[3] && m[3].split(',').some((part) => { const [a, b = a] = part.split('-').map(Number); return a < 1 || b < 1 || a > b; });
         if (/[{*]/.test(m[2])) reason = 'one path per citation';
+        else if (badLine) reason = 'bad line';
         else if (m[4] && !hasCommit(repo.root, m[4])) reason = 'unknown commit';
         else {
           const at = m[4] ? { ...repo, commit: m[4] } : repo;

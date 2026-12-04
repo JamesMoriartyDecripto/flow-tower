@@ -64,6 +64,13 @@ export function score(facts, checks) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  for (const f of ['--out', '--checklist']) {
+    const v = args[args.indexOf(f) + 1];
+    if (args.includes(f) && (!v || v.startsWith('--'))) {
+      console.error(`usage: checks.mjs <facts.json> [--out scorecard.json] [--checklist <path>] (${f} needs a value)`);
+      process.exit(1);
+    }
+  }
   const factsPath = args[0];
   if (!factsPath || factsPath.startsWith('--')) {
     console.error('usage: checks.mjs <facts.json> [--out scorecard.json] [--checklist <path>]');

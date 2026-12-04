@@ -100,6 +100,11 @@ describe('check-grounded', () => {
     expect(missingOf('`api/./src/a.js:2`')).toEqual([]);
   });
 
+  it('rejects line 0 and a reversed range as bad line', { timeout: 20000 }, () => {
+    const r = checkGrounded('`api/src/a.js:0` `api/src/a.js:3-2`', facts);
+    expect(r.missing.map((m) => m.reason)).toEqual(['bad line', 'bad line']);
+  });
+
   it('takes valid check ids from the checklist without a scorecard', { timeout: 20000 }, () => {
     expect(missingOf('`DOP01` `DOP99`')).toEqual(['DOP99']);
   });
