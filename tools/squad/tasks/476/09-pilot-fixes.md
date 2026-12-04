@@ -15,4 +15,4 @@ A run on five real repos found these defects. Fix each at its cause; append a te
 6. Hosts under reserved names are not real hosts: skip hostnames ending in `.invalid`, `.test`, `.example`, `.localhost`, `.local`, and `localhost` (RFC 2606, RFC 6761).
 Tests: inventory (temp repos): the context role list; mcp-server implies service; a package.json with @modelcontextprotocol/server -> mcp-server; a credentialed URI only under src/__tests__/ -> mongo.uris empty; detect-code: `https://cdn.test.invalid/x.png` and `http://api.test/` give no hosts.
 
-Files: examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/detect-files.mjs, examples/devops-studio/scripts/detect-code.mjs, tests/devops-studio-inventory.test.ts, tests/devops-studio-files.test.ts, tests/devops-studio-code.test.ts
+Files: examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/detect-files.mjs, examples/devops-studio/scripts/detect-code.mjs, examples/devops-studio/scripts/detect-files.d.mts, tests/devops-studio-inventory.test.ts, tests/devops-studio-code.test.ts
