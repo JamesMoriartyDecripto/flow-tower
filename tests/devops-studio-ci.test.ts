@@ -56,6 +56,15 @@ describe('detect-ci github', () => {
     expect(redactCommand('echo ${{ secrets.X }}')).toBe('echo ${{ secrets.X }}');
   });
 
+  it('masks quoted credentials whole and keeps references', { timeout: 20000 }, () => {
+    expect(redactCommand('x --password "my secret"')).toBe('x --password ***');
+    expect(redactCommand("x --token 'abc def'")).toBe('x --token ***');
+    expect(redactCommand('PASSWORD="x y" run')).toBe('PASSWORD=*** run');
+    expect(redactCommand('mysql -p "pw"')).toBe('mysql -p ***');
+    expect(redactCommand('token="ab cd"')).toBe('token=***');
+    expect(redactCommand('x --token "${{ secrets.T }}"')).toBe('x --token "${{ secrets.T }}"');
+  });
+
   it('keeps a Bearer token out of the facts', { timeout: 20000 }, () => {
     const f = parseGithubWorkflow('w.yml', 'on: push\njobs:\n  a:\n    steps:\n      - run: curl -H "Authorization: Bearer s3cretTok"\n');
     expect(JSON.stringify(f)).not.toContain('s3cretTok');

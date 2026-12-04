@@ -48,6 +48,9 @@ export function redactCommand(text) {
   return text
     .replace(/(:\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1***@')
     .replace(/\b(Bearer|Basic)\s+(?!\$)\S+/g, '$1 ***')
+    // Quoted values may hold spaces, so they are masked whole before the bare-word rules.
+    .replace(/\b(token|password|passwd|secret|apikey|api_key)=(["'])(?!\$)(?:(?!\2).)*\2/gi, '$1=***')
+    .replace(/(\s(?:--(?:password|token)|-p)\s*)(["'])(?!\$)(?:(?!\2).)*\2/g, '$1***')
     .replace(/\b(token|password|passwd|secret|apikey|api_key)=(?!\$)[^\s"']+/gi, '$1=***')
     .replace(/(\s--(?:password|token)\s+)(?!\$)[^\s"']+/g, '$1***')
     .replace(/(\s-p)(?!\s|\$)[^\s"']+/g, '$1***')

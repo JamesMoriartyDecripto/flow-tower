@@ -134,6 +134,16 @@ describe('devops-studio checks', () => {
     const other = ci({ path: '.github/workflows/other.yml', secrets: ['API_KEY'] });
     expect(PREDICATES.DOP05(repo('a', { ci: [login, other] }), facts([]).context).status).not.toBe('fail');
   });
+  it('DOP05 needs the id-token on the login workflow', { timeout: 20000 }, () => {
+    const login = ci({ path: 'a.yml', uses: [{ action: 'aws-actions/configure-aws-credentials', ref: 'x', pinned: false, line: 3 }] });
+    const other = ci({ path: 'b.yml', idToken: true });
+    expect(PREDICATES.DOP05(repo('a', { ci: [login, other] }), facts([]).context).status).not.toBe('pass');
+  });
+  it('DOP01 ignores check-ignore and accepts npm run check:all', { timeout: 20000 }, () => {
+    const withRun = (text: string) => repo('a', { ci: [ci({ runs: [{ text, line: 1 }] })] });
+    expect(PREDICATES.DOP01(withRun('git check-ignore x'), facts([]).context).status).toBe('fail');
+    expect(PREDICATES.DOP01(withRun('npm run check:all'), facts([]).context).status).toBe('pass');
+  });
   it('DOP12 fails on an unignored env file under templates/', { timeout: 20000 }, () => {
     const r = run('DOP12', { env_files: [{ path: 'templates/.env', ignored: false, example: false }], scanners: { gitleaks: { ran: true, findings: [] } } });
     expect(r.status).toBe('fail');

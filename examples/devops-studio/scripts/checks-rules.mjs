@@ -8,6 +8,8 @@ const runs = (repo) => repo.ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c
 const uses = (repo) => repo.ci.flatMap((c) => c.uses.map((u) => ({ ...u, path: c.path })));
 const firstRun = (repo, re) => runs(repo).find((r) => re.test(r.text));
 const firstUse = (repo, re) => uses(repo).find((u) => re.test(u.action));
+// One matcher for "this run line runs tests", shared by DOP01 and DOP07.
+const TEST_CMD = /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\b(?:tofu|terraform)\s+validate\b/;
 const found = (hit, note) => pass(note, hit.path, hit.line);
 const found_ = (repo, name) => repo.scanners?.[name]?.findings ?? [];
 // A count note for scanners whose findings do not change the status.
@@ -17,7 +19,7 @@ const zizmorBad = (repo, rule, what) => found_(repo, 'zizmor').filter((f) => f.r
 export const PREDICATES = {
   DOP01: (repo) => {
     const ci = repo.ci.filter((c) => c.triggers.some((t) => t === 'pull_request' || t === 'merge_request_event'));
-    const run = ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c.path }))).find((r) => /\b(test|check|vitest|jest|pytest)\b/.test(r.text));
+    const run = ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c.path }))).find((r) => TEST_CMD.test(r.text));
     return run ? found(run, 'pull request runs the checks') : fail({ note: 'no workflow runs tests or checks on pull requests' });
   },
   DOP02: (repo) => {
@@ -47,7 +49,7 @@ export const PREDICATES = {
   DOP05: (repo) => {
     const login = firstUse(repo, /configure-aws-credentials|google-github-actions\/auth|azure\/login/);
     if (!login) return st('n/a', 'no cloud login action');
-    if (repo.ci.some((c) => c.idToken)) return found(login, 'cloud login with id-token');
+    if (repo.ci.some((c) => c.idToken && c.path === login.path)) return found(login, 'cloud login with id-token');
     const key = repo.ci.filter((c) => c.path === login.path).flatMap((c) => c.secrets).find((s) => /KEY|SECRET|CREDENTIAL/i.test(s));
     return key ? fail({ path: login.path, line: login.line, note: 'cloud login with a stored key secret' }) : open('cloud login without id-token');
   },
@@ -59,7 +61,7 @@ export const PREDICATES = {
   },
   DOP07: (repo) => {
     if (!repo.tests.suites.length) return fail({ note: 'no test command found' });
-    const run = firstRun(repo, /test|vitest|jest|pytest/);
+    const run = firstRun(repo, TEST_CMD);
     return run ? found(run, 'a workflow runs the tests') : fail({ note: 'tests exist but no workflow runs them' });
   },
   DOP08: (repo) => {
