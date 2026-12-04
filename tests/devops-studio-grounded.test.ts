@@ -55,4 +55,26 @@ describe('check-grounded', () => {
     expect(spawnSync('node', [script, good, f]).status).toBe(0);
     expect(spawnSync('node', [script, bad, f]).status).toBe(1);
   });
+
+  it('treats only bold check ids as entries', { timeout: 20000 }, () => {
+    const t = '## Findings\n\n- **DOP01 · x**\n  - **Fix:** do it\n  - `api/src/a.js:1`\n- **DOP02 · y** none\n';
+    expect(checkGrounded(t, facts).uncited).toEqual(['- **DOP02 · y** none']);
+  });
+
+  it('counts (new) files as proposed, not missing', { timeout: 20000 }, () => {
+    const r = checkGrounded('Add `api/src/new.js` (new).', facts);
+    expect(r.proposed).toEqual(['api/src/new.js']);
+    expect(r.missing).toEqual([]);
+  });
+
+  it('resolves @commit citations and flags unknown commits', { timeout: 20000 }, () => {
+    const c = facts.repos[0].commit as string;
+    expect(missingOf(`\`api/src/a.js:3@${c}\``)).toEqual([]);
+    expect(checkGrounded('`api/src/a.js@deadbeef1`', facts).missing[0].reason).toBe('unknown commit');
+  });
+
+  it('rejects several paths in one citation', { timeout: 20000 }, () => {
+    const r = checkGrounded('`api/src/{a,b}.js` `api/src/*.js`', facts);
+    expect(r.missing.map((m) => m.reason)).toEqual(['one path per citation', 'one path per citation']);
+  });
 });

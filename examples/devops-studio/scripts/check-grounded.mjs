@@ -32,6 +32,15 @@ function readCited(repo, path) {
   }
 }
 
+function hasCommit(root, commit) {
+  try {
+    execFileSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: root, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Reason the citation fails, or null when it resolves. */
 function pathProblem(repo, path, lines) {
   const read = readCited(repo, path);
@@ -54,26 +63,38 @@ export function checkGrounded(reportText, facts, scorecard) {
       const n = Number(cite.slice(3));
       reason = (known ? known.has(cite) : n >= 1 && n <= 42) ? null : 'unknown check';
     } else {
-      const m = /^([^/:\s]+)\/([^:\s]+?)(?::(\d+(?:[-,]\d+)*))?$/.exec(cite);
+      const m = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/.exec(cite);
       const repo = m && repos.get(m[1]);
-      if (m && repo) reason = pathProblem(repo, m[2], (m[3] ?? '').split(/[-,]/).filter(Boolean).map(Number));
+      if (m && repo) {
+        if (/[{*]/.test(m[2])) reason = 'one path per citation';
+        else if (m[4] && !hasCommit(repo.root, m[4])) reason = 'unknown commit';
+        else {
+          const at = m[4] ? { ...repo, commit: m[4] } : repo;
+          reason = pathProblem(at, m[2], (m[3] ?? '').split(/[-,]/).filter(Boolean).map(Number));
+        }
+      }
     }
     verdicts.set(cite, reason);
     if (reason) missing.push({ cite, reason });
     return reason;
   };
 
-  const spans = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
+  const scan = (text) => [...text.matchAll(/`([^`\n]+)`( \(new\))?/g)].map((m) => ({ cite: m[1], isNew: !!m[2] }));
+  // A (new) span is a file the fix creates: recorded, never checked.
+  const proposed = [...new Set(scan(reportText)
+    .filter((s) => s.isNew && repos.has(s.cite.split('/')[0]) && s.cite.includes('/')).map((s) => s.cite))];
+  const spans = (text) => scan(text).filter((s) => !proposed.includes(s.cite) || !s.isNew).map((s) => s.cite);
   const citations = [...new Set(spans(reportText).filter((c) => judge(c) !== undefined))];
 
   const uncited = [];
   const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(reportText);
-  const entries = (section ? section[1] : '').split(/^(?=- \*\*)/m).filter((e) => e.startsWith('- **'));
+  // Entries start at a bold check id; sub-bullets such as "- **Fix:**" stay inside the entry.
+  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*DOP|#{1,6} )/m).filter((e) => /^(?:- )?\*\*DOP/.test(e));
   for (const entry of entries) {
     const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null);
     if (!ok) uncited.push(entry.split('\n')[0]);
   }
-  return { ok: !missing.length && !uncited.length, citations, missing, uncited };
+  return { ok: !missing.length && !uncited.length, citations, missing, uncited, proposed };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

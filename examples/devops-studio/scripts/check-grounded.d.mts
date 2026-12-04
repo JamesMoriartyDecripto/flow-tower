@@ -5,6 +5,7 @@ export interface GroundedResult {
   citations: string[];
   missing: { cite: string; reason: string }[];
   uncited: string[];
+  proposed: string[];
 }
 
 /** Checks every citation (repo paths, lines, DOPnn ids) of a report against the facts. */
