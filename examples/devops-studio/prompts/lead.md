@@ -10,7 +10,10 @@ Ask for, or read from the user's message:
 
 - the repos (local paths or git URLs) and the commit to review in each (default: the default branch head);
 - the goal: `review` (what is good, what is missing), `test` (test strategy and pipeline) or `ship` (path to production);
-- the context form (`context-example.md`): stage, deploy model, artifact, code host plan, platform, team. Unknown stays unknown.
+- the context form (`context-example.md`): profile, stage, deploy model, artifact, code host plan, platform. Unknown stays unknown.
+
+Place the project on a maturity tier from its profile ([cards/README.md](../cards/README.md#maturity-tiers)), say
+why in one line, and let the user correct it: the tier decides which checks apply now and which cards' steps fit.
 
 Make a run folder outside any repo (for example in the flow-tower user folder), clone the repos into it
 read-only, and save the filled context form there as `context.md`.

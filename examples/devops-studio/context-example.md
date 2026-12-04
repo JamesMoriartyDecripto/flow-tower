@@ -6,6 +6,12 @@ The values below are illustrative.
 - **Service**: a payments-status API for partner banks.
 - **Repos and roles**: `api` (service), `worker` (service), `infra` (iac), `ops` (ops). Roles in parentheses, comma-separated.
 - **Goal**: ship.
+- **Profile**:
+  - org: startup · team: 3 developers, ops: 0 · budget: <1k per month
+  - load: small (a few partner banks, under 50 req/s) · availability: 99.9% (in the partner contract)
+  - regulated: DORA (the customers are banks) · data: sensitive (financial)
+  - deadline: months · skills: Linux, Node.js, some Terraform · cloud: an EU provider, lock-in: avoid
+- **Tier** (from the profile; the lead confirms it): 3, because `regulated` is DORA, although the team is a startup.
 - **Stage**: pre-production (nothing real in production yet; first customer planned).
 - **Deploy model**: manual (a person runs the deploy from a runbook); no deploy from CI.
 - **Artifact**: commit (the hosts run a git checkout under a process supervisor).
