@@ -1,80 +1,127 @@
-# Production-readiness checklist (DOP01-DOP32)
+# Production-readiness checklist (DOP01-DOP42)
 
 The checks `scripts/checks.mjs` runs on `facts.json`. Each check has:
 
-- **Level**: `blocker` (fix before production), `should` (first 30 days), `later`.
+- **Level**: `blocker`, `should` or `later`. What a level means depends on the project's **stage** (see below).
 - **Decided by**: `code` (pass or fail from the facts), `hint` (the facts suggest an answer, an expert confirms), `expert` (code cannot tell: always open).
+- **Applies to**: the repo roles it is checked on. A repo whose role is not listed gets `n/a` for that check.
 - **Owner**: the expert who receives it when it is open or failed.
 - **Source**: the practice behind it, listed in the [README](README.md#sources).
 
 A check passes only on evidence: a path and a line, or a scanner result. No evidence is `open`, never `pass`.
 
+## Context the checks read
+
+Code cannot tell these; the user states them in the context form ([context-example.md](context-example.md)), and
+the lead confirms the repo roles the inventory guessed.
+
+- **Stage**: `prototype`, `pre-production` (nothing real in production yet) or `production`. In `pre-production` a
+  `blocker` means "before the first customer or the first real data"; in `production` it means "now". In `prototype`
+  only checks marked blocker on DOP12 (secrets) and DOP22 (backups of real data) are reported as blockers.
+- **Deploy model**: `manual` (a person deploys from a runbook) or `pipeline` (CI deploys). Checks about deploy
+  gates accept either form.
+- **Artifact**: `commit` (the host runs a git checkout), `image` (containers) or `package`. Supply-chain checks
+  follow it.
+- **Plan features**: whether the code host offers branch protection, environment reviewers and code scanning on
+  these repos. A feature the plan does not offer makes its check `unavailable`, never `fail`.
+- **Repo roles**: `service` (a deployed API or worker), `mcp-server` (a deployed MCP server; also a service),
+  `iac` (infrastructure code), `ops` (automation, docs, decisions), `static-site` (published files),
+  `library`. A repo can have more than one.
+
+## Statuses
+
+| Status | Meaning |
+|---|---|
+| `pass` | the evidence meets the rule |
+| `fail` | the evidence breaks the rule, with the path and line that show it |
+| `open` | code cannot decide; the owner expert must |
+| `n/a` | the check does not apply to this repo's role, stage or artifact |
+| `unavailable` | the rule needs a feature the plan does not offer; the expert proposes a compensating control |
+| `not-run` | the scanner the check needs is not installed; never read as a pass |
+
+Across repos a check is `fail` if any repo where it applies fails; the evidence keeps the repo of each item.
+
 ## Source control and CI
 
-| Id | Check | Level | Decided by | Owner | Source |
-|---|---|---|---|---|---|
-| DOP01 | CI runs on every pull request to the default branch | blocker | code | cicd | SSDF PO.3 |
-| DOP02 | Every package manifest has a committed lockfile | blocker | code | cicd | Scorecard Pinned-Dependencies |
-| DOP03 | Third-party CI actions are pinned to a full commit SHA | should | code | cicd | GitHub Actions hardening |
-| DOP04 | Workflows declare least-privilege `permissions` for the CI token | should | code | cicd | GitHub Actions hardening; Scorecard Token-Permissions |
-| DOP05 | Cloud deploys authenticate with OIDC, not long-lived keys stored as CI secrets | should | hint | cicd | GitHub Actions hardening |
-| DOP06 | The default branch is protected: required checks and a review by someone other than the author | blocker | code (needs `gh`) | cicd | Scorecard Branch-Protection; DORA Art. 9 |
+| Id | Check | Level | Decided by | Applies to | Owner | Source |
+|---|---|---|---|---|---|---|
+| DOP01 | CI runs the repo's checks on every pull request to the default branch | blocker | code | service, iac, ops, static-site, library | cicd | SSDF PO.3 |
+| DOP02 | Every manifest that declares dependencies has a committed lockfile; IaC commits its provider lock | blocker | code | all | cicd | Scorecard Pinned-Dependencies |
+| DOP03 | Third-party CI actions are pinned to a full commit SHA | should | code | all | cicd | GitHub Actions secure use |
+| DOP04 | Workflows declare least-privilege `permissions` for the CI token | should | code | all | cicd | GitHub Actions secure use; Scorecard Token-Permissions |
+| DOP05 | Cloud access from CI uses OIDC, not long-lived keys stored as secrets | should | hint | all | cicd | GitHub Actions secure use |
+| DOP06 | The default branch requires the checks to pass and a review by someone other than the author | blocker | code (needs `gh`) | all | cicd | Scorecard Branch-Protection; DORA Art. 9 |
 
 ## Tests
 
-| Id | Check | Level | Decided by | Owner | Source |
-|---|---|---|---|---|---|
-| DOP07 | Unit tests exist and CI runs them | blocker | code | testing | SSDF PW.8 |
-| DOP08 | Integration tests run against a real MongoDB of the production version, not only mocks | blocker | hint | testing | Testcontainers MongoDB |
-| DOP09 | Coverage is measured and visible on the pull request | later | code | testing | engineering judgement |
-| DOP10 | The API has an OpenAPI spec in the repo, and tests check the routes against it | should | hint | testing | OWASP API9:2023 |
+| Id | Check | Level | Decided by | Applies to | Owner | Source |
+|---|---|---|---|---|---|---|
+| DOP07 | Tests exist and CI runs them | blocker | code | service, static-site, library, ops | testing | SSDF PW.8 |
+| DOP08 | Integration tests run in CI against a real database of the production version (a CI service container is enough), next to the fast hermetic tests | blocker | hint | service | testing | Testcontainers; engineering judgement |
+| DOP09 | Coverage of the critical files (money, auth) is visible on the pull request; no percentage gate | later | code | service, library | testing | engineering judgement |
+| DOP10 | The public API has a spec in the repo, and tests check the routes against it | should | hint | service | testing | OWASP API9:2023 |
+| DOP32 | The capacity of the service is stated, from a load test with thresholds | later | code | service | testing | k6 |
 
-## Build and supply chain
+## Build, artifact and supply chain
 
-| Id | Check | Level | Decided by | Owner | Source |
-|---|---|---|---|---|---|
-| DOP11 | Dockerfiles: base image pinned, non-root user, multi-stage; hadolint clean | should | code | runtime | hadolint; Scorecard Pinned-Dependencies |
-| DOP12 | No secrets in the repo or its history; `.env` files are git-ignored | blocker | code | security | gitleaks; SSDF PS.1 |
-| DOP13 | Dependencies are scanned for known vulnerabilities in CI, and updates are automated | blocker | code | security | osv-scanner; SSDF RV.1 |
-| DOP14 | Each release image has an SBOM and a signature or build provenance | should | code | security | SLSA Build L2; Syft; Cosign |
-| DOP15 | Static analysis (CodeQL, Semgrep) runs in CI | should | code | security | SSDF PW.7 |
+| Id | Check | Level | Decided by | Applies to | Owner | Source |
+|---|---|---|---|---|---|---|
+| DOP11 | The service runs unprivileged and supervised: a non-root user, a restart policy with a limit, no paths into another user's home. Containers: pinned base, non-root `USER`, multi-stage, hadolint clean | blocker | code | service | runtime | hadolint; systemd.exec; engineering judgement |
+| DOP12 | No secrets in the repo or its history (scanner, with custom rules for the project's key formats); `.env` files are git-ignored | blocker | code | all | security | gitleaks; SSDF PS.1 |
+| DOP13 | Dependencies are scanned for known vulnerabilities in CI, and updates are automated | blocker | code | service, library, static-site | security | osv-scanner; SSDF RV.1 |
+| DOP14 | The deployed artifact is identifiable: `commit`, a tag per deploy and the running revision reported (health or log); `image`/`package`, an SBOM and a signature or provenance | should | code | service | release | SLSA Build L2; Syft; Cosign |
+| DOP15 | Static analysis runs in CI (CodeQL where the plan offers it, Semgrep otherwise) | should | code | service, library | security | SSDF PW.7 |
 
 ## Environments and release
 
-| Id | Check | Level | Decided by | Owner | Source |
-|---|---|---|---|---|---|
-| DOP16 | Configuration comes from the environment; no hosts, ports or credentials in code | blocker | hint | release | engineering judgement |
-| DOP17 | A staging environment runs the same artifact and infrastructure code as production | blocker | expert | release | DORA Art. 24-25 |
-| DOP18 | A production deploy needs the approval of a second person | blocker | code | release | DORA Art. 9 (change management) |
-| DOP19 | Database migrations are versioned, run by the pipeline and backward compatible; rollback is documented | blocker | hint | release | engineering judgement |
-| DOP20 | Infrastructure is code in a repo and validated in CI | should | code | runtime | SSDF PO.5 |
+| Id | Check | Level | Decided by | Applies to | Owner | Source |
+|---|---|---|---|---|---|---|
+| DOP16 | Configuration comes from the environment: no credentials, remote hosts or absolute host paths in code or runtime config (loopback binds are fine) | blocker | hint | service | release | engineering judgement |
+| DOP17 | A staging environment runs the same artifact and infrastructure code as production, on synthetic data; created on demand is fine | blocker | expert | service | release | DORA Art. 24-25 |
+| DOP18 | A production change has a second person or a recorded go: environment reviewers with a pipeline, a runbook with a recorded go and revision with a manual deploy | blocker | code | service | release | DORA Art. 9 (change management) |
+| DOP19 | Schema and data changes are versioned and recorded per environment (a migration tool, or idempotent scripts with an applied-changes record), dry-run by default; rollback is backward compatibility plus restore | blocker | hint | service | release | engineering judgement |
+| DOP20 | Infrastructure is code: validated in CI, provider lock committed, state locked and encrypted, production state separate from staging | should | code | iac | runtime | SSDF PO.5 |
+| DOP34 | The service refuses to boot with unsafe config: every variable it reads is in the example file, missing or example values fail, security settings fail closed | blocker | hint | service | release | engineering judgement |
 
-## MongoDB
+## Runtime
 
-| Id | Check | Level | Decided by | Owner | Source |
-|---|---|---|---|---|---|
-| DOP21 | Connections use TLS and authentication; credentials come from a secret store, not from code | blocker | hint | data | MongoDB security checklist |
-| DOP22 | Backups are automatic, and a restore has been tested in the last quarter | blocker | expert | data | MongoDB production notes; DORA Art. 12 |
-| DOP23 | Indexes for the API's queries are declared in code or migrations | should | hint | data | MongoDB production notes |
-| DOP24 | Writes that move money or state use a replica set, majority write concern and transactions where needed | blocker | hint | data | MongoDB production notes |
-| DOP25 | Sensitive fields are encrypted beyond encryption at rest (client-side field level or Queryable Encryption) | should | expert | data | MongoDB security checklist |
+| Id | Check | Level | Decided by | Applies to | Owner | Source |
+|---|---|---|---|---|---|---|
+| DOP38 | The process stops cleanly (closes the listener, drains, disconnects) within the supervisor's stop timeout | should | hint | service | runtime | engineering judgement |
+| DOP39 | The runtime version on the hosts is the one CI tests (`.nvmrc`, `engines`, unit, image) | should | hint | service | runtime | engineering judgement |
+| DOP42 | The edge (reverse proxy, TLS, real client IP, body and rate limits at the edge) is configured in a repo | should | expert | service | runtime | engineering judgement |
 
-## API security
+## Data (MongoDB)
 
-| Id | Check | Level | Decided by | Owner | Source |
-|---|---|---|---|---|---|
-| DOP26 | Every route authenticates and authorizes per object; requests are validated and rate-limited | blocker | expert | security | OWASP API1, API2, API4, API5:2023; ASVS |
-| DOP27 | A dynamic scan (OWASP ZAP) runs against staging | should | code | security | OWASP ZAP; DORA Art. 24 |
+| Id | Check | Level | Decided by | Applies to | Owner | Source |
+|---|---|---|---|---|---|---|
+| DOP21 | Connections use TLS and authentication, with one least-privilege user per service; credentials come from the environment | blocker | hint | service | data | MongoDB security checklist |
+| DOP22 | Backups are automatic, stored off-cluster, and a restore has been tested against the stated recovery time | blocker | expert | service | data | MongoDB backups; DORA Art. 12 |
+| DOP23 | Indexes for the API's queries are declared, and unique indexes are verified applied in each environment | should | hint | service | data | MongoDB production notes |
+| DOP24 | Writes that move money or state use majority write concern and transactions where several documents change together | blocker | hint | service | data | MongoDB production notes |
+| DOP25 | Fields that need more than disk encryption are named, and protected (client-side field level or Queryable Encryption) | should | expert | service | data | MongoDB security checklist |
+| DOP37 | Retention is decided per data class and enforced (TTL indexes where deletion is allowed) | should | expert | service | data | engineering judgement |
+| DOP40 | A database shared by several repos has one schema source and a drift check in CI | should | hint | service | data | engineering judgement |
+
+## API and runtime security
+
+| Id | Check | Level | Decided by | Applies to | Owner | Source |
+|---|---|---|---|---|---|---|
+| DOP26 | Every route authenticates, and authorizes per function and per object; authorization has tests | blocker | expert | service | security | OWASP API1, API2, API5:2023; ASVS |
+| DOP33 | Abuse resistance: a rate limit runs before credential checks, credential lookup is indexed (never a scan with a slow hash), request bodies are bounded | blocker | hint | service | security | OWASP API4:2023 |
+| DOP41 | An MCP server issues least-privilege tokens by default, authenticates its transport, and audits tool calls | blocker | hint | mcp-server | security | engineering judgement |
+| DOP27 | A dynamic scan (OWASP ZAP) runs against staging; needs DOP10 and DOP17 first | later | code | service | security | OWASP ZAP; DORA Art. 24 |
 
 ## Observability and operations
 
-| Id | Check | Level | Decided by | Owner | Source |
-|---|---|---|---|---|---|
-| DOP28 | Health and readiness endpoints exist and the platform uses them | blocker | code | observability | engineering judgement |
-| DOP29 | Logs are structured, carry a request id, and never contain secrets or personal data | blocker | hint | observability | OWASP API10:2023 |
-| DOP30 | Metrics and traces (OpenTelemetry), SLOs with alerts on them | should | expert | observability | Google SRE workbook |
-| DOP31 | Runbooks and an incident process with classification and reporting duties | blocker | expert | compliance | DORA Art. 17-19 |
-| DOP32 | A load test with thresholds runs before release | should | code | testing | k6 |
+| Id | Check | Level | Decided by | Applies to | Owner | Source |
+|---|---|---|---|---|---|---|
+| DOP28 | Health reports a failed dependency with a non-2xx status, and something outside the process probes it | blocker | hint | service | observability | engineering judgement |
+| DOP29 | Every request has an id in the logs, and logs never contain secrets or personal data | blocker | hint | service | observability | OWASP API10:2023 |
+| DOP35 | Logs are structured and bounded (rotation, retention) | should | hint | service | observability | engineering judgement |
+| DOP36 | Alerts have an owner and a channel; silent failures (a stopped unit, a stale backup) raise one | blocker | expert | service | observability | Google SRE workbook |
+| DOP30 | Service-level indicators are measured; SLOs and burn-rate alerts once there is real traffic | should | expert | service | observability | Google SRE workbook |
+| DOP31 | Runbooks exist for deploy, rollback, restore and the first response to an incident | blocker | expert | service | observability | DORA Art. 17 |
 
 ## Facts each check reads
 
@@ -82,31 +129,38 @@ Written so the script and its tests share one table: `scripts/checks.mjs` reads 
 
 | Id | Facts | Pass when |
 |---|---|---|
-| DOP01 | `ci[].triggers` | a workflow triggers on `pull_request` (or a GitLab `merge_request_event`) |
-| DOP02 | `manifests[].lockfile` | every manifest has a lockfile next to it |
+| DOP01 | `ci[].triggers`, `ci[].runs` | a workflow triggers on `pull_request` (or a GitLab `merge_request_event`) and runs the repo's test or check command (`pull_request_target` alone does not count) |
+| DOP02 | `manifests[].dependencies`, `manifests[].lockfile`, `iac[].lockfile` | every manifest with dependencies has a lockfile; every IaC root has `.terraform.lock.hcl` |
 | DOP03 | `ci[].uses[]` | every action outside the repo has a 40-character SHA ref |
 | DOP04 | `ci[].permissions` | every workflow sets `permissions` at the top or on every job |
-| DOP05 | `ci[].uses[]`, `ci[].secrets[]` | hint only: a cloud login action with an access-key secret fails, with `id-token: write` passes |
-| DOP06 | `repo.protection` | required checks and at least one required review; `open` without `gh` access |
-| DOP07 | `tests.unit`, `ci[].runs` | a test folder or framework is present and a workflow runs the test command |
-| DOP08 | `tests.integration` | hint: Testcontainers or a `mongo` service container in CI |
+| DOP05 | `ci[].uses[]`, `ci[].secrets[]`, `ci[].idToken` | hint: a cloud login action with an access-key secret fails, with `id-token: write` passes; no cloud login is `n/a` |
+| DOP06 | `repo.protection`, `context.plan` | required checks and one required review; `unavailable` when the API answers that the plan does not offer it; `open` without `gh` access |
+| DOP07 | `tests.suites[]`, `ci[].runs` | a test command exists and a workflow runs it |
+| DOP08 | `tests.integration`, `ci[].services[]` | hint: a database service container or Testcontainers in a workflow that also runs |
 | DOP09 | `ci[].runs` | a coverage flag or report step |
 | DOP10 | `openapi[]` | hint: a spec exists; tests against it are an expert's call |
-| DOP11 | `dockerfiles[]`, `scanners.hadolint` | `USER` not root, base by digest or exact tag, more than one `FROM`, no hadolint errors |
-| DOP12 | `scanners.gitleaks`, `env_files[]` | no gitleaks finding and every `.env*` file except examples is ignored |
-| DOP13 | `ci[].uses[]`, `update_bots[]` | a dependency scan step and a Dependabot or Renovate config |
-| DOP14 | `ci[].uses[]`, `ci[].runs` | a Syft or SBOM step and a Cosign or attestation step |
+| DOP11 | `supervisor[]`, `dockerfiles[]`, `scanners.hadolint` | each pm2 app or systemd unit sets a non-root user and a restart limit and has no `/root` or other-home path; each Dockerfile: `USER` not root, base by digest or exact tag, more than one `FROM`, no hadolint error |
+| DOP12 | `scanners.gitleaks`, `env_files[]` | gitleaks ran with no finding and every `.env*` file except examples is ignored; `not-run` without gitleaks |
+| DOP13 | `ci[].runs`, `ci[].uses[]`, `update_bots[]` | a dependency audit step (`npm audit`, osv-scanner, trivy) and a Dependabot or Renovate config |
+| DOP14 | `context.artifact`, `deploy.tags`, `health[].revision`, `ci[].runs` | `commit`: a deploy script or runbook that tags, and a health or boot log that reports the revision; `image`/`package`: an SBOM step and a Cosign or attestation step |
 | DOP15 | `ci[].uses[]`, `ci[].runs` | CodeQL or Semgrep in a workflow |
-| DOP16 | `config.hardcoded[]` | hint: no literal hosts, ports or connection strings outside config and tests |
-| DOP18 | `ci[].environments[]` | a production environment in a deploy job (its reviewers need `gh`) |
-| DOP19 | `migrations` | hint: a migrations folder or tool (migrate-mongo, Mongock) |
-| DOP20 | `iac[]`, `ci[].runs` | IaC files exist and a workflow validates them |
-| DOP21 | `mongo.uris[]`, `mongo.options` | hint: no credentials in a literal URI; `tls` or `mongodb+srv` |
-| DOP23 | `mongo.indexes[]` | hint: `createIndex` or schema index declarations |
-| DOP24 | `mongo.options`, `mongo.transactions` | hint: write concern and transaction use |
+| DOP16 | `config.hardcoded[]`, `supervisor[].paths` | hint: no literal credentials, non-loopback hosts or absolute home paths in code and runtime config; loopback binds pass |
+| DOP18 | `ci[].environments[]`, `deploy.runbooks[]`, `context.deploy` | `pipeline`: a production environment with reviewers (`unavailable` if the plan lacks them); `manual`: a runbook that records the go and the revision |
+| DOP19 | `migrations` | hint: a migration tool, or a scripts folder with an applied-changes record; `fail` when change scripts are git-ignored |
+| DOP20 | `iac[]`, `ci[].runs` | a workflow validates the IaC, the provider lock is committed, the backend sets locking and encryption |
+| DOP21 | `mongo.uris[]`, `mongo.options` | hint: no credentials in a literal URI; `tls` or `mongodb+srv`; read as "no evidence of failure", the cluster settings stay open |
+| DOP23 | `mongo.indexes[]`, `ci[].runs`, `deploy.steps` | hint: index declarations exist and a step verifies unique indexes per environment |
+| DOP24 | `mongo.writeConcern[]`, `mongo.transactions[]` | hint: write concern and transaction use on the write paths |
 | DOP27 | `ci[].uses[]`, `ci[].runs` | a ZAP step |
-| DOP28 | `health[]` | a `/health`, `/healthz`, `/ready` or `/livez` route |
-| DOP29 | `logging` | hint: a structured logger (pino, winston, structlog, zap) |
-| DOP32 | `ci[].runs`, `load_tests[]` | k6, Gatling or Locust scripts and a step that runs them |
+| DOP28 | `health[]` | hint: a health route exists and its code returns a non-2xx status on a failed dependency check; the probe is an expert's call |
+| DOP29 | `logging.requestId`, `logging.redaction` | hint: a request id middleware and a redaction step |
+| DOP32 | `ci[].runs`, `load_tests[]` | k6, Gatling or Locust scripts with thresholds and a step or runbook that runs them |
+| DOP33 | `security.rateLimits[]`, `security.credentialLookups[]` | hint: a limiter mounted before the credential check, and no credential lookup that loads many rows and compares each with a slow hash |
+| DOP34 | `config.envReads[]`, `env_files[]`, `config.bootCheck` | hint: every variable the code reads is in the example file and a boot check rejects missing values |
+| DOP35 | `logging.libs[]`, `supervisor[].logRotation` | hint: a structured logger and log rotation |
+| DOP38 | `shutdown[]`, `supervisor[].stopTimeout` | hint: a SIGTERM handler that closes the server, and a supervisor stop timeout |
+| DOP39 | `runtime.versions` | hint: the CI version, `engines` and the version the units or images name agree |
+| DOP40 | `mongo.schemas[]` | hint: no schema file copied between repos, or a CI step diffs the copies |
+| DOP41 | `mcp.defaultScopes`, `mcp.transportAuth`, `mcp.audit` | hint: default scopes are read-only, the HTTP transport requires a token, tool calls are logged |
 
-Checks not in this table (DOP17, DOP22, DOP25, DOP26, DOP30, DOP31) are `expert`: always open, sent to their owner.
+Checks not in this table (DOP17, DOP22, DOP25, DOP26, DOP30, DOP31, DOP36, DOP37, DOP42) are `expert`: always open, sent to their owner.

@@ -7,7 +7,7 @@ ask one of three questions:
 - `test`: what test strategy and pipeline does it need?
 - `ship`: what is the path to production?
 
-Scripts read the repos and check a written checklist ([DOP01-DOP32](checklist.md)). A panel of DevOps
+Scripts read the repos and check a written checklist ([DOP01-DOP42](checklist.md)). A panel of DevOps
 experts, run as subagents of your own harness session, judges only what the scripts leave open. Every
 finding cites a file and line, and a script checks those citations before you read the report. You get:
 
@@ -17,15 +17,20 @@ finding cites a file and line, and a script checks those citations before you re
 
 Nothing is deployed. The worked case is an HTTP API for financial institutions with a MongoDB data layer,
 where a missed control is costly: the checklist and the [reference pipeline](towers/reference-pipeline.tower.yaml)
-follow it. A service in another sector uses the same method: drop the compliance expert or point it at
-another frame.
+follow it, but the checks read the project's context: its stage (prototype, pre-production, production), its
+deploy model (manual or pipeline), its artifact (a git checkout, an image, a package) and what the code host plan
+offers. A team that deploys by hand with pm2 or systemd gets advice for that, not a Kubernetes plan.
 
 ## What it shows
 
 - **Facts before opinions.** `inventory.mjs` and `checks.mjs` decide every check that code can decide. A
-  pass needs evidence, so the "already good" list never comes from a model.
+  pass needs evidence, so the "already good" list never comes from a model. Each repo gets a role (service,
+  MCP server, IaC, ops, static site, library) and only the checks for that role.
+- **Honest statuses.** Besides pass, fail and open, a check can be `n/a`, `unavailable` (the plan lacks the
+  feature, so the expert proposes a compensating control) or `not-run` (the scanner is not installed). A
+  missing scanner is never a pass.
 - **Experts get only their questions.** The lead sends each expert its own open and failed checks, the
-  facts and the system map. It picks experts by goal, at most 6 per round and 2 rounds.
+  facts and the system map. It picks experts by goal, at most 7 per round and 2 rounds.
 - **A reference pipeline to compare against.** A nested tower draws it: PR checks, build once with an SBOM
   and a signature, integration tests on a real MongoDB, staging, DAST and load tests, a second-person
   approval, canary, rollback. Each stage names the checks it closes.
@@ -68,15 +73,18 @@ Keep run folders of private repos out of this repository, for example in your fl
   the goal table in `lead.md`.
 - **Checks.** Add a row to `checklist.md`. If code can decide it, add a line to the "Facts each check reads"
   table and a predicate in `scripts/checks.mjs`. The test fails when the two disagree.
-- **Models.** Experts default to `claude-sonnet-5-5`. Security, compliance and the synthesizer default to
-  `claude-opus-5-5`, because a missed finding costs most there. Change them in `agents:`.
+- **Models.** Experts default to `claude-sonnet-5-5`. Security and the synthesizer default to
+  `claude-opus-5-5`: a missed finding costs most there, and the synthesizer settles the experts' conflicts by
+  reading the code. Change them in `agents:`.
 - **Budget.** The $15 per run in the tower is *illustrative*: 3 to 5 repos with 4 to 6 experts. The
   scripts cost nothing.
 
 ## Notes
 
-- The compliance mapper is advisory. It maps engineering controls to the articles they support and flags
-  what a compliance owner must decide. It does not give legal advice.
+- The studio reviews delivery and operations only. Legal and regulatory mapping is out of scope; the DORA
+  articles below are cited where an engineering practice supports them.
+- Harnesses refuse report files written by subagents, so the synthesizer returns text and the lead writes the
+  report.
 - PCI DSS applies only if the API stores, processes or transmits cardholder data, or can affect the
   security of the card-data environment. Otherwise leave it out of the context.
 - gitleaks is feature complete and now gets security patches only (its README points to Betterleaks). It is

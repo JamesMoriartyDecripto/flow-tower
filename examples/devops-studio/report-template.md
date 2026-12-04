@@ -1,6 +1,6 @@
 # Production readiness: <service>
 
-Repos and commits reviewed · goal · date · experts consulted · checks passed / failed / open.
+Repos, roles and commits reviewed · goal · stage and deploy model · date · experts consulted · checks per status.
 
 ## Summary
 
@@ -12,8 +12,8 @@ Per area, each item with its evidence (`repo/path:line` or check id). The team k
 
 ## Findings
 
-Per area (CI/CD, tests, build and supply chain, environments and release, MongoDB, API security,
-observability and operations, compliance). One entry per finding:
+Per area (CI/CD, tests, build and supply chain, environments and release, runtime, data, API and runtime
+security, observability and operations). One entry per finding:
 
 - **<check id> · <title>** · level · effort · raised by
 - What is wrong, and why it matters for this service. Evidence.

@@ -76,7 +76,9 @@ layers:
   # 2 ───────────────────────────────────────────────────────────────
   - id: build
     title: 2 · Build once
-    description: One image per merge, described and signed; every later stage uses this exact digest (DOP11, DOP14).
+    description: >-
+      One artifact per merge, used unchanged by every later stage (DOP14). Containers: an image described and
+      signed. A git-checkout deploy: a tag per release and the revision reported by the running service.
     nodes:
       - id: image
         type: process

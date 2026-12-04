@@ -35,9 +35,6 @@ Optional, when the condition holds:
   looks beyond known CVEs. It lists `Write` among its tools, so deny writes in the expert's permissions.
 - **observability**: Grafana's [opentelemetry, alerting and PromQL skills](https://github.com/grafana/skills/tree/main/skills/grafana-core),
   when alert rules or SLOs live in the repo.
-- **compliance**: no vendor publishes one. The best maintained community pack is
-  [Claude-Skills-Governance-Risk-and-Compliance](https://github.com/Sushegaad/Claude-Skills-Governance-Risk-and-Compliance)
-  (MIT; DORA, GDPR, PCI). Check every article it cites against EUR-Lex before it goes into a report.
 
 The experts have only `Read`, `Grep` and `Glob`. Some skills list `Bash` among their tools. Under this
 studio they work from the scanner findings in `facts.json`, not by running tools themselves.
