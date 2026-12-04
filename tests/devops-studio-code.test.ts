@@ -34,4 +34,7 @@ describe('scanSource', () => {
     expect(scan("process.on('SIGTERM', stop);").shutdown).toHaveLength(1);
     expect(scan("export const DEFAULT_SCOPES = ['read:entities', 'write:entities']").mcpDefaultScopes[0].write).toBe(true);
   });
+  it('skips reserved host names', { timeout: 20000 }, () => {
+    expect(scan("a('https://cdn.test.invalid/x.png'); b('http://api.test/');").hosts).toEqual([]);
+  });
 });

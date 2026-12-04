@@ -35,7 +35,7 @@ export function parseContext(md) {
         codeScanning: planFlag(text, 'code scanning'),
       };
     } else if (key === 'Repos and roles') {
-      for (const r of text.matchAll(/`([^`]+)`\s*\(([\w-]+)/g)) ctx.roles[r[1]] = [r[2]];
+      for (const r of text.matchAll(/`([^`]+)`\s*\(([^)]*)\)/g)) ctx.roles[r[1]] = r[2].split(',').map((s) => s.trim()).filter(Boolean);
     }
   }
   return ctx;
@@ -89,7 +89,8 @@ export function inventoryRepo(dir) {
     if (!SOURCE_EXT.has(ext)) continue;
     languages[ext] = (languages[ext] ?? 0) + 1;
     const isTest = p.split('/').slice(0, -1).some((s) => TEST_DIRS.has(s));
-    scans.push(scanSource(p, read(p) ?? '', { isTest }));
+    // Test files must not decide checks: only production sources are scanned.
+    if (!isTest) scans.push(scanSource(p, read(p) ?? '', { isTest }));
   }
   const all = (key) => scans.flatMap((s) => s[key]);
 
@@ -142,9 +143,7 @@ export function inventoryRepo(dir) {
     logging: { libs: files.loggingLibs(relPaths, read), requestId: first(all('requestId')), redaction: first(all('redaction')) },
     security: { rateLimits: all('rateLimits'), credentialLookups: all('credentialLookups') },
     shutdown: all('shutdown'),
-    mcp: roles.includes('mcp-server')
-      ? { defaultScopes: mcpScopes, transportAuth: first(all('mcpTransportAuth')), audit: first(all('mcpAudit')) }
-      : null,
+    mcp: { defaultScopes: mcpScopes, transportAuth: first(all('mcpTransportAuth')), audit: first(all('mcpAudit')) },
     protection: null,
     scanners: {},
   };
@@ -155,7 +154,10 @@ export function inventoryRepo(dir) {
 
 export function inventory(dirs, context) {
   const repos = dirs.map(inventoryRepo);
-  for (const r of repos) if (context.roles[r.name]) r.roles = context.roles[r.name];
+  for (const r of repos) {
+    if (context.roles[r.name]) r.roles = files.withImplied(context.roles[r.name]);
+    if (!r.roles.includes('mcp-server')) r.mcp = null;
+  }
   const links = [];
   for (const from of repos) {
     for (const to of repos) {

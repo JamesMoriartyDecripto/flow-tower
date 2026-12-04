@@ -16,6 +16,7 @@ export function migrationsInfo(
   read: Read,
 ): { tool: string | null; folder: string | null; ignored: boolean; record: Loc | null };
 export function loggingLibs(relPaths: string[], read: Read): string[];
+export function withImplied(roles: string[]): string[];
 export function guessRoles(facts: {
   relPaths: string[];
   read: Read;

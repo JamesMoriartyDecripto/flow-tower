@@ -68,4 +68,22 @@ describe('devops-studio inventory', () => {
     const bad = spawnSync('node', [SCRIPT, join(base, 'nope')], { encoding: 'utf8' });
     expect(bad.status).toBe(1);
   });
+
+  it('splits context roles and implies service for mcp-server', { timeout: 20000 }, () => {
+    expect(parseContext('- **Repos and roles**: `x` (mcp-server, service), `y` (library)').roles).toEqual({ x: ['mcp-server', 'service'], y: ['library'] });
+    const base = mkdtempSync(join(tmpdir(), 'inv-'));
+    const x = join(base, 'x');
+    put(x, 'package.json', JSON.stringify({ dependencies: { '@modelcontextprotocol/server': '1.0.0' } }));
+    const guessed = inventory([x], parseContext('')).repos[0];
+    expect(guessed.roles).toEqual(['mcp-server', 'service']);
+    expect(guessed.mcp).not.toBeNull();
+    const ctx = parseContext('- **Repos and roles**: `x` (mcp-server)');
+    expect(inventory([x], ctx).repos[0].roles).toEqual(['mcp-server', 'service']);
+  });
+
+  it('ignores credentialed URIs found only in test files', { timeout: 20000 }, () => {
+    const r = join(mkdtempSync(join(tmpdir(), 'inv-')), 'r');
+    put(r, 'src/__tests__/db.test.js', "const u = 'mongodb://user:s3cretpw@db.host/app';\n");
+    expect(inventory([r], parseContext('')).repos[0].mongo.uris).toEqual([]);
+  });
 });

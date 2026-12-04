@@ -186,6 +186,11 @@ export function loggingLibs(relPaths, read) {
 
 const SERVERS = ['express', 'fastify', 'koa', 'hapi', '@nestjs/core', 'flask', 'fastapi', 'django', 'gin', 'echo', 'spring-boot'];
 
+// One place for implied roles, shared by guessed and context roles.
+export function withImplied(roles) {
+  return roles.includes('mcp-server') && !roles.includes('service') ? [...roles, 'service'] : roles;
+}
+
 export function guessRoles({ relPaths, read, manifests: mans, iac: iacFacts }) {
   const text = mans.map((m) => depText(m, read)).join('\n');
   const server = SERVERS.some((s) => hasDep(text, s));
@@ -193,11 +198,8 @@ export function guessRoles({ relPaths, read, manifests: mans, iac: iacFacts }) {
   if (!mans.length && iacFacts.length) roles.push('iac');
   if (!server && ['index.html', 'public/index.html'].some((p) => relPaths.includes(p))) roles.push('static-site');
   if (server) roles.push('service');
-  if (hasDep(text, '@modelcontextprotocol/sdk') || hasDep(text, 'mcp')) {
-    roles.push('mcp-server');
-    if (!server) roles.push('service');
-  }
+  if (text.includes('@modelcontextprotocol/') || hasDep(text, 'mcp')) roles.push('mcp-server');
   const lib = mans.some((m) => m.kind === 'npm' && (() => { const j = json(read(m.path)) ?? {}; return j.main || j.exports; })());
   if (lib && !server) roles.push('library');
-  return roles.length ? roles : ['ops'];
+  return roles.length ? withImplied(roles) : ['ops'];
 }

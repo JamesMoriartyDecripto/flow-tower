@@ -1,6 +1,7 @@
 // Facts from one source file. Line regexes are hints; a credential is recorded as path/line/kind, never its value.
 const PLACEHOLDER = /\$\{|<|\$|\*\*\*|password/i;
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|([a-z0-9-]+\.)*example\.(com|org|net))$/i;
+const RESERVED_HOST = /^(localhost|.*\.(invalid|test|example|localhost|local))$/i;
 const HEALTH = /['"`]\/(healthz|health|readyz|ready|livez)\b/;
 const FAIL_STATUS = /\.status\(503\)|status\(500\)|statusCode\s*=\s*503/;
 const ENV_READ = /process\.env\.([A-Za-z_]\w*)|process\.env\[['"]([^'"]+)['"]\]|os\.environ\[['"]([^'"]+)['"]\]|os\.getenv\(['"]([^'"]+)['"]/g;
@@ -31,6 +32,7 @@ export function scanSource(relPath, text, { isTest }) {
     const route = HEALTH.exec(l);
     if (route) out.health.push({ ...at, route: '/' + route[1], failStatus: hasFail, revision: hasRevision });
     for (const m of l.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)/gi)) {
+      if (RESERVED_HOST.test(m[1])) continue; // RFC 2606 / 6761 names are never real hosts
       out.hosts.push(m[1]);
       if (!LOCAL_HOST.test(m[1]) && !isTest) out.hardcoded.push({ ...at, kind: 'host' });
     }
