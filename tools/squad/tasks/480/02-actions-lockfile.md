@@ -10,7 +10,7 @@ GitHub now offers a workflow dependency lockfile, `.github/workflows/actions.loc
 1. Facts: each repo gets `ci_lockfile: boolean`, true when `.github/workflows/actions.lock` exists in the repo (a regular file, not a symlink).
 2. detect-ci.mjs uses(): each entry also gets `reusable: boolean` (the action path contains `/.github/workflows/`).
 3. checks-rules.mjs DOP03: with `ci_lockfile`, only reusable entries that are not pinned fail, and zizmor `unpinned-uses` findings are ignored; the pass note says the lockfile covers the step actions. Without it, the rule is unchanged.
-4. facts.d.mts and detect-ci.d.mts declare the new fields.
+4. facts.d.mts declares the new fields.
 Tests (append): a workflow with `actions/checkout@v4` and a lockfile passes DOP03; the same with a reusable workflow `org/repo/.github/workflows/build.yml@main` and a lockfile fails on that line; without a lockfile `actions/checkout@v4` fails as before; a symlinked actions.lock does not count.
 
-Files: examples/devops-studio/scripts/detect-ci.mjs, examples/devops-studio/scripts/detect-ci.d.mts, examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/facts.d.mts, examples/devops-studio/scripts/checks-rules.mjs, tests/devops-studio-ci.test.ts, tests/devops-studio-checks.test.ts
+Files: examples/devops-studio/scripts/detect-ci.mjs, examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/facts.d.mts, examples/devops-studio/scripts/checks-rules.mjs, tests/devops-studio-ci.test.ts, tests/devops-studio-checks.test.ts
