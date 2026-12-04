@@ -1,5 +1,6 @@
 # Extra gitleaks rules for API keys in UUID format, which the default rules miss.
-# Use it with GITLEAKS_CONFIG=examples/devops-studio/gitleaks.toml; add your own key formats below.
+# Copy it to the run folder, add your own key formats below, and pass its absolute path in GITLEAKS_CONFIG
+# (gitleaks runs inside each repo, where a relative path does not resolve).
 title = "default rules plus key formats of the project"
 [extend]
 useDefault = true

@@ -55,7 +55,7 @@ Run a review from your harness (Claude Code, Codex, Pi) in a checkout of this re
 3. The lead runs the scripts (Node 22, no dependencies):
 
        node examples/devops-studio/scripts/inventory.mjs ~/code/api ~/code/worker --context run/context.md --out run/facts.json
-       GITLEAKS_CONFIG=examples/devops-studio/gitleaks.toml node examples/devops-studio/scripts/scanners.mjs run/facts.json
+       GITLEAKS_CONFIG="$PWD/examples/devops-studio/gitleaks.toml" node examples/devops-studio/scripts/scanners.mjs run/facts.json
        node examples/devops-studio/scripts/checks.mjs run/facts.json --out run/scorecard.json
 
    `scanners.mjs` runs each scanner that is installed. A missing one makes its checks `not-run`, never a

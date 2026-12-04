@@ -12,17 +12,20 @@ Ask for, or read from the user's message:
 - the goal: `review` (what is good, what is missing), `test` (test strategy and pipeline) or `ship` (path to production);
 - the context form (`context-example.md`): stage, deploy model, artifact, code host plan, platform, team. Unknown stays unknown.
 
-Clone into a run folder outside any repo (for example the flow-tower user folder), read-only.
+Make a run folder outside any repo (for example in the flow-tower user folder), clone the repos into it
+read-only, and save the filled context form there as `context.md`.
 
 ## 2. Facts
 
-    node scripts/inventory.mjs <repo>... --context <run>/context.md --out <run>/facts.json
-    GITLEAKS_CONFIG=gitleaks.toml node scripts/scanners.mjs <run>/facts.json
-    node scripts/checks.mjs <run>/facts.json --out <run>/scorecard.json
+    cp examples/devops-studio/gitleaks.toml <run>/gitleaks.toml
+    node examples/devops-studio/scripts/inventory.mjs <repo>... --context <run>/context.md --out <run>/facts.json
+    GITLEAKS_CONFIG=<absolute run path>/gitleaks.toml node examples/devops-studio/scripts/scanners.mjs <run>/facts.json
+    node examples/devops-studio/scripts/checks.mjs <run>/facts.json --out <run>/scorecard.json
 
-Add the project's own key formats to `gitleaks.toml` first: the default rules miss keys that look like UUIDs.
-Show the user the repo roles the inventory guessed and fix them before going on: a wrong role puts checks on the
-wrong repos. Read the scorecard summary, not the whole facts file. Never print a secret value.
+Run them from the root of this repo. Add the project's own key formats to `<run>/gitleaks.toml` (the default
+rules miss keys that look like UUIDs); the config path must be absolute, because gitleaks runs inside each repo.
+Roles in the context form override the guessed ones: show the user the final roles and fix the form if one is
+wrong, since a wrong role puts checks on the wrong repos. Name every scanner that did not run. Read the scorecard summary, not the whole facts file. Never print a secret value.
 
 ## 3. Panel
 
@@ -34,8 +37,9 @@ Pick experts by goal, at most 7 per round:
 | test | testing, cicd, data (+ security if DOP26 or DOP33 is not passed) |
 | ship | release, runtime, security, observability (+ data if any data check is not passed) |
 
-Brief each expert with: the goal, the stage and deploy model, the environments that exist, its own open and
-failed checks with their evidence, the system map, which reference-pipeline stages apply (no build/registry
+Brief each expert with: the goal, the stage and deploy model, the environments that exist (from the context
+form), its own open and failed checks with their evidence (the data expert also gets DOP19, which it co-owns
+with release), the links between repos that the facts found (`map`), which reference-pipeline stages apply (no build/registry
 stages for a git-checkout deploy), and the run folder. It writes `findings/<expert>.md` and replies in a
 line or two; the file carries the detail.
 
