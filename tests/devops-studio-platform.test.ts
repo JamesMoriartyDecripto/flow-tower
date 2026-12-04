@@ -63,4 +63,14 @@ describe('platform signals', () => {
     const pairs = inventoryRepo(root).platform.map((h) => `${h.card} ${h.step}`);
     for (const p of ['TOPO-EMAIL email-provider', 'DATA-FILES object-storage', 'DATA-FILES local-uploads', 'SEC-API rate-limit', 'SEC-API mcp-server', 'SEC-API api-spec']) expect(pairs).toContain(p);
   });
+
+  it('finds an edge proxy configured by container labels', { timeout: 20000 }, () => {
+    const root = mkdtempSync(join(tmpdir(), 'plat-'));
+    put(root, 'compose.yml', 'services:\n  api:\n    image: x\n    labels:\n      - traefik.http.routers.api.rule=Host(`api.example.com`)\n');
+    const hit = inventoryRepo(root).platform.find((h) => h.card === 'TOPO-EDGE' && h.step === 'proxy');
+    expect(hit?.line).toBe(5);
+    const plain = mkdtempSync(join(tmpdir(), 'plat-'));
+    put(plain, 'compose.yml', 'services:\n  api:\n    image: x\n');
+    expect(inventoryRepo(plain).platform.some((h) => h.step === 'proxy')).toBe(false);
+  });
 });

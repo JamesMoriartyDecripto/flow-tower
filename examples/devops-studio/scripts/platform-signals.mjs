@@ -114,4 +114,5 @@ export const PLATFORM_SIGNALS = [
   { card: 'SEC-API', step: 'mcp-server', text: /"@modelcontextprotocol\/sdk"\s*:/m, inPath: /(^|\/)package\.json$/ },
   { card: 'SEC-API', step: 'mcp-server', text: /^(mcp|fastmcp)\b/m, inPath: /(^|\/)requirements[^/]*\.txt$/ },
   { card: 'SEC-API', step: 'contract-tests', text: /(schemathesis|zap-api-scan|zaproxy)/m, inPath: /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$|(^|\/)\.gitlab-ci\.yml$/ },
+  { card: 'TOPO-EDGE', step: 'proxy', text: /^\s*-?\s*["']?(traefik\.http\.routers\.|caddy(\.reverse_proxy)?:)/m, inPath: /(^|\/)(docker-)?compose[^/]*\.ya?ml$/ },
 ];
