@@ -55,4 +55,12 @@ describe('platform signals', () => {
     const ids = new Set([...md.matchAll(/^\| \[([A-Z0-9-]+)\]/gm)].map((m) => m[1]));
     for (const s of PLATFORM_SIGNALS) expect(ids.has(s.card), s.card).toBe(true);
   });
+
+  it('finds email, files and API steps', { timeout: 20000 }, () => {
+    const root = mkdtempSync(join(tmpdir(), 'plat-'));
+    put(root, 'package.json', JSON.stringify({ dependencies: { nodemailer: '1', '@aws-sdk/client-s3': '1', multer: '1', 'express-rate-limit': '1', '@modelcontextprotocol/sdk': '1' } }, null, 1));
+    put(root, 'openapi.yaml', 'openapi: 3.0.0\n');
+    const pairs = inventoryRepo(root).platform.map((h) => `${h.card} ${h.step}`);
+    for (const p of ['TOPO-EMAIL email-provider', 'DATA-FILES object-storage', 'DATA-FILES local-uploads', 'SEC-API rate-limit', 'SEC-API mcp-server', 'SEC-API api-spec']) expect(pairs).toContain(p);
+  });
 });
