@@ -54,17 +54,29 @@ Run a review from your harness (Claude Code, Codex, Pi) in a checkout of this re
    goal ship, context in ~/runs/2026-12/context.md."*
 3. The lead runs the scripts (Node 22, no dependencies):
 
-       node examples/devops-studio/scripts/inventory.mjs ~/code/api ~/code/worker --out run/facts.json
-       node examples/devops-studio/scripts/scanners.mjs run/facts.json
+       node examples/devops-studio/scripts/inventory.mjs ~/code/api ~/code/worker --context run/context.md --out run/facts.json
+       GITLEAKS_CONFIG=examples/devops-studio/gitleaks.toml node examples/devops-studio/scripts/scanners.mjs run/facts.json
        node examples/devops-studio/scripts/checks.mjs run/facts.json --out run/scorecard.json
 
-   `scanners.mjs` runs the scanners that are installed (gitleaks, osv-scanner, hadolint, actionlint) and
-   notes the missing ones. Install them for a fuller scorecard.
-4. You approve which paths the experts may read. The panel runs, the synthesizer writes `run/report.md`,
-   and `check-grounded.mjs run/report.md run/facts.json` checks it.
+   `scanners.mjs` runs each scanner that is installed. A missing one makes its checks `not-run`, never a
+   pass: install them first (see below).
+4. The lead shows you the repo roles it guessed, then runs the panel. The synthesizer returns the report,
+   the lead writes `run/report.md`, and `check-grounded.mjs run/report.md run/facts.json` checks every
+   citation against the reviewed commit.
 5. You accept, edit or drop each roadmap item. Accepted files go to a draft PR per repo.
 
 Keep run folders of private repos out of this repository, for example in your flow-tower user folder.
+
+### Install the scanners
+
+All are open source. On macOS or Linux with Homebrew:
+
+    brew install gitleaks osv-scanner hadolint actionlint zizmor semgrep checkov
+
+Without Homebrew, take gitleaks, osv-scanner, hadolint and actionlint from their GitHub releases (check the
+published checksums), and the Python ones with [uv](https://docs.astral.sh/uv/):
+`uv tool install zizmor`, `uv tool install semgrep`, `uv tool install checkov`. Add your project's own key
+formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look like UUIDs.
 
 ## Adapt it
 
@@ -72,7 +84,7 @@ Keep run folders of private repos out of this repository, for example in your fl
   expert) in `agents:` and in the `panel` layer, give it checks as owner in `checklist.md`, and add it to
   the goal table in `lead.md`.
 - **Checks.** Add a row to `checklist.md`. If code can decide it, add a line to the "Facts each check reads"
-  table and a predicate in `scripts/checks.mjs`. The test fails when the two disagree.
+  table and a predicate in `scripts/checks-rules.mjs`. The test fails when the two disagree.
 - **Models.** Experts default to `claude-sonnet-5-5`. Security and the synthesizer default to
   `claude-opus-5-5`: a missed finding costs most there, and the synthesizer settles the experts' conflicts by
   reading the code. Change them in `agents:`.
