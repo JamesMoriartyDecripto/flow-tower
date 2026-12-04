@@ -13,4 +13,4 @@ The checklist has a new column, Tier (0-3), after Level: the maturity tier from 
 4. facts.d.mts and checks.d.mts: declare `tier`, `profile`, and the check `tier`/`note`.
 Tests (append): parseChecklist on the real checklist gives 42 checks, each with a tier 0-3 and the same ids as before; DOP12 has tier 0 and DOP27 tier 3; parseContext on the real context-example.md gives tier 3 and profile.org 'startup'; score with tier 1 turns DOP27 into level 'later' with the note, and with no tier leaves it 'later' as written (its own level).
 
-Files: examples/devops-studio/checklist.md, examples/devops-studio/scripts/checks.mjs, examples/devops-studio/scripts/checks.d.mts, examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/facts.d.mts, tests/devops-studio-checks.test.ts, tests/devops-studio-inventory.test.ts
+Files: examples/devops-studio/scripts/checks.mjs, examples/devops-studio/scripts/checks.d.mts, examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/facts.d.mts, tests/devops-studio-checks.test.ts, tests/devops-studio-inventory.test.ts
