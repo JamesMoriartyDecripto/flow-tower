@@ -4,6 +4,7 @@ export interface ChecklistRow {
   id: string;
   title: string;
   level: string;
+  tier: number;
   decidedBy: 'code' | 'hint' | 'expert';
   appliesTo: string[];
   owner: string;
@@ -16,6 +17,8 @@ export interface CheckResult {
   title: string;
   area: string;
   level: string;
+  tier: number;
+  note?: string;
   owner: string;
   decidedBy: string;
   status: Status;

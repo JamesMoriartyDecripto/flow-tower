@@ -104,4 +104,9 @@ describe('devops-studio inventory', () => {
     expect(out.repos[0].runtime.nvmrc).toBeNull();
     expect(JSON.stringify(out)).not.toContain('private');
   });
+  it('reads the tier and profile from the example context', { timeout: 20000 }, () => {
+    const ctx = parseContext(readFileSync('examples/devops-studio/context-example.md', 'utf8'));
+    expect(ctx.tier).toBe(3);
+    expect(ctx.profile.org).toBe('startup');
+  });
 });

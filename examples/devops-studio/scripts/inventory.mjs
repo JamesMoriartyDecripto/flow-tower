@@ -38,6 +38,15 @@ export function parseContext(md) {
       for (const r of text.matchAll(/`([^`]+)`\s*\(([^)]*)\)/g)) ctx.roles[r[1]] = r[2].split(',').map((s) => s.trim()).filter(Boolean);
     }
   }
+  // The Tier label carries a parenthesised note before the colon, so the generic bullet regex misses it.
+  const tier = /^\s*- \*\*Tier\*\*[^:\n]*:\s*(\d)/m.exec(md ?? '');
+  ctx.tier = tier && Number(tier[1]) <= 3 ? Number(tier[1]) : null;
+  const profile = /^\s*- \*\*Profile\*\*:(.*(?:\n\s+- .*)*)/m.exec(md ?? '');
+  ctx.profile = {};
+  for (const part of (profile?.[1] ?? '').replace(/\n\s+- /g, ' · ').split(' · ')) {
+    const i = part.indexOf(':');
+    if (i > 0) ctx.profile[part.slice(0, i).trim().toLowerCase()] = part.slice(i + 1).trim();
+  }
   return ctx;
 }
 

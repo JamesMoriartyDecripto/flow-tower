@@ -6,6 +6,8 @@ export interface Context {
   artifact: 'commit' | 'image' | 'package' | null;
   plan: { protection: boolean | null; environments: boolean | null; codeScanning: boolean | null };
   roles: Record<string, string[]>;
+  tier: number | null;
+  profile: Record<string, string>;
 }
 
 export interface ManifestFact { path: string; kind: string; dependencies: number; lockfile: string | null }

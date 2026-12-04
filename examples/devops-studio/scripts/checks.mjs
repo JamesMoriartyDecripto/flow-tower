@@ -7,16 +7,16 @@ import { PREDICATES } from './checks-rules.mjs';
 export function parseChecklist(md) {
   const rows = [];
   let area = '';
-  let hasLevel = false;
+  let header = null;
   for (const line of md.split('\n')) {
     if (line.startsWith('## ')) area = line.slice(3).trim();
     if (!line.startsWith('|')) continue;
     const cells = line.split('|').slice(1, -1).map((c) => c.trim());
-    if (cells[0] === 'Id') hasLevel = cells.includes('Level');
-    if (!hasLevel || !/^DOP\d\d$/.test(cells[0])) continue;
-    const [id, title, level, decided, applies, owner, source] = cells;
-    const appliesTo = applies.split(', ');
-    rows.push({ id, title, level, decidedBy: decided.split(' ')[0], appliesTo, owner, source, area });
+    if (cells[0] === 'Id') header = cells.includes('Level') ? cells : null;
+    if (!header || !/^DOP\d\d$/.test(cells[0])) continue;
+    const col = (name) => cells[header.indexOf(name)];
+    const appliesTo = col('Applies to').split(', ');
+    rows.push({ id: col('Id'), title: col('Check'), level: col('Level'), tier: Number(col('Tier')), decidedBy: col('Decided by').split(' ')[0], appliesTo, owner: col('Owner'), source: col('Source'), area });
   }
   return rows;
 }
@@ -39,8 +39,10 @@ export function score(facts, checks) {
       perRepo[repo.name] = r.status;
       for (const e of r.evidence) evidence.push({ repo: repo.name, ...e });
     }
-    const { id, title, area, level, owner, decidedBy } = c;
-    return { id, title, area, level, owner, decidedBy, status: combine(Object.values(perRepo)), perRepo, evidence };
+    const { id, title, area, owner, decidedBy, tier } = c;
+    const later = typeof facts.context?.tier === 'number' && tier > facts.context.tier;
+    const level = later ? 'later' : c.level;
+    return { id, title, area, level, tier, ...(later && { note: `applies from tier ${tier}` }), owner, decidedBy, status: combine(Object.values(perRepo)), perRepo, evidence };
   });
   const n = (s) => results.filter((c) => c.status === s).length;
   const scanners = {};

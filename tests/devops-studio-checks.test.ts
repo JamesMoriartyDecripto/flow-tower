@@ -171,4 +171,19 @@ describe('devops-studio checks', () => {
     // checks.d.mts is outside this task's files, so the new field is read through a cast.
     expect((card.summary as unknown as { scanners: Record<string, unknown> }).scanners.checkov).toEqual({ ran: 0, notRun: [{ repo: 'a', reason: 'not installed' }] });
   });
+  it('reads 42 checks with a tier from the real checklist', { timeout: 20000 }, () => {
+    expect(checks).toHaveLength(42);
+    for (const c of checks) expect([0, 1, 2, 3]).toContain(c.tier);
+    expect(checks.find((c) => c.id === 'DOP12')!.tier).toBe(0);
+    expect(checks.find((c) => c.id === 'DOP27')!.tier).toBe(3);
+  });
+  it('moves a check above the project tier to later with a note', { timeout: 20000 }, () => {
+    const f = facts([repo('a')]);
+    const low = score({ ...f, context: { ...f.context, tier: 1 } }, checks);
+    expect(get(low, 'DOP27').level).toBe('later');
+    expect(get(low, 'DOP27').note).toBe('applies from tier 3');
+    const none = score(f, checks);
+    expect(get(none, 'DOP27').level).toBe(checks.find((c) => c.id === 'DOP27')!.level);
+    expect(get(none, 'DOP27').note).toBeUndefined();
+  });
 });
