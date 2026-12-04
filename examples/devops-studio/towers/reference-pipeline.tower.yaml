@@ -11,9 +11,9 @@ description: >-
 runtimes:
   ci:
     kind: saas
-    label: CI runners
+    label: CI
     provider: github
-    description: "GitHub Actions in the example; the stages map one to one on GitLab CI or any other runner."
+    description: "GitHub Actions in the example; the stages map one to one on GitLab CI or any other CI service."
   staging:
     kind: cloud
     label: Staging
