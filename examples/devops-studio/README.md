@@ -41,6 +41,19 @@ offers. A team that deploys by hand with pm2 or systemd gets advice for that, no
   already use. The scripts never install or run the target repos' code. Scanners report secrets by path and
   rule, never by value.
 
+## Advice fitted to the team
+
+The context form carries a **profile** (organisation, team, budget, load, promised uptime, regulation, data,
+deadline, skills, cloud) and the **maturity tier** it gives, from 0 (prototype) to 3 (enterprise or regulated).
+Each check applies from its own tier; below it the check is `later`, with the tier it starts at.
+
+The experts answer from **[decision cards](cards/README.md)**, one per question a DevOps engineer gets asked
+(where to run it, how many servers, Kubernetes or not, IaC, releases, logs and alerts, backups, secrets, email,
+files, cost, who is on call). Each card is a ladder from the smallest setup to the heaviest, with the default
+per tier, measurable signals to move up, when not to adopt, a minimum good configuration, where to look and
+dated sources. `inventory.mjs` reports which step of each card a repo is on. [architectures.md](architectures.md)
+puts the defaults together per tier, and shows one API under a startup profile and under a bank vendor's.
+
 ## Run it
 
 View the tower:

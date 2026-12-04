@@ -29,7 +29,7 @@ or the promise needs 24/7; build a platform team only when several product teams
 | Tier 0 · prototype | 1 | One owner who gets the alert is enough; write the runbook while it is small |
 | Tier 1 · first customers | 1-2 | Recover in hours: someone named answers in business hours, everyone knows the runbook |
 | Tier 2 · growth | 2-3 | Repeatable deploys and measured reliability need an owner for the pipeline and the incident process |
-| Tier 3 · enterprise or regulated | 3-5 | Separation of duties, audited change and tested recovery need roles, not heroes |
+| Tier 3 · enterprise or regulated | 3-5 (5 for `99.95%+` around the clock) | Separation of duties, audited change and tested recovery need roles, not heroes |
 | `ops` 0 | 1-2, managed services, no 24/7 promise | Nobody to staff nights; sell `99%` or business-hours support |
 | `regulated` (DORA, SOC 2, PCI DSS) | Step 2 at least, with recorded peer approval | Auditors ask that the author is not the only approver; the code host records it |
 | `availability` `99.9%+` around the clock without a staffed rotation (6 per site, 8 on one site) | Redundancy that heals without a human (managed HA, two instances behind a health-checked load balancer) plus a business-hours response promise; otherwise re-negotiate the promise | A rotation that small burns people out and still misses pages |

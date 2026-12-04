@@ -41,7 +41,7 @@ restore environment), and ransomware risk (immutable copies).
 - The database grows past what a nightly logical dump restores within the RTO (the restore time of the last
   drill is above half the RTO): switch the off-site copy to physical backups or provider snapshot copies.
 - A contract or regulation names an RPO/RTO, or `regulated` is DORA, PCI DSS or HIPAA: step 3 at least,
-  step 4 for financial entities under DORA.
+  step 4 for financial entities under DORA and their ICT providers that hold the data.
 - Ransomware or a compromised admin credential is in the risk register: immutable copies (step 4).
 
 ## Do not adopt when

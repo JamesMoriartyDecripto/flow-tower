@@ -27,7 +27,7 @@ Each step is a bundle of work; a team does them in order and stops at the step i
 ## Default by profile
 | Profile | Before launch | First month | First quarter |
 |---|---|---|---|
-| Tier 0 · prototype | Step 1 | Step 2 items as they hurt | Revisit when the first paying user arrives |
+| Tier 0 · prototype | Step 1, plus CI on every push ([CD-PIPELINE](CD-PIPELINE.md)) | other Step 2 items as they hurt | Revisit when the first paying user arrives |
 | Tier 1 · first customers | Step 1 | Step 2 | Step 3 items for the parts that broke |
 | Tier 2 · growth | Steps 1-2 | Step 3 | Step 4 |
 | Tier 3 · enterprise or regulated | Steps 1-3, and step 5 items the frame demands before go-live | Step 4 | Step 5 complete, audited |

@@ -59,7 +59,7 @@ still open as a question.
 
 Give the synthesizer the scorecard, the findings, the context and the cards that frame the whole plan:
 PROC-ROADMAP (what to do in which order), PROC-TEAM (who runs production), COST-FINOPS and COST-TCO, plus the
-reference architecture of the tier when one exists. The report's target platform is the cards' defaults for
+section of `architectures.md` for the tier. The report's target platform is the cards' defaults for
 the tier, changed only where a finding or the profile gives a reason. It returns the report as text: write it to
 `<run>/report.md` yourself. Run `node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json` and the
 linters on each drafted file; send failures back at most twice. Then show the user the report and ask for a

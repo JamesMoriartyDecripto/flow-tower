@@ -19,7 +19,7 @@ accounts with separate credentials ([SEC-ACCESS](SEC-ACCESS.md)).
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
 | 1 · dev + prod | Local dev with the same backing services (Docker Compose, devcontainer); CI tests against a real database container; one production | tier 0, solo | 0 extra | one developer | hours |
-| 2 · on-demand staging | Staging created from the same IaC and artifact when needed (before a release, a migration, a load test) and destroyed after; synthetic seed data | tier 1, real users, schema changes | 0-50 (pay while it runs) | IaC or a scripted environment | days |
+| 2 · on-demand staging | Staging created from the same infrastructure code or config scripts ([IAC-TOOLS](IAC-TOOLS.md)) and artifact when needed (before a release, a migration, a load test) and destroyed after; synthetic seed data | tier 1, real users, schema changes | 0-50 (pay while it runs) | IaC or a scripted environment | days |
 | 3 · permanent staging | Always-on staging, deploys of `main` land there first, smoke and e2e tests and a DAST scan (DOP27) run there; separate account/project and secrets | tier 2, several developers, `99.9%` | 20-60% of production (illustrative) | release owner | 1-2 weeks |
 | 4 · preview per pull request | Ephemeral environment per PR, destroyed on merge or close: Vercel/Netlify previews, Render preview environments, Heroku review apps, GitLab review apps, Argo CD ApplicationSet / Kubernetes namespaces per PR; database branching (Neon, PlanetScale, Supabase branching) or a seeded database | many PRs that need visual or product review, frontends, tier 2+ | per PR-hour, capped by expiry | CI and IaC skills | 1-3 weeks |
 | 5 · governed environment chain | dev → test → staging/pre-prod → production with promotion of one artifact, approvals and separation of duties, masked data under a documented process, production-scale performance environment on demand | tier 3, regulated (DORA, PCI DSS, SOC 2), several teams | significant | platform and security teams | months |
@@ -117,7 +117,7 @@ Protection (all plans) protects every deployment except production domains.
 | Data-dependent analytics or migration rehearsal | de-identified extract under a documented process, in an environment with production-grade controls | pseudonymised data remains personal data (EDPB 01/2025); PCI DSS forbids live card numbers outside production (to verify against the standard's text) |
 
 ## Automate
-- Step 2: `make staging-up` / `staging-down` (or a manual workflow) from the same IaC; a scheduled job that
+- Step 2: `make staging-up` / `staging-down` (or a manual workflow) from the same infrastructure code or scripts; a scheduled job that
   destroys staging older than N days.
 - Step 3: deploy of `main` to staging, smoke tests, DAST (DOP27); non-production stopped outside working
   hours.

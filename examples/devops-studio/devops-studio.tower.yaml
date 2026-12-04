@@ -247,8 +247,10 @@ layers:
       - id: architectures
         type: memory
         label: Ref. architectures
-        status: planned
-        description: "Three target platforms (startup, scale-up, enterprise or regulated) assembled from the cards' defaults."
+        description: >-
+          Target platforms per tier (prototype; first customers on a PaaS or on one VPS; growth; enterprise or
+          regulated) assembled from the cards' defaults, and the same API placed under two opposite profiles.
+        files: [architectures.md]
       - id: scorecard
         type: memory
         label: Scorecard
