@@ -20,6 +20,8 @@ function readCited(repo, path, withLines = false) {
       const git = (args) => execFileSync('git', args, {
         cwd: repo.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
       });
+      // A symlink blob holds the link target, so its text is not the file's lines.
+      if (git(['ls-tree', repo.commit, '--', gitPath]).startsWith('120000')) return { error: 'symlink' };
       const type = git(['cat-file', '-t', `${repo.commit}:${gitPath}`]).trim();
       if (type !== 'blob') return withLines || type !== 'tree' ? { error: 'not a file' } : { text: '' };
       // The commit, not the working tree: later edits must not make a citation resolve.

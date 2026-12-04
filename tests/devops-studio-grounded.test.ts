@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -112,5 +112,14 @@ describe('check-grounded', () => {
   it('ignores check ids that only appear in scorecard evidence', { timeout: 20000 }, () => {
     const card = { checks: [{ id: 'DOP01', evidence: 'see DOP99' }] };
     expect(checkGrounded('`DOP01` `DOP99`', facts, card).missing.map((m) => m.cite)).toEqual(['DOP99']);
+  });
+
+  it('flags a committed symlink cited with a line as missing', { timeout: 20000 }, () => {
+    symlinkSync('a.js', join(root, 'src/link.js'));
+    git('add', 'src/link.js');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'link');
+    const c = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    const r = checkGrounded(`\`api/src/link.js:1@${c}\``, facts);
+    expect(r.missing.map((m) => m.reason)).toEqual(['symlink']);
   });
 });
