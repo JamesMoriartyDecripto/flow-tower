@@ -18,7 +18,7 @@ export interface DockerfileFact { path: string; from: DockerFrom[]; user: string
 export interface IacBackend { line: number; locking: boolean; encryption: boolean }
 export interface IacFact { path: string; kind: 'terraform' | 'helm' | 'k8s' | 'compose'; lockfile: string | null; providers?: boolean; backend: IacBackend | null }
 
-export interface CiUse { action: string; ref: string; pinned: boolean; line: number }
+export interface CiUse { action: string; ref: string; pinned: boolean; reusable: boolean; line: number }
 export interface CiFact {
   path: string;
   system: 'github' | 'gitlab';
@@ -79,6 +79,7 @@ export interface RepoFacts {
   dockerfiles: DockerfileFact[];
   iac: IacFact[];
   ci: CiFact[];
+  ci_lockfile: boolean;
   supervisor: SupervisorFact[];
   runtime: { nvmrc: string | null; engines: string | null; ciVersions: string[] };
   tests: TestsFact;

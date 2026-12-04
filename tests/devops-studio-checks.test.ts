@@ -186,4 +186,14 @@ describe('devops-studio checks', () => {
     expect(get(none, 'DOP27').level).toBe(checks.find((c) => c.id === 'DOP27')!.level);
     expect(get(none, 'DOP27').note).toBeUndefined();
   });
+  it('DOP03 accepts step actions under an actions.lock but not reusable workflows', { timeout: 20000 }, () => {
+    const w = (text: string) => ci({ uses: parseGithubWorkflow('w.yml', text).uses });
+    const step = w('on: push\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n');
+    const reusable = w('on: push\njobs:\n  a:\n    uses: org/repo/.github/workflows/build.yml@main\n');
+    expect(run('DOP03', { ci: [step], ci_lockfile: true }).status).toBe('pass');
+    const r = run('DOP03', { ci: [reusable], ci_lockfile: true });
+    expect(r.status).toBe('fail');
+    expect(r.evidence[0].line).toBe(4);
+    expect(run('DOP03', { ci: [step], ci_lockfile: false }).status).toBe('fail');
+  });
 });

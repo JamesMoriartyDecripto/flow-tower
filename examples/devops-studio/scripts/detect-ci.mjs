@@ -115,7 +115,7 @@ function uses(lines) {
     const v = unquote(m[1]);
     if (v.startsWith('./') || v.startsWith('docker://')) return;
     const [action, ref = ''] = v.split('@');
-    out.push({ action, ref, pinned: /^[0-9a-f]{40}$/i.test(ref), line: i + 1 });
+    out.push({ action, ref, pinned: /^[0-9a-f]{40}$/i.test(ref), reusable: action.includes('/.github/workflows/'), line: i + 1 });
   });
   return out;
 }

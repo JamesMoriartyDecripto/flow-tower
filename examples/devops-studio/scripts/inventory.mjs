@@ -136,6 +136,8 @@ export function inventoryRepo(dir) {
     dockerfiles: files.dockerfiles(relPaths, read),
     iac,
     ci,
+    // walk() skips symlinks, so a symlinked lockfile is not in the set.
+    ci_lockfile: walked.has('.github/workflows/actions.lock'),
     supervisor,
     runtime: runtimeVersions(read, relPaths),
     tests: {

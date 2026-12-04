@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseGithubWorkflow } from '../examples/devops-studio/scripts/detect-ci.mjs';
+import { inventoryRepo } from '../examples/devops-studio/scripts/inventory.mjs';
 
 const SHA = 'a'.repeat(40);
 const MAIN = `name: ci
@@ -58,5 +62,25 @@ describe('detect-ci github', () => {
     const json = JSON.stringify(f);
     expect(json).not.toContain('pw');
     expect(json).not.toContain('X-API-Key: k');
+  });
+
+  it('flags a reusable workflow call', { timeout: 20000 }, () => {
+    const f = parseGithubWorkflow('w.yml', 'on: push\njobs:\n  a:\n    uses: org/repo/.github/workflows/b.yml@main\n');
+    expect(f.uses.map((u) => u.reusable)).toEqual([true]);
+  });
+
+  it('counts a regular actions.lock but not a symlink', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dop-lock-'));
+    try {
+      mkdirSync(join(dir, 'a/.github/workflows'), { recursive: true });
+      mkdirSync(join(dir, 'b/.github/workflows'), { recursive: true });
+      writeFileSync(join(dir, 'a/.github/workflows/actions.lock'), '{}');
+      writeFileSync(join(dir, 'real.lock'), '{}');
+      symlinkSync(join(dir, 'real.lock'), join(dir, 'b/.github/workflows/actions.lock'));
+      expect(inventoryRepo(join(dir, 'a')).ci_lockfile).toBe(true);
+      expect(inventoryRepo(join(dir, 'b')).ci_lockfile).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

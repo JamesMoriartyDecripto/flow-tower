@@ -29,11 +29,13 @@ export const PREDICATES = {
   },
   DOP03: (repo) => {
     if (!repo.ci.length) return st('n/a', 'no workflow');
+    // The lockfile covers step actions but not reusable workflow calls.
+    const lock = repo.ci_lockfile;
     const bad = [
-      ...uses(repo).filter((u) => !u.pinned && !u.action.startsWith('./')).map((u) => ({ path: u.path, line: u.line, note: `${u.action}@${u.ref} is not pinned to a SHA` })),
-      ...zizmorBad(repo, 'unpinned-uses', 'unpinned-uses'),
+      ...uses(repo).filter((u) => !u.pinned && !u.action.startsWith('./') && (!lock || u.reusable)).map((u) => ({ path: u.path, line: u.line, note: `${u.action}@${u.ref} is not pinned to a SHA` })),
+      ...(lock ? [] : zizmorBad(repo, 'unpinned-uses', 'unpinned-uses')),
     ];
-    return bad.length ? fail(...bad) : pass('every action is pinned');
+    return bad.length ? fail(...bad) : pass(lock ? 'actions.lock covers the step actions; reusable workflows are pinned' : 'every action is pinned');
   },
   DOP04: (repo) => {
     // GitLab has no per-workflow token permissions (null): only GitHub entries count.
