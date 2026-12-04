@@ -73,6 +73,23 @@ describe('check-grounded', () => {
     expect(checkGrounded('`api/src/a.js@deadbeef1`', facts).missing[0].reason).toBe('unknown commit');
   });
 
+  it('counts a marker inside the span as proposed', { timeout: 20000 }, () => {
+    const r = checkGrounded('Add `api/src/new.js (new)`.', facts);
+    expect(r.proposed).toEqual(['api/src/new.js']);
+    expect(r.missing).toEqual([]);
+  });
+
+  it('flags a new file in an unknown repo', { timeout: 20000 }, () => {
+    const r = checkGrounded('Add `web/src/x.js (new)` and `web/y.js` (new).', facts);
+    expect(r.missing.map((m) => m.reason)).toEqual(['unknown repo', 'unknown repo']);
+    expect(r.proposed).toEqual([]);
+  });
+
+  it('flags an existing file marked new', { timeout: 20000 }, () => {
+    const r = checkGrounded('Add `api/src/a.js` (new).', facts);
+    expect(r.missing).toEqual([{ cite: 'api/src/a.js', reason: 'exists, not new' }]);
+  });
+
   it('rejects several paths in one citation', { timeout: 20000 }, () => {
     const r = checkGrounded('`api/src/{a,b}.js` `api/src/*.js`', facts);
     expect(r.missing.map((m) => m.reason)).toEqual(['one path per citation', 'one path per citation']);

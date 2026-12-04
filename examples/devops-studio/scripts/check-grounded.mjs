@@ -79,11 +79,19 @@ export function checkGrounded(reportText, facts, scorecard) {
     return reason;
   };
 
-  const scan = (text) => [...text.matchAll(/`([^`\n]+)`( \(new\))?/g)].map((m) => ({ cite: m[1], isNew: !!m[2] }));
-  // A (new) span is a file the fix creates: recorded, never checked.
-  const proposed = [...new Set(scan(reportText)
-    .filter((s) => s.isNew && repos.has(s.cite.split('/')[0]) && s.cite.includes('/')).map((s) => s.cite))];
-  const spans = (text) => scan(text).filter((s) => !proposed.includes(s.cite) || !s.isNew).map((s) => s.cite);
+  // The marker may sit inside the span or right after it; both mean a file the fix creates.
+  const scan = (text) => [...text.matchAll(/`([^`\n]+)`( \(new\))?/g)].map((m) => {
+    const inside = /^(.*\S) \(new\)$/.exec(m[1]);
+    return { cite: inside ? inside[1] : m[1], isNew: !!(inside || m[2]) };
+  });
+  const proposed = [];
+  for (const cite of new Set(scan(reportText).filter((s) => s.isNew).map((s) => s.cite))) {
+    const repo = repos.get(cite.split('/')[0]);
+    if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
+    else if (!readCited(repo, cite.slice(cite.indexOf('/') + 1)).error) missing.push({ cite, reason: 'exists, not new' });
+    else proposed.push(cite);
+  }
+  const spans = (text) => scan(text).filter((s) => !s.isNew).map((s) => s.cite);
   const citations = [...new Set(spans(reportText).filter((c) => judge(c) !== undefined))];
 
   const uncited = [];
