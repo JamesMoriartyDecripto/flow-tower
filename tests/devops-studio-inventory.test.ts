@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { parseContext, inventory } from '../examples/devops-studio/scripts/inventory.mjs';
+
+const SCRIPT = 'examples/devops-studio/scripts/inventory.mjs';
+const PRISMA = 'model User {\n  id Int @id\n}\n';
+
+function put(dir: string, rel: string, text: string): void {
+  mkdirSync(join(dir, rel, '..'), { recursive: true });
+  writeFileSync(join(dir, rel), text);
+}
+
+function setup() {
+  const base = mkdtempSync(join(tmpdir(), 'inv-'));
+  const a = join(base, 'repo-a');
+  const b = join(base, 'repo-b');
+  put(a, 'package.json', JSON.stringify({ dependencies: { express: '4.0.0', mongoose: '8.0.0' } }));
+  put(a, 'package-lock.json', '{}');
+  put(a, 'src/db.js', "const uri = 'mongodb+srv://user:s3cretpw@cluster0.example.net/app';\n");
+  put(a, 'src/app.js', "fetch('http://repo-b:8080/');\n");
+  put(a, 'prisma/schema.prisma', PRISMA);
+  put(b, 'package.json', JSON.stringify({ name: 'b' }));
+  put(b, 'prisma/schema.prisma', PRISMA);
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: a, stdio: 'ignore' });
+  git('init');
+  git('add', '.');
+  git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'init');
+  const ctx = join(base, 'context.md');
+  writeFileSync(ctx, [
+    '- **Stage**: pre-production (nothing yet)',
+    '- **Deploy model**: manual',
+    '- **Artifact**: commit',
+    '- **Code host plan**: GitHub Free, no branch protection',
+  ].join('\n'));
+  return { base, a, b, ctx };
+}
+
+describe('devops-studio inventory', () => {
+  it('reads context, repos, links and shared schemas', { timeout: 20000 }, () => {
+    const { a, b, ctx } = setup();
+    const context = parseContext(readFileSync(ctx, 'utf8'));
+    expect(context.stage).toBe('pre-production');
+    expect(context.deploy).toBe('manual');
+    expect(context.artifact).toBe('commit');
+    expect(context.plan.protection).toBe(false);
+    expect(context.plan.codeScanning).toBeNull();
+    const facts = inventory([a, b], context);
+    const [ra, rb] = facts.repos;
+    expect(ra.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(rb.commit).toBeNull();
+    expect(ra.roles).toContain('service');
+    expect(facts.map.links.some((l) => l.from === 'repo-a' && l.to === 'repo-b')).toBe(true);
+    expect(facts.map.sharedSchemas).toHaveLength(1);
+    expect(facts.map.sharedSchemas[0].identical).toBe(true);
+  });
+
+  it('CLI writes facts without the password; missing dir exits 1', { timeout: 20000 }, () => {
+    const { base, a, b, ctx } = setup();
+    const out = join(base, 'facts.json');
+    const ok = spawnSync('node', [SCRIPT, a, b, '--context', ctx, '--out', out], { encoding: 'utf8' });
+    expect(ok.status).toBe(0);
+    const json = readFileSync(out, 'utf8');
+    expect(JSON.parse(json).version).toBe(2);
+    expect(json).not.toContain('s3cretpw');
+    const bad = spawnSync('node', [SCRIPT, join(base, 'nope')], { encoding: 'utf8' });
+    expect(bad.status).toBe(1);
+  });
+});

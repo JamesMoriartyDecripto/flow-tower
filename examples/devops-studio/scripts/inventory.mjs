@@ -1,0 +1,198 @@
+// Walks the target repos (read only) and writes facts.json. Never installs, builds or runs anything from them.
+import { readdirSync, lstatSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { join, basename, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { parseGithubWorkflow, parseGitlabCi } from './detect-ci.mjs';
+import { scanSource } from './detect-code.mjs';
+import * as files from './detect-files.mjs';
+import { parsePm2, parseSystemdUnit, runtimeVersions, deployFiles } from './detect-runtime.mjs';
+
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', '.venv', 'target', '.terraform']);
+const SOURCE_EXT = new Set(['js', 'ts', 'mjs', 'cjs', 'jsx', 'tsx', 'py', 'go', 'java', 'kt', 'rb', 'php', 'cs', 'rs']);
+const TEST_DIRS = new Set(['test', 'tests', '__tests__', 'spec', 'fixtures']);
+const SCHEMA_RE = /(^|\/)(prisma\/schema\.prisma|[^/]+\.schema\.json|models\/[^/]+)$/;
+
+const firstWord = (text, words) => words.find((w) => text.toLowerCase().includes(w)) ?? null;
+
+function planFlag(text, feature) {
+  if (!text.toLowerCase().includes(feature)) return null;
+  return !new RegExp(`no ${feature}`, 'i').test(text);
+}
+
+export function parseContext(md) {
+  const ctx = { stage: null, deploy: null, artifact: null, plan: { protection: null, environments: null, codeScanning: null }, roles: {} };
+  for (const m of (md ?? '').matchAll(/^\s*- \*\*([^*]+)\*\*:\s*(.*)$/gm)) {
+    const [, key, text] = m;
+    if (key === 'Stage') ctx.stage = firstWord(text, ['pre-production', 'prototype', 'production']);
+    else if (key === 'Deploy model') ctx.deploy = firstWord(text, ['manual', 'pipeline']);
+    else if (key === 'Artifact') ctx.artifact = firstWord(text, ['commit', 'image', 'package']);
+    else if (key === 'Code host plan') {
+      ctx.plan = {
+        protection: planFlag(text, 'branch protection'),
+        environments: planFlag(text, 'environment reviewers'),
+        codeScanning: planFlag(text, 'code scanning'),
+      };
+    } else if (key === 'Repos and roles') {
+      for (const r of text.matchAll(/`([^`]+)`\s*\(([\w-]+)/g)) ctx.roles[r[1]] = [r[2]];
+    }
+  }
+  return ctx;
+}
+
+function walk(root, rel = '') {
+  const out = [];
+  for (const name of readdirSync(join(root, rel))) {
+    const relPath = rel ? `${rel}/${name}` : name;
+    const st = lstatSync(join(root, relPath));
+    if (st.isSymbolicLink()) continue;
+    if (st.isDirectory()) {
+      if (!SKIP_DIRS.has(name)) out.push(...walk(root, relPath));
+    } else if (st.isFile() && st.size <= 1024 * 1024) out.push(relPath);
+  }
+  return out;
+}
+
+function headCommit(dir) {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+}
+
+const sha = (text) => createHash('sha256').update(text).digest('hex');
+const first = (arr) => arr[0] ?? null;
+
+export function inventoryRepo(dir) {
+  const root = resolve(dir);
+  const relPaths = walk(root);
+  const cache = new Map();
+  // Each file is read once, on first use; unreadable files count as absent.
+  const read = (p) => {
+    if (!cache.has(p)) {
+      let text = null;
+      try { text = readFileSync(join(root, p), 'utf8'); } catch { /* absent */ }
+      cache.set(p, text);
+    }
+    return cache.get(p);
+  };
+  const gitignore = read('.gitignore') ?? '';
+  const manifests = files.manifests(relPaths, read);
+  const iac = files.iac(relPaths, read);
+
+  const languages = {};
+  const scans = [];
+  for (const p of relPaths) {
+    const ext = p.split('.').pop();
+    if (!SOURCE_EXT.has(ext)) continue;
+    languages[ext] = (languages[ext] ?? 0) + 1;
+    const isTest = p.split('/').slice(0, -1).some((s) => TEST_DIRS.has(s));
+    scans.push(scanSource(p, read(p) ?? '', { isTest }));
+  }
+  const all = (key) => scans.flatMap((s) => s[key]);
+
+  const ci = relPaths.flatMap((p) => {
+    if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)) return [parseGithubWorkflow(p, read(p) ?? '')];
+    if (p === '.gitlab-ci.yml') return [parseGitlabCi(p, read(p) ?? '')];
+    return [];
+  });
+  const supervisor = relPaths.flatMap((p) => {
+    if (/(^|\/)ecosystem\.config\.(c?js|json)$/.test(p)) return parsePm2(p, read(p) ?? '');
+    if (p.endsWith('.service')) return [parseSystemdUnit(p, read(p) ?? '')];
+    return [];
+  });
+  const roles = files.guessRoles({ relPaths, read, manifests, iac });
+  const mongoUris = all('uris');
+  const mcpScopes = first(all('mcpDefaultScopes'));
+
+  const facts = {
+    name: basename(root),
+    root,
+    commit: headCommit(root),
+    roles,
+    languages,
+    manifests,
+    dockerfiles: files.dockerfiles(relPaths, read),
+    iac,
+    ci,
+    supervisor,
+    runtime: runtimeVersions(read, relPaths),
+    tests: {
+      suites: files.testSuites(relPaths, read),
+      integration: { testcontainers: false, services: ci.some((c) => c.services.length > 0), evidence: [] },
+    },
+    openapi: files.openapi(relPaths, read),
+    env_files: files.envFiles(relPaths, gitignore),
+    update_bots: files.updateBots(relPaths),
+    load_tests: files.loadTests(relPaths, read),
+    migrations: files.migrationsInfo(relPaths, gitignore, read),
+    deploy: deployFiles(relPaths, read),
+    mongo: {
+      drivers: manifests.length ? ['mongodb', 'mongoose'].filter((d) => read('package.json')?.includes(`"${d}"`)) : [],
+      uris: mongoUris,
+      indexes: all('indexes'),
+      transactions: all('transactions'),
+      writeConcern: all('writeConcern'),
+      schemas: relPaths.filter((p) => SCHEMA_RE.test(p)).map((p) => ({ path: p, sha256: sha(read(p) ?? '') })),
+    },
+    health: all('health'),
+    config: { hardcoded: all('hardcoded'), envReads: all('envReads'), bootCheck: first(all('bootCheck')) },
+    logging: { libs: files.loggingLibs(relPaths, read), requestId: first(all('requestId')), redaction: first(all('redaction')) },
+    security: { rateLimits: all('rateLimits'), credentialLookups: all('credentialLookups') },
+    shutdown: all('shutdown'),
+    mcp: roles.includes('mcp-server')
+      ? { defaultScopes: mcpScopes, transportAuth: first(all('mcpTransportAuth')), audit: first(all('mcpAudit')) }
+      : null,
+    protection: null,
+    scanners: {},
+  };
+  // Hosts feed map.links only; non-enumerable keeps them out of facts.json.
+  Object.defineProperty(facts, 'hosts', { value: all('hosts') });
+  return facts;
+}
+
+export function inventory(dirs, context) {
+  const repos = dirs.map(inventoryRepo);
+  for (const r of repos) if (context.roles[r.name]) r.roles = context.roles[r.name];
+  const links = [];
+  for (const from of repos) {
+    for (const to of repos) {
+      if (from !== to && from.hosts.some((h) => h.includes(to.name))) {
+        links.push({ from: from.name, to: to.name, via: 'http', path: '', line: 0 });
+      }
+    }
+  }
+  const byBase = new Map();
+  for (const r of repos) {
+    for (const s of r.mongo.schemas) {
+      const key = s.path.split('/').pop();
+      if (!byBase.has(key)) byBase.set(key, []);
+      byBase.get(key).push({ repo: r.name, ...s });
+    }
+  }
+  const sharedSchemas = [...byBase.values()]
+    .filter((g) => new Set(g.map((x) => x.repo)).size >= 2)
+    .map((g) => ({ repos: g.map((x) => x.repo), paths: g.map((x) => x.path), identical: new Set(g.map((x) => x.sha256)).size === 1 }));
+  return { version: 2, generated: new Date().toISOString(), context, repos, map: { links, sharedSchemas } };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const args = process.argv.slice(2);
+  const opt = (flag) => {
+    const i = args.indexOf(flag);
+    return i < 0 ? null : args.splice(i, 2)[1];
+  };
+  const ctxPath = opt('--context');
+  const outPath = opt('--out');
+  const missing = args.find((d) => !existsSync(d));
+  if (!args.length || missing) {
+    console.error(missing ? `directory not found: ${missing}` : 'usage: inventory.mjs <repo-dir>... [--context context.md] [--out facts.json]');
+    process.exit(1);
+  }
+  const ctx = parseContext(ctxPath && existsSync(ctxPath) ? readFileSync(ctxPath, 'utf8') : '');
+  const json = JSON.stringify(inventory(args, ctx), null, 2);
+  if (outPath) writeFileSync(outPath, json + '\n');
+  else console.log(json);
+}
