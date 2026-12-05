@@ -86,7 +86,7 @@ for the tier (at tier 1: 1a, or 1b when the budget is under 100, the team has Li
 the host). It writes the drafts and the report; if the harness refuses it the report file, write its text to
 `<run>/report.md` yourself. Then run, from this repo's root:
 
-    node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json
+    node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts
     actionlint <run>/drafts/*/.github/workflows/*.y*ml
     zizmor <run>/drafts/*/.github/workflows/
     shellcheck <drafted shell scripts>

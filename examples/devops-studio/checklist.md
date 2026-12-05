@@ -42,7 +42,7 @@ the lead confirms the repo roles the inventory guessed.
 |---|---|
 | `pass` | the evidence meets the rule |
 | `fail` | the evidence breaks the rule, with the path and line that show it |
-| `open` | code cannot decide; the owner expert must |
+| `open` | code cannot decide; the owner expert must. A check decided by `hint` is always `open`, and its `lean` (`pass` or `fail`) says what the evidence suggests: a lead for the expert, never a verdict |
 | `n/a` | the check does not apply to this repo's role, stage or artifact |
 | `unavailable` | the rule needs a feature the plan does not offer; the expert proposes a compensating control |
 | `not-run` | DOP12 only: gitleaks did not run (not installed, failed, or its config is missing); never read as a pass. The other scanners add findings or counts to their checks when they run, and the scorecard lists every scanner that did not run |
@@ -56,7 +56,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP01 | CI runs the repo's checks on every pull request to the default branch | blocker | 1 | code | service, iac, ops, static-site, library | cicd | SSDF PO.3 |
 | DOP02 | Every manifest that declares dependencies has a committed lockfile; IaC commits its provider lock | blocker | 1 | code | all | cicd | Scorecard Pinned-Dependencies |
 | DOP03 | Third-party CI actions are locked to a commit (Actions lockfile or full SHA) | should | 2 | code | all | cicd | GitHub Actions secure use |
-| DOP04 | Workflows declare least-privilege `permissions` for the CI token | should | 1 | code | all | cicd | GitHub Actions secure use; Scorecard Token-Permissions |
+| DOP04 | Workflows declare least-privilege `permissions` for the CI token, and never run a pull request's code with secrets or cloud credentials (`pull_request_target` or `workflow_run` that checks out the PR head) | should | 1 | code | all | cicd | GitHub Actions secure use; Scorecard Token-Permissions |
 | DOP05 | Cloud access from CI uses OIDC, not long-lived keys stored as secrets | should | 2 | hint | all | cicd | GitHub Actions secure use |
 | DOP06 | The default branch requires the checks to pass and a review by someone other than the author | blocker | 1 | code (needs `gh`) | all | cicd | Scorecard Branch-Protection; DORA Art. 9 |
 
@@ -140,7 +140,7 @@ Written so the script and its tests share one table: `scripts/checks.mjs` reads 
 | DOP01 | `ci[].triggers`, `ci[].runs` | a workflow triggers on `pull_request` (or a GitLab `merge_request_event`) and runs the repo's test or check command (`pull_request_target` alone does not count) |
 | DOP02 | `manifests[].dependencies`, `manifests[].lockfile`, `iac[].lockfile` | every manifest with dependencies has a lockfile; every IaC root has `.terraform.lock.hcl` |
 | DOP03 | `ci[].uses[]`, `ci_lockfile` | with `.github/workflows/actions.lock`, every reusable workflow (`.github/workflows/` in the path) has a 40-character SHA ref; without it, every action outside the repo has one |
-| DOP04 | `ci[].permissions` | every workflow sets `permissions` at the top or on every job |
+| DOP04 | `ci[].permissions`, `ci[].untrustedCheckout` | every workflow sets `permissions` at the top or on every job; a privileged trigger that checks out the PR head fails |
 | DOP05 | `ci[].uses[]`, `ci[].secrets[]`, `ci[].idToken` | hint: a cloud login action with an access-key secret fails, with `id-token: write` passes; no cloud login is `n/a` |
 | DOP06 | `repo.protection`, `context.plan`, `context.profile.org` | `unavailable` when the context says the plan has no branch protection, or the profile's `org` is `solo` (no second person can review: required checks plus a recorded self-review compensate); otherwise `open`: the scripts do not call the code host, the lead checks the settings with `gh api` |
 | DOP07 | `tests.suites[]`, `ci[].runs` | a test command exists and a workflow runs it |
