@@ -264,6 +264,15 @@ layers:
           Target platforms per tier (prototype; first customers on a PaaS or on one VPS; growth; enterprise or
           regulated) assembled from the cards' defaults, and the same API placed under two opposite profiles.
         files: [architectures.md]
+      - id: freshness
+        type: process
+        label: stale-cards.mjs
+        description: >-
+          Takes the run date and lists each card whose oldest source was read more than 90 days before it.
+          The lead re-reads those sources before an expert relies on the card, or the fact is written "to
+          verify". The models' own knowledge stops months before the run, so a card is the only fresh memory.
+        runtime: laptop
+        effect: read
       - id: scorecard
         type: memory
         label: Scorecard
@@ -272,6 +281,7 @@ layers:
       - "checklist -> evaluate [data]"
       - "cards -> architectures [data]: defaults per tier"
       - "evaluate -> scorecard [data]: write"
+      - "cards -> freshness [data]: source read dates"
 
   # 4 ───────────────────────────────────────────────────────────────
   - id: panel
@@ -288,7 +298,9 @@ layers:
           States the tier from the profile and why (the code decides when it contradicts the form's data or
           regulation claims), confirms it and the repo roles with the user, picks the experts the goal needs
           (review: owners of blockers not passed, at most 5; test: testing, cicd, data; ship: release, runtime,
-          security, observability, plus the owners of open blockers), at most 7 per round, and briefs each one.
+          security, observability, plus the owners of open blockers), at most 7 per round, and briefs each one
+          with the run date: what a model remembers about a version, an edition, a practice or a tool's status
+          may be out of date, so it comes from a card, a page read in the run, or "to verify".
       - { id: cicd, agent: cicd, label: CI/CD }
       - { id: testing, agent: testing, label: Tests }
       - { id: release, agent: release, label: Release & envs }
@@ -342,8 +354,10 @@ layers:
         description: >-
           Lists every claim about a product, a price, a law or a guarantee, settles each against the cards and
           the vendors' own pages, rewrites rules of thumb as such and absolutes as what a source supports, and
-          writes the checked report and a claims table. Evaluation runs showed product facts from memory as the
-          main source of wrong advice.
+          writes the checked report and a claims table. It also checks that each standard edition called current
+          is the latest one, and that each tool, action or service the report recommends is not deprecated or
+          sunset, as of the run date. Evaluation runs showed product facts from memory as the main source of
+          wrong advice.
       - id: grounded
         type: guard
         label: Grounded?
@@ -477,6 +491,7 @@ links:
   - "intake.context -> panel.lead [data]"
   - "checks.pipeline -> panel.lead [data]: compare against"
   - "checks.cards -> panel.lead [data]: cards per expert"
+  - "checks.freshness -> panel.lead [data]: run date, stale cards"
   - "checks.architectures -> synthesis.synthesize [data]: target platform"
   - "intake.context -> checks.evaluate [data]: tier"
   - "panel.coverage -> synthesis.synthesize: synthesize"
