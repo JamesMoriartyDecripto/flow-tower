@@ -58,7 +58,7 @@ export interface TestsFact {
 
 export interface MongoFact {
   drivers: string[];
-  uris: { path: string; line: number; credentials: boolean; tls: boolean; srv: boolean; sslmode?: string }[];
+  uris: { path: string; line: number; credentials: boolean; tls: boolean; srv: boolean; sslmode?: string; connector?: boolean }[];
   indexes: Loc[];
   transactions: Loc[];
   writeConcern: Loc[];

@@ -34,6 +34,7 @@ const decideRun = (repo, cands, none) => {
   const ok = hosted.find((r) => ['github', 'gitlab'].includes(system(r)));
   if (ok) return gatedOf(repo, ok) ? open(gatedOf(repo, ok)) : found(ok, none.pass);
   const off = cands.find((r) => !hosted.includes(r));
+  if (off && !hosted.length && gatedOf(repo, off)) return fail({ note: `runs on ${off.runsOn ?? 'an unknown runner'}: a runner the repo must provide` }, { note: gatedOf(repo, off) });
   if (off && !hosted.length) return open(!off.runsOn ? 'runner label not found: verify the runner is hosted' : `runs on ${off.runsOn}: a runner the repo must provide`);
   if (hosted.length) return open(`${system(hosted[0])} file present: verify the project is connected`);
   return fail({ note: none.fail });
@@ -225,9 +226,11 @@ export const PREDICATES = {
   DOP21: (repo) => {
     const bad = [
       ...repo.mongo.uris.filter((u) => u.credentials).map((u) => ({ path: u.path, line: u.line, note: 'credentials in a literal URI' })),
-      ...repo.mongo.uris.filter((u) => ['disable', 'allow', 'prefer'].includes(u.sslmode)).map((u) => ({ path: u.path, line: u.line, note: `sslmode=${u.sslmode} does not enforce TLS` })),
+      ...repo.mongo.uris.filter((u) => ['disable', 'allow', 'prefer'].includes(u.sslmode) && !u.connector).map((u) => ({ path: u.path, line: u.line, note: `sslmode=${u.sslmode} does not enforce TLS` })),
     ];
     if (bad.length) return fail(...bad);
+    const viaConnector = repo.mongo.uris.filter((u) => u.connector).map((u) => ({ path: u.path, line: u.line, note: 'sslmode=disable behind a Cloud SQL or AlloyDB connector, which encrypts: to verify' }));
+    if (viaConnector.length) return { status: 'open', evidence: viaConnector };
     const enforced = (u) => u.tls || u.srv || ['verify-full', 'verify-ca', 'require'].includes(u.sslmode);
     if (!repo.mongo.uris.length || !repo.mongo.uris.every(enforced)) return open('no TLS evidence');
     const req = repo.mongo.uris.filter((u) => u.sslmode === 'require').map((u) => ({ path: u.path, line: u.line, note: 'sslmode=require encrypts without verifying the server' }));
@@ -274,9 +277,13 @@ export const PREDICATES = {
     const m = repo.mcp;
     if (!m) return open('no MCP facts');
     const bad = [];
-    if (!m.defaultScopes || m.defaultScopes.write) bad.push({ path: m.defaultScopes?.path, line: m.defaultScopes?.line, note: 'default scopes are not read-only' });
+    // A detector that found nothing either way is not a failure: only a seen write scope or missing auth fails.
+    const unknown = [];
+    if (m.defaultScopes?.write) bad.push({ path: m.defaultScopes.path, line: m.defaultScopes.line, note: 'default scopes are not read-only' });
+    else if (!m.defaultScopes) unknown.push({ note: 'default scopes not found: to verify' });
     if (!m.transportAuth) bad.push({ note: 'transport has no auth' });
-    if (!m.audit) bad.push({ note: 'tool calls are not audited' });
-    return bad.length ? fail(...bad) : found(m.audit, 'read-only scopes, transport auth and audit');
+    if (!m.audit) unknown.push({ note: 'tool-call audit not found: to verify' });
+    if (bad.length) return fail(...bad, ...unknown);
+    return unknown.length ? { status: 'open', evidence: unknown } : found(m.audit, 'read-only scopes, transport auth and audit');
   },
 };

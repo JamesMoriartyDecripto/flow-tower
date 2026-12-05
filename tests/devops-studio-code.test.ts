@@ -185,3 +185,15 @@ describe('scanSource', () => {
     expect(out.health[0]).toMatchObject({ route: '/api/health', line: 2 });
   });
 });
+
+describe('scanSource method definitions and Elixir env', () => {
+  it('does not count a limiter method definition as a call', { timeout: 20000 }, () => {
+    expect(scan('class A {\n  async rateLimit(key: string, limit: number) {\n  }\n}\n').rateLimits).toHaveLength(0);
+    expect(scan('app.use(rateLimit({ windowMs: 1 }))').rateLimits).toHaveLength(1);
+  });
+  it('reads Elixir System env calls', { timeout: 20000 }, () => {
+    const names = (t: string) => scanSource('config/runtime.exs', t, { isTest: false }).envReads.map((e: { name: string }) => e.name);
+    expect(names('config :app, secret: System.fetch_env!("SECRET_KEY_BASE")')).toEqual(['SECRET_KEY_BASE']);
+    expect(names('port = System.get_env("PORT", "4000")')).toEqual(['PORT']);
+  });
+});

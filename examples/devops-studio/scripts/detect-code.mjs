@@ -24,12 +24,16 @@ const ENV_GATE = /(?:NODE_ENV|\w\.(?:env|environment|ENVIRONMENT)|app\.get\(\s*[
 const SSL_MODE = /\bsslmode\b['"]?\s*[=:]\s*['"]?([a-z-]+)/i;
 const VALIDATES_ENV = /\b(?:validate|parse|safeParse)\(\s*process\.env\b/;
 const RATE_MOUNT = /(?:app|router)\.use\(\s*(?:['"][^'"]*['"]\s*,\s*)?\w*[lL]imiter\b|@limiter\.limit\(|Hammer\.check_rate\(|PlugAttack|Rack::Attack/;
+// The connector encrypts and authorizes itself, so sslmode=disable on the local hop is not a plaintext link.
+const CONNECTOR = /cloudsqlconn|alloydbconn|cloud-sql-python-connector|google\.cloud\.sql\.connector|@google-cloud\/(?:cloud-sql|alloydb)-connector/;
+// A method definition (`async rateLimit(key) {`) is not a call.
+const RATE_METHOD = /^\s*(?:(?:async|public|private|protected|static)\s+)*\w*(?:[rR]ateLimit|[lL]imiter)\([^)]*\)\s*(?::\s*[\w<>\[\]| ]+)?\s*\{/;
 const RATE_DECLARATION = /\bfunction\b|\bdef\s|\bconst\s+\w+\s*=\s*(?:async\s*)?\(/;
 export const FAIL_STATUS = /\bstatus(?:_code|Code)?\b[^\n]{0,40}?\b5\d\d\b|HTTP_50\d|SERVICE_UNAVAILABLE|:service_unavailable|abort\(\s*50\d|http\.Status(?:ServiceUnavailable|InternalServerError)/;
 // A route line that names a handler defined elsewhere says nothing about its status.
 const DELEGATED = /^\s*(?:get|match)\s+['"][^'"]*['"]\s*,\s*[A-Z][\w.]*\s*,\s*:\w+|\bto:\s*['"]\w+#\w+|\bpath\(\s*['"][^'"]*['"]\s*,\s*[\w.]+\s*[,)]/;
 const ROUTER_FILE = /(?:^|\/)(?:router|routes|urls)\.\w+$/;
-const ENV_READ = /process\.env\.([A-Za-z_]\w*)|process\.env\[['"]([^'"]+)['"]\]|os\.environ\[['"]([^'"]+)['"]\]|os\.getenv\(['"]([^'"]+)['"]|os\.Getenv\("([^"]+)"\)|ENV(?:\[|\.fetch\()\s*["']([^"']+)["']|System\.getenv\("([^"]+)"\)|\b(?:env|getenv)\('([^']+)'|Environment\.GetEnvironmentVariable\("([^"]+)"\)|os\.environ\.get\(['"]([^'"]+)['"]/g;
+const ENV_READ = /process\.env\.([A-Za-z_]\w*)|process\.env\[['"]([^'"]+)['"]\]|os\.environ\[['"]([^'"]+)['"]\]|os\.getenv\(['"]([^'"]+)['"]|os\.Getenv\("([^"]+)"\)|ENV(?:\[|\.fetch\()\s*["']([^"']+)["']|System\.getenv\("([^"]+)"\)|\b(?:env|getenv)\('([^']+)'|Environment\.GetEnvironmentVariable\("([^"]+)"\)|os\.environ\.get\(['"]([^'"]+)['"]|System\.(?:get_env|fetch_env!)\("([^"]+)"/g;
 const INDEX = /createIndex\(|\.index\(|unique:\s*true|@unique|@@index|@@unique|CREATE (?:UNIQUE )?INDEX|create (?:unique )?index|op\.create_index\(|index=True|\bIndex\(|db_index=True|indexes = \[|add_index|create (?:unique_)?index\(|unique=True/;
 const TRANSACTION = /startSession\(|withTransaction\(|\$transaction\(|session\.begin\(\)|transaction\.atomic|@Transactional|\.transaction do|Repo\.transaction\(|BeginTx\(|DB::transaction\(|\bBEGIN(?:;|\s+(?:TRANSACTION|WORK|ISOLATION)\b)|session\.commit\(\)|with\s+\w*\.?session\.begin\(|\.transaction\(|[rR]unTransaction\(/;
 const SIGTERM = /process\.(?:on|once)\(\s*['"]SIGTERM['"]|signal\.signal\(signal\.SIGTERM|add_signal_handler\(signal\.SIGTERM|addShutdownHook\(|ApplicationStopping|trap\(?\s*['"]TERM['"]/;
@@ -159,14 +163,14 @@ export function scanSource(relPath, rawText, { isTest }) {
     if (/x-request-id|correlationId|requestId/i.test(l)) out.requestId.push(at);
     if (/redact|sanitize/i.test(l) && /log|logger/i.test(near)) out.redaction.push(at);
     // Calls and mounts only: enums, strings, declarations and reset/clear helpers are not limiters.
-    if (RATE_MOUNT.test(l) || (!RATE_DECLARATION.test(l) && [...l.matchAll(RATE_CALL)].some((m) => !/reset|clear/i.test(m[1])))) {
+    if (RATE_MOUNT.test(l) || (!RATE_DECLARATION.test(l) && !RATE_METHOD.test(l) && [...l.matchAll(RATE_CALL)].some((m) => !/reset|clear/i.test(m[1])))) {
       // Creating a limiter is not mounting it: DOP33 judges the mounts when there are any.
       const definition = /\b(?:const|let|var)\s+\w+\s*=\s*(\w*(?:[rR]ateLimit|[lL]imiter)|slowDown|RateLimit\.check\w*|check_rate|rate_limit)\(/.test(l);
       out.rateLimits.push({ ...at, ...(definition ? { definition: true } : {}), ...(ENV_GATE.test(l) || ENV_GATE.test(lines[i - 1] ?? '') ? { gated: true } : {}) });
     }
     const ssl = SSL_MODE.exec(l);
     // Rides on `uris` (the only connection-string fact that reaches facts.json); DOP21 reads `sslmode`.
-    if (ssl) out.uris.push({ ...at, credentials: false, tls: false, srv: false, sslmode: ssl[1].toLowerCase() });
+    if (ssl) out.uris.push({ ...at, credentials: false, tls: false, srv: false, sslmode: ssl[1].toLowerCase(), ...(CONNECTOR.test(text) ? { connector: true } : {}) });
     else if (/\bsslaccept=strict\b/.test(l)) out.uris.push({ ...at, credentials: false, tls: false, srv: false, sslmode: 'verify-full' });
     if (/findMany\(/.test(l)) {
       const win = lines.slice(i, i + 26).join('\n');

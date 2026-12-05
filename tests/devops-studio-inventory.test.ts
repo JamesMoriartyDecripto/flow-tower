@@ -241,4 +241,12 @@ describe('devops-studio inventory', () => {
     put(dir, 'go.mod', 'module x\ngo 1.22\nrequire a.com/a v1.0.0\nrequire b.com/b v1.0.0\n');
     expect(inventoryRepo(dir).manifests[0]).toMatchObject({ kind: 'go', dependencies: 2, lockfile: null });
   });
+
+  it('sees a test compose file with a database as integration services', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-'));
+    put(dir, 'docker-compose.test.yml', 'services:\n  db:\n    image: postgres:16\n');
+    const i = inventoryRepo(dir).tests.integration;
+    expect(i.services).toBe(true);
+    expect(i.evidence).toEqual(['docker-compose.test.yml']);
+  });
 });

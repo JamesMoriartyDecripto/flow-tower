@@ -186,6 +186,8 @@ export function inventoryRepo(dir) {
   const mongoUris = all('uris');
   const extraHealth = detectHealth(relPaths, read);
   const mcpScopes = first(all('mcpDefaultScopes'));
+  // A compose stack built for tests (docker-compose.test.yml) with a database is an integration setup.
+  const testCompose = relPaths.filter((p) => /(^|\/)(docker-compose.*|compose)\.ya?ml$/.test(p) && (isTestPath(p) || /test/i.test(basename(p))) && /image:\s*['"]?(?:[\w./-]*\/)?(postgres|mysql|mariadb|mongo|redis)\b/.test(read(p) ?? ''));
 
   const facts = {
     name: basename(root),
@@ -206,7 +208,7 @@ export function inventoryRepo(dir) {
     runtime: runtimeVersions(read, relPaths),
     tests: {
       suites: files.testSuites(relPaths, read),
-      integration: { testcontainers: false, services: ci.some((c) => c.services.length > 0), evidence: [] },
+      integration: { testcontainers: false, services: ci.some((c) => c.services.length > 0) || testCompose.length > 0, evidence: testCompose },
     },
     openapi: files.openapi(relPaths, read),
     env_files: files.envFiles(relPaths, gitignore),

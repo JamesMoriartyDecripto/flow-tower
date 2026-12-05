@@ -503,3 +503,25 @@ describe('checks that state only what was checked', () => {
     expect(summary).not.toHaveProperty('notRun');
   });
 });
+
+describe('guarded runners, connectors and unknown MCP facts', () => {
+  it('DOP01 fails on a non-hosted runner in a workflow gated to another repository', { timeout: 20000 }, () => {
+    const r = repo('a', { ci: [ci({ gatedTo: 'acme/app', runs: [{ line: 3, kinds: ['test'], runsOn: 'blacksmith-4vcpu' }] })] });
+    const res = PREDICATES.DOP01(r, {});
+    expect(res.status).toBe('fail');
+    expect(res.evidence).toHaveLength(2);
+  });
+  it('DOP21 does not fail sslmode=disable behind an AlloyDB connector', { timeout: 20000 }, () => {
+    const out = scanSource('db.go', 'import "cloud.google.com/go/alloydbconn"\nconst dsn = "host=x sslmode=disable"\n', { isTest: false });
+    expect(out.uris[0]).toMatchObject({ sslmode: 'disable', connector: true });
+    const r = repo('a', { mongo: { drivers: [], uris: out.uris, indexes: [], transactions: [], writeConcern: [], schemas: [] } });
+    const res = PREDICATES.DOP21(r, {});
+    expect(res.status).not.toBe('fail');
+    expect(res.evidence[0].note).toContain('to verify');
+  });
+  it('DOP41 is open with both not-found notes', { timeout: 20000 }, () => {
+    const res = PREDICATES.DOP41(repo('a', { mcp: { defaultScopes: null, transportAuth: { path: 'a.ts', line: 1 }, audit: null } }), {});
+    expect(res.status).toBe('open');
+    expect(res.evidence.map((e: { note: string }) => e.note)).toEqual(['default scopes not found: to verify', 'tool-call audit not found: to verify']);
+  });
+});
