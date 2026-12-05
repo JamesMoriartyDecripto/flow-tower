@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Verifies every citation in a report against the facts: code decides, never a model.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
-import { resolve, sep, normalize, dirname } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { resolve, sep, normalize, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseChecklist } from './checks.mjs';
 
@@ -38,6 +38,7 @@ function readCited(repo, path, withLines = false) {
     const root = realpathSync(repo.root);
     const real = realpathSync(resolve(root, rel));
     if (!real.startsWith(root + sep)) return { error: 'outside the repo' };
+    if (!withLines && statSync(real).isDirectory()) return { text: '' };
     return { text: readFileSync(real, 'utf8') };
   } catch {
     return { error: 'file not found' };
@@ -61,7 +62,7 @@ function pathProblem(repo, path, lines) {
   return null;
 }
 
-export function checkGrounded(reportText, facts, scorecard) {
+export function checkGrounded(reportText, facts, scorecard, drafts) {
   const repos = new Map(facts.repos.map((r) => [r.name, r]));
   const known = scorecard
     ? new Set(scorecard.checks.map((c) => c.id))
@@ -82,11 +83,19 @@ export function checkGrounded(reportText, facts, scorecard) {
         // A range "a-b" must run forward; line numbers start at 1.
         const badLine = !!m[3] && m[3].split(',').some((part) => { const [a, b = a] = part.split('-').map(Number); return a < 1 || b < 1 || a > b; });
         if (/[{*]/.test(m[2])) reason = 'one path per citation';
-        else if (badLine) reason = 'bad line';
+        else if (badLine || (m[2].endsWith('/') && m[3])) reason = 'bad line';
         else if (m[4] && !hasCommit(repo.root, m[4])) reason = 'unknown commit';
         else {
           const at = m[4] ? { ...repo, commit: m[4] } : repo;
           reason = pathProblem(at, m[2], (m[3] ?? '').split(/[-,]/).filter(Boolean).map(Number));
+        }
+      } else {
+        // An unprefixed path that is a file in exactly one repo is a citation missing its prefix;
+        // anything else may be a command or a generic name, so it stays ignored.
+        const p = /^([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?$/.exec(cite);
+        if (p && /[/.]/.test(p[1])) {
+          const hits = facts.repos.filter((r) => !readCited(r, p[1], true).error);
+          if (hits.length === 1) reason = `missing repo prefix: ${hits[0].name}/${p[1]}`;
         }
       }
     }
@@ -105,6 +114,7 @@ export function checkGrounded(reportText, facts, scorecard) {
     const repo = repos.get(cite.split('/')[0]);
     if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
     else if (!readCited(repo, cite.slice(cite.indexOf('/') + 1)).error) missing.push({ cite, reason: 'exists, not new' });
+    else if (drafts && !existsSync(join(drafts, cite))) missing.push({ cite, reason: 'no draft' });
     else proposed.push(cite);
   }
   const spans = (text) => scan(text).filter((s) => !s.isNew).map((s) => s.cite);
@@ -126,16 +136,18 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
   const scoreFile = flag('--scorecard');
+  const draftsDir = flag('--drafts');
   const json = args.includes('--json');
   const [reportFile, factsFile] = args.filter((a) => a !== '--json');
   if (!reportFile || !factsFile) {
-    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--json]');
+    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--drafts dir] [--json]');
     process.exit(2);
   }
   const result = checkGrounded(
     readFileSync(reportFile, 'utf8'),
     JSON.parse(readFileSync(factsFile, 'utf8')),
     scoreFile ? JSON.parse(readFileSync(scoreFile, 'utf8')) : undefined,
+    draftsDir ?? undefined,
   );
   if (json) console.log(JSON.stringify(result, null, 2));
   else {

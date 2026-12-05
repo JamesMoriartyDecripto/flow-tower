@@ -133,6 +133,27 @@ describe('check-grounded', () => {
     expect(checkGrounded(`\`api/backup/@${c}\``, facts).missing).toEqual([]);
   });
 
+  it('names the repo for an unprefixed path and ignores non-paths', { timeout: 20000 }, () => {
+    const r = checkGrounded('`src/a.js:3`', facts);
+    expect(r.missing).toEqual([{ cite: 'src/a.js:3', reason: 'missing repo prefix: api/src/a.js' }]);
+    expect(missingOf('`npm test` `README`')).toEqual([]);
+  });
+
+  it('resolves a directory citation', { timeout: 20000 }, () => {
+    expect(missingOf('`api/src/`')).toEqual([]);
+    expect(missingOf('`api/nope/`')).toEqual(['api/nope/']);
+    expect(checkGrounded('`api/src/:1`', facts).missing[0].reason).toBe('bad line');
+  });
+
+  it('requires a draft for a (new) file when drafts is given', { timeout: 20000 }, () => {
+    const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
+    mkdirSync(join(drafts, 'api/.github/workflows'), { recursive: true });
+    writeFileSync(join(drafts, 'api/.github/workflows/ci.yml'), 'x\n');
+    const r = checkGrounded('`api/.github/workflows/ci.yml (new)` `api/deploy.sh (new)`', facts, undefined, drafts);
+    expect(r.proposed).toEqual(['api/.github/workflows/ci.yml']);
+    expect(r.missing).toEqual([{ cite: 'api/deploy.sh', reason: 'no draft' }]);
+  });
+
   it('checks a finding that opens with a bold new', { timeout: 20000 }, () => {
     const r = checkGrounded('## Findings\n\n- **new · something** bad, see `repo/missing.md:3`\n', facts);
     expect(r.ok).toBe(false);
