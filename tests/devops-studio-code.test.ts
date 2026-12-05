@@ -87,6 +87,14 @@ describe('scanSource', () => {
     const r = scan('const u = `mongodb://${USER}:${PASS}@db/app?tls=true`;');
     expect(r.uris[0]).toMatchObject({ credentials: false, tls: true });
   });
+  it('treats a password as placeholder only when the whole value is one', { timeout: 20000 }, () => {
+    const r = scan('const u = "mongodb://app:Xy7$k2Lq@db/app";');
+    expect(r.uris[0]).toMatchObject({ credentials: true });
+    expect(r.hardcoded.some((h: { kind: string }) => h.kind === 'mongo-uri')).toBe(true);
+    for (const p of ['<password>', 'changeme', '$DB_PASS']) {
+      expect(scan(`const u = "mongodb://app:${p}@db/app";`).uris[0]).toMatchObject({ credentials: false });
+    }
+  });
   it('reads health fail status', { timeout: 20000 }, () => {
     expect(scan("app.get('/health', (q, res) => res.status(503).end());").health[0].failStatus).toBe(true);
     expect(scan("app.get('/health', (q, res) => res.json({}));").health[0].failStatus).toBe(false);

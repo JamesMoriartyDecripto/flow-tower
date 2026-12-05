@@ -1,5 +1,6 @@
 // Facts from one source file. Line regexes are hints; a credential is recorded as path/line/kind, never its value.
-const PLACEHOLDER = /\$\{|<|\$|\*\*\*|password/i;
+// Anchored: a real password may hold `$`, `<` or the word "password"; only a whole-value placeholder is exempt.
+const PLACEHOLDER = /^(\$\{[^}]*\}|\$\w+|%\w+%|\{\{[^{}]*\}\}|<[^<>]+>|\*{3,}|x{3,}|password|pass|pwd|secret|changeme|example)$/i;
 const LOOPBACK = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0)$/i;
 const IPV4 = /^\d+\.\d+\.\d+\.\d+$/;
 // Config, not data: an IP literal, an internal service name (no dot) or an explicit port.
