@@ -2,13 +2,19 @@
 
 What is in flight and what comes next. Where code lives: [docs/architecture.md](docs/architecture.md); source of truth: **[GitHub issues](https://github.com/JamesMoriartyDecripto/flow-tower/issues)**.
 
+## v0.20.0 released — 2026-12-05
+
+- **[v0.20.0](https://github.com/JamesMoriartyDecripto/flow-tower/releases/tag/v0.20.0)** is published, with the tag on `606b8ca`. CI and Pages are green. [Release report](examples/release-auditor/reports/v0.20.0.md).
+  - Gates: tsc, vitest (3012), examples 0/0, semgrep 1.188.0 (0 results), npm audit and gitleaks over the whole history are clean. e2e passed 117 of 117 on GPU in 10.1 min (Linux laptop, NVIDIA).
+  - The gates found two problems before the release, fixed in #490 (#489): `cross-spawn` 7.0.6 had a critical advisory, and the full-history secret scan was red on fake test credentials. **Run `gates.sh` before merging a PR that adds tests with credential-like values.** The gate covers the whole history, and CI does not run it.
+- **Next:** #477, then #450 and #451.
+
 ## DevOps Studio, freshness, verification skill — 2026-12-05
 
 - **Merged:** #479 (#476, #480, #481), #483 (#482), #485 (#484), #454 (#448). Each was tower first, with the gate READY.
   - `examples/devops-studio`: the scripts, a 42-check list, 40 decision cards, the experts, the synthesizer and a fact checker. The tower validates 0/0 and the audit has 0 warnings.
   - #484: the lead takes the run date from the system and gives it to every agent. `stale-cards.mjs` lists the cards whose sources were read more than 90 days before the run. The fact checker flags editions that are no longer current and deprecated tools. **The cards were read on 2026-12-04/05, so from early March 2027 every run re-reads them: refresh the cards before then.**
   - #454: `.claude/skills/verify-flow-tower` owns only `launch`, `doctor` and `stop`; the agent writes the drive. The comparison was repeated: with the skill 12 of 12 graders, proof 26 and 29 of 30; without it 9 of 12, 20 and 20 (one run each, Claude judge, not fully blind; details on #448).
-- **Not released:** 16 `[Unreleased]` entries since v0.19.0. The next release should go out before the work below.
 - **This machine:** `diff.mnemonicprefix=true` needs no override since #487 (#478): the squad's diffs use fixed prefixes, and `npm run check` on `main` passes 3012 of 3012.
 - **Next, in order:**
   1. Release v0.20.0 (NEXT.md § Releasing).
