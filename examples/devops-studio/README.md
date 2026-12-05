@@ -146,8 +146,8 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
 
 ## Sources
 
-Checked on 2026-12-04, editions re-checked on 2026-12-05: each one below is the current edition at that
-date. The checklist's Source column names these.
+Checked on 2026-12-04, editions re-checked on 2026-12-05: each edition of a standard below is the current
+one at that date. The checklist's Source column names these.
 
 - **DORA, Regulation (EU) 2022/2554**, [EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng), applies
   from 17 January 2025.
