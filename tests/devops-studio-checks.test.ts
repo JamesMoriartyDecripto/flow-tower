@@ -146,6 +146,10 @@ describe('devops-studio checks', () => {
     expect(run('DOP39', { runtime: rt('>=22') }).status).toBe('open');
     expect(run('DOP39', { runtime: rt(null), supervisor: [sup({ nodeVersion: '20.1.0' })] }).status).toBe('fail');
   });
+  it('DOP39 note says what the old floor allows', { timeout: 20000 }, () => {
+    const a = run('DOP39', { runtime: { nvmrc: null, engines: '>=18', ciVersions: ['20'] } });
+    expect(a.evidence[0].note).toContain('allows Node 18');
+  });
   it('DOP11 ignores home paths of a user unit', { timeout: 20000 }, () => {
     const r = run('DOP11', { supervisor: [sup({ homePaths: [] })] });
     expect(r.status).toBe('pass');
