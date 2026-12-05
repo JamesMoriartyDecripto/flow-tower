@@ -32,8 +32,13 @@ Provider prices that shift the ladder (illustrative, read 2026-12-04, excluding 
   managed PostgreSQL from $15.15/month for 1 vCPU, 1 GiB (digitalocean.com pricing pages).
 - AWS NAT gateway $0.045 per hour plus $0.045 per GB processed (US East Ohio example), about $33 per month
   per gateway before any traffic; public IPv4 $0.005 per hour per address, in use or idle (aws.amazon.com/vpc/pricing).
-- AWS Fargate x86 about $0.0405 per vCPU-hour and $0.00445 per GB-hour in us-east-1 (converted from the
-  per-second rates): 1 vCPU and 2 GB always on is about $36 per month.
+- AWS Fargate Linux/x86 $0.04048 per vCPU-hour and $0.004445 per GB-hour in us-east-1 ($0.04656 and $0.00511
+  in eu-central-1): 1 vCPU and 2 GB always on is about $36 per month in us-east-1 (about $41 in eu-central-1).
+- ALB $0.0225/hour + $0.008 per LCU-hour (us-east-1; $0.027 in eu-central-1); RDS PostgreSQL db.t4g.micro
+  $0.016/hour Single-AZ, $0.032 Multi-AZ, gp3 $0.115/GB-month (us-east-1; $0.019, $0.037, $0.137 in
+  eu-central-1); NAT gateway $0.052/hour + $0.052/GB in eu-central-1; KMS $1 per key-month + $0.03 per 10k
+  requests; Secrets Manager $0.40 per secret-month; ECR $0.10/GB-month; Route 53 $0.50 per hosted zone-month +
+  $0.40 per million queries (AWS Price List, read 2026-12-05).
 - AWS CloudWatch Logs $0.50 per GB ingested and $0.03 per GB-month stored (US East examples on the pricing
   page); 5 GB of log data free per month; custom metrics $0.30 each after 10 free.
 - AWS: 100 GB of data transfer out to the internet free per month across services; beyond it egress is billed
@@ -150,7 +155,7 @@ nobody reads.
   bill fits tier 0-1 with Linux skills, when [RUN-WHERE](RUN-WHERE.md) chose a VM; a PaaS or a hyperscaler
   pays back when its managed services replace people time ([COST-TCO](COST-TCO.md)). Lower-cost regions for non-production, where the data rules allow.
 - **Always-on size**: rightsize on 14 days of metrics (Compute Optimizer's default lookback) and leave
-  headroom; ARM instances are usually cheaper per vCPU (Fargate ARM about $0.0324 per vCPU-hour against $0.0405 x86).
+  headroom; ARM instances are usually cheaper per vCPU (Fargate ARM about $0.0324 per vCPU-hour against $0.04048 x86).
 - **Database**: the largest line once the app is live. Single-zone until the availability promise needs a
   standby; managed backups instead of a second database.
 - **Observability volume**: logs and custom metrics grow with traffic; set retention, sampling and levels.
@@ -177,6 +182,14 @@ nobody reads.
 - [Pricing for NAT gateways](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html) · AWS · how to cut NAT charges (read 2026-12-04)
 - [EC2 On-Demand pricing](https://aws.amazon.com/ec2/pricing/on-demand/) · AWS · 100 GB free internet egress per month (read 2026-12-04)
 - [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/) · AWS · per-second vCPU and memory rates, Fargate Spot (read 2026-12-04)
+- [AWS Price List, Amazon ECS us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/us-east-1/index.json) · AWS · Fargate per vCPU-hour and GB-hour; eu-central-1 from the same path (read 2026-12-05)
+- [AWS Price List, Elastic Load Balancing us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.json) · AWS · ALB-hour and LCU-hour; eu-central-1 from the same path (read 2026-12-05)
+- [AWS Price List, Amazon RDS us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.json) · AWS · db.t4g instance-hours, gp3 storage, Single-AZ and Multi-AZ (read 2026-12-05)
+- [AWS Price List, AWS KMS us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/awskms/current/us-east-1/index.json) · AWS · per key-month, per 10,000 requests (read 2026-12-05)
+- [AWS Price List, Amazon ECR us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/current/us-east-1/index.json) · AWS · storage per GB-month (read 2026-12-05)
+- [AWS Price List, Secrets Manager us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/current/us-east-1/index.json) · AWS · per secret-month, per 10,000 API calls (read 2026-12-05)
+- [AWS Price List, Route 53](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRoute53/current/index.json) · AWS · hosted zones, standard queries (read 2026-12-05)
+- [AWS Price List, Amazon EC2 eu-central-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/eu-central-1/index.json) · AWS · NAT gateway hour and GB processed (read 2026-12-05)
 - [Amazon CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/) · AWS · log ingestion, storage, custom metrics, free tier (read 2026-12-04)
 - [Hetzner Cloud cost-optimized](https://www.hetzner.com/cloud/cost-optimized/) · Hetzner · plan prices, locations, availability, included and extra traffic (read 2026-12-04)
 - [Hetzner Cloud regular performance](https://www.hetzner.com/cloud/regular-performance/) · Hetzner · plan prices, US traffic, availability (read 2026-12-04)

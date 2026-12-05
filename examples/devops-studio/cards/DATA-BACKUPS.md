@@ -20,7 +20,7 @@ restore environment), and ransomware risk (immutable copies).
 | 1 | Provider automated backups + PITR, default retention | any managed database with real data (tier 0-1) | included up to a free allowance (RDS: backup storage equal to provisioned storage per region); Supabase PITR $100 per 7 days of retention (read 2026-12-04) | none | minutes |
 | 2 | Step 1 + a nightly logical dump (`pg_dump -Fc`, `mysqldump --single-transaction`, `mongodump`, an RDB copy) to object storage in another account, encrypted | first customers; protects against losing the provider account or the instance's own backups | object storage for a few dumps: a few dollars | a developer; a scheduled job | a day |
 | 3 | Step 2 + an automated restore drill (weekly or monthly) with data checks and an alert on failure or backup age | `99.9%`, a stated RTO, several services depend on the data | a scratch instance for an hour per drill | someone who owns the drill and its alert | days |
-| 4 | Immutable and segregated copies: object lock (S3 Object Lock compliance mode, Atlas Backup Compliance Policy, Cloud SQL enhanced backups in a vault), cross-region copy, restore into an isolated account | the separate-account, object-locked copy from tier 2 and for `data` sensitive ([INC-DR](INC-DR.md) step 3); the full step at tier 3, `regulated`, ransomware in the threat model | storage of the locked copies; cross-region transfer | security and data owners agree retention; separation of duties | weeks |
+| 4 | Immutable and segregated copies: S3 Object Lock for files and dumps in S3, AWS Backup Vault Lock (compliance mode) for RDS snapshots and their cross-account copies, Atlas Backup Compliance Policy, Cloud SQL enhanced backups in a vault, cross-region copy, restore into an isolated account | the separate-account, object-locked copy from tier 2 and for `data` sensitive ([INC-DR](INC-DR.md) step 3); the full step at tier 3, `regulated`, ransomware in the threat model | storage of the locked copies; cross-region transfer | security and data owners agree retention; separation of duties | weeks |
 | Self-run | Physical backups with WAL or binlog archiving: pgBackRest or WAL-G (PostgreSQL), XtraBackup or MySQL Enterprise Backup + binlogs (MySQL), Ops Manager or filesystem snapshots (MongoDB), RDB + AOF copies (Redis); CloudNativePG with the Barman Cloud plugin on Kubernetes | you self-run ([DATA-HOSTING](DATA-HOSTING.md) step 4-5) | object storage and the people | someone who has restored it this quarter | days to weeks |
 
 ## Default by profile
@@ -75,8 +75,8 @@ tier 2 RPO 5 min, RTO 1 h.
   regions; self-run: Ops Manager/Cloud Manager, or filesystem snapshots with the journal on the same volume.
   `mongodump` only for small deployments; on a live replica set it is a single point in time only with
   `--oplog`, which needs a full dump (not `--db` or `--collection`) and does not work on a sharded cluster.
-  Atlas Flex and Free: which backups the tier includes is to verify on the Atlas pages; keep the nightly dump
-  either way.
+  Atlas Flex keeps one daily snapshot for 8 days and has no point-in-time restore (M10 and up); keep the
+  nightly dump either way.
 - **Redis/Valkey**: RDB files are safe to copy while the server runs; Redis docs suggest hourly snapshots for
   48 hours, daily ones for a month or two, and at least one copy a day outside the machine. Redis 8.10+ has
   the `BACKUP START/SEAL` family for a consistent BASE + INCR backup. Managed: turn on the provider's
@@ -91,7 +91,9 @@ tier 2 RPO 5 min, RTO 1 h.
 credentials that can only reach the backup bucket (some stores have no write-only key: Cloudflare R2 object
 tokens always include read and list, so add object lock or versioning against deletion), encryption at rest (provider KMS or `age`/`gpg` before upload),
 and the decryption key stored where losing the main account does not lose it. Immutable: S3 Object Lock in
-compliance mode cannot be deleted by any user, "including the root user", until retention expires.
+compliance mode cannot be deleted by any user, "including the root user", until retention expires. RDS
+snapshots are not S3 objects: lock them with AWS Backup Vault Lock in compliance mode. RDS automated backups
+and snapshots taken outside AWS Backup are not covered by any lock.
 
 **Restore drill** (step 3), the proof that a restore works:
 ```bash
@@ -166,6 +168,10 @@ delete it.
 - [MySQL 8.4 point-in-time recovery](https://dev.mysql.com/doc/refman/8.4/en/point-in-time-recovery.html) · Oracle · full backup then incremental replay (read 2026-12-04)
 - [MongoDB backup methods](https://www.mongodb.com/docs/manual/core/backups/) · MongoDB · methods, `mongodump` limits (read 2026-12-04)
 - [Atlas Cloud Backup overview](https://www.mongodb.com/docs/atlas/backup/cloud-backup/overview/) · MongoDB · M10+, Backup Compliance Policy, snapshot distribution (read 2026-12-04)
+- [Flex cluster backups](https://www.mongodb.com/docs/atlas/backup/cloud-backup/flex-cluster-backup/) · MongoDB · one daily snapshot, last 8 kept, no point-in-time restore (read 2026-12-05)
+- [AWS Backup Vault Lock](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html) · AWS · compliance and governance modes, grace time of at least 3 days (read 2026-12-05)
+- [AWS Backup for Amazon RDS](https://docs.aws.amazon.com/aws-backup/latest/devguide/rds-backup.html) · AWS · which RDS snapshots AWS Backup manages (read 2026-12-05)
+- [AWS Backup point-in-time recovery](https://docs.aws.amazon.com/aws-backup/latest/devguide/point-in-time-recovery.html) · AWS · continuous backups are not copied; a snapshot is (read 2026-12-05)
 - [Redis persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/) · Redis · RDB, AOF, backup schedule, BACKUP command family (read 2026-12-04)
 - [RDS backup retention period](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html) · AWS · 0-35 days, defaults (read 2026-12-04)
 - [Introduction to RDS backups](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html) · AWS · free allowance, deletion behaviour (read 2026-12-04)

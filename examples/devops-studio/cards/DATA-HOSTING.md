@@ -16,9 +16,9 @@ the engine or extension you need is not offered managed.
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 | Serverless or starter managed tier: Neon, Supabase, Atlas Free/Flex, a single-node DigitalOcean or similar managed database | prototype, `load` tiny, `budget` <100 | Neon Launch $0.106 per CU-hour + $0.35 per GB-month; Supabase Pro from $25; Atlas Flex $8-30; DigitalOcean managed PostgreSQL/MySQL from $15.15, Valkey from $15 (all read 2026-12-04) | none beyond the app developers | hours |
-| 2 | Managed single instance with automated backups and PITR: RDS, Cloud SQL, Azure Database, Atlas Dedicated M10, managed Redis/Valkey | first customers, `99%` | Atlas Dedicated from $56.94 (read 2026-12-04); RDS and Cloud SQL from tens of dollars for a small instance (to verify in the provider's calculator) | a developer who owns the runbook ([DATA-BACKUPS](DATA-BACKUPS.md)) | a day |
-| 3 | Managed high availability: RDS Multi-AZ, Cloud SQL HA, Aurora, Atlas replica set across zones | `99.9%`, a failover in minutes is acceptable, a database outage is a paging incident | about 2x the single instance (a standby costs like the primary; illustrative) | the managed failover heals without a human; `99.9%` around the clock also needs a business-hours response promise or a staffed rotation ([PROC-TEAM](PROC-TEAM.md)); someone who has practised a failover | days |
+| 1 | Serverless or starter managed tier: Neon, Supabase, Atlas Free/Flex, a single-node DigitalOcean or similar managed database | prototype, `load` tiny, `budget` <100 | Neon Launch $0.106 per CU-hour + $0.35 per GB-month; Supabase Pro from $25; Atlas Flex $8-30/month (5 GB, 500 ops/s, MongoDB 8.0+, so mongoose 8.7+ or 9); DigitalOcean managed PostgreSQL/MySQL from $15.15, Valkey from $15 (all read 2026-12-04) | none beyond the app developers | hours |
+| 2 | Managed single instance with automated backups and PITR: RDS, Cloud SQL, Azure Database, Atlas Dedicated M10, managed Redis/Valkey | first customers, `99%` | Atlas Dedicated from $56.94 (read 2026-12-04); RDS PostgreSQL db.t4g.micro about $12 plus storage (us-east-1); Cloud SQL dedicated core $0.0413 per vCPU-hour + $0.007 per GiB-hour (us-central1); Memorystore for Redis 1 GiB Basic about $36 (us-central1) (read 2026-12-05) | a developer who owns the runbook ([DATA-BACKUPS](DATA-BACKUPS.md)) | a day |
+| 3 | Managed high availability: RDS Multi-AZ, Cloud SQL HA, Aurora, Atlas replica set across zones | `99.9%`, a failover in minutes is acceptable, a database outage is a paging incident | about 2x the single instance (a standby costs like the primary; illustrative). Cloud SQL HA doubles the rate: smallest HA is db-f1-micro at $0.021/hour (about $15/month, us-central1, shared core and outside the SLA); dedicated HA $0.0826 per vCPU-hour + $0.014 per GiB-hour. Memorystore for Redis 1 GiB Standard (HA) about $47/month (us-central1) (read 2026-12-05) | the managed failover heals without a human; `99.9%` around the clock also needs a business-hours response promise or a staffed rotation ([PROC-TEAM](PROC-TEAM.md)); someone who has practised a failover | days |
 | 4 | Self-run on VMs: PostgreSQL with Patroni or repmgr and pgBackRest, MySQL with replication and XtraBackup, MongoDB replica set, Redis with Sentinel | data must stay on your hardware, or a large stable workload where the people already exist | VM and disk cost only; plus the people (below) | at least two people who can restore, fail over and upgrade the engine; on-call | weeks |
 | 5 | Self-run on Kubernetes with an operator: CloudNativePG (PostgreSQL), vendor operators for MySQL, MongoDB, Redis | the team already runs Kubernetes in production for stateful workloads | node, volume and object storage cost; plus the people | Kubernetes **and** database skills; storage classes, volume snapshots, operator upgrades | weeks to months |
 
@@ -74,6 +74,10 @@ For any managed database:
   and `require` and accepts any certificate unless `sslaccept=strict` is set (the CA in `sslcert`); Prisma 7
   goes through node-postgres, which takes `sslmode=verify-full` with the CA in `sslrootcert`; MySQL `require_secure_transport=ON` on the server and
   `--ssl-mode=VERIFY_IDENTITY` on clients, MongoDB `tls=true` or `mongodb+srv` (DOP21).
+  With libpq 16+ clients (psql, psycopg, libpq-based drivers), `sslrootcert=system` trusts the OS CA store and
+  forces `verify-full`. Behind the Cloud SQL or AlloyDB Auth Proxy or a language connector, `sslmode=disable`
+  on the driver is expected: the proxy or connector encrypts (TLS 1.3, mTLS for AlloyDB) and authorizes with
+  IAM; keep the proxy on localhost or a sidecar.
 - One database user per service with least privilege; the admin user is never in the app's environment
   (MongoDB security checklist; OWASP).
 - Automated backups on, PITR on, retention at least 7 days ([DATA-BACKUPS](DATA-BACKUPS.md)). On RDS the console default is 7
@@ -167,7 +171,17 @@ in the database: see [DATA-FILES](DATA-FILES.md).
 - [Encrypting Amazon RDS resources](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html) · AWS · encryption only at creation (read 2026-12-04)
 - [Neon pricing](https://neon.com/pricing) · Neon · plan prices, history window (read 2026-12-04)
 - [Supabase pricing](https://supabase.com/pricing) · Supabase · plan prices, pausing, PITR add-on (read 2026-12-04)
-- [MongoDB Atlas pricing](https://www.mongodb.com/pricing) · MongoDB · Free, Flex, Dedicated prices (read 2026-12-04)
+- [MongoDB Atlas pricing](https://www.mongodb.com/pricing) · MongoDB · Free, Flex, Dedicated prices; Flex $8-30 by ops/s (read 2026-12-05)
+- [Atlas Flex limitations](https://www.mongodb.com/docs/atlas/reference/flex-limitations/) · MongoDB · 5 GB, 500 ops/s, MongoDB 8.0 or later (read 2026-12-05)
+- [Mongoose compatibility](https://mongoosejs.com/docs/compatibility.html) · Mongoose · MongoDB 8.x needs mongoose `^8.7.0` or `^9.0.0` (read 2026-12-05)
+- [AWS Price List, Amazon RDS us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.json) · AWS · db.t4g.micro instance-hours, gp3 storage (read 2026-12-05)
+- [Cloud SQL pricing](https://cloud.google.com/sql/pricing) · Google Cloud · per vCPU and GiB rates, HA rates, shared-core instances outside the SLA (read 2026-12-05)
+- [Memorystore for Redis pricing](https://cloud.google.com/memorystore/docs/redis/pricing) · Google Cloud · Basic and Standard per GiB-hour, us-central1 (read 2026-12-05)
+- [PostgreSQL 16 release notes](https://www.postgresql.org/docs/release/16.0/) · PostgreSQL · libpq `sslrootcert=system` implies `verify-full` (read 2026-12-05)
+- [libpq connection parameters (16)](https://www.postgresql.org/docs/16/libpq-connect.html) · PostgreSQL · `sslrootcert=system` (read 2026-12-05)
+- [Connect using the Cloud SQL Auth Proxy](https://docs.cloud.google.com/sql/docs/postgres/connect-auth-proxy) · Google Cloud · `sslmode=disable` with the proxy, which encrypts (read 2026-12-05)
+- [Cloud SQL language connectors](https://docs.cloud.google.com/sql/docs/postgres/connect-connectors) · Google Cloud · encryption and IAM authorization without managing certificates (read 2026-12-05)
+- [AlloyDB Auth Proxy overview](https://docs.cloud.google.com/alloydb/docs/auth-proxy/overview) · Google Cloud · mutual TLS 1.3, IAM authorization (read 2026-12-05)
 - [DigitalOcean managed databases pricing](https://www.digitalocean.com/pricing/managed-databases) · DigitalOcean · entry prices (read 2026-12-04)
 - [CloudNativePG](https://cloudnative-pg.io/) · CloudNativePG project · operator, failover, PITR from object store (read 2026-12-04)
 - [OWASP Database Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Database_Security_Cheat_Sheet.html) · OWASP · network isolation, TLS, one account per application (read 2026-12-04)

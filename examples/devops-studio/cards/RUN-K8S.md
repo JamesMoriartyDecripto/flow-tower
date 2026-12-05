@@ -30,7 +30,8 @@ EKS standard support), so plan at least one upgrade a year, usually two.
 Fees read 2026-12-04: EKS $0.10 per cluster-hour in standard support (14 months per version), $0.60 in
 extended support; EKS Auto Mode adds a per-instance fee (AWS example: about 12% on top of EC2). GKE $0.10 per
 cluster-hour, with a $74.40 monthly credit per billing account (one zonal or Autopilot cluster), $0.60 in
-extended support. AKS Free tier has no control-plane fee and no SLA and is "not meant to run at scale (>10
+extended support. Autopilot general-purpose Pods bill $0.0445 per vCPU-hour and $0.0049225 per GiB-hour in
+us-central1 ($0.049 and $0.0054202 in europe-west1). AKS Free tier has no control-plane fee and no SLA and is "not meant to run at scale (>10
 nodes)"; Standard and Premium prices are in the Azure calculator (to verify).
 
 ## Default by profile
@@ -220,6 +221,6 @@ auto-updated, etcd backups if self-run.
 - [K3s](https://docs.k3s.io/) · K3s project · single binary under 100 MB, SQLite default, etcd/MySQL/Postgres (read 2026-12-04)
 - [Nomad documentation](https://developer.hashicorp.com/nomad/docs) · HashiCorp · scheduler for services and batch (read 2026-12-04)
 - [Amazon EKS pricing](https://aws.amazon.com/eks/pricing/) · AWS · standard and extended support fees, Auto Mode fee (read 2026-12-04)
-- [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) · Google Cloud · management fee, $74.40 credit, extended support (read 2026-12-04 via search result; page did not render)
+- [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) · Google Cloud · management fee, $74.40 credit, extended support, Autopilot Pod rates (read 2026-12-05)
 - [AKS pricing](https://azure.microsoft.com/en-us/pricing/details/kubernetes-service/) · Microsoft · tiers, Free tier not for more than 10 nodes (read 2026-12-04)
 - [Simplicity, Site Reliability Engineering](https://sre.google/sre-book/simplicity/) · Google SRE book · cut accidental complexity (read 2026-12-04)

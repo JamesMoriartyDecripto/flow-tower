@@ -107,7 +107,8 @@ don't destroy before, don't keep after). Personal data in logs follows the same 
 database.
 
 **Error tracking** (Sentry, or a similar service or its self-hosted form), often the first signal of a bad
-deploy for a small team; worth adding from tier 1:
+deploy for a small team; worth adding from tier 1. Sentry Developer (free) is 1 user and 5k errors with 30-day
+lookback; a second developer needs Team ($26-29/month, 50k errors).
 - Tag every event with the release (`release` = the deployed commit or tag, `SENTRY_RELEASE` in the
   environment) and the environment, so a new error is tied to the deploy that brought it (DOP14).
 - Same redaction rules as the logs: limit what the SDK collects (`dataCollection` in JavaScript,
@@ -179,6 +180,7 @@ deploy for a small team; worth adding from tier 1:
 - [Cloud Logging quotas and limits](https://docs.cloud.google.com/logging/quotas) · Google Cloud · `_Default` 30 days, `_Required` 400 days (read 2026-12-04)
 - [Grafana Cloud pricing](https://grafana.com/pricing/) · Grafana Labs · free tier 50 GB logs/14 days, Pro per-GB prices (read 2026-12-04)
 - [Datadog pricing](https://www.datadoghq.com/pricing/) · Datadog · log ingestion and indexing prices (read 2026-12-04)
+- [Sentry pricing](https://sentry.io/pricing/) · Sentry · Developer plan 1 user, 5k errors, 30-day lookback; Team $26 annual or $29 monthly, 50k errors (read 2026-12-05)
 - [Releases](https://docs.sentry.io/product/releases/) · Sentry · regressions and suspect commits per release (read 2026-12-04)
 - [Configuration options (Node)](https://docs.sentry.io/platforms/javascript/guides/node/configuration/options/) · Sentry · `release`, `environment`, `dataCollection` and deprecated `sendDefaultPii`, `beforeSend` (read 2026-12-04)
 - [Data collected (Python)](https://docs.sentry.io/platforms/python/data-management/data-collected/) · Sentry · `data_collection` defaults, `send_default_pii` removal in 3.0 (read 2026-12-05)

@@ -64,7 +64,9 @@ rotation; run Vault or OpenBao only for dynamic credentials or PKI, with someone
 a dummy value, and the service refuses to boot on a missing or example value. A committed development `.env`
 is a trap even with dummy values: a CI or deploy job that checks out the repo loads it, so a secret missing from
 the job falls back to the development value (and often to a development mode that only warns). Deploy jobs
-delete it or set every variable explicitly, and fail when one is empty.
+delete it or set every variable explicitly, and fail when one is empty. pydantic-settings: set
+`env_ignore_empty=True`, or an empty `VAR=` from the platform silently overrides the `.env` value and the
+default.
 
 **Host** (step 1): prefer systemd credentials over environment variables. They are not inherited by child
 processes and the kernel checks access on each read ([systemd](https://systemd.io/CREDENTIALS/)).
@@ -178,6 +180,7 @@ runners could read, and the advisory's first step after upgrading was to rotate 
 - Commercial scanners bill per committer: the open-source scanners in CI cover most small teams.
 
 ## Sources
+- [pydantic-settings](https://github.com/pydantic/pydantic-settings) · pydantic (secondary source: docs read through Context7, checked with a local run of 2.16.4) · `env_ignore_empty` defaults to False, env vars outrank the dotenv file (read 2026-12-05)
 
 - [Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) · OWASP · centralisation, rotation by risk, CI with OIDC, leak response order (read 2026-12-04)
 - [SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) · NIST · no periodic password change, change on compromise (read 2026-12-04)

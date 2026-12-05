@@ -28,10 +28,16 @@ proxy, cloud-init, SSH) apply only if this card chose a VM (step 3-4).
 | side | **Functions**: AWS Lambda (incl. Lambda Web Functions), Cloud Run functions, Azure Functions | spiky, short, event-driven, glue | often within the free tier at `tiny` load | developer with the cloud's IAM | days |
 | side | **Static frontend** (SPA or static site): Vercel, Netlify, Cloudflare Pages (Cloudflare now says to start new sites on Workers), or a private bucket plus CDN (S3 with CloudFront origin access control) | the frontend is static files that call the API; preview builds per pull request wanted | free tiers exist; check each plan's limits and commercial-use terms (to verify) | any frontend developer | hours |
 
-List prices read 2026-12-04 (USD unless noted, may change; check before quoting):
-- **Render**: web services from $7 (0.5 CPU, 512 MB) and $25 (1 CPU, 2 GB) per month; workspace Pro $25/month.
+List prices read 2026-12-04 and 2026-12-05 (USD unless noted, may change; check before quoting):
+- **Render**: web services from $7 (0.5 CPU, 512 MB) and $25 (1 CPU, 2 GB) per month; workspace Hobby $0
+  (7-day logs, 2 custom domains, 5 GB bandwidth), Pro $25/month (14-day logs, 15 domains, 25 GB), Scale $499
+  (30-day logs); retention is fixed by plan, so stream logs out to keep them longer. TLS and the HTTP-to-HTTPS
+  redirect are automatic. `RENDER_GIT_COMMIT` is set at build and run time for Git-backed services
+  (prebuilt-image services: not documented).
   Free web services spin down after 15 minutes idle and take about a minute to wake; free Postgres expires
   after 30 days. Not for real users.
+- **FastAPI Cloud**: Hobby free, Pro $20 per team per month plus compute; hosted in the US, with no published
+  regions or DPA, so not for EU personal data until a DPA is signed.
 - **Fly.io**: shared-cpu-1x 256 MB $2.19, 1 GB $6.70, performance-1x 2 GB $33 per month (iad/ewr, billed per
   second); volumes $0.15/GB-month.
 - **Railway**: Hobby $5/month, Pro $20/workspace including usage of the same amount; about $20 per vCPU-month
@@ -45,8 +51,9 @@ List prices read 2026-12-04 (USD unless noted, may change; check before quoting)
 - **Azure Container Apps**: free grant 180,000 vCPU-s, 360,000 GiB-s and 2 million requests per subscription
   per month; rates only in the calculator (to verify per region).
 - **AWS**: App Runner is closed to new customers; AWS points to **ECS Express Mode** (no extra
-  charge; you pay Fargate, an ALB and logs). Fargate Linux/x86 about $0.0405 per vCPU-hour and $0.0044 per
-  GB-hour in us-east-1. The ALB has its own hourly fee (to verify).
+  charge; you pay Fargate, an ALB and logs). Fargate Linux/x86 $0.04048 per vCPU-hour and $0.004445 per
+  GB-hour in us-east-1 ($0.04656 and $0.00511 in eu-central-1). The ALB adds $0.0225 per hour plus $0.008 per
+  LCU-hour (us-east-1).
 - **Lambda**: $0.20 per million requests, $0.0000166667 per GB-second, 1M requests and 400,000 GB-s free per
   month; timeout up to 30 minutes, 6 MB synchronous payload.
 - **Hetzner Cloud**: from €5.49/month excluding VAT (CPX02, 1 vCPU, 1 GB, Helsinki; plan details to verify);
@@ -159,7 +166,12 @@ scales the bill); free tiers for real users.
 
 ## Sources
 - [Task definition parameters](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html) · AWS · `stopTimeout` default 30 s, max 120 s on Fargate (read 2026-12-05)
-- [Render pricing](https://render.com/pricing) · Render · instance and workspace prices (read 2026-12-04)
+- [Render pricing](https://render.com/pricing) · Render · instance and workspace prices, log retention, domains and bandwidth per plan (read 2026-12-05)
+- [Render logging](https://render.com/docs/logging) · Render · retention set by plan, log streams for longer (read 2026-12-05)
+- [Render environment variables](https://render.com/docs/environment-variables) · Render · `RENDER_GIT_COMMIT` at build and run time (read 2026-12-05)
+- [Render TLS](https://render.com/docs/tls) · Render · managed certificates, automatic HTTP-to-HTTPS redirect (read 2026-12-05)
+- [FastAPI Cloud pricing](https://fastapicloud.com/pricing) · FastAPI Cloud · Hobby and Pro plans, compute prices, contact for regions and DPA (read 2026-12-05)
+- [FastAPI Cloud privacy policy](https://fastapicloud.com/legal/privacy-policy) · FastAPI Cloud · hosted and operated in the United States (read 2026-12-05)
 - [Render free instances](https://render.com/docs/free) · Render · spin-down after 15 minutes, 750 hours, Postgres expiry (read 2026-12-04)
 - [Fly.io pricing](https://docs.fly.io/about/pricing) · Fly.io · Machine and volume prices (read 2026-12-04)
 - [Railway pricing](https://railway.com/pricing) · Railway · plans, per-resource prices, free sleep (read 2026-12-04)
@@ -172,6 +184,8 @@ scales the bill); free tiers for real users.
 - [AWS App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html) · AWS · closed to new customers, ECS Express Mode migration (read 2026-12-04)
 - [Amazon ECS Express Mode](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html) · AWS · what it provisions, pricing (read 2026-12-04)
 - [AWS Fargate pricing](https://aws.amazon.com/fargate/pricing/) · AWS · vCPU-hour and GB-hour rates (read 2026-12-04)
+- [AWS Price List, Amazon ECS us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/us-east-1/index.json) · AWS · Fargate per vCPU-hour and GB-hour; eu-central-1 from the same path (read 2026-12-05)
+- [AWS Price List, Elastic Load Balancing us-east-1](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.json) · AWS · ALB-hour and LCU-hour (read 2026-12-05)
 - [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/) · AWS · request and GB-second prices, free tier (read 2026-12-04)
 - [Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) · AWS · 30-minute timeout, payload limits, Web Functions limits (read 2026-12-04)
 - [Hetzner Cloud](https://www.hetzner.com/cloud) · Hetzner · starting prices €5.49 and €5.99, cost-optimized plans unavailable (read 2026-12-04)
@@ -184,5 +198,5 @@ scales the bill); free tiers for real users.
 - [Restrict access to an Amazon S3 origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html) · AWS · origin access control keeps the bucket private (read 2026-12-04)
 - [Kamal](https://kamal-deploy.org/) · 37signals · container deploys to plain Linux servers (read 2026-12-04)
 - [EKS pricing](https://aws.amazon.com/eks/pricing/) · AWS · $0.10 per cluster-hour standard support (read 2026-12-04)
-- [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) · Google Cloud · $0.10 per cluster-hour, $74.40 monthly credit (read 2026-12-04 via search result; page did not render)
+- [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) · Google Cloud · $0.10 per cluster-hour, $74.40 monthly credit (read 2026-12-05)
 - [Simplicity, Site Reliability Engineering](https://sre.google/sre-book/simplicity/) · Google SRE book · prefer boring systems, cut accidental complexity (read 2026-12-04)

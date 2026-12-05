@@ -98,7 +98,8 @@ Rules behind it:
   children, run with `--init` (tini) or `init: true` in Compose.
 - **`.dockerignore`** excludes `.git`, `node_modules`, `.env*`, test data and local builds. Secrets never go in
   `ARG`/`ENV` or a layer; use `RUN --mount=type=secret` at build time and the platform's secrets at run time.
-- **Non-root**: `USER` with a fixed UID; hadolint DL3002 flags a root final user.
+- **Non-root**: `USER` with a fixed UID in the final stage; hadolint DL3002 flags only an explicit last `USER root`
+  (or `0`), not a missing `USER`, so check for the `USER` line itself.
 - **Size**: only runtime files in the final stage; combine `apt-get update` and `install` in one `RUN` and
   remove `/var/lib/apt/lists`.
 - **Healthcheck defaults** are 30 s interval, 30 s timeout, 3 retries: set a short timeout. Kubernetes ignores
@@ -195,6 +196,7 @@ container (brief downtime); for zero downtime on one host use Kamal or two repli
 - [Free Docker Hardened Images](https://www.docker.com/blog/docker-hardened-images-for-every-developer/) · Docker · Apache 2.0, free catalog, Enterprise tier (read 2026-12-04)
 - [distroless](https://github.com/GoogleContainerTools/distroless) · Google · images, `:nonroot`, `:debug` tags (read 2026-12-04)
 - [hadolint](https://github.com/hadolint/hadolint) · hadolint · DL3002, DL3006, DL3007, DL3008, failure-threshold (read 2026-12-04)
+- [DL3002](https://github.com/hadolint/hadolint/wiki/DL3002) · hadolint · fires only on a last `USER` of root or 0, not on a missing `USER` (read 2026-12-05)
 - [Trivy documentation](https://trivy.dev/docs/latest/) · Aqua Security · scan targets and scanners (read 2026-12-04)
 - [Trivy supply chain compromise GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23) · Aqua Security · affected tags and versions, pin by SHA/digest (read 2026-12-04)
 - [Grype](https://github.com/anchore/grype) · Anchore · image and SBOM vulnerability scanner, Apache-2.0 (read 2026-12-04)
