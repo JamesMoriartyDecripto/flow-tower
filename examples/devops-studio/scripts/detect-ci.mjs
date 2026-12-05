@@ -45,7 +45,7 @@ function permissions(lines) {
 
 // Command text can hold credentials, so each command is classified where it is parsed and only the kinds are kept.
 export const RUN_KINDS = [
-  { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\bbun test\b|\b(?:npx|bunx|pnpm exec|yarn) playwright test\b|\brspec\b|\brails test\b|\bbundle exec rake(?: test)?\b|\bmix test\b|\bdotnet test\b|\bphpunit\b|\bartisan test\b|\bgradlew (?:test|check|build)\b|\bmvn (?:verify|test|package)\b|\bmake (?:test|check)\b|\b(?:tox|nox)\b|\bjust test\b|\brake (?:test|spec)\b|\bbundle exec rspec\b/ },
+  { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\bpython3?\s+-m\s+pytest\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\bbun test\b|\b(?:npx|bunx|pnpm exec|yarn) playwright test\b|\brspec\b|\brails test\b|\bbundle exec rake(?: test)?\b|\bmix test\b|\bdotnet test\b|\bphpunit\b|\bartisan test\b|\bgradlew (?:test|check|build)\b|\bmvn (?:verify|test|package)\b|\bmake (?:test|check)\b|\b(?:tox|nox)\b|\bjust test\b|\brake (?:test|spec)\b|\bbundle exec rspec\b/ },
   // `gradle test`, `./gradlew test` and `mvn test` are matched in the test pattern above.
   { kind: 'npm-install', re: /\bnpm\s+(?:install|i)\b(?!\s+(?:-g|--global)\b)/ },
   { kind: 'coverage', re: /coverage|--cov|\bc8\b|\bnyc\b/ },
@@ -60,10 +60,23 @@ export const RUN_KINDS = [
 ];
 // A command that calls a repo script is classified with that script's text (one level): wrappers hide the real command.
 const SCRIPT_CALL = /(?:\b(?:bash|sh)\s+|(?:^|\s)\.\/)([\w./-]+)|(?:^|\s)([\w./-]+\.sh)\b/;
+// Wrappers nest (CI -> tests-start.sh -> test.sh), so scripts are followed two levels deep, each file once.
+const SCRIPT_DEPTH = 2;
+function withScripts(text, read, seen, depth) {
+  if (!read || depth === 0) return text;
+  let all = text;
+  for (const call of text.matchAll(new RegExp(SCRIPT_CALL, 'gm'))) {
+    const rel = (call[1] ?? call[2]).replace(/^\.\//, '');
+    // A path leaving the repo is never read.
+    if (seen.has(rel) || rel.startsWith('/') || rel.split('/').includes('..')) continue;
+    seen.add(rel);
+    const script = read(rel);
+    if (script) all += `\n${withScripts(script, read, seen, depth - 1)}`;
+  }
+  return all;
+}
 export const makeRun = (read) => (text, line) => {
-  const call = SCRIPT_CALL.exec(text);
-  const script = call && read ? read((call[1] ?? call[2]).replace(/^\.\//, '')) : null;
-  const all = script ? `${text}\n${script}` : text;
+  const all = withScripts(text, read, new Set(), SCRIPT_DEPTH);
   return { line, kinds: RUN_KINDS.filter((k) => k.re.test(all)).map((k) => k.kind) };
 };
 

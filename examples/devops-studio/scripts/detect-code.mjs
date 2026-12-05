@@ -54,7 +54,7 @@ function schemaEnvReads(lines, text, relPath) {
         if (f[1].length === indent) out.push({ name: f[2].toUpperCase(), path: relPath, line: j + 1 });
       }
     }
-    if (!/\b(?:Joi|z)\.object\(\s*\{/.test(l)) return;
+    if (!/\b(?:Joi|z)\.object\((?:\)\.keys\()?\s*\{/.test(l)) return;
     // Only the schema handed to the call that validates process.env describes the environment.
     const id = /\b(?:const|let|var)\s+(\w+)\s*=/.exec(l)?.[1];
     if (id ? !validated.has(id) : /\w\s*:\s*(?:Joi|z)\./.test(l) || !VALIDATES_ENV.test(text)) return;

@@ -16,6 +16,12 @@ describe('isTestPath review fixes', () => {
   });
 });
 
+describe('isTestPath testing folder', () => {
+  it('counts testing like test', { timeout: 20000 }, () => {
+    expect(isTestPath('docker/testing/compose.yml')).toBe(true);
+  });
+});
+
 describe('isTestPath test- prefix', () => {
   it('treats scripts/test-api.ts as a test file', { timeout: 20000 }, () => {
     expect(isTestPath('scripts/test-api.ts')).toBe(true);

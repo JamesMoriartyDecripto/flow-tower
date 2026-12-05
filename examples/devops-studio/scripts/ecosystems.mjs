@@ -118,7 +118,7 @@ export const ECOSYSTEMS = [
   },
 ];
 
-const TEST_DIR = /^(tests?|__tests__|fixtures|__mocks__|testdata)$|[-_]tests$/;
+const TEST_DIR = /^(tests?|testing|__tests__|fixtures|__mocks__|testdata)$|[-_]tests$/;
 // These names also hold product code (a spec folder of API docs, a playwright package), so source folders veto them.
 const WEAK_TEST_DIR = /^(spec|e2e|cypress|playwright)$/;
 const SOURCE_DIR = /^(src|lib|app|pkg|internal)$/;

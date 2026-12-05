@@ -39,6 +39,13 @@ describe('scanSource review fixes of steps 21-24', () => {
   });
 });
 
+describe('scanSource Joi keys()', () => {
+  it('reads Joi.object().keys as schema keys', { timeout: 20000 }, () => {
+    const r = scan('const s = Joi.object().keys({\n  JWT_SECRET: Joi.string(),\n})\ns.validate(process.env);');
+    expect(r.envReads.map((e: { name: string }) => e.name)).toContain('JWT_SECRET');
+  });
+});
+
 describe('scanSource schemas and limiters', () => {
   const names = (r: { envReads: { name: string }[] }) => r.envReads.map((e) => e.name);
   it('reads pydantic settings fields and Joi keys as env reads', { timeout: 20000 }, () => {

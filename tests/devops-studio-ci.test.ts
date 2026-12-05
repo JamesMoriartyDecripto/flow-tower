@@ -54,6 +54,22 @@ describe('detect-ci review fixes of steps 21-24', () => {
   });
 });
 
+describe('detect-ci script chains', () => {
+  const wf = (steps: string) => `on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n${steps}`;
+  it('follows two levels under the working-directory', { timeout: 20000 }, () => {
+    const files: Record<string, string> = {
+      'backend/scripts/a.sh': 'bash scripts/b.sh\n',
+      'backend/scripts/b.sh': 'coverage run -m pytest tests/\n',
+    };
+    const f = parseGithubWorkflow('w.yml', wf('      - run: bash scripts/a.sh\n        working-directory: backend\n'), (p: string) => files[p] ?? null);
+    expect(f.runs[0].kinds).toContain('test');
+  });
+  it('does not loop on a script that calls itself', { timeout: 20000 }, () => {
+    const f = parseGithubWorkflow('w.yml', wf('      - run: bash a.sh\n'), (p: string) => (p === 'a.sh' ? 'bash a.sh\n' : null));
+    expect(f.runs[0].kinds).not.toContain('test');
+  });
+});
+
 describe('detect-ci github', () => {
   it('reads the main facts', { timeout: 20000 }, () => {
     const f = parseGithubWorkflow('.github/workflows/ci.yml', MAIN);
