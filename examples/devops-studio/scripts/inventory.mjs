@@ -1,5 +1,5 @@
 // Walks the target repos (read only) and writes facts.json. Never installs, builds or runs anything from them.
-import { readdirSync, lstatSync, readFileSync, existsSync, writeFileSync, realpathSync } from 'node:fs';
+import { readdirSync, lstatSync, statSync, readFileSync, existsSync, writeFileSync, realpathSync } from 'node:fs';
 import { join, basename, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -61,7 +61,7 @@ function walk(root, rel = '') {
     if (st.isSymbolicLink()) continue;
     if (st.isDirectory()) {
       if (!SKIP_DIRS.has(name)) out.push(...walk(root, relPath));
-    } else if (st.isFile() && st.size <= 1024 * 1024) out.push(relPath);
+    } else if (st.isFile()) out.push(relPath);
   }
   return out;
 }
@@ -77,6 +77,10 @@ function headCommit(dir) {
 // Servers that drain on SIGTERM by default: dependency name (or csproj SDK) and the manifest or Dockerfile that names it.
 const DRAINING_SERVERS = [
   { re: /(^|[^\w-])(uvicorn|gunicorn|hypercorn|granian|puma)($|[^\w-])/, file: /(^|\/)(pyproject\.toml|requirements[^/]*\.txt|Pipfile|Gemfile|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
+  // fastapi[standard] serves with uvicorn; a Dockerfile counts only through `fastapi run` in CMD/ENTRYPOINT.
+  { re: /fastapi(\[standard\]|\s+run\b)/, file: /(^|\/)(pyproject\.toml|requirements[^/]*\.txt|Pipfile|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
+  // Phoenix drains requests on shutdown (Cowboy drainer or Bandit).
+  { re: /:phoenix\b/, file: /(^|\/)mix\.exs$/ },
   { re: /spring-boot/, file: /(^|\/)(pom\.xml|build\.gradle(\.kts)?|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
   { re: /Microsoft\.NET\.Sdk\.Web/, file: /\.csproj$/ },
 ];
@@ -110,7 +114,8 @@ export function inventoryRepo(dir) {
     if (!cache.has(p)) {
       let text = null;
       try {
-        if (walked.has(p) && realpathSync(join(root, p)).startsWith(realRoot + sep)) text = readFileSync(join(root, p), 'utf8');
+        // Large files (lockfiles) are listed for their existence only; their content is never needed.
+        if (walked.has(p) && statSync(join(root, p)).size <= 1024 * 1024 && realpathSync(join(root, p)).startsWith(realRoot + sep)) text = readFileSync(join(root, p), 'utf8');
       } catch { /* absent */ }
       cache.set(p, text);
     }

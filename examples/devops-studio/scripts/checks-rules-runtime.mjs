@@ -53,10 +53,17 @@ export const RUNTIME_PREDICATES = {
     const all = [...(r.pins ?? []), ...(r.ciPins ?? [])];
     for (const eco of new Set(all.map((s) => s.ecosystem))) {
       const key = (v) => (MAJOR_ONLY.has(eco) ? String(major(v)) : /^\D*(\d+(?:\.\d+)?)/.exec(v)?.[1] ?? null);
-      const vs = all.filter((s) => s.ecosystem === eco && key(s.version) !== null);
+      const vs = all.filter((s) => s.ecosystem === eco && !s.floor && key(s.version) !== null);
       const first = vs[0];
       const other = first && vs.find((s) => key(s.version) !== key(first.version));
       if (other) bad.push({ path: first.path, line: first.line, note: `${eco} ${first.version} differs from ${other.version}` }, { path: other.path, line: other.line, note: `${eco} ${other.version}` });
+      // A floor is a minimum: it fails only when a version that runs is below it.
+      const num = (v) => (key(v) ?? '0').split('.').map(Number);
+      const below = (a, b) => a[0] < b[0] || (a[0] === b[0] && (a[1] ?? 0) < (b[1] ?? 0));
+      for (const f of all.filter((s) => s.ecosystem === eco && s.floor && key(s.version) !== null)) {
+        const run = vs.find((s) => below(num(s.version), num(f.version)));
+        if (run) bad.push({ path: f.path, line: f.line, note: `${eco} ${f.version} is above ${run.version}` }, { path: run.path, line: run.line, note: `${eco} ${run.version}` });
+      }
     }
     if (bad.length) return fail(...bad);
     if (all.length) return open('a version is stated; agreement with the hosts is the expert\'s call');

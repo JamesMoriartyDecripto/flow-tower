@@ -3,7 +3,7 @@ export interface Ecosystem {
   manifests: string[];
   locks: string[];
   tools: string[];
-  pins: { file: string; re?: RegExp }[];
+  pins: { file: string; re?: RegExp; floor?: boolean }[];
   ci: RegExp[];
   migrations: { tool: string; path?: RegExp; dep?: string }[];
 }

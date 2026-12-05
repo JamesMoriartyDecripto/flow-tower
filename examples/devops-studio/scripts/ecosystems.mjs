@@ -24,7 +24,7 @@ export const ECOSYSTEMS = [
     manifests: ['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py'],
     locks: ['uv.lock', 'poetry.lock', 'pdm.lock', 'Pipfile.lock'],
     tools: ['python'],
-    pins: [{ file: '.python-version' }, { file: 'pyproject.toml', re: /requires-python\s*=\s*["']([^"']+)/ }],
+    pins: [{ file: '.python-version' }, { file: 'pyproject.toml', re: /requires-python\s*=\s*["']([^"']+)/, floor: true }],
     ci: [/\bpython-version:/],
     migrations: [
       { tool: 'alembic', path: /(^|\/)alembic\.ini$|\/alembic\/versions\/|\/migrations\/versions\// },
@@ -36,7 +36,7 @@ export const ECOSYSTEMS = [
     manifests: ['go.mod'],
     locks: ['go.sum'],
     tools: ['golang', 'go'],
-    pins: [{ file: 'go.mod', re: /^go (\d+\.\d+)/ }, { file: 'go.mod', re: /^toolchain go(\S+)/ }],
+    pins: [{ file: 'go.mod', re: /^go (\d+\.\d+)/, floor: true }, { file: 'go.mod', re: /^toolchain go(\S+)/ }],
     ci: [/\bgo-version:/],
     migrations: [
       { tool: 'golang-migrate', dep: 'github.com/golang-migrate' },
@@ -82,7 +82,7 @@ export const ECOSYSTEMS = [
     manifests: ['composer.json'],
     locks: ['composer.lock'],
     tools: ['php'],
-    pins: [{ file: 'composer.json', re: /"php"\s*:\s*"([^"]+)"/ }],
+    pins: [{ file: 'composer.json', re: /"php"\s*:\s*"([^"]+)"/, floor: true }],
     ci: [/\bphp-version:/],
     migrations: [
       { tool: 'laravel', path: /(^|\/)database\/migrations\// },

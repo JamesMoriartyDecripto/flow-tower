@@ -119,4 +119,18 @@ describe('devops-studio inventory', () => {
     expect(r.dockerfiles[0].test).toBe(true);
     expect(PREDICATES.DOP11(r, () => []).evidence.map((e: { path?: string }) => e.path)).not.toContain('Dockerfile.playwright');
   });
+  it('keeps a lockfile over 1 MiB', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-lock-'));
+    put(dir, 'package.json', '{"dependencies":{"a":"1"}}');
+    put(dir, 'package-lock.json', ' '.repeat(1.2 * 1024 * 1024));
+    expect(inventoryRepo(dir).manifests[0].lockfile).toBe('package-lock.json');
+  });
+  it('finds FastAPI and Phoenix as draining servers', { timeout: 20000 }, () => {
+    const py = mkdtempSync(join(tmpdir(), 'inv-fa-'));
+    put(py, 'pyproject.toml', '[project]\ndependencies = [\n  "fastapi[standard]>=0.115",\n]\n');
+    expect(inventoryRepo(py).shutdown).toEqual([{ path: 'pyproject.toml', line: 3, via: 'server' }]);
+    const ex = mkdtempSync(join(tmpdir(), 'inv-ex-'));
+    put(ex, 'mix.exs', 'defp deps do\n  [{:phoenix, "~> 1.7"}]\nend\n');
+    expect(inventoryRepo(ex).shutdown).toEqual([{ path: 'mix.exs', line: 2, via: 'server' }]);
+  });
 });

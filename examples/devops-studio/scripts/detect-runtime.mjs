@@ -77,7 +77,7 @@ export function runtimeVersions(read, relPaths = []) {
       for (let j = i + 1; j < all.length && /^\s*-\s/.test(all[j]); j++) items.push(all[j].replace(/^\s*-\s+/, '').replace(/\s*#.*/, ''));
       vs = clean(items);
     } else vs = clean(m[1].replace(/^\[|\]$/g, '').split(','));
-    return vs.map((version) => ({ version, path: p, line: i + 1 }));
+    return vs.map((version) => ({ version, path: p, line: i + 1, floor: /^[>^~]/.test(version) }));
   });
   const ciVersions = ci.flatMap((p) => ciHits(p, ECOSYSTEMS[0].ci[0]).map((h) => h.version));
   const ciPins = ECOSYSTEMS.flatMap((e) => e.ci.flatMap((key) => ci.flatMap((p) => ciHits(p, key)
@@ -93,15 +93,17 @@ const IMAGES = {
 // Pins from the table's files, .tool-versions / mise.toml, and official Dockerfile base images.
 function pins(read, relPaths) {
   const out = [];
-  const at = (ecosystem, version, path, line) => { if (version) out.push({ ecosystem, version, path, line }); };
+  const at = (ecosystem, version, path, line, floor = false) => {
+    if (version) out.push({ ecosystem, version, path, line, floor: floor || /^[>^~]/.test(version) });
+  };
   for (const p of relPaths) {
     const base = basename(p);
     for (const e of ECOSYSTEMS) {
       for (const pin of e.pins) {
         if (pin.file !== base) continue;
         const lines = (read(p) ?? '').split('\n');
-        if (pin.re) lines.forEach((l, i) => at(e.id, pin.re.exec(l)?.[1], p, i + 1));
-        else at(e.id, lines[0].trim(), p, 1);
+        if (pin.re) lines.forEach((l, i) => at(e.id, pin.re.exec(l)?.[1], p, i + 1, pin.floor));
+        else at(e.id, lines[0].trim(), p, 1, pin.floor);
       }
       if (base !== '.tool-versions' && base !== 'mise.toml') continue;
       (read(p) ?? '').split('\n').forEach((l, i) => {

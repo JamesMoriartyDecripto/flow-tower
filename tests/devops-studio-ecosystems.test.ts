@@ -47,7 +47,13 @@ describe('devops-studio ecosystems', () => {
 
   it('reads go.mod and Dockerfile pins', { timeout: 20000 }, () => {
     const r = rt({ 'go.mod': 'module x\n\ngo 1.23\n', Dockerfile: 'FROM python:3.12-slim\n' });
-    expect(r.pins).toContainEqual({ ecosystem: 'go', version: '1.23', path: 'go.mod', line: 3 });
-    expect(r.pins).toContainEqual({ ecosystem: 'python', version: '3.12', path: 'Dockerfile', line: 1 });
+    expect(r.pins).toContainEqual({ ecosystem: 'go', version: '1.23', path: 'go.mod', line: 3, floor: true });
+    expect(r.pins).toContainEqual({ ecosystem: 'python', version: '3.12', path: 'Dockerfile', line: 1, floor: false });
+  });
+
+  it('treats the go line as a minimum, not the running version', { timeout: 20000 }, () => {
+    const docker = 'FROM golang:1.27\n';
+    expect(dop39({ 'go.mod': 'module x\n\ngo 1.25.0\ntoolchain go1.27.1\n', Dockerfile: docker }).status).not.toBe('fail');
+    expect(dop39({ 'go.mod': 'module x\n\ngo 1.28\n', Dockerfile: docker }).status).toBe('fail');
   });
 });

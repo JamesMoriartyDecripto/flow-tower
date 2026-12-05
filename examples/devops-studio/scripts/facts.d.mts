@@ -83,8 +83,8 @@ export interface RepoFacts {
   supervisor: SupervisorFact[];
   runtime: {
     nvmrc: string | null; engines: string | null; ciVersions: string[];
-    pins: { ecosystem: string; version: string; path: string; line: number }[];
-    ciPins: { ecosystem: string; version: string; path: string; line: number }[];
+    pins: { ecosystem: string; version: string; path: string; line: number; floor: boolean }[];
+    ciPins: { ecosystem: string; version: string; path: string; line: number; floor: boolean }[];
   };
   tests: TestsFact;
   openapi: string[];
