@@ -1,0 +1,188 @@
+# yaml-language-server: $schema=../../../schema/flow-tower.schema.json
+version: 1
+name: Reference pipeline
+root: ..
+tags: [ci-cd, pipeline, supply-chain, regulated]
+description: >-
+  The pipeline the DevOps Studio panel compares a service against: an HTTP API with a MongoDB data layer, in a
+  regulated sector. Every change goes through the same gates; the artifact is built once and promoted, never
+  rebuilt; production needs a second person and can roll back. Each node names the checks (DOPnn) it closes.
+
+runtimes:
+  ci:
+    kind: saas
+    label: CI
+    provider: github
+    description: "GitHub Actions in the example; the stages map one to one on GitLab CI or any other CI service."
+  staging:
+    kind: cloud
+    label: Staging
+    description: "Same images, same infrastructure code, same MongoDB version as production; synthetic data only."
+  production:
+    kind: cloud
+    label: Production
+    description: "Deployed only from an approved, signed artifact."
+
+layers:
+  # 1 ───────────────────────────────────────────────────────────────
+  - id: pr
+    title: 1 · Pull request checks
+    description: Required checks on every pull request; a red one blocks the merge (DOP01, DOP06).
+    nodes:
+      - id: opened
+        type: entry
+        label: PR opened
+        trigger: { kind: webhook, source: GitHub pull_request }
+      - id: static
+        type: process
+        label: Lint & types
+        description: "Formatter, linter and type check; actionlint on workflows, hadolint on Dockerfiles."
+        runtime: ci
+      - id: unit
+        type: process
+        label: Unit tests
+        description: "Fast tests with coverage reported on the PR (DOP07, DOP09)."
+        runtime: ci
+      - id: integration
+        type: process
+        label: Integration
+        description: >-
+          The API against a real MongoDB of the production version, started per job with Testcontainers or a CI
+          service container; indexes and migrations applied as in production (DOP08, DOP19).
+        runtime: ci
+      - id: contract
+        type: process
+        label: API contract
+        description: "Requests generated from the OpenAPI spec (Schemathesis) check every route against its schema (DOP10)."
+        runtime: ci
+      - id: security
+        type: guard
+        label: Security scans
+        description: "Secrets (gitleaks), dependencies (osv-scanner), code (CodeQL or Semgrep); a new high finding fails (DOP12, DOP13, DOP15)."
+        runtime: ci
+      - id: required
+        type: decision
+        label: All green?
+        description: "Branch protection lists these checks as required; a reviewer who is not the author approves."
+        decision: { output: binary, candidates: [merge, blocked], fail: closed }
+    edges:
+      - opened -> static
+      - static -> unit
+      - unit -> integration
+      - integration -> contract
+      - contract -> security
+      - security -> required
+
+  # 2 ───────────────────────────────────────────────────────────────
+  - id: build
+    title: 2 · Build once
+    description: >-
+      One artifact per merge, used unchanged by every later stage (DOP14). Containers: an image described and
+      signed. A git-checkout deploy: a tag per release and the revision reported by the running service.
+    nodes:
+      - id: image
+        type: process
+        label: Build image
+        description: "Multi-stage Dockerfile, base pinned by digest, non-root user; tagged with the commit SHA."
+        runtime: ci
+      - id: sbom
+        type: process
+        label: SBOM
+        description: "Syft writes the software bill of materials; Trivy scans the image against it."
+        runtime: ci
+      - id: sign
+        type: process
+        label: Sign & attest
+        description: "Cosign signs the digest and attaches build provenance (SLSA); keyless through the CI's OIDC token."
+        runtime: ci
+      - id: registry
+        type: memory
+        label: Registry
+        description: "Immutable tags; deploy jobs verify the signature before pulling."
+    edges:
+      - image -> sbom
+      - sbom -> sign
+      - "sign -> registry [data]: push digest"
+
+  # 3 ───────────────────────────────────────────────────────────────
+  - id: staging
+    title: 3 · Staging
+    description: The same artifact on production-like infrastructure, deployed on every merge (DOP17).
+    nodes:
+      - id: deploy
+        type: process
+        label: Deploy staging
+        description: "Infrastructure from the same IaC as production (DOP20); versioned migrations run first (DOP19)."
+        runtime: staging
+        effect: reversible
+      - id: smoke
+        type: process
+        label: Smoke tests
+        description: "Health and readiness endpoints, one call per critical route (DOP28)."
+        runtime: staging
+      - id: dast
+        type: process
+        label: DAST
+        description: "OWASP ZAP API scan from the OpenAPI spec, authenticated (DOP27)."
+        runtime: ci
+      - id: load
+        type: process
+        label: Load test
+        description: "k6 against the latency and error-rate targets of the SLOs; thresholds fail the job (DOP32)."
+        runtime: ci
+      - id: gate
+        type: decision
+        label: Ready?
+        decision: { output: binary, candidates: [promote, fix], fail: closed }
+    edges:
+      - deploy -> smoke
+      - smoke -> dast
+      - dast -> load
+      - load -> gate
+
+  # 4 ───────────────────────────────────────────────────────────────
+  - id: production
+    title: 4 · Production
+    description: A second person approves; a canary watches the SLOs; rollback is a command, not a project (DOP18, DOP19).
+    nodes:
+      - id: approve
+        type: human
+        label: Approve release
+        description: "A required reviewer of the production environment, not the author: the change record DORA asks for."
+        approval: { by: release approver, via: GitHub environment, actions: [approve, reject], timeout: 24h, on_timeout: reject }
+      - id: snapshot
+        type: process
+        label: Backup point
+        description: "A point-in-time restore marker before migrations; restores are drilled monthly (DOP22)."
+        runtime: production
+      - id: canary
+        type: process
+        label: Canary
+        description: "A small share of traffic on the new version first; migrations are backward compatible with the old one."
+        runtime: production
+        effect: irreversible
+        rollout: { strategy: canary, percent: 10 }
+      - id: watch
+        type: decision
+        label: SLOs hold?
+        description: "Error rate and latency of the canary against the SLOs for a fixed window (DOP30)."
+        decision: { output: binary, candidates: [promote, roll back], fail: closed }
+      - id: live
+        type: output
+        label: Full rollout
+      - id: rollback
+        type: output
+        label: Rolled back
+        description: "Previous digest redeployed; an incident record is opened if users were affected (DOP31)."
+    edges:
+      - approve -> snapshot
+      - snapshot -> canary
+      - canary -> watch
+      - "watch -> live: promote"
+      - "watch -> rollback: SLO breach"
+
+links:
+  - "pr.required -> build.image: merged to main"
+  - "build.registry -> staging.deploy: digest"
+  - "staging.gate -> production.approve: promote"
+  - "staging.gate -> pr.opened [return]: fix in a new PR"

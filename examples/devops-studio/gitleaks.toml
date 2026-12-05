@@ -1,0 +1,31 @@
+# Extra gitleaks rules for API keys in UUID format, which the default rules miss.
+# Copy it to the run folder, add your own key formats below, and pass its absolute path in GITLEAKS_CONFIG
+# (gitleaks runs inside each repo, where a relative path does not resolve).
+title = "default rules plus key formats of the project"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "uuid-api-key"
+description = "An API key in UUID format assigned to a key-like name"
+regex = '''(?i)(?:api[_-]?key|x-api-key|token|secret)["'\s:=]{1,6}["']?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'''
+secretGroup = 1
+keywords = ["key", "token", "secret"]
+
+[[rules]]
+id = "uuid-api-key-map"
+description = "A map of API keys in UUID format (for example one key per plan)"
+regex = '''(?i)api[_-]?keys\s*[:=]\s*[\{\[][^\}\]]*?["']([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})["']'''
+secretGroup = 1
+keywords = ["api_keys", "apikeys", "api-keys"]
+
+# Allowlist documentation placeholders and test fixtures instead of counting them (gitleaks 8.25 or later).
+# Paths are relative to the repo root when gitleaks scans a repo, so anchor folders with ^: '^docs/' skips
+# docs/ but not src/docs/. Checked with gitleaks 8.30.1 in git mode and in dir mode run from the folder;
+# dir mode given an absolute path sees absolute paths and the anchor never matches.
+# [[allowlists]]
+# description = "documentation placeholders and test fixtures"
+# paths = ['''^docs/''', '''\.mdx$''', '''(^|/)__fixtures__/''']
+# regexes = ['''YOUR_API_TOKEN''', '''<your-[a-z-]+>''']
+# regexes match the secret alone; to match words around it (a doctest `iex>` line, an example comment), add:
+# regexTarget = "line"
