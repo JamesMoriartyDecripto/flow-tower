@@ -11,6 +11,7 @@ const firstKind = (repo, kind) => runs(repo).find((r) => r.kinds.includes(kind))
 const firstUse = (repo, re) => uses(repo).find((u) => re.test(u.action));
 const found = (hit, note) => pass(note, hit.path, hit.line);
 const withNote = (r, note) => ({ ...r, evidence: [...r.evidence, { note }] });
+const withNotes = (r, notes) => ({ ...r, evidence: [...r.evidence, ...notes] });
 const found_ = (repo, name) => repo.scanners?.[name]?.findings ?? [];
 // A count note for scanners whose findings do not change the status.
 const withCounts = (r, repo, names) => ({ ...r, evidence: [...r.evidence, ...names.filter((n) => repo.scanners?.[n]?.ran).map((n) => ({ note: `${n}: ${found_(repo, n).length} findings` }))] });
@@ -44,11 +45,17 @@ export const PREDICATES = {
     return decideRun(repo, cands, { pass: 'pull request runs the checks', fail: 'no workflow runs tests or checks on pull requests' });
   },
   DOP02: (repo) => {
+    // A manifest with an optional lock (NuGet, Gradle) gets a note, not a failure.
+    const missing = repo.manifests.filter((m) => m.dependencies > 0 && !m.lockfile);
     const bad = [
-      ...repo.manifests.filter((m) => m.dependencies > 0 && !m.lockfile).map((m) => ({ path: m.path, note: 'dependencies without a lockfile' })),
+      ...missing.filter((m) => !m.lockNote).map((m) => ({ path: m.path, note: 'dependencies without a lockfile' })),
       ...repo.iac.filter((i) => i.kind === 'terraform' && i.providers && !i.lockfile).map((i) => ({ path: i.path, note: 'no .terraform.lock.hcl' })),
     ];
-    return bad.length ? fail(...bad) : pass('every manifest with dependencies has a lockfile');
+    const notes = [
+      ...missing.filter((m) => m.lockNote).map((m) => ({ path: m.path, note: m.lockNote })),
+      ...(runs(repo).some((r) => r.kinds.includes('npm-install')) ? [{ note: 'CI installs without the lockfile: use npm ci' }] : []),
+    ];
+    return withNotes(bad.length ? fail(...bad) : pass('every manifest with dependencies has a lockfile'), notes);
   },
   DOP03: (repo) => {
     if (!repo.ci.some((c) => c.system === 'github')) return st('n/a', 'no GitHub workflow');
@@ -68,11 +75,12 @@ export const PREDICATES = {
       ...zizmorBad(repo, 'excessive-permissions', 'excessive-permissions'),
       ...repo.ci.filter((c) => c.untrustedCheckout).map((c) => ({ path: c.path, line: c.untrustedCheckout.line, note: "privileged trigger checks out the pull request's code" })),
       ...zizmorBad(repo, 'dangerous-triggers', 'dangerous-triggers'),
+      ...zizmorBad(repo, 'github-env', 'untrusted input written to GITHUB_ENV'),
     ];
     return bad.length ? fail(...bad) : pass('permissions declared');
   },
   DOP05: (repo) => {
-    const stored = repo.ci.flatMap((c) => c.secrets.filter((s) => CLOUD_KEY.test(s)).map((s) => ({ path: c.path, note: `stored cloud key ${s}` })));
+    const stored = repo.ci.flatMap((c) => c.secrets.filter((s) => CLOUD_KEY.test(s)).map((s) => ({ path: c.path, line: c.secretLines?.[s], note: `stored cloud key ${s}` })));
     if (stored.length) return fail(...stored);
     const login = firstUse(repo, /configure-aws-credentials|google-github-actions\/auth|azure\/login/);
     if (!login) return st('n/a', 'no cloud login action');
@@ -166,7 +174,11 @@ export const PREDICATES = {
       const e = repo.ci.flatMap((c) => c.environments.map((x) => ({ ...x, path: c.path }))).find((x) => /prod/i.test(x.name));
       return e ? found(e, 'production environment') : fail({ note: 'no production environment in the pipeline' });
     }
-    if (ctx.deploy === 'manual') return repo.deploy.runbooks.length ? { status: 'open', evidence: [{ path: repo.deploy.runbooks[0], note: 'runbook found; whether it records the go is the expert\'s call' }] } : fail({ note: 'no deploy runbook' });
+    if (ctx.deploy === 'manual') {
+      const guides = repo.deploy.guides ?? [];
+      const note = guides.length ? [{ note: `deploy guides, not runbooks: ${guides.join(', ')}` }] : [];
+      return repo.deploy.runbooks.length ? withNotes({ status: 'open', evidence: [{ path: repo.deploy.runbooks[0], note: 'runbook found; whether it records the go is the expert\'s call' }] }, note) : withNotes(fail({ note: 'no deploy runbook' }), note);
+    }
     return open('deploy model not stated');
   },
   DOP19: (repo) => {

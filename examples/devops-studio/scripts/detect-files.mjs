@@ -31,8 +31,22 @@ function countDeps(path, kind, text) {
     const keys = poetry.split('\n').filter((l) => /^\s*[\w.-]+\s*=/.test(l) && !/^\s*python\s*=/.test(l));
     return (pep.match(/["'][^"']+["']/g) ?? []).length + keys.length;
   }
+  if (base === 'go.mod') {
+    let inBlock = false;
+    return text.split('\n').filter((l) => {
+      const t = l.replace(/\/\/.*/, '').trim();
+      if (/^require\s*\($/.test(t)) { inBlock = true; return false; }
+      if (inBlock && t === ')') { inBlock = false; return false; }
+      return inBlock ? t !== '' : /^require\s+\S+\s+v/.test(t);
+    }).length;
+  }
+  if (base.endsWith('.csproj')) return (text.match(/<PackageReference\b/g) ?? []).length;
+  if (/^build\.gradle(\.kts)?$/.test(base)) return (text.match(/^\s*(?:implementation|api|compile)\b[ (]/gm) ?? []).length;
   return 0;
 }
+
+// Lockfiles that are optional: a missing one is a note, not a failure.
+const lockNoteOf = (base) => (base.endsWith('.csproj') ? 'NuGet lock is optional' : /^build\.gradle/.test(base) ? 'no Gradle lockfile or dependency verification' : null);
 
 // Maven has no lockfile: a pom whose versions are all fixed counts as locked, like pinned requirements.txt.
 function pinnedOnly(path, text) {
@@ -60,7 +74,8 @@ export function manifests(relPaths, read) {
     }
     let lockfile = dirs.flatMap((d) => eco.locks.map((l) => join(d, l))).find((l) => set.has(l)) ?? null;
     if (!lockfile && pinnedOnly(p, text)) lockfile = p;
-    return { path: p, kind: eco.id, dependencies: countDeps(p, eco.id, text), lockfile };
+    const lockNote = lockNoteOf(basename(p));
+    return { path: p, kind: eco.id, dependencies: countDeps(p, eco.id, text), lockfile, ...(lockNote && { lockNote }) };
   });
 }
 
@@ -198,12 +213,16 @@ export function testSuites(relPaths, read) {
   for (const p of relPaths) {
     const b = basename(p);
     if (b === 'package.json') {
-      for (const name of Object.keys(json(read(p))?.scripts ?? {})) {
-        if (name.startsWith('test')) out.push({ command: `npm run ${name}`, path: p });
+      for (const [name, cmd] of Object.entries(json(read(p))?.scripts ?? {})) {
+        // npm's placeholder `echo "Error: no test specified" && exit 1` runs nothing.
+        if (name.startsWith('test') && !/^\s*echo\b.*&&\s*exit\s+[1-9]/.test(String(cmd))) out.push({ command: `npm run ${name}`, path: p });
       }
+    } else if (/\.tests?\.csproj$/i.test(b)) {
+      out.push({ command: 'dotnet test', path: p });
     } else if (b === 'pytest.ini' || (b === 'pyproject.toml' && /\[tool\.pytest/.test(read(p) ?? ''))) {
       out.push({ command: 'pytest', path: p });
     } else if (b.endsWith('_test.go')) out.push({ command: 'go test', path: p });
+    else if (b.endsWith('_test.exs')) out.push({ command: 'mix test', path: p });
   }
   return out;
 }

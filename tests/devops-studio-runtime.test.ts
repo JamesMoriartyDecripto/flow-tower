@@ -44,7 +44,7 @@ describe('detect-runtime', () => {
   it('finds deploy files', { timeout: 20000 }, () => {
     const files: Record<string, string> = { 'docs/deploy.md': '# Deploy\n', 'deploy.sh': 'git tag v1\n' };
     const d = deployFiles(Object.keys(files), (p) => files[p] ?? null);
-    expect(d).toEqual({ runbooks: ['docs/deploy.md'], scripts: ['deploy.sh'], tags: true });
+    expect(d).toEqual({ runbooks: [], guides: ['docs/deploy.md'], scripts: ['deploy.sh'], tags: true });
   });
 
   it('treats a unit without User= as a user unit logging to journald', { timeout: 20000 }, () => {

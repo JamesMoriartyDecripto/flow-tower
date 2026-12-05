@@ -36,7 +36,7 @@ describe('detect-ci github', () => {
     expect(f.environments).toEqual([{ name: 'production', line: 7 }]);
     expect(f.secrets).toEqual(['DEPLOY_KEY']);
     expect(f.runs).toEqual([{ kinds: [], line: 15, runsOn: 'ubuntu-latest' }, { kinds: ['test'], line: 16, runsOn: 'ubuntu-latest' }]);
-    expect(f.services).toEqual([{ image: 'mongo:7', line: 10 }]);
+    expect(f.services).toEqual([{ image: 'mongo:7', line: 10, job: 'build' }]);
   });
 
   it('classifies other stacks audits and not shardIndex', { timeout: 20000 }, () => {
@@ -95,7 +95,7 @@ describe('detect-ci github', () => {
     const read = (p: string) => (p === 'scripts/tests-start.sh' ? 'pytest -q\n' : null);
     expect(parseGithubWorkflow('w.yml', wf('bash scripts/tests-start.sh'), read).runs[0].kinds).toContain('test');
     expect(parseGithubWorkflow('w.yml', wf('bash scripts/tests-start.sh')).runs[0].kinds).not.toContain('test');
-    expect(parseGithubWorkflow('w.yml', wf('docker compose up -d --wait db')).services).toEqual([{ image: 'compose', line: 5 }]);
+    expect(parseGithubWorkflow('w.yml', wf('docker compose up -d --wait db')).services).toEqual([]);
     expect(parseGithubWorkflow('w.yml', wf('uv run pytest')).runs[0].kinds).toContain('test');
   });
 
@@ -127,5 +127,24 @@ describe('detect-ci github', () => {
   it('reads a repository gate', { timeout: 20000 }, () => {
     const t = "on: push\njobs:\n  a:\n    if: github.repository == 'acme/app'\n    steps: []\n";
     expect(parseGithubWorkflow('w.yml', t).gatedTo).toBe('acme/app');
+  });
+
+  it('takes services only from a job that runs tests', { timeout: 20000 }, () => {
+    const t = 'on: push\njobs:\n  deploy:\n    steps:\n      - run: docker compose up -d\n'
+      + '  test:\n    services:\n      db:\n        image: postgres:18\n    steps:\n      - run: pytest\n';
+    expect(parseGithubWorkflow('w.yml', t).services).toEqual([{ image: 'postgres:18', line: 9, job: 'test' }]);
+  });
+
+  it('follows an npm script that starts compose before the test step', { timeout: 20000 }, () => {
+    const t = 'on: push\njobs:\n  t:\n    steps:\n      - run: npm run dx:up\n      - run: npm test\n';
+    const read = (p: string) => (p === 'package.json' ? JSON.stringify({ scripts: { 'dx:up': 'docker compose up -d' } }) : null);
+    expect(parseGithubWorkflow('w.yml', t, read).services).toEqual([{ image: 'compose', line: 5, job: 't' }]);
+  });
+
+  it('classifies dotnet test and npm install', { timeout: 20000 }, () => {
+    const wf = (c: string) => `on: push\njobs:\n  a:\n    steps:\n      - run: ${c}\n`;
+    expect(parseGithubWorkflow('w.yml', wf('dotnet test')).runs[0].kinds).toContain('test');
+    expect(parseGithubWorkflow('w.yml', wf('npm install')).runs[0].kinds).toContain('npm-install');
+    expect(parseGithubWorkflow('w.yml', wf('npm ci')).runs[0].kinds).not.toContain('npm-install');
   });
 });

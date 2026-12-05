@@ -10,7 +10,7 @@ export interface Context {
   profile: Record<string, string>;
 }
 
-export interface ManifestFact { path: string; kind: string; dependencies: number; lockfile: string | null }
+export interface ManifestFact { path: string; kind: string; dependencies: number; lockfile: string | null; lockNote?: string }
 
 export interface DockerFrom { image: string; line: number; pinned: 'digest' | 'tag' | 'none' }
 export interface DockerfileFact { path: string; from: DockerFrom[]; user: string | null; userLine: number | null; stages: number; test: boolean }
@@ -29,7 +29,8 @@ export interface CiFact {
   environments: { name: string; line: number }[];
   runs: { line: number; kinds: string[]; runsOn?: string | null; continueOnError?: boolean }[];
   secrets: string[];
-  services: { image: string; line: number }[];
+  secretLines?: Record<string, number>;
+  services: { image: string; line: number; job?: string }[];
   gatedTo?: string | null;
   untrustedCheckout?: { line: number } | null;
 }
@@ -102,7 +103,7 @@ export interface RepoFacts {
   update_bots_disabled: string[];
   load_tests: string[];
   migrations: { tool: string | null; folder: string | null; ignored: boolean; record: Loc | null };
-  deploy: { runbooks: string[]; scripts: string[]; tags: boolean };
+  deploy: { runbooks: string[]; guides?: string[]; scripts: string[]; tags: boolean };
   platform: { card: string; step: string; path: string; line: number | null }[];
   mongo: MongoFact;
   health: HealthFact[];

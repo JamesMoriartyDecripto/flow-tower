@@ -125,13 +125,12 @@ function pins(read, relPaths) {
 }
 
 export function deployFiles(relPaths, read) {
-  const words = /deploy|rollback|restore|runbook/i;
-  const runbooks = relPaths.filter((p) => {
-    if (!/\.md$/i.test(p)) return false;
-    if (words.test(basename(p))) return true;
-    return words.test((read(p) ?? '').split('\n').find((l) => /^#\s/.test(l)) ?? '');
-  });
+  const docs = relPaths.filter((p) => /\.md$/i.test(p));
+  // A tutorial for deploying or installing explains the tool; it does not record the team's go/no-go or rollback.
+  const guides = docs.filter((p) => /^readme/i.test(basename(p)) || (/^deploy[^/]*\.md$/i.test(basename(p)) && !/runbook|rollback|restore/i.test(basename(p))));
+  const runbooks = docs.filter((p) => !guides.includes(p)
+    && (p.split('/').slice(0, -1).some((d) => /^(runbooks?|ops|playbooks)$/i.test(d)) || /runbook|rollback|restore/i.test(basename(p))));
   const scripts = relPaths.filter((p) => /^deploy[^/]*\.sh$/.test(basename(p)) || /(^|\/)scripts\/deploy[^/]*$/.test(p));
   const tags = scripts.some((p) => /git\s+tag\b|git\s+checkout\s+"?\$\{?\w*tag\w*/i.test(read(p) ?? ''));
-  return { runbooks, scripts, tags };
+  return { runbooks, guides, scripts, tags };
 }

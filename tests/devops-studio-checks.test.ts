@@ -297,6 +297,34 @@ describe('parseChecklist validation', () => {
   });
 });
 
+describe('second-round evidence rules', () => {
+  it('DOP02 fails a go.mod without go.sum and notes npm install', { timeout: 20000 }, () => {
+    const r = PREDICATES.DOP02(repo('a', { manifests: [{ path: 'go.mod', kind: 'go', dependencies: 2, lockfile: null }],
+      ci: [ci({ runs: [{ line: 3, kinds: ['npm-install'] }] })] }), {});
+    expect(r.status).toBe('fail');
+    expect(r.evidence.some((e: { note: string }) => e.note === 'CI installs without the lockfile: use npm ci')).toBe(true);
+  });
+
+  it('DOP04 fails on a zizmor github-env finding', { timeout: 20000 }, () => {
+    const scanners = { zizmor: { ran: true, findings: [{ rule: 'github-env', path: 'w.yml', line: 4 }] } };
+    const r = PREDICATES.DOP04(repo('a', { scanners }), {});
+    expect(r.status).toBe('fail');
+    expect(r.evidence[0].note).toContain('GITHUB_ENV');
+  });
+
+  it('DOP05 evidence carries the line of the stored key', { timeout: 20000 }, () => {
+    const c = parseGithubWorkflow('w.yml', 'on: push\njobs:\n  a:\n    steps:\n      - run: x\n        env:\n          K: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n');
+    const r = PREDICATES.DOP05(repo('a', { ci: [c] }), {});
+    expect(r.evidence[0].line).toBe(7);
+  });
+
+  it('DOP08 reads the services of the test job only', { timeout: 20000 }, () => {
+    const c = parseGithubWorkflow('ci.yml', 'on: push\njobs:\n  deploy:\n    steps:\n      - run: docker compose up -d\n  test:\n    services:\n      db:\n        image: postgres:18\n    steps:\n      - run: pytest\n');
+    const r = PREDICATES.DOP08(repo('a', { ci: [c] }), {});
+    expect(r.evidence[0]).toMatchObject({ path: 'ci.yml', line: 9 });
+  });
+});
+
 describe('tiers that match the cards, runner and stage checks', () => {
   const ctx = (over: object = {}, plan: object = {}) => ({ ...facts([]).context, plan: { ...facts([]).context.plan, ...plan }, ...over });
   const test = (runsOn: string | null) => ({ line: 5, kinds: ['test'], runsOn });

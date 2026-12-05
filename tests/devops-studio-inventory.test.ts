@@ -204,4 +204,27 @@ describe('devops-studio inventory', () => {
     put(dir, 'package.json', JSON.stringify({ scripts: { 'openapi:build': 'x' } }));
     expect(inventoryRepo(dir).openapi).toEqual([{ path: 'app/main.py', line: 1, generated: true }]);
   });
+
+  it('ignores the npm placeholder test script and finds a C# test project', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-'));
+    put(dir, 'package.json', JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }));
+    expect(inventoryRepo(dir).tests.suites).toEqual([]);
+    put(dir, 'tests/Api.Tests/Api.Tests.csproj', '<Project></Project>');
+    expect(inventoryRepo(dir).tests.suites.map((s) => s.command)).toEqual(['dotnet test']);
+  });
+
+  it('separates deploy guides from runbooks', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-'));
+    put(dir, 'docs/deploystack.md', '# Stack\n');
+    put(dir, 'docs/runbooks/rollback.md', '# Rollback\n');
+    const d = inventoryRepo(dir).deploy;
+    expect(d.guides).toEqual(['docs/deploystack.md']);
+    expect(d.runbooks).toEqual(['docs/runbooks/rollback.md']);
+  });
+
+  it('counts go.mod requires as dependencies without go.sum', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-'));
+    put(dir, 'go.mod', 'module x\ngo 1.22\nrequire a.com/a v1.0.0\nrequire b.com/b v1.0.0\n');
+    expect(inventoryRepo(dir).manifests[0]).toMatchObject({ kind: 'go', dependencies: 2, lockfile: null });
+  });
 });

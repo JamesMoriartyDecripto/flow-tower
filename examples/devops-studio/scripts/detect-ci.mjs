@@ -46,6 +46,8 @@ function permissions(lines) {
 // Command text can hold credentials, so each command is classified where it is parsed and only the kinds are kept.
 export const RUN_KINDS = [
   { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\bbun test\b|\b(?:npx|bunx|pnpm exec|yarn) playwright test\b|\brspec\b|\brails test\b|\bbundle exec rake(?: test)?\b|\bmix test\b|\bdotnet test\b|\bphpunit\b|\bartisan test\b|\bgradlew (?:test|check|build)\b|\bmvn (?:verify|test|package)\b/ },
+  // `gradle test`, `./gradlew test` and `mvn test` are matched in the test pattern above.
+  { kind: 'npm-install', re: /\bnpm\s+(?:install|i)\b(?!\s+(?:-g|--global)\b)/ },
   { kind: 'coverage', re: /coverage|--cov|\bc8\b|\bnyc\b/ },
   { kind: 'audit', re: /npm audit|pnpm audit|yarn audit|osv-scanner|trivy|mix (?:hex|deps)\.audit|pip-audit|bundler? audit|govulncheck|cargo audit|dotnet list package --vulnerable|composer audit/ },
   { kind: 'sbom', re: /sbom|syft/i },
@@ -102,19 +104,52 @@ function environments(lines) {
   return out;
 }
 
-function services(lines, gitlab) {
+const COMPOSE_UP = /docker[ -]compose\b.*\bup\b/;
+
+// Images listed under a `services:` key inside lines [from, to).
+function declared(lines, gitlab, from, to) {
   const out = [];
-  lines.forEach((l, i) => {
-    // `docker compose up` starts the database in CI; only the word compose is kept, never the command.
-    if (!blank(l) && /docker[ -]compose\b.*\bup\b/.test(l)) out.push({ image: 'compose', line: i + 1 });
-    const m = /^(\s*)services:\s*$/.exec(l);
-    if (!m) return;
+  for (let i = from; i < to; i++) {
+    const m = /^(\s*)services:\s*$/.exec(lines[i]);
+    if (!m) continue;
     for (const j of block(lines, i, m[1].length)) {
       const k = /^\s*(?:-\s*)?image:\s*(.+)$/.exec(lines[j]) ?? (gitlab ? /^\s*-\s+(?:name:\s*)?([^\s:#][^#]*)$/.exec(lines[j]) : null);
       if (k) out.push({ image: unquote(k[1]), line: j + 1 });
     }
-  });
+  }
   return out;
+}
+
+// GitLab jobs are not parsed here: any compose up or services key counts.
+function services(lines) {
+  // `docker compose up` starts the database in CI; only the word compose is kept, never the command.
+  const compose = lines.flatMap((l, i) => (!blank(l) && COMPOSE_UP.test(l) ? [{ image: 'compose', line: i + 1 }] : []));
+  return [...compose, ...declared(lines, true, 0, lines.length)].sort((a, b) => a.line - b.line);
+}
+
+// A command starts compose directly, or through a package.json script or a repo script it calls (one level).
+function startsCompose(text, read) {
+  if (COMPOSE_UP.test(text)) return true;
+  if (!read) return false;
+  const npm = /\b(?:npm|pnpm|yarn)\s+(?:run\s+)?([\w:-]+)/.exec(text)?.[1];
+  let script = null;
+  try { script = npm ? JSON.parse(read('package.json') ?? '').scripts?.[npm] : null; } catch { /* no manifest */ }
+  const call = SCRIPT_CALL.exec(text);
+  const file = call ? read((call[1] ?? call[2]).replace(/^\.\//, '')) : null;
+  return COMPOSE_UP.test(`${script ?? ''}\n${file ?? ''}`);
+}
+
+// A service counts only in a job that runs tests: a deploy job's compose is not the test database.
+function jobServices(lines, js, jobRuns, read) {
+  return js.flatMap((j) => {
+    const mine = jobRuns.filter((r) => r.line - 1 > j.start && r.line - 1 < j.end);
+    const test = mine.find((r) => r.kinds.includes('test'));
+    if (!test) return [];
+    const job = /^\s*([\w-]+)/.exec(lines[j.start])?.[1] ?? '';
+    const compose = mine.filter((r) => r.line < test.line && startsCompose(lines[r.line - 1], read))
+      .map((r) => ({ image: 'compose', line: r.line }));
+    return [...compose, ...declared(lines, false, j.start, Math.min(j.end, lines.length))].map((s) => ({ ...s, job }));
+  });
 }
 
 function uses(lines) {
@@ -212,8 +247,12 @@ export function parseGithubWorkflow(relPath, text, read) {
     path: relPath, system: 'github', triggers: trig, uses: uses(lines), permissions: permissions(lines),
     idToken: /^\s*id-token:\s*write\b/m.test(text), environments: environments(lines), runs: jobRuns,
     // `credentials_json:` is a stored cloud key whatever the secret is called; kept as a pseudo-name for DOP05.
-    secrets: [...secretsOf(text), ...(/^\s*credentials_json\s*:/m.test(text) ? ['credentials_json'] : [])], services: services(lines, false),
+    secrets: [...secretsOf(text), ...(/^\s*credentials_json\s*:/m.test(text) ? ['credentials_json'] : [])], services: jobServices(lines, js, jobRuns, read),
     gatedTo: gatedTo(lines), untrustedCheckout: untrustedCheckout(lines, trig),
+    secretLines: Object.fromEntries([...secretsOf(text), 'credentials_json'].flatMap((s) => {
+      const i = lines.findIndex((l) => new RegExp(s === 'credentials_json' ? '^\\s*credentials_json\\s*:' : `secrets\\.${s}\\b`).test(l));
+      return i < 0 ? [] : [[s, i + 1]];
+    })),
   };
 }
 
@@ -222,6 +261,6 @@ export function parseGitlabCi(relPath, text, read) {
   return {
     path: relPath, system: 'gitlab', triggers: text.includes('merge_request_event') ? ['merge_request_event'] : [],
     uses: [], permissions: null, idToken: false, environments: environments(lines), runs: runs(lines, true, read),
-    secrets: [], services: services(lines, true), gatedTo: null, untrustedCheckout: null,
+    secrets: [], services: services(lines), gatedTo: null, untrustedCheckout: null,
   };
 }
