@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-05
+
 ### Added
 
 - `examples/devops-studio`: a production-readiness review of a service from its repos (#476). Scripts read the repos, run the open-source scanners that are installed (gitleaks with extra rules for UUID-format keys, osv-scanner, semgrep, zizmor, actionlint, hadolint, checkov) and score a 42-item checklist (CI/CD, tests, supply chain, environments and release, runtime, MongoDB, API security, observability). Each check applies to the repo roles it fits and is read against the project's stage, deploy model and code host plan; besides pass, fail and open a check can be n/a, unavailable on the plan or not run, and a failed or missing scanner is never a clean result. A panel of DevOps experts, run as subagents of the user's own session, gets only what code cannot decide; a script verifies every citation in the report at the reviewed commit. Tuned on a real five-repo project. A nested tower draws the reference pipeline.
@@ -644,7 +646,8 @@ First release.
 - Live mode update loop (useSyncExternalStore tearing on an in-place-mutated store) and a dashed line that recompiled its shader on every render.
 - Inspector and HUD text overlaps: chips under the close button, long table keys, validation panel over the inspector, layer list over the legend.
 
-[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.16.1...v0.17.0
