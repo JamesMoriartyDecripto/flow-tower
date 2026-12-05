@@ -21,7 +21,11 @@ export const RUNTIME_PREDICATES = {
       const at = { path: s.path, line: s.line };
       const pm2 = s.kind === 'pm2';
       if ((!s.user && !s.userUnit && !pm2) || s.user === 'root') bad.push({ ...at, note: 'runs as root' });
-      else if (pm2 && !s.user) notes.push({ ...at, note: 'pm2 runs as the user who starts it: check it is not root' });
+      else if (pm2 && !s.user) {
+        notes.push({ ...at, note: 'pm2 runs as the user who starts it: check it is not root' });
+        // Nothing verified the user, so the expert confirms it.
+        inherited = true;
+      }
       if (!s.restartLimit) bad.push({ ...at, note: s.autorestartOff ? 'autorestart disabled' : 'no restart limit' });
       else if (pm2) notes.push({ ...at, note: 'pm2 stops after 16 quick crashes by default: alert on errored' });
       for (const h of s.homePaths) bad.push({ ...h, note: 'path into another home' });

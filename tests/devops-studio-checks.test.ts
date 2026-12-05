@@ -174,6 +174,12 @@ describe('devops-studio checks', () => {
     expect(notes(true)).not.toContain('runs as root');
     expect(notes(false)).toContain('runs as root');
   });
+  it('DOP11 stays open for a pm2 app with no user', { timeout: 20000 }, () => {
+    const pm2 = { kind: 'pm2', path: 'ecosystem.config.js', line: 2, user: null, restartLimit: true, homePaths: [] };
+    const r = run('DOP11', { supervisor: [pm2] });
+    expect(r.status).toBe('open');
+    expect(r.evidence.map((e) => e.note)).toContain('pm2 runs as the user who starts it: check it is not root');
+  });
   it('DOP05 ignores a key secret of another workflow', { timeout: 20000 }, () => {
     const login = ci({ uses: [{ action: 'aws-actions/configure-aws-credentials', ref: 'x', pinned: false, line: 3 }] });
     const other = ci({ path: '.github/workflows/other.yml', secrets: ['API_KEY'] });
