@@ -119,7 +119,11 @@ export const PREDICATES = {
   DOP11: (repo) => RUNTIME_PREDICATES.DOP11(repo, found_),
   DOP12: (repo) => {
     const g = repo.scanners?.gitleaks;
-    if (!g || g.ran === false) return st('not-run', 'gitleaks not run');
+    if (!g || g.ran === false) {
+      // A committed .env needs no scanner, so it is reported even when gitleaks did not run.
+      const envs = repo.env_files.filter((e) => !e.ignored && !e.example && !devOnly(e)).map((e) => ({ path: e.path, note: '.env file not git-ignored' }));
+      return envs.length ? fail(...envs, { note: 'gitleaks not run' }) : st('not-run', 'gitleaks not run');
+    }
     // Only path, line and kind are kept: never the secret value.
     // Tests and docs last: real source findings are the ones to read first.
     const minor = (e) => /\.md$/i.test(e.path) || isTestPath(e.path);

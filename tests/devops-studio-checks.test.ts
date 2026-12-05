@@ -500,6 +500,14 @@ describe('checks that state only what was checked', () => {
     const r = PREDICATES.DOP12(repo('a', { scanners: { gitleaks: { ran: true, findings: [] } } }), ctx());
     expect(notes(r)).toContain('gitleaks clean; no .env file in the repo');
   });
+  it('DOP12 fails on an unignored env file when gitleaks did not run', { timeout: 20000 }, () => {
+    const gitleaks = { ran: false };
+    const r = PREDICATES.DOP12(repo('a', { env_files: [{ path: '.env', ignored: false, example: false }], scanners: { gitleaks } }), ctx());
+    expect(r.status).toBe('fail');
+    expect(notes(r)).toContain('.env file not git-ignored');
+    expect(notes(r)).toContain('gitleaks not run');
+    expect(PREDICATES.DOP12(repo('a', { scanners: { gitleaks } }), ctx()).status).toBe('not-run');
+  });
   it('DOP09 is open on a percentage gate', { timeout: 20000 }, () => {
     const run = (kinds: string[]) => PREDICATES.DOP09(repo('a', { ci: [ci({ runs: [{ line: 1, kinds, runsOn: null }] })] }), ctx());
     expect(run(['test', 'coverage', 'coverage-gate']).status).toBe('open');

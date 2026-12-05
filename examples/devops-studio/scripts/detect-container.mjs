@@ -33,14 +33,20 @@ export function shellEntrypoints(dockerfiles, read) {
     // A dev image may migrate at start on purpose; only what ships counts.
     if (isDevDockerfile(d.path)) continue;
     const lines = (read(d.path) ?? '').split('\n');
-    let at = -1;
-    lines.forEach((l, i) => { if (/^\s*(CMD|ENTRYPOINT)\s/i.test(l)) at = i; });
+    // The ENTRYPOINT is PID 1 and gets the CMD as arguments, so it wins over CMD.
+    const last = (kw) => lines.findLastIndex((l) => new RegExp(`^\\s*${kw}\\s`, 'i').test(l));
+    const at = last('ENTRYPOINT') >= 0 ? last('ENTRYPOINT') : last('CMD');
     if (at < 0) continue;
     const body = lines[at].replace(/^\s*(CMD|ENTRYPOINT)\s+/i, '').trim();
     let words;
     if (body.startsWith('[')) {
       try { words = JSON.parse(body).map(String); } catch { continue; }
       if (!SHELLS.has(basename(words[0] ?? ''))) {
+        const sh = words[0] && [posix.normalize(posix.join(dirname(d.path), words[0])), posix.normalize(words[0])].find((p) => read(p) != null);
+        if (sh && /^#!\s*\S*\/(?:env\s+)?(?:sh|bash|ash|dash)\b/.test(read(sh).split('\n')[0])) {
+          out.push({ path: d.path, line: at + 1, script: sh, exec: scriptExecs(read(sh)), ...(MIGRATE.test(read(sh)) && { migrates: true }) });
+          continue;
+        }
         if (MIGRATE.test(words.join(' '))) out.push({ path: d.path, line: at + 1, script: null, exec: null, migrates: true });
         continue;
       }

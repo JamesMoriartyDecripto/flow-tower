@@ -42,6 +42,9 @@ describe('check-grounded findings headings and marks', () => {
     expect(checkGrounded('## Findings\n\n### F1 · DOP24 · x\n- no citation here\n', facts).uncited).toHaveLength(1);
     expect(checkGrounded('## Findings\n\n### CI/CD\n\n- **DOP01 · y** `api/src/a.js:1`\n', facts).uncited).toHaveLength(0);
   });
+  it('keeps a label line inside its finding', { timeout: 20000 }, () => {
+    expect(checkGrounded('## Findings\n\n### F1 · DOP24 · x\n**Evidence:** see below\n- `api/src/a.js:1`\n', facts).uncited).toHaveLength(0);
+  });
   it('rejects a line in a changed mark', { timeout: 20000 }, () => {
     expect(checkGrounded('`api/src/a.js:2 (changed)`', facts).missing).toContainEqual({ cite: 'api/src/a.js:2', reason: 'no line in a (new) or (changed) mark' });
   });

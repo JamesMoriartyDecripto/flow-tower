@@ -135,6 +135,14 @@ describe('container facts', () => {
     expect(yes.shellEntrypoints[0].exec).toBe(true);
   });
 
+  it('judges an exec-form entrypoint script over the CMD', { timeout: 20000 }, () => {
+    const df = 'FROM node:20\nCOPY docker-entrypoint.sh /\nENTRYPOINT ["docker-entrypoint.sh"]\nCMD ["node","app.js"]\n';
+    const no = tmp({ Dockerfile: df, 'docker-entrypoint.sh': '#!/bin/sh\nnode migrate.js\nnode app.js\n' });
+    expect(no.shellEntrypoints).toEqual([{ path: 'Dockerfile', line: 3, script: 'docker-entrypoint.sh', exec: false }]);
+    const yes = tmp({ Dockerfile: df, 'docker-entrypoint.sh': '#!/bin/sh\nnode migrate.js\nexec "$@"\n' });
+    expect(yes.shellEntrypoints[0].exec).toBe(true);
+  });
+
   it('leaves an inherited image user to verify, but fails a bare official base', { timeout: 20000 }, () => {
     const notes = (f: Record<string, string>) => RUNTIME_PREDICATES.DOP11(tmp(f) as never, () => []).evidence.map((e: { note: string }) => e.note);
     const inh = notes({ Dockerfile: 'FROM documenso/documenso:1.0\nCMD ["x"]\n' });
