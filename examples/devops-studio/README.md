@@ -118,6 +118,9 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   or a legal duty, and check prices on the vendor's page: the cards carry the date they were read.
 - The studio reviews delivery and operations only. Legal and regulatory mapping is out of scope; the DORA
   articles below are cited where an engineering practice supports them.
+- Trivy, named in the first plan (#476), is not called. Its filesystem scan repeats osv-scanner on the
+  dependencies, and an image scan needs a built image, which the tower never builds. The experts may still
+  propose it for the team's pipeline (CD-ARTIFACT).
 - osv-scanner queries the public OSV.dev API: package names, versions, ecosystems and file hashes leave the
   machine, never the code. The other scanners run offline. When even the dependency list of a private repo
   must stay local, leave osv-scanner off `PATH` for the run (`scanners.mjs` then reports it as not run) and
