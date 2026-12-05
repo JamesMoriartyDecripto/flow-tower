@@ -17,8 +17,11 @@ code, deploy, observability, incidents and on-call, security operations): the st
 this tier, the card, and the signal to move up. One choice per piece: an alternative only as a named fallback
 with the condition that triggers it.
 
-**Monthly bill** for that choice, one row per line: compute, database, backups and storage, user files, email,
-domain and DNS, CI minutes beyond the plan, monitoring and error tracking, staging while it runs, paging. Each
+**Monthly bill** for that choice, one row per line: compute, load balancer and network (NAT gateway, traffic
+out), edge and WAF, database (the biggest data store first: an analytics or search store is often most of
+the bill), backups and their copies, user files, keys and secrets, image registry, email, domain and DNS, CI
+minutes beyond the plan, monitoring and error tracking, staging while it runs, paging. Leave out the lines
+the setup does not use. Each
 row: provider and plan, region, the price and its source with the date, or "to verify". The total, and whether
 it fits the budget; taxes not included unless said. Free tiers used for a business: say whether their terms
 allow it, or "to verify".
@@ -27,8 +30,8 @@ allow it, or "to verify".
 
 What the team can honestly promise and how it will keep it:
 
-- the availability target as minutes of downtime a month (99% is about 7 h 18 min, 99.9% about 43 min,
-  99.95% about 22 min), and how it is measured (the outside probe, over a calendar month);
+- the availability target as minutes of downtime per 30-day month (99% is 7 h 12 min, 99.9% 43 min,
+  99.95% 22 min), and how it is measured (the outside probe, over a calendar month);
 - the hours someone responds, and what happens outside them (self-healing, best effort, a provider);
 - who is told when it is down, by whom and how, and what the customer does meanwhile (a manual fallback);
 - whether the promise and the team agree; if not, what changes: the promise, the setup or the staffing.
@@ -43,14 +46,17 @@ Ordered steps. Owners are people or roles in the team (the form's team: "the dev
 
 Group the rows:
 
-- **Launch gate**: only what, if missing, can lose or leak data or secrets, let someone take over an account
-  or the service, or leave an outage unnoticed or unrecoverable. Each row names that risk. A small team gets a
-  short gate.
-- **Before launch if there is time**, then **First 30 days**: the rest of the tier's checks, in the order of
-  the PROC-ROADMAP card.
+- **Launch gate**: PROC-ROADMAP step 1, plus any finding that carries one of its five risks (data lost or
+  leaked, an account or the service taken over, an outage unnoticed or unrecoverable, a bill with no
+  ceiling). Each row names its risk. A small team gets a short gate.
+- **Before launch for this tier**: at tier 2 and 3, the further steps PROC-ROADMAP's profile table puts
+  before launch. Empty at tier 0 and 1.
+- **First 30 days**, then **First quarter**: the rest of the tier's checks, in the order of PROC-ROADMAP.
 - **Not now**: each with the signal to revisit it.
 
-End with the total effort of the launch gate in days, and whether it fits the deadline.
+End with the total effort of the gate and of the tier's before-launch group, in days, the longest chain of
+dependent rows, and whether it fits the deadline. For a service already in production (`stage` production)
+read "launch gate" as "close first" and the deadline as the team's next quarter.
 
 ## Running it
 
@@ -83,7 +89,9 @@ security, observability and operations). One entry per finding:
 
 A finding with no check id starts with `**new · <title>**`. Citations, which `check-grounded.mjs` verifies: one
 path per code span, `repo/path:line` or `repo/path:a-b` at the reviewed commit; `repo/path:line@<commit>` for
-something only in the history (a secret since removed); `repo/path (new)` for a file the fix creates. Each
+something only in the history (a secret since removed); `repo/path (new)` for a file the fix creates;
+`repo/path (changed)` for an existing file a draft rewrites. The same forms hold in every section, the
+Drafted files table included. Each
 entry needs at least one citation that resolves. Nothing else in this section starts with a bold check id.
 
 ## Target pipeline

@@ -41,11 +41,14 @@ existing local checkouts as they are, read-only either way, and save the filled 
 Run them from the root of this repo.
 
 - Add the project's own key formats to `<run>/gitleaks.toml` (the default rules miss keys that look like
-  UUIDs), and allowlist documentation placeholders (`docs/**`, `*.mdx`, values such as `YOUR_API_TOKEN`)
-  rather than counting them. The config path must be absolute, because gitleaks runs inside each repo.
+  UUIDs), and allowlist documentation placeholders and test fixtures rather than counting them: the file
+  has a commented example. Anchor folder patterns to the repo root (`^docs/`), never `(^|/)docs/`, which
+  also hides `src/docs/`. The config path must be absolute, because gitleaks runs inside each repo.
 - A shallow clone has a short history: say how many commits the secret scan covered.
-- Roles in the context form override the guessed ones: show the user the final roles and fix the form if one
-  is wrong, since a wrong role puts checks on the wrong repos.
+- Roles in the context form override the guessed ones: show the user the final roles next to the guessed
+  ones (`repos[].guessedRoles` in facts.json) and fix the form if one is wrong, since a wrong
+  role puts checks on the wrong repos. A guessed `mcp-server` the form leaves out turns DOP41 off: keep it
+  when the repo ships an MCP endpoint.
 - Name every scanner that did not run.
 - Check branch protection, rulesets and environment reviewers yourself with `gh api` (read-only) when you have
   access; the scripts leave DOP06 open. What each GitHub plan offers on private repos is in
@@ -60,22 +63,27 @@ Pick experts by goal, at most 7 per round:
 
 | Goal | Experts |
 |---|---|
-| review | every owner with an open, failed or hint-decided check |
+| review | every owner with a check at level `blocker` that is not `pass`, then by the number of such checks, at most 5 |
 | test | testing, cicd, data (+ security if DOP26 or DOP33 is not passed) |
-| ship | release, runtime, security, observability, + data if a data check is not passed, + cicd and testing if one of their blockers is open or failed |
+| ship | release, runtime, security, observability, + data if a data check is not passed, + cicd and testing if one of their `blocker` checks is not `pass` (`open`, `fail` and `unavailable` all count) |
 
-Over 7, give testing's checks to cicd. Brief each expert with: the goal, the profile and tier, the stage and
-deploy model, the environments, the paths it may read, its own open, failed and hint-decided checks with their
-evidence (the data expert also gets DOP19, which it co-owns with release), the links between repos that the
-facts found (`map`), which stages of the reference pipeline (`towers/reference-pipeline.tower.yaml`) apply (no
-build or registry stages for a git-checkout deploy), the file to write (`<run>/findings/<expert>.md`) and the
-run folder. It replies in a line or two; the file carries the detail.
+Brief each expert with: the goal, the profile and tier, the stage and deploy model, the environments, the
+paths it may read, every check it owns with its status and evidence (passes and `n/a` too: the expert
+confirms a code-decided pass in one line or overturns it; the data expert also gets DOP19, which it co-owns
+with release and settles the level of), the links between repos that the facts found (`map`), which stages
+of the reference pipeline (`towers/reference-pipeline.tower.yaml`, a regulated MongoDB service: adapt it to
+the stack) apply (no build or registry stages for a git-checkout deploy), the file to write
+(`<run>/findings/<expert>.md`) and the run folder. It replies in a line or two; the file carries the detail.
 
 ## 4. Rounds
 
+Before the second round, run check-grounded on each findings file (`check-grounded.mjs <run>/findings/<expert>.md
+<run>/facts.json`): a citation that does not resolve goes back to its expert now, not after synthesis.
+
 Start a second round only for an open check that came back without a finding, for two experts who contradict
-each other, or for a fact one expert found that another expert's check depends on; send only those experts
-the specific question. Never a third round: list what is still open as a question.
+each other, for a pass one expert overturned in a check whose owner is not on the panel, or for a fact one
+expert found that another expert's check depends on; send only those experts the specific question. Never a
+third round: list what is still open as a question.
 
 ## 5. Synthesis
 
@@ -83,22 +91,27 @@ Give the synthesizer the run folder, the scorecard, the findings, the context an
 whole plan: PROC-ROADMAP (order), PROC-TEAM and INC-RESPONSE (who responds), SEC-BASELINES (the launch basics
 for personal data), CD-DBMIGRATIONS (rollback), COST-FINOPS and COST-TCO, plus the section of `architectures.md`
 for the tier (at tier 1: 1a, or 1b when the budget is under 100, the team has Linux skills and one person owns
-the host). It writes the drafts and the report; if the harness refuses it the report file, write its text to
-`<run>/report.md` yourself. Then run, from this repo's root:
+the host). It writes the drafts and the report section by section into `<run>/report.md`, then returns the
+whole report in its reply between a line `=== REPORT ===` and a line `=== END REPORT ===`. Some harnesses
+refuse a subagent writing a report file: then save the text between those lines to `<run>/report.md`
+yourself (with the shell if your own file tool refuses too). Then run, from this repo's root:
 
     node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts
     actionlint <run>/drafts/*/.github/workflows/*.y*ml
-    zizmor <run>/drafts/*/.github/workflows/
+    zizmor --offline <run>/drafts/*/.github/workflows/
     shellcheck <drafted shell scripts>
     hadolint <drafted Dockerfiles>
-    gitleaks dir <run>/drafts --config <drafted gitleaks config, if any>
+    (cd <run>/drafts && gitleaks dir . --config <absolute path of the drafted gitleaks config, if any>)
 
 - Skip a linter that is not installed and say so in "Drafted files".
 - Self-hosted or third-party runner labels: pass actionlint a config listing them (`self-hosted-runner:
   labels: [...]`) rather than counting the error.
-- zizmor `unpinned-uses` on a new action: in a repo that pins through `.github/workflows/actions.lock` the
-  team runs `gh actions-lock` after adding it, and the report says so; otherwise the draft pins the full commit
-  SHA (`gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`).
+- zizmor `unpinned-uses`: run outside the repo, zizmor cannot see `.github/workflows/actions.lock`, so it
+  flags every action. In a repo that pins through that lock file, compare each flagged action with it: the
+  ones already listed are pinned, and for a new one the team runs `gh actions-lock`, and the report says so.
+  Otherwise the draft pins the full commit SHA (`gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`).
+- A draft that changes an existing file inherits its lint debt: fix what the linter flags in the lines the
+  draft touches, and list the rest under "Drafted files" as existing.
 - You may fix a citation's format yourself (a missing repo prefix, a directory cited as a file) and record it
   under Dropped; anything that changes content goes back to the synthesizer, at most twice.
 

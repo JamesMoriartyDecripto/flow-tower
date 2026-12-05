@@ -1,0 +1,25 @@
+# 480-23: integration services from test jobs, real test suites, runbooks, dependency lockfiles
+
+Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file: append cases, and change an existing assertion only where this task says so. Write the minimum. Plain Node 22 ESM, no dependencies (node:fs, node:path, node:child_process, node:crypto only). Comments explain why. Size: each file under 300 lines (new logic goes in its own detect-*.mjs file, not in inventory.mjs); write a file in parts of at most 80 lines (first part with write_file, each next part appended with edit_file, old = the file's current last line). Types: every .mjs a test imports has a sibling .d.mts declaring its exports; `npm run typecheck` covers tests: no implicit any, and narrow possibly-null values before use. Tests: each `it` with { timeout: 20000 }; build inputs with strings or temp dirs (mkdtempSync under os.tmpdir()), never read files outside the temp dir except the example's own checklist.md. Verify: run the step's test files; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#480): the second evaluation round found:
+- DOP08 took the first `services` or `docker compose up` of any workflow: twice it was a production deploy job, while the real test database (a `services:` block in the test job, or `npm run dx:up` starting compose before the tests) was missed;
+- npm's placeholder `test` script (`echo "Error: no test specified" && exit 1`) counted as a suite, and C# test projects were missed;
+- tutorials (`docs/deploystack.md`, `terraform/README.md`, an install guide) counted as deploy runbooks;
+- DOP02 saw no dependencies in go.mod, *.csproj and Gradle files;
+- zizmor's `github-env` finding mapped to no check;
+- DOP05's evidence had no line numbers.
+The scripts only READ the target repos.
+
+Read examples/devops-studio/scripts/detect-ci.mjs, detect-runtime.mjs (runbooks), detect-files.mjs (tests, manifests), ecosystems.mjs, checks-rules.mjs (DOP02, DOP04, DOP05, DOP07, DOP08, DOP18), and tests/devops-studio-ci.test.ts, tests/devops-studio-inventory.test.ts, tests/devops-studio-checks.test.ts.
+
+1. DOP08 and the CI services: a service counts only when it is declared in, or started by, a job that also runs a step of kind `test` (`services:` of that job; `docker compose up`, `docker-compose up`, or a repo script that the step's `run` follows to one of these, in a step before the test step). A deploy job's compose is never a CI service. Record `ci[].services[].job`.
+2. Test suites (detect-files.mjs and detect-ci.mjs): a package.json `test` script that only echoes and exits non-zero is not a suite. C#: `*.Tests.csproj`/`*.Test.csproj` projects and `dotnet test` in CI (kind test). Go: `go test`. Elixir: `mix test`. Rust: `cargo test`. JVM: `gradle test`, `./gradlew test`, `mvn test`/`verify`.
+3. Runbooks (detect-runtime.mjs): a runbook is a file under a folder named `runbooks`, `runbook`, `ops` or `playbooks`, or a file whose name contains `runbook`, `rollback` or `restore`. A file named for deploying only (`deploy*.md`, `DEPLOY*.md`, `deploystack.md`) or any README is a guide: record it in a new `deploy.guides` list, never in `runbooks`. DOP18 reads `runbooks` only and mentions guides in a note.
+4. DOP02 (ecosystems.mjs `dependencies` counting): go.mod `require` lines, `<PackageReference` in *.csproj, and `implementation`/`api`/`compile` lines in build.gradle(.kts) count as dependencies. Their lockfiles: go.sum; packages.lock.json (`n/a` note "NuGet lock is optional" when missing); gradle.lockfile or `gradle/verification-metadata.xml` (note, not fail, when missing). An `npm install` (not `npm ci`) in a CI run adds the note "CI installs without the lockfile: use npm ci".
+5. zizmor rule `github-env` adds a DOP04 fail item ("untrusted input written to GITHUB_ENV"), like `dangerous-triggers`.
+6. DOP05 evidence: each stored-key item carries the line of the secret reference.
+
+Tests (append): a workflow with a `deploy` job holding `docker compose up -d` and a `test` job running `pytest` with `services: { db: { image: postgres:18 } }` gives DOP08 evidence from the test job only; a test job whose step `npm run dx:up` (package.json `"dx:up": "docker compose up -d"`) precedes `npm test` gives a CI service; the npm placeholder test script gives no suite; `tests/Api.Tests/Api.Tests.csproj` gives a suite; `docs/deploystack.md` is a guide, `docs/runbooks/rollback.md` a runbook; go.mod with two `require` lines and no go.sum fails DOP02; a run `npm install` gets the npm ci note; a zizmor `github-env` finding fails DOP04; DOP05 stored-key evidence has a line.
+
+Files: examples/devops-studio/scripts/detect-ci.mjs, examples/devops-studio/scripts/detect-runtime.mjs, examples/devops-studio/scripts/detect-files.mjs, examples/devops-studio/scripts/ecosystems.mjs, examples/devops-studio/scripts/checks-rules.mjs, examples/devops-studio/scripts/facts.d.mts, tests/devops-studio-ci.test.ts, tests/devops-studio-inventory.test.ts, tests/devops-studio-checks.test.ts

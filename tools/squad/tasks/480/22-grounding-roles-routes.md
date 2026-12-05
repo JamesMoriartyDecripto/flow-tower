@@ -1,0 +1,32 @@
+# 480-22: changed-file citations, guessed roles kept, real health paths, generated API specs
+
+Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file: append cases, and change an existing assertion only where this task says so. Write the minimum. Plain Node 22 ESM, no dependencies (node:fs, node:path, node:child_process, node:crypto only). Comments explain why. Size: each file under 300 lines (new logic goes in its own detect-*.mjs file, not in inventory.mjs); write a file in parts of at most 80 lines (first part with write_file, each next part appended with edit_file, old = the file's current last line). Types: every .mjs a test imports has a sibling .d.mts declaring its exports; `npm run typecheck` covers tests: no implicit any, and narrow possibly-null values before use. Tests: each `it` with { timeout: 20000 }; build inputs with strings or temp dirs (mkdtempSync under os.tmpdir()), never read files outside the temp dir except the example's own checklist.md. Verify: run the step's test files; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#480): the second evaluation round (seven full runs) found:
+- four runs had no citation form for a draft that rewrites an existing file (`(new)` fails "exists, not new"); the prompts now use `repo/path (changed)`;
+- check-grounded flags the Dropped section, where the lead records citations it fixed;
+- a finding whose only citation is a drafted new file counts as uncited;
+- an unprefixed path that names a drafted file is ignored, and the "missing repo prefix" hint resolved a bare `README.md` to the repo when the span meant a draft;
+- the form's roles erase the guessed ones, so a repo that ships an MCP server silently loses DOP41 (two runs; one Elixir MCP server was not detected at all);
+- health routes are recorded by name (`/health`), not by path (`/api/v1/utils/health-check/`, Remix `api+/health.ts` is `/api/health`), at line 1 of a file route;
+- DOP10 says "no API spec found" in four runs where the framework generates the spec from code (FastAPI, swagger-jsdoc annotations, OpenApiSpex, trpc-openapi), and passes on a package.json whose script is named `openapi:*`.
+The scripts only READ the target repos; check-grounded reads the report, never changes it.
+
+Read examples/devops-studio/scripts/check-grounded.mjs, inventory.mjs (roles, mcp), detect-files.mjs (guessRoles, openapi), detect-code.mjs and detect-health.mjs (health), checks-rules.mjs (DOP10, DOP28, DOP41), and tests/devops-studio-grounded.test.ts, tests/devops-studio-inventory.test.ts, tests/devops-studio-code.test.ts, tests/devops-studio-checks.test.ts.
+
+1. check-grounded.mjs:
+   - `repo/path (changed)` resolves when the path exists at the commit and, with `drafts`, `<drafts>/<repo>/<path>` exists (else missing "no draft"); without `drafts` the path alone is enough.
+   - Skip the section whose heading is `## Dropped` (to the next `## `).
+   - A finding counts as cited when one of its citations resolves, a `(new)` or `(changed)` one included.
+   - An unprefixed span that matches a file under `<drafts>/<repo>/` (with `drafts` given) is missing "missing repo prefix: <repo>/<span> (new)" (or "(changed)" when it also exists in the repo); drafts are tried before the repo, so the hint names the draft.
+2. inventory.mjs: keep the guessed roles as `guessedRoles` on each repo before the form overrides `roles`; keep `mcp` facts whenever the guessed roles include `mcp-server` (DOP41 then applies, whatever the form says). detect-files.mjs guessRoles: `mcp-server` also from a route or plug path containing `/mcp` in source (`forward "/mcp"`, `app.post('/mcp'`, `@app.post("/mcp")`, a `mcp/route.ts` file route), from Python `mcp` in pyproject dependencies, and from `@modelcontextprotocol/sdk` only in a package.json's `dependencies` (not devDependencies, not under a test path).
+3. Health routes record `route` as the literal path in the route line (`'/api/v1/utils/health-check/'` stays as written; a router prefix is not resolved) and, for file routes, the path the file serves: Next `app/api/health/route.ts` is `/api/health`, `pages/api/health.ts` is `/api/health`, Remix `routes/api+/health.ts` and `routes/api.health.ts` are `/api/health`, SvelteKit `routes/health/+server.ts` is `/health`. The line is the first line that sets a 5xx status when one exists, else the handler's first line.
+4. OpenAPI (detect-files.mjs `openapi`): besides spec files, record `{ path, line, generated: true }` for a spec generated from code: `FastAPI(` in a Python file unless the same call sets `openapi_url=None`; `swagger-jsdoc` or `swaggerJsdoc(`; `OpenApiSpex`; `generateOpenApiDocument(` (trpc-openapi); `SwaggerModule.createDocument(` (NestJS); `springdoc-openapi` in a build file; `drf-spectacular` or `drf_spectacular`. A package.json is never a spec. DOP10's note says "spec generated from code" for these.
+
+Tests (append):
+- grounded: `api/src/app.js (changed)` with a draft resolves, without the draft is missing "no draft"; a bad citation inside `## Dropped` is ignored; a finding cited only by a drafted `(new)` file is not uncited; with drafts holding `api/livez.ts`, span `livez.ts` is missing "missing repo prefix: api/livez.ts (new)".
+- inventory: a form with role `service` for a repo whose guessed roles include `mcp-server` keeps `mcp` facts and `guessedRoles`; `lib/app_web/router.ex` with `forward "/mcp", McpPlug` guesses `mcp-server`; `@modelcontextprotocol/sdk` only in `e2e/package.json` devDependencies does not.
+- code: `@router.get("/health-check/")` records route `/health-check/`; `apps/remix/app/routes/api+/health.ts` records `/api/health` and the line of its `status: ... 500`.
+- files: `app = FastAPI(title="x")` gives a generated spec; `FastAPI(openapi_url=None)` does not; a package.json with `"openapi:build"` script gives none.
+
+Files: examples/devops-studio/scripts/check-grounded.mjs, examples/devops-studio/scripts/check-grounded.d.mts, examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/detect-files.mjs, examples/devops-studio/scripts/detect-code.mjs, examples/devops-studio/scripts/detect-health.mjs, examples/devops-studio/scripts/checks-rules.mjs, examples/devops-studio/scripts/facts.d.mts, tests/devops-studio-grounded.test.ts, tests/devops-studio-inventory.test.ts, tests/devops-studio-code.test.ts

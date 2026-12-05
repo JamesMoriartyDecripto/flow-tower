@@ -13,6 +13,14 @@ scanning and branch protection in the first month; staging, infrastructure as co
 quarter, once there is traffic to measure. Skip Kubernetes, multi-region, service meshes and platform teams
 on purpose, with a written trigger to revisit each. The tier sets how much of the list is done before launch.
 
+**The launch gate is step 1.** Each of its items guards against one of five risks: data lost or leaked,
+an account or the service taken over, an outage nobody notices, an outage nobody can recover from, or a
+bill with no ceiling (a leaked key mining on the account). A check listed under a later step joins the gate
+when this repo's finding carries one of those risks (an example signing secret the service accepts is an
+account takeover, whatever step lists DOP34). At tier 2 and 3 the profile table below adds whole steps
+before launch: those are required too, listed after the gate. For a service already in production the
+same order reads as "close first", then the first month and quarter from today.
+
 ## The ladder
 Each step is a bundle of work; a team does them in order and stops at the step its tier needs.
 
@@ -35,8 +43,8 @@ Each step is a bundle of work; a team does them in order and stops at the step i
 | `data` `sensitive` | Step 1 plus encryption at rest and access logging, at least tier 1 | Step 2 | As tier |
 | `ops` 0 | Step 1 on managed services ([COST-TCO](COST-TCO.md) step 1) | Step 2 | Step 3 with managed observability |
 
-Downtime that the promise allows, per 30-day month (arithmetic): `99%` about 7.2 hours, `99.9%` about 43
-minutes, `99.95%` about 22 minutes. A promise at or above `99.9%` around the clock cannot rely on a person
+Downtime that the promise allows, per 30-day month (arithmetic): `99%` 7 h 12 min, `99.9%` 43 min,
+`99.95%` 22 min. Use these figures everywhere (the report template does). A promise at or above `99.9%` around the clock cannot rely on a person
 waking up and fixing it by hand: it needs redundancy that heals without a human (managed HA, two instances
 behind a health-checked load balancer) plus a business-hours response promise, or a staffed rotation
 ([PROC-TEAM](PROC-TEAM.md)). That is why steps 3-4 come before such a promise, not after.
