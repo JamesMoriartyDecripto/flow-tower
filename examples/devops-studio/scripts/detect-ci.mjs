@@ -47,12 +47,12 @@ function permissions(lines) {
 export const RUN_KINDS = [
   { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\bbun test\b|\b(?:npx|bunx|pnpm exec|yarn) playwright test\b|\brspec\b|\brails test\b|\bbundle exec rake(?: test)?\b|\bmix test\b|\bdotnet test\b|\bphpunit\b|\bartisan test\b|\bgradlew (?:test|check|build)\b|\bmvn (?:verify|test|package)\b/ },
   { kind: 'coverage', re: /coverage|--cov|\bc8\b|\bnyc\b/ },
-  { kind: 'audit', re: /npm audit|pnpm audit|yarn audit|osv-scanner|trivy/ },
+  { kind: 'audit', re: /npm audit|pnpm audit|yarn audit|osv-scanner|trivy|mix (?:hex|deps)\.audit|pip-audit|bundler? audit|govulncheck|cargo audit|dotnet list package --vulnerable|composer audit/ },
   { kind: 'sbom', re: /sbom|syft/i },
   { kind: 'sign', re: /cosign|attest/i },
   { kind: 'semgrep', re: /semgrep/i },
   { kind: 'iac-validate', re: /(terraform|tofu) (validate|plan)|tflint/ },
-  { kind: 'index', re: /index/i },
+  { kind: 'index', re: /(?:(?:create|sync|ensure)[-_ ]?indexes?\b|db:index)/i },
   { kind: 'zap', re: /zap/i },
   { kind: 'load', re: /k6|gatling|locust/i },
 ];

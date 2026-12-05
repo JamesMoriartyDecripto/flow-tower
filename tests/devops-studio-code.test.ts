@@ -79,4 +79,15 @@ describe('scanSource', () => {
     expect(scan('with transaction.atomic():').transactions).toHaveLength(1);
     expect(scan('p := os.Getenv("PORT")').envReads[0].name).toBe('PORT');
   });
+  it('reads framework health routes, env schemas, indexes and limiters', { timeout: 20000 }, () => {
+    expect(scanSource('a.py', '@app.get("/healthz")', { isTest: false }).health[0].route).toBe('/healthz');
+    expect(scanSource('a.ex', 'get "/health", HealthController, :index', { isTest: false }).health[0].route).toBe('/health');
+    expect(scan('envVarsSchema.validate(process.env)').bootCheck).toHaveLength(1);
+    expect(scan('const { PORT, DB_URL } = process.env;').envReads.map((e) => e.name)).toEqual(['PORT', 'DB_URL']);
+    expect(scan('email: { type: String, unique: true }').indexes).toHaveLength(1);
+    expect(scanSource('a.tsx', '{ index: true, element: <Home /> }', { isTest: false }).indexes).toHaveLength(0);
+    expect(scan('await resetRateLimit(userId)').rateLimits).toHaveLength(0);
+    expect(scan('export function clearJourneyRateLimit(').rateLimits).toHaveLength(0);
+    expect(scan("app.use('/v1/auth', authLimiter)").rateLimits).toHaveLength(1);
+  });
 });

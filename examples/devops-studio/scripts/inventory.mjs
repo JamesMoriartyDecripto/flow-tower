@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseGithubWorkflow, parseGitlabCi } from './detect-ci.mjs';
 import { scanSource } from './detect-code.mjs';
+import { detectHealth } from './detect-health.mjs';
 import { ECOSYSTEMS, isTestPath } from './ecosystems.mjs';
 import { detectPlatform } from './detect-platform.mjs';
 import * as files from './detect-files.mjs';
@@ -154,6 +155,7 @@ export function inventoryRepo(dir) {
   });
   const roles = files.guessRoles({ relPaths, read, manifests, iac });
   const mongoUris = all('uris');
+  const extraHealth = detectHealth(relPaths, read);
   const mcpScopes = first(all('mcpDefaultScopes'));
 
   const facts = {
@@ -189,7 +191,8 @@ export function inventoryRepo(dir) {
       writeConcern: all('writeConcern'),
       schemas: relPaths.filter((p) => SCHEMA_RE.test(p)).map((p) => ({ path: p, sha256: sha(read(p) ?? '') })),
     },
-    health: all('health'),
+    health: [...all('health'), ...extraHealth.health],
+    platformChecks: extraHealth.platformChecks,
     config: { hardcoded: all('hardcoded'), envReads: all('envReads'), bootCheck: first(all('bootCheck')) },
     logging: { libs: files.loggingLibs(relPaths, read), requestId: first(all('requestId')), redaction: first(all('redaction')) },
     security: { rateLimits: all('rateLimits'), credentialLookups: all('credentialLookups') },

@@ -18,7 +18,7 @@ const repo = (name: string, over: object = {}) => ({
   runtime: { nvmrc: null, engines: null, ciVersions: [] }, tests: { suites: [], integration: { testcontainers: false, services: false, evidence: [] } },
   openapi: [], env_files: [], update_bots: [], load_tests: [], migrations: { tool: null, folder: null, ignored: false, record: null },
   deploy: { runbooks: [], scripts: [], tags: false }, mongo: { drivers: [], uris: [], indexes: [], transactions: [], writeConcern: [], schemas: [] },
-  health: [], config: { hardcoded: [], envReads: [], bootCheck: null }, logging: { libs: [], requestId: null, redaction: null },
+  health: [], platformChecks: [], config: { hardcoded: [], envReads: [], bootCheck: null }, logging: { libs: [], requestId: null, redaction: null },
   security: { rateLimits: [], credentialLookups: [] }, shutdown: [], mcp: null, protection: null, scanners: {}, ...over,
 });
 const facts = (repos: object[], plan: object = {}) => ({

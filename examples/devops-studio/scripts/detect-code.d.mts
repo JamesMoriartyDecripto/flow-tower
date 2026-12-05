@@ -20,4 +20,5 @@ export interface SourceScan {
   mcpAudit: Loc[];
 }
 
+export function healthTraits(text: string): { failStatus: boolean; revision: boolean };
 export function scanSource(relPath: string, text: string, opts: { isTest: boolean }): SourceScan;

@@ -40,6 +40,15 @@ function setup() {
 }
 
 describe('devops-studio inventory', () => {
+  it('reads file routes and platform health checks', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-health-'));
+    put(dir, 'apps/web/app/api/health/route.ts', 'export const GET = () => Response.json({ ok: true });\n');
+    put(dir, 'render.yaml', 'services:\n  - healthCheckPath: /healthz\n');
+    const facts = inventoryRepo(dir);
+    expect(facts.health.map((h) => h.route)).toContain('/health');
+    expect(facts.platformChecks[0]).toMatchObject({ path: 'render.yaml', line: 2 });
+  });
+
   it('reads context, repos, links and shared schemas', { timeout: 20000 }, () => {
     const { a, b, ctx } = setup();
     const context = parseContext(readFileSync(ctx, 'utf8'));

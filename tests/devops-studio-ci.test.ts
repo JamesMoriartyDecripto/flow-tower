@@ -38,6 +38,12 @@ describe('detect-ci github', () => {
     expect(f.services).toEqual([{ image: 'mongo:7', line: 10 }]);
   });
 
+  it('classifies other stacks audits and not shardIndex', { timeout: 20000 }, () => {
+    const wf = (run: string) => `on: push\njobs:\n  a:\n    steps:\n      - run: ${run}\n`;
+    expect(parseGithubWorkflow('w.yml', wf('mix hex.audit')).runs[0].kinds).toContain('audit');
+    expect(parseGithubWorkflow('w.yml', wf('echo matrix.shardIndex')).runs[0].kinds).not.toContain('index');
+  });
+
   it('reads map-style triggers', { timeout: 20000 }, () => {
     const f = parseGithubWorkflow('w.yml', 'on:\n  push:\n    branches: [main]\n  pull_request:\njobs: {}\n');
     expect(f.triggers).toEqual(['push', 'pull_request']);

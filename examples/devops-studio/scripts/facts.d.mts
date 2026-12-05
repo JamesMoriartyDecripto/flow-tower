@@ -63,6 +63,8 @@ export interface MongoFact {
 
 export interface HealthFact { path: string; line: number; route: string; failStatus: boolean | null; revision: boolean }
 
+export interface PlatformCheck { path: string; line: number; kind: string }
+
 export interface McpFact {
   defaultScopes: { path: string; line: number; write: boolean } | null;
   transportAuth: Loc | null;
@@ -96,6 +98,7 @@ export interface RepoFacts {
   platform: { card: string; step: string; path: string; line: number | null }[];
   mongo: MongoFact;
   health: HealthFact[];
+  platformChecks: PlatformCheck[];
   config: {
     hardcoded: { path: string; line: number; kind: 'mongo-uri' | 'host' }[];
     envReads: { name: string; path: string; line: number }[];
