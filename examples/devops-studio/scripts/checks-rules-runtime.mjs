@@ -68,9 +68,10 @@ export const RUNTIME_PREDICATES = {
     const floor = /^\s*>=\s*v?(\d+)/.exec(r.engines ?? '');
     const stated = [...(r.nvmrc ? [r.nvmrc] : []), ...r.ciVersions].filter((v) => major(v) !== null);
     const bad = [];
-    if (floor) {
-      // The floor is the oldest Node a host may run, so it must not be older than the version tested.
-      for (const v of stated) if (major(v) > Number(floor[1])) bad.push({ note: `engines ${r.engines} allows Node ${floor[1]} while CI and .nvmrc test ${v}: raise the floor` });
+    if (floor && stated.length) {
+      // The floor is the oldest Node a host may run, so it must not be older than the oldest version tested.
+      const lowest = Math.min(...stated.map((v) => major(v)));
+      if (lowest > Number(floor[1])) bad.push({ note: `engines ${r.engines} allows Node ${floor[1]} while the oldest version tested is ${lowest}: raise the floor` });
     }
     const ci = r.ciVersions.filter((v) => major(v) !== null);
     if (ci.length) {

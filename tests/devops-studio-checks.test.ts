@@ -150,6 +150,14 @@ describe('devops-studio checks', () => {
     const a = run('DOP39', { runtime: { nvmrc: null, engines: '>=18', ciVersions: ['20'] } });
     expect(a.evidence[0].note).toContain('allows Node 18');
   });
+  it('DOP39 accepts a floor equal to the oldest version tested', { timeout: 20000 }, () => {
+    expect(run('DOP39', { runtime: { nvmrc: null, engines: '>=18', ciVersions: ['18', '20', '22'] } }).status).toBe('open');
+  });
+  it('DOP39 gives one finding against the oldest version tested', { timeout: 20000 }, () => {
+    const a = run('DOP39', { runtime: { nvmrc: null, engines: '>=16', ciVersions: ['18', '20'] } });
+    expect(a.evidence).toHaveLength(1);
+    expect(a.evidence[0].note).toContain('oldest version tested is 18');
+  });
   it('DOP11 ignores home paths of a user unit', { timeout: 20000 }, () => {
     const r = run('DOP11', { supervisor: [sup({ homePaths: [] })] });
     expect(r.status).toBe('pass');
