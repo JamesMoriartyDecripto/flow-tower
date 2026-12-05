@@ -116,6 +116,12 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   fact check confirmed 78% of the product, price and legal claims in three reports from a source, and found
   three that were wrong. Read the claims table (`run/claims.md`) before you act on a price, a plan feature
   or a legal duty, and check prices on the vendor's page: the cards carry the date they were read.
+- Knowledge goes stale fast here. The agents' models know nothing after their training cutoff, so the lead
+  gives every agent the run date, and a version, edition, practice or tool status comes from a card, a page
+  read in the run, or is marked "to verify". `scripts/stale-cards.mjs` lists the cards whose sources were
+  read more than 90 days before the run; the lead re-reads those sources before they are used. The fact
+  checker flags an edition that is no longer current and a recommended tool that is deprecated. Keep the
+  cards fresh: a card whose sources are a year old will be re-checked in every run.
 - The studio reviews delivery and operations only. Legal and regulatory mapping is out of scope; the DORA
   articles below are cited where an engineering practice supports them.
 - Trivy, named in the first plan (#476), is not called. Its filesystem scan repeats osv-scanner on the
@@ -140,7 +146,8 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
 
 ## Sources
 
-Checked on 2026-12-04. The checklist's Source column names these.
+Checked on 2026-12-04, editions re-checked on 2026-12-05: each edition of a standard below is the current
+one at that date. The checklist's Source column names these.
 
 - **DORA, Regulation (EU) 2022/2554**, [EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng), applies
   from 17 January 2025.
@@ -151,8 +158,9 @@ Checked on 2026-12-04. The checklist's Source column names these.
   - Art. 12, backups and restoration (DOP22).
   - Art. 17-19, incident management, classification and reporting (DOP31).
 - **NIST SP 800-218 SSDF v1.1**, [csrc.nist.gov](https://csrc.nist.gov/pubs/sp/800/218/final) (final, Feb 2022;
-  a v1.2 draft is out for comment). Practices PO.3, PO.5, PS.1, PW.7, PW.8, RV.1.
-- **OWASP API Security Top 10 2023**, [api-security.owasp.org](https://api-security.owasp.org/editions/2023/en/0x11-t10/):
+  the v1.2 draft, SP 800-218 Rev. 1 of December 2025, is not final at 2026-12). Practices PO.3, PO.5, PS.1, PW.7, PW.8, RV.1.
+- **OWASP API Security Top 10 2023** (no newer API edition; the web app list is the
+  [OWASP Top 10:2025](https://top10.owasp.org/2025/)), [api-security.owasp.org](https://api-security.owasp.org/editions/2023/en/0x11-t10/):
   "APIs tend to expose endpoints that handle object identifiers, creating a wide attack surface of Object
   Level Access Control issues." (DOP10, DOP26, DOP29).
 - **OWASP ASVS 5.0.0**, [asvs.owasp.org](https://asvs.owasp.org/) (DOP26).
@@ -175,7 +183,8 @@ Checked on 2026-12-04. The checklist's Source column names these.
 - **Google SRE workbook, Implementing SLOs**, [sre.google](https://sre.google/workbook/implementing-slos/) (DOP30).
 - **DORA software delivery metrics**, [dora.dev](https://dora.dev/guides/dora-metrics/), five metrics as of
   January 2026.
-- **PCI DSS v4.0.1**, [PCI SSC document library](https://www.pcisecuritystandards.org/document_library/).
+- **PCI DSS v4.0.1**, [PCI SSC document library](https://www.pcisecuritystandards.org/document_library/): the
+  version in force at 2026-12; PCI SSC consulted on a revision from June to July 2026.
   Requirement 6.2 applies to bespoke and custom software, per the
   [v4.0 SAQ D](https://listings.pcisecuritystandards.org/documents/PCI-DSS-v4-0-SAQ-D-Merchant.pdf). The
   v4.0.1 text is behind a license and was not read.

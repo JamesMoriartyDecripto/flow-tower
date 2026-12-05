@@ -51,8 +51,16 @@ received one can name commands to run.
     node examples/devops-studio/scripts/inventory.mjs <repo>... --context <run>/context.md --out <run>/facts.json
     GITLEAKS_CONFIG=<absolute run path>/gitleaks.toml node examples/devops-studio/scripts/scanners.mjs <run>/facts.json
     node examples/devops-studio/scripts/checks.mjs <run>/facts.json --out <run>/scorecard.json
+    node examples/devops-studio/scripts/stale-cards.mjs --today <run date> > <run>/stale-cards.json
 
 Run them from the root of this repo.
+
+- The run date is today's date, taken from the system (`date -u +%F`), never from what you remember. Your
+  knowledge and the experts' stop months before it, and in this field a year is long: tools are deprecated,
+  editions replaced, plans repriced, practices reversed. A card is the fresh memory. A card listed in
+  `stale-cards.json` (a source read more than 90 days before the run date) is used only after its sources
+  are read again in the run; a fact you could not re-read goes in the report as "to verify", with the date
+  the card last read it. A card listed under `undated` has no dated source: treat all of it the same way.
 
 - Add the project's own key formats to `<run>/gitleaks.toml` (the default rules miss keys that look like
   UUIDs), and allowlist documentation placeholders and test fixtures rather than counting them: the file
@@ -88,7 +96,7 @@ Pick experts by goal, at most 7 per round:
 | test | testing, cicd, data (+ security if DOP26 or DOP33 is not passed) |
 | ship | release, runtime, security, observability, + data if a data check is not passed, + cicd and testing if one of their `blocker` checks is not `pass` (`open`, `fail` and `unavailable` all count) |
 
-Brief each expert with: the goal, the profile and tier, the stage and deploy model, the environments, the
+Brief each expert with: the run date and the stale cards you could not re-read, the goal, the profile and tier, the stage and deploy model, the environments, the
 paths it may read, every check it owns with its status, its `lean` when a hint decided it, its evidence and
 any "applies from tier N" note (passes and `n/a` too: the expert
 confirms a code-decided pass in one line or overturns it; the data expert also gets DOP19, which it co-owns
@@ -120,7 +128,7 @@ third round: list what is still open as a question.
 
 ## 5. Synthesis
 
-Give the synthesizer the run folder, the scorecard, the findings, the context and the cards that frame the
+Give the synthesizer the run date, the run folder, the scorecard, the findings, the context and the cards that frame the
 whole plan: PROC-ROADMAP (order), PROC-TEAM and INC-RESPONSE (who responds), SEC-BASELINES (the launch basics
 for personal data), CD-DBMIGRATIONS (rollback), COST-FINOPS and COST-TCO, plus the section of `architectures.md`
 for the tier (at tier 1: 1a, or 1b when the budget is under 100, the team has Linux skills and one person owns
@@ -133,7 +141,7 @@ yourself (with the shell if your own file tool refuses too). The report keeps to
 and 1 and 600 at tier 2 and 3; send a longer one back once to cut repetition, never findings, then accept
 what comes back and give its length in the summary.
 
-Then give the report to the fact checker ([prompts/fact-checker.md](fact-checker.md)): it settles each product,
+Then give the report and the run date to the fact checker ([prompts/fact-checker.md](fact-checker.md)): it settles each product,
 price, legal and guarantee claim against the cards and the vendors' own pages, writes the corrected report to
 `<run>/report.checked.md` and the claims table to `<run>/claims.md`. Read the claims marked `wrong` or
 `settled`; when one changes a launch-plan step, a total or a drafted file, send it back to the synthesizer
