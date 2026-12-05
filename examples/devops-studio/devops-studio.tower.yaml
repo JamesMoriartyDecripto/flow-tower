@@ -297,10 +297,9 @@ layers:
         description: >-
           States the tier from the profile and why (the code decides when it contradicts the form's data or
           regulation claims), confirms it and the repo roles with the user, picks the experts the goal needs
-          (review: owners of blockers not passed, at most 5; test: testing, cicd, data; ship: release, runtime,
-          security, observability, plus the owners of open blockers), at most 7 per round, and briefs each one
-          with the run date: what a model remembers about a version, an edition, a practice or a tool's status
-          may be out of date, so it comes from a card, a page read in the run, or "to verify".
+          (at most 7 per round) and briefs each one with the run date: a version, edition, practice or tool
+          status a model remembers may be stale, so it comes from a card, a page read in the run, or
+          "to verify".
       - { id: cicd, agent: cicd, label: CI/CD }
       - { id: testing, agent: testing, label: Tests }
       - { id: release, agent: release, label: Release & envs }
@@ -352,12 +351,10 @@ layers:
         agent: factchecker
         label: Fact check
         description: >-
-          Lists every claim about a product, a price, a law or a guarantee, settles each against the cards and
-          the vendors' own pages, rewrites rules of thumb as such and absolutes as what a source supports, and
-          writes the checked report and a claims table. It also checks that each standard edition called current
-          is the latest one, and that each tool, action or service the report recommends is not deprecated or
-          sunset, as of the run date. Evaluation runs showed product facts from memory as the main source of
-          wrong advice.
+          Settles every claim about a product, a price, a law or a guarantee against the cards and the vendors'
+          pages, and checks that each edition called current is the latest and each recommended tool is not
+          deprecated, as of the run date. Writes the checked report and a claims table. Product facts from
+          memory were the main source of wrong advice in the evaluation runs.
       - id: grounded
         type: guard
         label: Grounded?
