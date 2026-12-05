@@ -1,5 +1,6 @@
 export interface Ecosystem {
   id: string;
+  sources: string[];
   manifests: string[];
   locks: string[];
   tools: string[];
@@ -9,3 +10,4 @@ export interface Ecosystem {
 }
 
 export const ECOSYSTEMS: Ecosystem[];
+export function isTestPath(path: string): boolean;

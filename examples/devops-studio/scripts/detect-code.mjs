@@ -13,8 +13,10 @@ const INDEX = /createIndex\(|\.index\(|index:\s*true|@unique|@@index|@@unique|CR
 const TRANSACTION = /startSession\(|withTransaction\(|\$transaction\(|session\.begin\(\)|transaction\.atomic|@Transactional|\.transaction do|Repo\.transaction\(|BeginTx\(|DB::transaction\(|BEGIN;/;
 const SIGTERM = /process\.(?:on|once)\(\s*['"]SIGTERM['"]|signal\.signal\(signal\.SIGTERM|add_signal_handler\(signal\.SIGTERM|addShutdownHook\(|ApplicationStopping|trap\(?\s*['"]TERM['"]/;
 
-export function scanSource(relPath, text, { isTest }) {
-  const lines = text.split('\n');
+export function scanSource(relPath, rawText, { isTest }) {
+  // Blank comment lines (keeping numbering) so commented-out code is not a fact.
+  const lines = rawText.split('\n').map((l) => (/^\s*(\/\/|#|--|\*|\/\*)/.test(l) ? '' : l));
+  const text = lines.join('\n');
   const out = {
     uris: [], indexes: [], transactions: [], writeConcern: [], health: [], hardcoded: [], hosts: [], envReads: [],
     bootCheck: [], requestId: [], redaction: [], rateLimits: [], credentialLookups: [], shutdown: [],

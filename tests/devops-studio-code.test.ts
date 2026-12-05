@@ -67,6 +67,11 @@ describe('scanSource', () => {
     expect(scan('requireEnv("A");').bootCheck).toHaveLength(1);
     expect(scan('if (!process.env.A) {\n  throw new Error("x");\n}').bootCheck).toHaveLength(1);
   });
+  it('ignores commented-out boot checks', { timeout: 20000 }, () => {
+    const code = "if (!KEY) throw new Error('x');\nrequireEnv('KEY');";
+    expect(scan(code.split('\n').map((l) => '// ' + l).join('\n')).bootCheck).toHaveLength(0);
+    expect(scan(code).bootCheck.length).toBeGreaterThan(0);
+  });
   it('reads facts from other languages', { timeout: 20000 }, () => {
     expect(scan('signal.signal(signal.SIGTERM, h)').shutdown[0]).toMatchObject({ via: 'handler' });
     expect(scan('class Settings(BaseSettings):').bootCheck).toHaveLength(1);

@@ -6,13 +6,13 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseGithubWorkflow, parseGitlabCi } from './detect-ci.mjs';
 import { scanSource } from './detect-code.mjs';
+import { ECOSYSTEMS, isTestPath } from './ecosystems.mjs';
 import { detectPlatform } from './detect-platform.mjs';
 import * as files from './detect-files.mjs';
 import { parsePm2, parseSystemdUnit, runtimeVersions, deployFiles } from './detect-runtime.mjs';
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', '.venv', 'target', '.terraform']);
-const SOURCE_EXT = new Set(['js', 'ts', 'mjs', 'cjs', 'jsx', 'tsx', 'py', 'go', 'java', 'kt', 'rb', 'php', 'cs', 'rs']);
-const TEST_DIRS = new Set(['test', 'tests', '__tests__', 'spec', 'fixtures']);
+const SOURCE_EXT = new Set(ECOSYSTEMS.flatMap((e) => e.sources));
 const SCHEMA_RE = /(^|\/)(prisma\/schema\.prisma|[^/]+\.schema\.json|models\/[^/]+)$/;
 
 const firstWord = (text, words) => words.find((w) => text.toLowerCase().includes(w)) ?? null;
@@ -136,7 +136,7 @@ export function inventoryRepo(dir) {
     }
     if (!SOURCE_EXT.has(ext)) continue;
     languages[ext] = (languages[ext] ?? 0) + 1;
-    const isTest = p.split('/').slice(0, -1).some((s) => TEST_DIRS.has(s));
+    const isTest = isTestPath(p);
     // Test files must not decide checks: only production sources are scanned.
     if (!isTest) scans.push(scanSource(p, read(p) ?? '', { isTest }));
   }

@@ -65,6 +65,15 @@ describe('devops-studio inventory', () => {
     expect(facts.repos[0].mongo.indexes).toEqual([{ path: 'prisma/schema.prisma', line: 2 }]);
   });
 
+  it('scans Elixir sources and skips colocated test files', { timeout: 20000 }, () => {
+    const base = mkdtempSync(join(tmpdir(), 'inv-ex-'));
+    put(base, 'lib/app/router.ex', 'get "/health", Health, :show\n');
+    put(base, 'src/x.test.ts', "fetch('http://10.0.0.5:8080');\n");
+    const repo = inventory([base], parseContext('')).repos[0];
+    expect(repo.languages.ex).toBe(1);
+    expect(repo.config.hardcoded).toEqual([]);
+  });
+
   it('CLI writes facts without the password; missing dir exits 1', { timeout: 20000 }, () => {
     const { base, a, b, ctx } = setup();
     const out = join(base, 'facts.json');

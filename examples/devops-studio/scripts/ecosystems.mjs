@@ -4,6 +4,7 @@
 export const ECOSYSTEMS = [
   {
     id: 'node',
+    sources: ['js', 'ts', 'mjs', 'cjs', 'jsx', 'tsx'],
     manifests: ['package.json'],
     locks: ['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb'],
     tools: ['nodejs', 'node'],
@@ -21,6 +22,7 @@ export const ECOSYSTEMS = [
   },
   {
     id: 'python',
+    sources: ['py'],
     manifests: ['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py'],
     locks: ['uv.lock', 'poetry.lock', 'pdm.lock', 'Pipfile.lock'],
     tools: ['python'],
@@ -33,6 +35,7 @@ export const ECOSYSTEMS = [
   },
   {
     id: 'go',
+    sources: ['go'],
     manifests: ['go.mod'],
     locks: ['go.sum'],
     tools: ['golang', 'go'],
@@ -46,6 +49,7 @@ export const ECOSYSTEMS = [
   },
   {
     id: 'ruby',
+    sources: ['rb'],
     manifests: ['Gemfile'],
     locks: ['Gemfile.lock'],
     tools: ['ruby'],
@@ -55,6 +59,7 @@ export const ECOSYSTEMS = [
   },
   {
     id: 'jvm',
+    sources: ['java', 'kt', 'kts', 'scala', 'groovy'],
     manifests: ['pom.xml', 'build.gradle', 'build.gradle.kts'],
     locks: ['gradle.lockfile', 'gradle/verification-metadata.xml'],
     tools: ['java'],
@@ -70,6 +75,7 @@ export const ECOSYSTEMS = [
   },
   {
     id: 'elixir',
+    sources: ['ex', 'exs'],
     manifests: ['mix.exs'],
     locks: ['mix.lock'],
     tools: ['elixir'],
@@ -79,6 +85,7 @@ export const ECOSYSTEMS = [
   },
   {
     id: 'php',
+    sources: ['php'],
     manifests: ['composer.json'],
     locks: ['composer.lock'],
     tools: ['php'],
@@ -91,6 +98,7 @@ export const ECOSYSTEMS = [
   },
   {
     id: 'dotnet',
+    sources: ['cs', 'fs', 'vb'],
     manifests: ['*.csproj'],
     locks: ['packages.lock.json'],
     tools: ['dotnet'],
@@ -100,6 +108,7 @@ export const ECOSYSTEMS = [
   },
   {
     id: 'rust',
+    sources: ['rs'],
     manifests: ['Cargo.toml'],
     locks: ['Cargo.lock'],
     tools: ['rust'],
@@ -108,3 +117,12 @@ export const ECOSYSTEMS = [
     migrations: [{ tool: 'sqlx', path: /(^|\/)migrations\/\d/ }, { tool: 'diesel', path: /(^|\/)migrations\/\d/ }],
   },
 ];
+
+const TEST_DIR = /^(tests?|__tests__|spec|fixtures|e2e|cypress|playwright|__mocks__|testdata)$|[-_]tests$/;
+const TEST_FILE = /\.(test|spec)\.|_test\.go$|^test_.*\.py$|_test\.py$|Test\.java$|Tests\.cs$|_spec\.rb$/;
+
+// Colocated test files are tests too: a folder name alone missed them.
+export function isTestPath(path) {
+  const parts = path.split('/');
+  return parts.slice(0, -1).some((s) => TEST_DIR.test(s)) || TEST_FILE.test(parts[parts.length - 1]);
+}

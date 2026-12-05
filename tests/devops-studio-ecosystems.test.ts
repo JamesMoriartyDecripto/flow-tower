@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { manifests, migrationsInfo } from '../examples/devops-studio/scripts/detect-files.mjs';
 import { runtimeVersions } from '../examples/devops-studio/scripts/detect-runtime.mjs';
+import { isTestPath } from '../examples/devops-studio/scripts/ecosystems.mjs';
 import { PREDICATES } from '../examples/devops-studio/scripts/checks-rules.mjs';
 
 const reader = (files: Record<string, string>) => (p: string) => files[p] ?? null;
@@ -9,6 +10,11 @@ const dop39 = (files: Record<string, string>) =>
   PREDICATES.DOP39({ runtime: rt(files), supervisor: [] }, {});
 
 describe('devops-studio ecosystems', () => {
+  it('recognises test paths by folder and file name', { timeout: 20000 }, () => {
+    for (const p of ['src/lib/url.test.ts', 'packages/app-tests/e2e/a.spec.ts', 'svc/handler_test.go', 'tests/x.py', 'docker-compose.test.yml']) expect(isTestPath(p)).toBe(true);
+    for (const p of ['src/index.ts', 'src/testing-utils.ts', 'latest/main.go']) expect(isTestPath(p)).toBe(false);
+  });
+
   it('counts PEP 621 dependencies and finds uv.lock', { timeout: 20000 }, () => {
     const files = {
       'backend/pyproject.toml': '[project]\nname = "a"\ndependencies = [\n  "fastapi",\n  "sqlmodel>=0.1",\n  "alembic",\n]\n',

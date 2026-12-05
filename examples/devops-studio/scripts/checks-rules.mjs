@@ -1,5 +1,6 @@
 // One predicate per check the facts can decide. They only read facts: nothing from a target repo runs.
 import { RUNTIME_PREDICATES } from './checks-rules-runtime.mjs';
+import { isTestPath } from './ecosystems.mjs';
 const pass = (note, path, line) => ({ status: 'pass', evidence: [{ ...(path ? { path } : {}), ...(line ? { line } : {}), note }] });
 const fail = (...evidence) => ({ status: 'fail', evidence });
 const open = (note) => ({ status: 'open', evidence: [{ note }] });
@@ -83,7 +84,7 @@ export const PREDICATES = {
     if (!g || g.ran === false) return st('not-run', 'gitleaks not run');
     // Only path, line and kind are kept: never the secret value.
     // Tests and docs last: real source findings are the ones to read first.
-    const minor = (e) => /\.md$/i.test(e.path) || e.path.split('/').slice(0, -1).some((s) => /^(tests?|__tests__|spec|fixtures)$/.test(s));
+    const minor = (e) => /\.md$/i.test(e.path) || isTestPath(e.path);
     const bad = [
       ...(g.findings ?? []).map((f) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}${f.atHead === false ? ' (history only)' : ''}`, history: f.atHead === false })),
       ...repo.env_files.filter((e) => !e.ignored && !e.example).map((e) => ({ path: e.path, note: '.env file not git-ignored' })),
