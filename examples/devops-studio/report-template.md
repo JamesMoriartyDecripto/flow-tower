@@ -32,10 +32,26 @@ Mermaid `flowchart LR` under its own heading; `check-grounded.mjs` checks the sh
 
 ### Today
 
+The examples show the syntax and the grouping; a real diagram has every step of the list above.
+
 ```mermaid
 flowchart LR
-  commit["Commit"]:::manual --> ci["CI checks"]:::auto --> review["Review"]:::missing
-  review --> deploy["Deploy"]:::manual
+  subgraph code["Code"]
+    commit["Commit and PR"]:::manual
+    ci["CI checks"]:::auto
+    review["Review"]:::missing
+  end
+  subgraph production["Production"]
+    deploy["Deploy by hand"]:::manual
+    rollback["Rollback"]:::missing
+  end
+  subgraph operations["Operations"]
+    backup["Backups"]:::missing
+    alerts["Alerts"]:::missing
+  end
+  commit --> ci --> review --> deploy --> rollback
+  deploy --> alerts
+  backup --> rollback
   classDef auto fill:#d7f0dd,stroke:#2e7d32
   classDef manual fill:#fff1c2,stroke:#b8860b
   classDef missing fill:#fde2e2,stroke:#c62828,stroke-dasharray:4 3
@@ -48,7 +64,31 @@ One row per node, in diagram order. Evidence is a citation (`repo/path:line`) or
 
 ### Target for production
 
-The same diagram shape, with no `missing` node, and the table:
+The same path, every step present:
+
+```mermaid
+flowchart LR
+  subgraph code["Code"]
+    commit["Commit and PR"]:::manual
+    ci["CI checks, required"]:::auto
+    review["Review by another person"]:::manual
+  end
+  subgraph production["Production"]
+    deploy["deploy.sh with a recorded go"]:::manual
+    rollback["deploy.sh --rollback"]:::manual
+  end
+  subgraph operations["Operations"]
+    backup["Backups every 2 h"]:::auto
+    alerts["Outside probe and heartbeat"]:::auto
+  end
+  commit --> ci --> review --> deploy --> rollback
+  deploy --> alerts
+  backup --> rollback
+  classDef auto fill:#d7f0dd,stroke:#2e7d32
+  classDef manual fill:#fff1c2,stroke:#b8860b
+  classDef missing fill:#fde2e2,stroke:#c62828,stroke-dasharray:4 3
+```
+
 
 | Step | Kind | Who or what | Launch-plan row | Draft or tool |
 |---|---|---|---|---|
