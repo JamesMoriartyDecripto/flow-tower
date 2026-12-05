@@ -37,6 +37,16 @@ describe('check-grounded draft rules', () => {
   });
 });
 
+describe('check-grounded findings headings and marks', () => {
+  it('counts a heading entry with a check id and skips a group heading', { timeout: 20000 }, () => {
+    expect(checkGrounded('## Findings\n\n### F1 · DOP24 · x\n- no citation here\n', facts).uncited).toHaveLength(1);
+    expect(checkGrounded('## Findings\n\n### CI/CD\n\n- **DOP01 · y** `api/src/a.js:1`\n', facts).uncited).toHaveLength(0);
+  });
+  it('rejects a line in a changed mark', { timeout: 20000 }, () => {
+    expect(checkGrounded('`api/src/a.js:2 (changed)`', facts).missing).toContainEqual({ cite: 'api/src/a.js:2', reason: 'no line in a (new) or (changed) mark' });
+  });
+});
+
 describe('check-grounded', () => {
   it('accepts a real line', { timeout: 20000 }, () => {
     const r = checkGrounded('See `api/src/a.js:2`.', facts);

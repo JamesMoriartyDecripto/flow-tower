@@ -140,7 +140,10 @@ export function iac(relPaths, read) {
     const lock = join(dir, '.terraform.lock.hcl');
     // A lock file only exists when some provider is declared.
     const providers = /required_providers\s*\{|^\s*provider\s+"/m.test(all);
-    out.push({ path: dir, kind: 'terraform', lockfile: set.has(lock) ? lock : null, providers, backend });
+    // Sources look like "checkly/checkly"; a block like `provider "datadog"`.
+    const named = [...all.matchAll(/source\s*=\s*"(?:[^"/]+\/)?([^"/]+)\/([^"/]+)"|^\s*provider\s+"([^"]+)"/gm)].map((m) => m[2] ?? m[3]);
+    const monitoringOnly = providers && named.length > 0 && named.every((n) => /^(checkly|datadog|grafana|pagerduty|betteruptime|uptimerobot|newrelic|sentry|statuscake|opsgenie)$/.test(n));
+    out.push({ path: dir, kind: 'terraform', lockfile: set.has(lock) ? lock : null, providers, backend, ...(monitoringOnly ? { monitoringOnly } : {}) });
   }
   for (const p of relPaths) {
     const b = basename(p);

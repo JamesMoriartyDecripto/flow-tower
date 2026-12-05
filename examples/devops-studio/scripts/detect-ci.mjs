@@ -49,6 +49,8 @@ export const RUN_KINDS = [
   // `gradle test`, `./gradlew test` and `mvn test` are matched in the test pattern above.
   { kind: 'npm-install', re: /\bnpm\s+(?:install|i)\b(?!\s+(?:-g|--global)\b)/ },
   { kind: 'coverage', re: /coverage|--cov|\bc8\b|\bnyc\b/ },
+  // A percentage gate: DOP09 asks for visibility, not a threshold.
+  { kind: 'coverage-gate', re: /--fail-under|--cov-fail-under|fail_under|--check-coverage|coverageThreshold/ },
   { kind: 'audit', re: /npm audit|pnpm audit|yarn audit|osv-scanner|trivy|mix (?:hex|deps)\.audit|pip-audit|bundler? audit|govulncheck|cargo audit|dotnet list package --vulnerable|composer audit/ },
   { kind: 'sbom', re: /sbom|syft/i },
   { kind: 'sign', re: /cosign|attest/i },

@@ -16,7 +16,7 @@ export interface DockerFrom { image: string; line: number; pinned: 'digest' | 't
 export interface DockerfileFact { path: string; from: DockerFrom[]; user: string | null; userLine: number | null; stages: number; inherits: string | null; test: boolean }
 
 export interface IacBackend { line: number; locking: boolean; encryption: boolean }
-export interface IacFact { path: string; kind: 'terraform' | 'helm' | 'k8s' | 'compose'; lockfile: string | null; providers?: boolean; backend: IacBackend | null; secrets?: (Loc & { name: string })[]; terminationGrace?: number }
+export interface IacFact { path: string; kind: 'terraform' | 'helm' | 'k8s' | 'compose'; lockfile: string | null; providers?: boolean; monitoringOnly?: boolean; backend: IacBackend | null; secrets?: (Loc & { name: string })[]; terminationGrace?: number }
 
 export interface CiUse { action: string; ref: string; pinned: boolean; reusable: boolean; line: number }
 export interface CiFact {

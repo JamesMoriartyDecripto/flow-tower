@@ -321,7 +321,7 @@ describe('parseChecklist validation', () => {
   });
   it('DOP15 does not count upload-sarif alone', { timeout: 20000 }, () => {
     const up = { action: 'github/codeql-action/upload-sarif', ref: 'v3', pinned: false, line: 5 };
-    expect(PREDICATES.DOP15(repo('a', { ci: [ci({ uses: [up] })] }), {}).status).toBe('fail');
+    expect(PREDICATES.DOP15(repo('a', { ci: [ci({ uses: [up] })] }), { plan: { codeScanning: false } }).status).toBe('fail');
   });
 });
 
@@ -430,5 +430,45 @@ describe('tiers that match the cards, runner and stage checks', () => {
     expect(r.evidence.some((e: { note: string }) => /backend/.test(e.note))).toBe(false);
     expect(PREDICATES.DOP20(repo('a'), ctx({ tier: 2 })).status).toBe('open');
     expect(PREDICATES.DOP20(repo('a'), ctx({ tier: 1 })).status).toBe('n/a');
+  });
+});
+
+describe('checks that state only what was checked', () => {
+  const ctx = (plan: object = {}) => ({ ...facts([]).context, plan: { ...facts([]).context.plan, ...plan } });
+  const notes = (r: { evidence: { note: string }[] }) => r.evidence.map((e) => e.note);
+  const validate = ci({ runs: [{ line: 1, kinds: ['iac-validate'], runsOn: null }] });
+  it('DOP12 says no .env file when the repo has none', { timeout: 20000 }, () => {
+    const r = PREDICATES.DOP12(repo('a', { scanners: { gitleaks: { ran: true, findings: [] } } }), ctx());
+    expect(notes(r)).toContain('gitleaks clean; no .env file in the repo');
+  });
+  it('DOP09 is open on a percentage gate', { timeout: 20000 }, () => {
+    const run = (kinds: string[]) => PREDICATES.DOP09(repo('a', { ci: [ci({ runs: [{ line: 1, kinds, runsOn: null }] })] }), ctx());
+    expect(run(['test', 'coverage', 'coverage-gate']).status).toBe('open');
+    expect(run(['test', 'coverage']).status).toBe('pass');
+  });
+  it('DOP15 fails only when the plan has no code scanning', { timeout: 20000 }, () => {
+    expect(PREDICATES.DOP15(repo('a'), ctx({ codeScanning: undefined })).status).toBe('open');
+    expect(PREDICATES.DOP15(repo('a'), ctx({ codeScanning: false })).status).toBe('fail');
+  });
+  it('DOP01 is open on a travis file alone', { timeout: 20000 }, () => {
+    const travis = ci({ path: '.travis.yml', system: 'travis', runs: [{ line: 5, kinds: ['test'], runsOn: null }] });
+    expect(PREDICATES.DOP01(repo('a', { ci: [travis] }), ctx()).status).toBe('open');
+  });
+  it('DOP20 leaves monitoring roots out of the platform', { timeout: 20000 }, () => {
+    const mon = { path: 'checks', kind: 'terraform', lockfile: null, providers: true, monitoringOnly: true, backend: null };
+    const r = PREDICATES.DOP20(repo('a', { iac: [mon] }), ctx());
+    expect(notes(r)).toContain('monitoring as code, not the platform: checks');
+    expect(notes(r).some((n) => /backend/.test(n))).toBe(false);
+  });
+  it('DOP20 notes local state when there is no backend block', { timeout: 20000 }, () => {
+    const tf = { path: 'infra', kind: 'terraform', lockfile: 'infra/.terraform.lock.hcl', providers: true, backend: null };
+    const r = PREDICATES.DOP20(repo('a', { iac: [tf], ci: [validate] }), ctx());
+    expect(notes(r)).toContain('no backend block: local state');
+    expect(notes(r)).not.toContain('backend lacks locking or encryption');
+  });
+  it('the summary counts checks as checksNotRun', { timeout: 20000 }, () => {
+    const summary = score(facts([repo('a')]), checks).summary;
+    expect(summary).toHaveProperty('checksNotRun');
+    expect(summary).not.toHaveProperty('notRun');
   });
 });

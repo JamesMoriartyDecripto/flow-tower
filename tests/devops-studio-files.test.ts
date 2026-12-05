@@ -65,6 +65,13 @@ describe('devops-studio file facts', () => {
     const out = iac(Object.keys(files), reader(files));
     expect(out.map((i) => i.providers)).toEqual([true, false]);
   });
+  it('marks a terraform folder of monitoring providers only', { timeout: 20000 }, () => {
+    const tf = (src: string) => ({ 'm/main.tf': `terraform { required_providers { p = { source = "${src}" } } }` });
+    const mon = tf('checkly/checkly');
+    const aws = tf('hashicorp/aws');
+    expect(iac(Object.keys(mon), reader(mon))[0].monitoringOnly).toBe(true);
+    expect(iac(Object.keys(aws), reader(aws))[0].monitoringOnly).toBeUndefined();
+  });
   it('computes ignored for every env file with negations', { timeout: 20000 }, () => {
     const out = envFiles(['.env', '.env.example'], '.env*\n!.env.example\n');
     expect(out).toEqual([{ path: '.env', ignored: true, example: false }, { path: '.env.example', ignored: false, example: true }]);

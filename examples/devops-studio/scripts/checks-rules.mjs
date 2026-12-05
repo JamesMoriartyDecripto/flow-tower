@@ -27,11 +27,11 @@ const gatedOf = (repo, run) => {
 const HOSTED = /^(ubuntu|windows|macos)-/;
 const decideRun = (repo, cands, none) => {
   const system = (r) => repo.ci.find((c) => c.path === r.path)?.system;
-  const hasGithub = repo.ci.some((c) => c.path.startsWith('.github/')) || repo.update_bots.some((p) => p.startsWith('.github/'));
   // A GitHub job whose label was not found (null) is not hosted; other CI systems have no label to doubt.
   const unknown = (r) => r.runsOn === null && system(r) === 'github';
   const hosted = cands.filter((r) => (!r.runsOn && !unknown(r)) || (r.runsOn && HOSTED.test(r.runsOn)));
-  const ok = hosted.find((r) => ['github', 'gitlab'].includes(system(r)) || !hasGithub);
+  // Another system's file alone does not show that anything runs (travis-ci.org shut down in 2021).
+  const ok = hosted.find((r) => ['github', 'gitlab'].includes(system(r)));
   if (ok) return gatedOf(repo, ok) ? open(gatedOf(repo, ok)) : found(ok, none.pass);
   const off = cands.find((r) => !hosted.includes(r));
   if (off && !hosted.length) return open(!off.runsOn ? 'runner label not found: verify the runner is hosted' : `runs on ${off.runsOn}: a runner the repo must provide`);
@@ -111,6 +111,7 @@ export const PREDICATES = {
   },
   DOP09: (repo) => {
     const r = firstKind(repo, 'coverage');
+    if (r && runs(repo).some((x) => x.path === r.path && x.kinds.includes('coverage-gate'))) return open('coverage gate at a percentage: the check asks for visibility, not a gate');
     return r ? found(r, 'coverage step') : fail({ note: 'no coverage step in CI' });
   },
   DOP10: (repo) => (repo.openapi.length ? (typeof repo.openapi[0] === 'string' ? pass('spec exists', repo.openapi[0]) : pass('spec generated from code', repo.openapi[0].path, repo.openapi[0].line)) : open('no API spec found')),
@@ -139,7 +140,7 @@ export const PREDICATES = {
       .map((e) => ({ path: e.path, note: `${e.path} committed: dev or test values only? to verify` }));
     if (bad.length) return fail(...bad, ...devNotes, ...depth);
     if (devNotes.length) return { status: 'open', evidence: [...devNotes, ...depth] };
-    const ok = pass('gitleaks clean and .env files ignored');
+    const ok = pass(repo.env_files.length ? 'gitleaks clean and .env files ignored' : 'gitleaks clean; no .env file in the repo');
     return { ...ok, evidence: [...ok.evidence, ...depth] };
   },
   DOP13: (repo) => {
@@ -166,7 +167,9 @@ export const PREDICATES = {
     const scanning = ctx.plan?.codeScanning;
     const hit = sem ?? (scanning ? ql : null);
     const noScan = st(scanning === false ? 'unavailable' : 'open', 'CodeQL needs GitHub Code Security on a private repo');
-    const res = hit ? found(hit, 'static analysis in CI') : ql ? noScan : fail({ note: 'no CodeQL or Semgrep in CI' });
+    const res = hit ? found(hit, 'static analysis in CI') : ql ? noScan
+      : scanning === false ? fail({ note: 'no CodeQL or Semgrep in CI' })
+        : open('no Semgrep or CodeQL workflow: CodeQL default setup is a repository setting, to verify');
     if (!repo.ci_lockfile) return withCounts(res, repo, ['semgrep']);
     // The lockfile pins these actions; DOP03 covers them.
     const kept = found_(repo, 'semgrep').filter((f) => !/mutable-action-tag|third-party-action-not-pinned/.test(f.rule ?? ''));
@@ -201,21 +204,24 @@ export const PREDICATES = {
   },
   DOP20: (repo, ctx, repoCount, repos = []) => {
     // Compose files describe a dev stack, not the platform.
-    const code = repo.iac.filter((i) => i.kind !== 'compose');
+    // Monitoring roots (Checkly probes and the like) are not the platform either.
+    const code = repo.iac.filter((i) => i.kind !== 'compose' && !i.monitoringOnly);
+    const monNotes = repo.iac.filter((i) => i.monitoringOnly).map((i) => ({ note: `monitoring as code, not the platform: ${i.path}` }));
     if (!code.length) {
-      const other = repos.find((r) => r !== repo && r.iac.some((i) => /^(terraform|pulumi|cdk|cloudformation)$/.test(i.kind)));
-      if (other) return st('n/a', `infrastructure code lives in ${other.name}`);
+      const other = repos.find((r) => r !== repo && r.iac.some((i) => /^(terraform|pulumi|cdk|cloudformation)$/.test(i.kind) && !i.monitoringOnly));
+      if (other) return withNotes(st('n/a', `infrastructure code lives in ${other.name}`), monNotes);
       const owns = repo.roles.some((x) => x === 'service' || x === 'infra');
-      return ctx.tier >= 2 && owns ? open(`no infrastructure code: at tier ${ctx.tier} the platform should be code`) : st('n/a', 'no infrastructure code');
+      return withNotes(ctx.tier >= 2 && owns ? open(`no infrastructure code: at tier ${ctx.tier} the platform should be code`) : st('n/a', 'no infrastructure code'), monNotes);
     }
     const roots = code.filter((i) => i.kind === 'terraform');
     if (!roots.length) return st('n/a', 'no terraform');
     const bad = roots.flatMap((i) => [
       ...(i.lockfile || !i.providers ? [] : [{ path: i.path, note: 'no provider lock' }]),
-      ...(i.backend?.locking && i.backend.encryption ? [] : [{ path: i.path, line: i.backend?.line, note: 'backend lacks locking or encryption' }]),
+      ...(!i.backend || (i.backend.locking && i.backend.encryption) ? [] : [{ path: i.path, line: i.backend.line, note: 'backend lacks locking or encryption' }]),
     ]);
     if (!firstKind(repo, 'iac-validate')) bad.push({ note: 'no workflow validates the IaC' });
-    return withCounts(bad.length ? fail(...bad) : pass('IaC validated, locked and encrypted'), repo, ['checkov']);
+    const local = roots.filter((i) => !i.backend).map((i) => ({ path: i.path, note: 'no backend block: local state' }));
+    return withNotes(withCounts(bad.length ? fail(...bad) : pass('IaC validated, locked and encrypted'), repo, ['checkov']), [...local, ...monNotes]);
   },
   DOP21: (repo) => {
     const bad = [

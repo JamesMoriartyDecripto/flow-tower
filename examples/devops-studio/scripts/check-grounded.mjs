@@ -123,16 +123,19 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
   const okMarked = new Set(); // new/changed cites that resolve, so they can ground a finding
   // A draft is a file: a folder of that name is not one.
   const hasDraft = (cite) => resolve(drafts, cite).startsWith(resolve(drafts) + sep) && existsSync(resolve(drafts, cite)) && statSync(resolve(drafts, cite)).isFile();
+  const hasLine = (cite) => /:\d+(?:-\d+)?$/.test(cite);
   for (const cite of new Set(scan(body).filter((s) => s.isNew).map((s) => s.cite))) {
     const repo = repos.get(cite.split('/')[0]);
-    if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
+    if (hasLine(cite)) missing.push({ cite, reason: 'no line in a (new) or (changed) mark' });
+    else if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
     else if (!readCited(repo, cite.slice(cite.indexOf('/') + 1)).error) missing.push({ cite, reason: 'exists, not new' });
     else if (drafts && !hasDraft(cite)) missing.push({ cite, reason: 'no draft' });
     else { proposed.push(cite); if (drafts) okMarked.add(cite); }
   }
   for (const cite of new Set(scan(body).filter((s) => s.isChanged).map((s) => s.cite))) {
     const repo = repos.get(cite.split('/')[0]);
-    if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
+    if (hasLine(cite)) missing.push({ cite, reason: 'no line in a (new) or (changed) mark' });
+    else if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
     else if (readCited(repo, cite.slice(cite.indexOf('/') + 1), true).error) missing.push({ cite, reason: 'file not found' });
     else if (drafts && !hasDraft(cite)) missing.push({ cite, reason: 'no draft' });
     else if (drafts) okMarked.add(cite);
@@ -144,7 +147,9 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
   const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(body);
   // Entries start at a bold check id; sub-bullets such as "- **Fix:**" stay inside the entry.
   // A finding with no check id opens with a bold "new".
-  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*(?:DOP|new)|#{1,6} )/m).filter((e) => /^(?:- )?\*\*(?:DOP|new)/.test(e));
+  // A heading of level 3-6 with a check id or "new" opens an entry too (findings files); other headings are groups.
+  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*(?:DOP|new)|#{1,6} )/m)
+    .filter((e) => /^(?:- )?\*\*(?:DOP|new)/.test(e) || /^#{3,6} .*(?:DOP\d\d|\bnew\b)/.test(e.split('\n')[0]));
   for (const entry of entries) {
     const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null)
       || scan(entry).some((s) => (s.isNew || s.isChanged) && okMarked.has(s.cite));

@@ -76,7 +76,7 @@ export function score(facts, checks) {
     context: facts.context,
     commits: Object.fromEntries(facts.repos.map((r) => [r.name, r.commit ?? null])),
     checks: results,
-    summary: { pass: n('pass'), fail: n('fail'), open: n('open'), na: n('n/a'), unavailable: n('unavailable'), notRun: n('not-run'), scanners },
+    summary: { pass: n('pass'), fail: n('fail'), open: n('open'), na: n('n/a'), unavailable: n('unavailable'), checksNotRun: n('not-run'), scanners },
   };
 }
 
