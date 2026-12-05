@@ -79,8 +79,9 @@ Run a review from your harness (Claude Code, Codex, Pi) in a checkout of this re
    `scanners.mjs` runs each scanner that is installed. A missing one makes its checks `not-run`, never a
    pass: install them first (see below).
 4. The lead shows you the repo roles it guessed, then runs the panel. The synthesizer returns the report,
-   the lead writes `run/report.md`, and `check-grounded.mjs run/report.md run/facts.json` checks every
-   citation against the reviewed commit.
+   the lead writes `run/report.md`, a fact checker settles each product, price, legal and guarantee claim
+   against the cards and the vendors' pages (`run/claims.md`), and `check-grounded.mjs run/report.md
+   run/facts.json` checks every citation against the reviewed commit.
 5. You accept, edit or drop each launch-plan step. Accepted files go to a draft PR per repo.
 
 Keep run folders of private repos out of this repository, for example in your flow-tower user folder.
@@ -105,7 +106,7 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   table and a predicate in `scripts/checks-rules.mjs`. The test fails when the two disagree.
 - **Models.** Experts default to `claude-sonnet-5-5`. Security and the synthesizer default to
   `claude-opus-5-5`: a missed finding costs most there, and the synthesizer settles the experts' conflicts by
-  reading the code. Change them in `agents:`.
+  reading the code. The fact checker defaults to `claude-sonnet-5-5` with web access. Change them in `agents:`.
 - **Budget.** The $15 per run in the tower is *illustrative*: 3 to 5 repos with 4 to 6 experts. The
   scripts cost nothing.
 

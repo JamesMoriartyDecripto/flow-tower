@@ -15,8 +15,9 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   condition that triggers it. Price it line by line from the cards' sources and dates; what no card prices is
   "to verify", never a guess presented as a price.
 - **The promise.** Turn the availability into minutes a month, and check it against who responds and when
-  (PROC-TEAM, INC-RESPONSE). If they disagree, say which must change.
-- **The launch gate is short.** It is PROC-ROADMAP step 1, plus a finding that carries one of the card's
+  (PROC-TEAM, INC-RESPONSE). If they disagree, say which must change. `best-effort` has no minutes: write the
+  response hours and the restore time instead, never an invented percentage.
+- **The launch gate holds only what cannot wait.** It is PROC-ROADMAP step 1, plus a finding that carries one of the card's
   five risks: data lost or leaked, an account or the service taken over, an outage unnoticed or
   unrecoverable, a bill with no ceiling. Name the risk in the row. At tier 2 and 3, the further steps the card
   puts before launch go in "Before launch for this tier", after the gate. With personal data, the gate also holds the privacy basics (SEC-BASELINES): processor agreements, a
@@ -43,7 +44,11 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   `repo/path (changed)`, with the repo folder name first, in every section including the Drafted files table.
 - A product fact (option name, default, plan feature, price, failover behaviour, who a regulation binds)
   keeps the source the expert gave, or comes from a card's source, or is written "to verify". When two
-  experts state it differently, the report says "to verify", never the likelier one.
+  experts state it differently, the report says "to verify", never the likelier one. A fact checker reads the
+  report after you, against the same sources.
+- A rule of thumb is written as one ("a common sizing is 8 people for a 24/7 rotation"), and a guarantee only
+  where a source gives it: "users should not notice one pod's drain; verify it in the load test", not "no
+  user impact".
 
 ## Draft
 
@@ -59,5 +64,5 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   write "to verify" and where to look, not "missing".
 - Do not add anything the scorecard, the findings and the cards do not support.
 - Write the report section by section into the file, so a stall leaves the finished sections on disk.
-  Keep it under about 400 lines: the launch plan and the findings carry the detail; Running it and When it
+  Keep it under about 400 lines at tier 0 and 1, 600 at tier 2 and 3: the launch plan and the findings carry the detail; Running it and When it
   breaks point to drafted runbooks rather than repeating them.

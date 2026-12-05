@@ -24,10 +24,12 @@ the higher one unless the form says why (a payment page hosted by the provider k
 scope, for example). A regulated frame keeps the checks it names at their level even when their tier is above
 the project's.
 
-The form's claims about data and regulation are checked against the code before they set the tier: when
-the code contradicts them (card fields in the service's own form under a "hosted payment page" claim,
-personal data under `data: none`), the code decides the tier, the report says which line showed it, and the
-form's claim becomes an open question for the team.
+The form's claims are checked against the code: data and regulation (they set the tier), the stack, and the
+deploy model. When the code contradicts one (card fields in the service's own form under a "hosted payment
+page" claim, personal data under `data: none`, React Router under "Next.js", a manual `kubectl apply` under
+`deploy: pipeline`), the code decides, the report says which line showed it, and the form's claim becomes an
+open question for the team. Correct the run's copy of `context.md` before you run the scripts (or run
+`checks.mjs` again after the fix): the scorecard reads the tier and the deploy model from it.
 
 When the form says the service replaces something that runs today, the plan includes the cutover
 ([PROC-ROADMAP](../cards/PROC-ROADMAP.md#replacing-a-live-system)).
@@ -47,20 +49,24 @@ Run them from the root of this repo.
 
 - Add the project's own key formats to `<run>/gitleaks.toml` (the default rules miss keys that look like
   UUIDs), and allowlist documentation placeholders and test fixtures rather than counting them: the file
-  has a commented example. Anchor folder patterns to the repo root (`^docs/`), never `(^|/)docs/`, which
+  has a commented example. Never allowlist a committed `.env*` file: a real-format value there is a
+  finding for the security expert, whatever the file name says. Anchor folder patterns to the repo root (`^docs/`), never `(^|/)docs/`, which
   also hides `src/docs/`. The config path must be absolute, because gitleaks runs inside each repo.
 - A shallow clone has a short history: say how many commits the secret scan covered.
 - Roles in the context form override the guessed ones: show the user the final roles next to the guessed
   ones (`repos[].guessedRoles` in facts.json) and fix the form if one is wrong, since a wrong
-  role puts checks on the wrong repos. A guessed `mcp-server` the form leaves out turns DOP41 off: keep it
-  when the repo ships an MCP endpoint.
+  role puts checks on the wrong repos. A guessed `mcp-server` stays even when the form leaves it out (DOP41
+  applies); drop a guessed `library` when the repo is the web app itself.
 - Name every scanner that did not run.
 - Check branch protection, rulesets and environment reviewers yourself with `gh api` (read-only) when you have
   access; the scripts leave DOP06 open. What each GitHub plan offers on private repos is in
   [CD-PIPELINE](../cards/CD-PIPELINE.md).
 - Read the scorecard (`summary` for the counts and scanners, `checks[]` for each status and its evidence), not
-  the whole facts file. A check decided by `hint` is a lead for an expert, whatever its status. Never print a
-  secret value.
+  the whole facts file. A check decided by `hint` is a lead for an expert, whatever its status.
+- Never print a secret value, not even one the code calls inactive or one in a public repo. facts.json keeps
+  only the path, line and rule of a gitleaks hit. To judge a hit, print its line masked:
+  `sed -n '<line>p' <file> | sed -E 's/[A-Za-z0-9+/_=-]{12,}/<redacted>/g'`; never `cat`, `grep` or `git show`
+  the line itself. Brief the experts the same way.
 
 ## 3. Panel
 
@@ -68,7 +74,7 @@ Pick experts by goal, at most 7 per round:
 
 | Goal | Experts |
 |---|---|
-| review | every owner with a check at level `blocker` that is not `pass`, then by the number of such checks, at most 5 |
+| review | the owners of `blocker` checks that are not `pass`, ranked by how many each owns, the first 5; + runtime, because the report says where the service runs |
 | test | testing, cicd, data (+ security if DOP26 or DOP33 is not passed) |
 | ship | release, runtime, security, observability, + data if a data check is not passed, + cicd and testing if one of their `blocker` checks is not `pass` (`open`, `fail` and `unavailable` all count) |
 
@@ -79,11 +85,20 @@ with release and settles the level of), the links between repos that the facts f
 of the reference pipeline (`towers/reference-pipeline.tower.yaml`, a regulated MongoDB service: adapt it to
 the stack) apply (no build or registry stages for a git-checkout deploy), the file to write
 (`<run>/findings/<expert>.md`) and the run folder. It replies in a line or two; the file carries the detail.
+Take every fact in a brief from facts.json, the scorecard or the form, with its path: a fact you remember
+wrongly sends the expert after the wrong file. When a repo ships two deploy paths, name the one the team
+will use; the experts judge that one, and the other goes to "Not now" or to removal.
+
+A check's level comes from the checklist. An expert argues for another level in its finding; the
+synthesizer keeps the checklist's level, except DOP19, which the data expert settles. A later check whose
+finding carries one of the launch gate's five risks joins the gate at its own level.
 
 ## 4. Rounds
 
-Before the second round, run check-grounded on each findings file (`check-grounded.mjs <run>/findings/<expert>.md
-<run>/facts.json`): a citation that does not resolve goes back to its expert now, not after synthesis.
+As each findings file arrives, run check-grounded on it (`check-grounded.mjs <run>/findings/<expert>.md
+<run>/facts.json`), whether or not a second round follows. Fix a citation's format yourself (a missing repo
+prefix, a line on a `(new)` mark) and note it for Dropped; a line past the end of a file, a path that does not
+exist or a finding with no citation goes back to its expert now, not after synthesis.
 
 Start a second round only for an open check that came back without a finding, for two experts who contradict
 each other, for a pass one expert overturned in a check whose owner is not on the panel, or for a fact one
@@ -96,10 +111,18 @@ Give the synthesizer the run folder, the scorecard, the findings, the context an
 whole plan: PROC-ROADMAP (order), PROC-TEAM and INC-RESPONSE (who responds), SEC-BASELINES (the launch basics
 for personal data), CD-DBMIGRATIONS (rollback), COST-FINOPS and COST-TCO, plus the section of `architectures.md`
 for the tier (at tier 1: 1a, or 1b when the budget is under 100, the team has Linux skills and one person owns
-the host). It writes the drafts and the report section by section into `<run>/report.md`, then returns the
+the host; at tier 3 with a small team and budget, "Small team in a regulated frame"). It writes the drafts
+and the report section by section into `<run>/report.md`, then returns the
 whole report in its reply between a line `=== REPORT ===` and a line `=== END REPORT ===`. Some harnesses
 refuse a subagent writing a report file: then save the text between those lines to `<run>/report.md`
-yourself (with the shell if your own file tool refuses too). Then run, from this repo's root:
+yourself (with the shell if your own file tool refuses too). The report keeps to about 400 lines at tier 0
+and 1 and 600 at tier 2 and 3; send a longer one back once to cut repetition, never findings.
+
+Then give the report to the fact checker ([prompts/fact-checker.md](fact-checker.md)): it settles each product,
+price, legal and guarantee claim against the cards and the vendors' own pages, writes the corrected report to
+`<run>/report.checked.md` and the claims table to `<run>/claims.md`. Read the claims marked `wrong`; when a
+correction changes a launch-plan step or a drafted file, send that back to the synthesizer, otherwise move
+`report.checked.md` to `report.md`. Then run, from this repo's root:
 
     node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts
     actionlint <run>/drafts/*/.github/workflows/*.y*ml
@@ -108,7 +131,10 @@ yourself (with the shell if your own file tool refuses too). Then run, from this
     hadolint <drafted Dockerfiles>
     (cd <run>/drafts && gitleaks dir . --config <absolute path of the drafted gitleaks config, if any>)
 
-- Skip a linter that is not installed and say so in "Drafted files".
+- Skip a linter that is not installed and say so in "Drafted files"; never install one into the user's tools.
+  actionlint runs shellcheck itself and stops when that shellcheck is broken (a version-manager shim with no
+  version set): when `shellcheck --version` fails, run `actionlint -shellcheck=` and name shellcheck as not
+  run.
 - Self-hosted or third-party runner labels: pass actionlint a config listing them (`self-hosted-runner:
   labels: [...]`) rather than counting the error.
 - zizmor `unpinned-uses`: run outside the repo, zizmor cannot see `.github/workflows/actions.lock`, so it

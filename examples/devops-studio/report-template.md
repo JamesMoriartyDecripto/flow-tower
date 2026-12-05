@@ -31,7 +31,9 @@ allow it, or "to verify".
 What the team can honestly promise and how it will keep it:
 
 - the availability target as minutes of downtime per 30-day month (99% is 7 h 12 min, 99.9% 43 min,
-  99.95% 22 min), and how it is measured (the outside probe, over a calendar month);
+  99.95% 22 min), and how it is measured (the outside probe, over a calendar month). With `best-effort`
+  there is no target to convert: write the hours someone responds and how long a restore may take
+  instead, and invent no percentage;
 - the hours someone responds, and what happens outside them (self-healing, best effort, a provider);
 - who is told when it is down, by whom and how, and what the customer does meanwhile (a manual fallback);
 - whether the promise and the team agree; if not, what changes: the promise, the setup or the staffing.
@@ -39,7 +41,7 @@ What the team can honestly promise and how it will keep it:
 ## Launch plan
 
 Ordered steps. Owners are people or roles in the team (the form's team: "the developer", "developer A",
-"the ops person"), never an expert of this review. Effort: S up to a day, M two to five days, L more than a week.
+"the ops person"), never an expert of this review. Effort: S up to a day, M two to five days, L more than five days.
 
 | # | Step | Checks | Owner | Effort | After | Files |
 |---|---|---|---|---|---|---|
@@ -90,7 +92,9 @@ security, observability and operations). One entry per finding:
 A finding with no check id starts with `**new · <title>**`. Citations, which `check-grounded.mjs` verifies: one
 path per code span, `repo/path:line` or `repo/path:a-b` at the reviewed commit; `repo/path:line@<commit>` for
 something only in the history (a secret since removed); `repo/path (new)` for a file the fix creates;
-`repo/path (changed)` for an existing file a draft rewrites. The same forms hold in every section, the
+`repo/path (changed)` for an existing file a draft rewrites (both without a line, and only with a draft
+under `drafts/`); a file the fix deletes is cited `repo/path` with "delete" written outside the span. Every
+path in a code span counts, in prose too. The same forms hold in every section, the
 Drafted files table included. Each
 entry needs at least one citation that resolves. Nothing else in this section starts with a bold check id.
 
