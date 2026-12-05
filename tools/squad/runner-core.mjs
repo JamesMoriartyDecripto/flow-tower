@@ -2,9 +2,10 @@
 // and the models make only the judgement calls (triage, plan, judge, verifier). Every effect goes through deps, so the
 // tests run the whole path with fakes and the same facts always take the same path. The one exception is the read-only
 // lstat of the Files paths below: it must see the worktree as it is, before any task is written, and it never writes.
-import { lstatSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { env } from 'node:process';
+import { homedir, tmpdir } from 'node:os';
 import { firstAccepted, fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
 import { matchesEntry } from './files-check.mjs';
@@ -51,7 +52,7 @@ const TRIAGE_ASK = 'Classify the issue below. Answer only with a ```json block: 
 // Appended when the first triage answer was not usable, so the second run is told what went wrong.
 const TRIAGE_RETRY = 'Your last answer could not be read. Answer only with the json block, no prose outside it.';
 const PLAN_ASK = 'Plan the change for the issue below. Answer only with a ```json block: {"criteria": [strings], "steps": '
-  + '[{"title": "...", "items": [1 to 3 strings], "files": ["relative/path", "new/path+"]}]}, with 1 to 8 steps. A "+" marks a new file. Each step is a code change the coder makes with file tools and the project checks; list only the files that step must edit. The runner itself runs the checks, review and verifier and opens the draft PR, so no step does those. '
+  + '[{"title": "...", "items": [1 to 3 strings], "files": ["relative/path", "new/path+"], "reads": ["existing/path"]}]}, with 1 to 8 steps. A "+" marks a new file. "reads" is optional and lists existing files the step must read but not edit (the source of its text or data). Each step is a code change the coder makes with file tools and the project checks; list only the files that step must edit. The runner itself runs the checks, review and verifier and opens the draft PR, so no step does those. Each criterion says what the finished change does, checkable in the code, never the runner\'s own work (checks, review, records, the pull request). '
   + FINISH_JSON;
 
 // A stop is a failed check: its message is the reason the issue is written up with.
@@ -80,8 +81,19 @@ const SECRETS = [
   // Covers NAME=value, NAME: value and NAME = value for names that contain key, token, secret or password.
   /[\w-]*(key|token|secret|password)[\w-]*\s*[:=]\s*\S+/gi,
 ];
-export function scrub(text) {
-  return SECRETS.reduce((t, re) => t.replace(re, '[redacted]'), String(text ?? ''));
+// Local folders that a failure output may name: the home folder (which holds the user name) and the temp folder. Each is
+// also listed under its real path (macOS /var is /private/var). The longest prefix goes first, so a temp folder inside
+// the home keeps its <tmp> label.
+const LOCAL_PATHS = [[homedir(), '~'], [tmpdir(), '<tmp>']].flatMap(([dir, label]) => {
+  let forms;
+  try { forms = [...new Set([dir, realpathSync(dir)])]; } catch { forms = [dir]; }
+  return forms.map((p) => [p, label]);
+}).sort((a, b) => b[0].length - a[0].length);
+// The issue is public, so a local folder name is replaced too. A prefix of length 1 or less (a home of "/") is skipped,
+// since it would match every path.
+export function scrub(text, paths = LOCAL_PATHS) {
+  const redacted = SECRETS.reduce((t, re) => t.replace(re, '[redacted]'), String(text ?? ''));
+  return paths.reduce((t, [prefix, label]) => (prefix.length > 1 ? t.split(prefix).join(label) : t), redacted);
 }
 
 // The PR title is public and lands in git history, so it is one line, secret-free, and short. Scrub runs first, on the
@@ -252,7 +264,7 @@ export async function workIssue(issue, deps, limits) {
     await gh.comment(n, planComment(plan));
     // A release is posted on the issue, so anyone can trace which run went past the sign-off.
     if (sensitiveTriage || sensitive) await gh.comment(n, `Plan approved by a person (SQUAD_APPROVE=${n}): sensitive area in the plan.`);
-    const taskDir = await deps.writeTasks(wt.path, n, taskFiles(plan, { issue: n, title: issue.title, rules: limits.rules }));
+    const taskDir = await deps.writeTasks(wt.path, n, taskFiles(plan, { issue: n, title: issue.title, rules: limits.rules, testSkill: limits.testSkill }));
     await guard();
     await runSteps(deps, wt.path, taskDir, issue);
 
@@ -269,7 +281,8 @@ export async function workIssue(issue, deps, limits) {
       const j = await judge(deps, findings, evidence(issue, plan), wt.path, n);
       for (const d of j.drop) dropped.push({ id: d.id, file: byId.get(d.id).file, reason: d.reason });
       if (j.drop.length) await gh.comment(n, droppedComment(j.drop, byId));
-      const kept = findings.filter((f) => j.keep.includes(f.id));
+      const keepReason = new Map(j.keep.map((k) => [k.id, k.reason]));
+      const kept = findings.filter((f) => keepReason.has(f.id)).map((f) => ({ ...f, reason: keepReason.get(f.id) }));
       if (!kept.length) break;
       // Past the last round, a kept security finding stops the issue unless its severity is clearly low or medium. Severity
       // is model text, so anything else (High., missing, "critical (CVSS 9)") fails closed. Other kept findings are recorded
@@ -288,7 +301,7 @@ export async function workIssue(issue, deps, limits) {
       // under it by prefix in files-check, and a link could lead outside the worktree. A missing path is allowed (it may be created).
       const filePaths = fixPaths(kept, [...new Set(supportingFiles)]);
       if (filePaths.some((p) => isNotRegular(join(wt.path, p)))) stop(FILES_NOT_REGULAR);
-      const keptText = [...kept.flatMap((f) => [f.file, f.what, f.why, f.fix]), ...supportingFiles].join('\n');
+      const keptText = [...kept.flatMap((f) => [f.file, f.what, f.why, f.fix, f.reason]), ...supportingFiles].join('\n');
       if (SENSITIVE.test(keptText) || filePaths.some(controlEntry)) stop(FIX_SENSITIVE);
       // A finding whose files are all outside the repository leaves nothing to fix in place, so the issue stops.
       const fix = fixTask(kept, { issue: n, round, supportingFiles: [...new Set(supportingFiles)], rules: limits.rules });

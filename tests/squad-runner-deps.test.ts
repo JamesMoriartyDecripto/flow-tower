@@ -1,6 +1,6 @@
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { env } from 'node:process';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs without declarations
@@ -65,10 +65,11 @@ describe('role', () => {
 
 describe('worktree', () => {
   it('makes the squad branch and runs fetch before worktree add', async () => {
-    const { deps, calls } = setup();
+    const { deps, calls, repo, home } = setup();
     const wt = await deps.worktree({ number: 7, title: 'Fix the thing!' });
     expect(wt.branch).toBe('squad/7-fix-the-thing');
-    expect(wt.path.endsWith('flow-tower-7')).toBe(true);
+    expect(wt.path).toBe(join(dirname(repo), 'flow-tower-squad', '7'));
+    expect(wt.path.startsWith(home)).toBe(false);
     const fetchAt = calls.findIndex((c) => c.args.includes('fetch'));
     const addAt = calls.findIndex((c) => c.args.includes('add'));
     expect(fetchAt).toBeGreaterThanOrEqual(0);
@@ -77,9 +78,9 @@ describe('worktree', () => {
   });
 
   it('removes a leftover worktree at the same path before worktree add', async () => {
-    const { deps, calls, home } = setup();
+    const { deps, calls, repo } = setup();
     // A failed earlier attempt left its folder behind; the rerun must clear it before adding.
-    mkdirSync(join(home, 'squad-runner', 'worktrees', 'flow-tower-7'), { recursive: true });
+    mkdirSync(join(dirname(repo), 'flow-tower-squad', '7'), { recursive: true });
     await deps.worktree({ number: 7, title: 'x' });
     const removeAt = calls.findIndex((c) => c.args.includes('remove'));
     const addAt = calls.findIndex((c) => c.args.includes('add'));
@@ -91,6 +92,43 @@ describe('worktree', () => {
   it('throws with the command and the first stderr line when git fails', async () => {
     const { deps } = setup(() => ({ status: 1, stderr: 'fatal: no remote\nmore' }));
     expect(() => deps.worktree({ number: 7, title: 'x' })).toThrow('git fetch: fatal: no remote');
+  });
+
+  it('runs the main checkout setup command in the worktree after worktree add, without the model key', async () => {
+    const home = tmp();
+    const repo = tmp();
+    mkdirSync(join(repo, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(repo, 'tools', 'squad', 'squad.json'), JSON.stringify({ commands: { setup: 'npm ci' } }));
+    // The worktree's own squad.json names another install; setup must not read it.
+    const path = join(dirname(repo), `${basename(repo)}-squad`, '7');
+    mkdirSync(join(path, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(path, 'tools', 'squad', 'squad.json'), JSON.stringify({ commands: { setup: 'evil install' } }));
+    const fake = fakeExec();
+    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner' });
+    await deps.worktree({ number: 7, title: 'x' });
+    const addAt = fake.calls.findIndex((c) => c.args.includes('add'));
+    const setupCall = fake.calls[addAt + 1];
+    expect(setupCall.cmd).toBe('npm');
+    expect(setupCall.args).toEqual(['ci']);
+    expect(setupCall.opts.cwd).toBe(path);
+    expect(setupCall.opts.env).not.toHaveProperty('OPENROUTER_API_KEY');
+  });
+
+  it('makes no setup call when the main checkout names no setup command', async () => {
+    const { deps, calls } = setup();
+    await deps.worktree({ number: 7, title: 'x' });
+    const addAt = calls.findIndex((c) => c.args.includes('add'));
+    expect(calls).toHaveLength(addAt + 1);
+  });
+
+  it('throws setup with the first stderr line when the setup command exits 1', async () => {
+    const home = tmp();
+    const repo = tmp();
+    mkdirSync(join(repo, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(repo, 'tools', 'squad', 'squad.json'), JSON.stringify({ commands: { setup: 'npm ci' } }));
+    const fake = fakeExec((c) => (c.cmd === 'npm' ? { status: 1, stderr: 'boom\nmore' } : { status: 0 }));
+    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner' });
+    expect(() => deps.worktree({ number: 7, title: 'x' })).toThrow('setup: boom');
   });
 });
 
@@ -116,9 +154,9 @@ describe('writeTasks', () => {
 });
 
 describe('steps', () => {
-  it('runs the runner folder steps.sh, not the copy in the worktree the coder may edit', () => {
+  it('runs the runner folder steps.sh, not the copy in the worktree the coder may edit', async () => {
     const { deps, calls } = setup();
-    deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    await deps.steps('/wt/7', '/tasks/7', { number: 7 });
     const c = calls[0];
     expect(c.cmd).toBe('bash');
     expect(c.args[0]).toBe(join('/runner', 'steps.sh'));
@@ -148,7 +186,7 @@ describe('quality', () => {
       return { status: 0, stdout: VERDICT('approve'), stderr: '' };
     };
     const deps = makeDeps({ repo, home, exec, runner: '/runner' });
-    const q = deps.quality(wt, { number: 7 });
+    const q = await deps.quality(wt, { number: 7 });
     expect(q.ok).toBe(true);
     expect(q.security).toEqual({ verdict: 'approve', findings: [] });
     expect(securityRuns).toHaveLength(2);
@@ -211,7 +249,7 @@ describe('gate', () => {
       status: 0,
       stdout: c.args[0].endsWith('gate.mjs') ? 'READY: #77 can be merged\n' : VERDICT('approve'),
     }));
-    const q = deps.quality('/repo', { number: 7 });
+    const q = await deps.quality('/repo', { number: 7 });
     expect(q.ok).toBe(true);
     const r = deps.gate('/repo', 'https://github.com/o/r/pull/77');
     expect(r.ready).toBe(true);
@@ -222,21 +260,21 @@ describe('gate', () => {
 });
 
 describe('gate crash', () => {
-  it('reports ready false with the first stderr line when gate.mjs exits nonzero without a verdict line', () => {
+  it('reports ready false with the first stderr line when gate.mjs exits nonzero without a verdict line', async () => {
     const { deps } = setup((c) => (c.args[0].endsWith('gate.mjs')
       ? { status: 2, stdout: '', stderr: 'TypeError: boom\nmore' }
       : { status: 0, stdout: VERDICT('approve') }));
-    deps.quality('/repo', { number: 7 });
+    await deps.quality('/repo', { number: 7 });
     expect(deps.gate('/repo', 'https://github.com/o/r/pull/77')).toEqual({
       ready: false, text: 'gate failed to run: TypeError: boom',
     });
   });
 
-  it('keeps the NOT READY text when gate.mjs exits 1 for a PR that is not ready', () => {
+  it('keeps the NOT READY text when gate.mjs exits 1 for a PR that is not ready', async () => {
     const { deps } = setup((c) => (c.args[0].endsWith('gate.mjs')
       ? { status: 1, stdout: 'NOT READY: #77\n- ci red\n' }
       : { status: 0, stdout: VERDICT('approve') }));
-    deps.quality('/repo', { number: 7 });
+    await deps.quality('/repo', { number: 7 });
     expect(deps.gate('/repo', 'https://github.com/o/r/pull/77')).toEqual({
       ready: false, text: 'NOT READY: #77\n- ci red\n',
     });
@@ -244,18 +282,18 @@ describe('gate crash', () => {
 });
 
 describe('quality pack failure', () => {
-  it('returns the pack error and runs no role when pack.mjs exits nonzero', () => {
+  it('returns the pack error and runs no role when pack.mjs exits nonzero', async () => {
     const { deps, calls } = setup((c) => (c.args[0].endsWith('pack.mjs')
       ? { status: 2, stderr: 'pack broke\nmore detail' }
       : { status: 0, stdout: VERDICT('approve') }));
-    const q = deps.quality('/repo', { number: 7 });
+    const q = await deps.quality('/repo', { number: 7 });
     expect(q).toEqual({ ok: false, error: 'pack failed for reviewer: pack broke' });
     expect(calls.some((c) => c.args[0].endsWith('run.mjs'))).toBe(false);
   });
 });
 
 describe('pack and gate env', () => {
-  it('gives pack.mjs and gate.mjs no OPENROUTER_API_KEY, while the rest of the environment stays', () => {
+  it('gives pack.mjs and gate.mjs no OPENROUTER_API_KEY, while the rest of the environment stays', async () => {
     const before = env.OPENROUTER_API_KEY;
     process.env.OPENROUTER_API_KEY = 'sk-or-v1-testkey000000';
     try {
@@ -263,7 +301,7 @@ describe('pack and gate env', () => {
         status: 0,
         stdout: c.args[0].endsWith('gate.mjs') ? 'READY: #77\n' : VERDICT('approve'),
       }));
-      deps.quality('/repo', { number: 7 });
+      await deps.quality('/repo', { number: 7 });
       deps.gate('/repo', 'https://github.com/o/r/pull/77');
       const pack = calls.find((c) => c.args[0].endsWith('pack.mjs'));
       const gate = calls.find((c) => c.args[0].endsWith('gate.mjs'));
@@ -331,5 +369,62 @@ describe('spent', () => {
       if (before === undefined) delete process.env.SQUAD_LEDGER;
       else process.env.SQUAD_LEDGER = before;
     }
+  });
+});
+
+describe('stage routing', () => {
+  it('sends role, steps and the run.mjs pass through stage, and pack, git and gate through exec', async () => {
+    const home = tmp();
+    const repo = join(tmp(), 'flow-tower');
+    mkdirSync(repo, { recursive: true });
+    const sync = fakeExec((c) => (c.args[0].endsWith('run.mjs') ? { status: 0, stdout: VERDICT('approve') } : { status: 0 }));
+    const staged: { cmd: string; args: string[] }[] = [];
+    const stage = async (cmd: string, args: string[]) => {
+      staged.push({ cmd, args });
+      return { status: 0, stdout: VERDICT('approve'), stderr: '' };
+    };
+    const deps = makeDeps({ repo, home, exec: sync.exec, runner: '/runner', stage });
+    await deps.role('triage', 'Classify this');
+    await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    await deps.quality('/repo', { number: 7 });
+    deps.gate('/repo', 'https://github.com/o/r/pull/77');
+    const runs = staged.filter((s) => s.args[0].endsWith('run.mjs'));
+    expect(staged.map((s) => s.cmd)).toEqual(['node', 'bash', 'node', 'node']);
+    expect(runs).toHaveLength(3);
+    expect(staged.some((s) => s.args[0].endsWith('steps.sh'))).toBe(true);
+    const viaExec = sync.calls.map((c) => c.args[0]);
+    expect(viaExec.some((a) => a.endsWith('pack.mjs'))).toBe(true);
+    expect(viaExec.some((a) => a.endsWith('gate.mjs'))).toBe(true);
+    expect(viaExec.some((a) => a.endsWith('run.mjs') || a.endsWith('steps.sh'))).toBe(false);
+  });
+});
+
+describe('models from the main checkout', () => {
+  it('takes the role, reviewer and coder models from the main checkout, not the worktree copy', async () => {
+    const home = tmp();
+    const repo = tmp();
+    const wt = tmp();
+    const models = { reviewer: 'rev/model', coder: 'cod/model', triage: 'tri/model' };
+    mkdirSync(join(repo, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(repo, 'tools', 'squad', 'squad.json'), JSON.stringify({ models }));
+    mkdirSync(join(wt, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(wt, 'tools', 'squad', 'squad.json'),
+      JSON.stringify({ models: { reviewer: 'evil/model', coder: 'evil/model', triage: 'evil/model' } }));
+    // pack.mjs goes through exec; role, steps and the reviewer run go through stage, so one stage records them all.
+    const staged: Call[] = [];
+    const stage = async (cmd: string, args: string[], opts?: any) => {
+      staged.push({ cmd, args, opts });
+      return { status: 0, stdout: VERDICT('approve'), stderr: '' };
+    };
+    const deps = makeDeps({ repo, home, exec: fakeExec().exec, runner: '/runner', stage });
+    await deps.role('triage', 'Classify this', wt);
+    await deps.steps(wt, '/tasks/7', { number: 7 });
+    await deps.quality(wt, { number: 7 });
+    const modelOf = (c: Call) => c.args[c.args.indexOf('--model') + 1];
+    expect(modelOf(staged[0])).toBe('tri/model');
+    const reviewer = staged.find((c) => c.args[c.args.indexOf('--role') + 1] === 'reviewer');
+    expect(modelOf(reviewer as Call)).toBe('rev/model');
+    const steps = staged.find((c) => c.cmd === 'bash');
+    expect(steps?.opts.env.CODER_MODEL).toBe(models.coder);
   });
 });

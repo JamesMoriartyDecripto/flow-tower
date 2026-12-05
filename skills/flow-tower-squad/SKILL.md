@@ -14,13 +14,13 @@ the code; you do not, even for a one-line fix. CLI: `{{FLOW_TOWER_CLI}}`. Runner
 |---|---|---|
 | Lead (you) | the session model | the tower, task files, commits, the issue |
 | Triage | `models.triage`, otherwise coder model | nothing |
-| Architect | `models.architect`, otherwise reviewer model | nothing |
-| Researcher | `models.researcher`, otherwise reviewer model | nothing |
+| Architect | `models.architect` (default `openai/gpt-6.1-terra`) | nothing |
+| Researcher | `models.researcher` (default `z-ai/glm-5.3-flash`) | nothing |
 | Coder | `models.coder` (default `anthropic/claude-haiku-5.5`) | configured `write` folders |
 | Tester | `models.tester`, otherwise coder model | no direct file tools; may run project checks |
-| Reviewer | `models.reviewer` (default `z-ai/glm-5.3-flash`) | nothing (JSON verdict) |
-| Security | `models.security` (default `deepseek/deepseek-v4.1-flash`) | nothing (JSON findings) |
-| Verifier | `models.verifier`, otherwise reviewer model | nothing |
+| Reviewer | `models.reviewer` (default `minimax/minimax-m3.1-flash`) | nothing (JSON verdict) |
+| Security | `models.security` (default `minimax/minimax-m3.1-flash`) | nothing (JSON findings) |
+| Verifier | `models.verifier` (default `z-ai/glm-5.3-flash`) | nothing |
 | Doc writer | `models.doc-writer`, otherwise coder model | explicit `--write` folders only |
 
 Set a model for each role in `squad.json`; `--model` overrides it for one invocation. The family defaults for
@@ -47,8 +47,10 @@ harness has been exercised: check the recorded trials before claiming support.
 3. **Key**: the user runs `{{FLOW_TOWER_CLI}} squad key` themselves (hidden input; stored in the flow-tower user
    folder, mode 600, never in the repo). `squad key status` says whether one is set. Never ask the user to paste a
    key into the chat, never print it, never write it in a file of the project.
-4. **Commit the squad files** on the base branch before any worktree: `git add tools/squad .gitignore && git commit -m "chore: add the dev squad"`.
-   Each worktree reads `tools/squad/squad.json` from its branch: without this commit it falls back to the defaults
+4. **Commit the squad files** to the base branch before any worktree: `git add tools/squad .gitignore && git commit -m "chore: add the dev squad"`.
+   A project that takes every change through a pull request: commit them on a new branch, open the pull request,
+   and start the squad's worktrees only after it is merged (or branch them from it).
+   Each worktree reads `tools/squad/squad.json` from its branch: without these files it falls back to the defaults
    (`npm run check`, `src` and `tests`), and a project in another language goes red on the first step.
 5. **Optional, live view**: `{{FLOW_TOWER_CLI}} <project>/tools/squad/squad.tower.yaml` with Flow Tower running:
    every coder, reviewer and security run lights its node.
@@ -110,16 +112,21 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
    List any root file the step changes (`package.json`, `CHANGELOG.md`) in `Files:`. Read the known gaps it prints
    before the next step.
 7. **Verify yourself**: run the tests, run the real thing; for UI, look at it (screenshots). Green is not done.
-   Check the tower still matches what landed (its files exist, its descriptions are true) and validate it again.
+   Then compare the tower with the code line by line: every edge and description proven by a `file:line`, every
+   exit of a changed node drawn or left out on purpose. Above about 40 nodes, give it to a fresh read-only reviewer
+   per area. Fix the drift in the tower, then validate and audit again (#457): `validate` proves the file is
+   consistent, not true.
 8. **Review and security**, one request each with the code packed, **started together**: they are independent and
    read-only, so you wait for the slower one, not for both in a row. Each run has its own log and ledger line.
    ```bash
    node tools/squad/pack.mjs --role reviewer --issue <n> --repo ../wt-<n> --files <changed files> > /tmp/<n>-review.md
    node tools/squad/pack.mjs --role security --issue <n> --repo ../wt-<n> --files <changed files>,<guards it relies on> > /tmp/<n>-security.md
-   node tools/squad/run.mjs --model <reviewer> --role reviewer --node quality.reviewer --task /tmp/<n>-review.md --issue <n> --repo ../wt-<n> > /tmp/<n>-review.out 2>&1 &
-   node tools/squad/run.mjs --model <security> --role security --node quality.security --task /tmp/<n>-security.md --issue <n> --repo ../wt-<n> > /tmp/<n>-security.out 2>&1 &
+   node tools/squad/run.mjs --model <reviewer> --role reviewer --node quality.reviewer --task /tmp/<n>-review.md --issue <n> --repo ../wt-<n> > /tmp/<n>-review.out 2> /tmp/<n>-review.err &
+   node tools/squad/run.mjs --model <security> --role security --node quality.security --task /tmp/<n>-security.md --issue <n> --repo ../wt-<n> > /tmp/<n>-security.out 2> /tmp/<n>-security.err &
    wait
    ```
+   stderr goes to its own `.err` file: the gate reads the reviewed commit on line 2 of the `.out`, and a warning
+   printed first (`squad.json "cli" ignored`) would move it (#458).
    Both answer in one request with the packed code (the default) and only with the JSON verdict: an answer without
    one fails the run (`no JSON verdict`); rerun it once. `--loop` gives a pass tools to read files you did not pack.
    Every finding quotes its line. Verify each one in the code: keep the real ones, say why the others do not apply.
@@ -127,8 +134,8 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
 10. **Merge gate**: push, open the pull request, wait for CI, then
     `node tools/squad/gate.mjs --pr <PR> --review /tmp/<n>-review.out --security /tmp/<n>-security.out --repo ../wt-<n>`.
     A script, no model: READY only when every CI check passed, the pull request is mergeable and not a draft, the
-    worktree is clean and at the pull request head, and both passes approve that head commit with no critical or high
-    finding. Pack the passes from a clean tree (only then does `pack.mjs` write the commit the gate checks); after a
+    worktree is clean and at the pull request head, and both passes answered on that head commit with no critical, high or
+    unknown-severity finding (a `changes` verdict without one is refused as malformed, #449). Pack the passes from a clean tree (only then does `pack.mjs` write the commit the gate checks); after a
     fix step, pack and run them again. It lists **unverified findings** (the quote is not at that `file:line`, or too
     short to prove anything): treat them as possible hallucinations and check them in the code before acting. An
     unverified critical or high one still blocks: if it is not real, run that pass again. The gate never merges or
@@ -138,7 +145,10 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
     never run a PR's code; but a `--loop` pass there would still run that repo's `check`, so never `--loop` on it.
     **Several open pull requests**: `node tools/squad/prs.mjs` (README § The PR steward) runs pack, both passes with
     the fallback rule and the gate for each one and prints one row per PR; you still check every finding in the code.
-11. **Cost**: `node tools/squad/cost.mjs <n>` prints the issue's total; report it with the result.
+11. **Cost**: `node tools/squad/cost.mjs <n>` prints the issue's total; report it with the result. **Standards**: if
+    a review or a red step showed a kind of mistake no rule covers, add one to the project's coding-standards skill
+    (`tools/squad/skills/code-standards.md` or `tests.md`), naming the issue, or a check that catches it; drop a rule
+    a check now enforces. Keep each file under the 4 KB skill cap.
 12. **Clean up** after the merge (or when the work is dropped), from the main checkout: check the worktree has no
     uncommitted or unpushed work (`git -C ../wt-<n> status -s`, `git -C ../wt-<n> log @{u}..`) and ask if it has, then
     `git worktree remove ../wt-<n>` (it refuses a dirty one: never `--force` it away), delete the local branch and

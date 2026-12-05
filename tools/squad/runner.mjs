@@ -1,8 +1,8 @@
 // The unattended lead (#320) as a command: it polls the squad:go queue and works one issue at a time, on this laptop.
 // node tools/squad/runner.mjs [--once] [--issue <n>] [--repo <path>] [--dry-run]
 // One runner per home folder: a lock file holds the pid, so two runners never claim from the same queue at once.
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { env, argv, exit } from 'node:process';
@@ -16,6 +16,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: node tools/squad/runner.mjs [--once] [--issue <n>] [--repo <path>] [--dry-run]';
 const ISSUE_FIELDS = 'number,title,body,labels,createdAt';
 const SIGNAL_REPORT_MS = 10000;
+// One cap for every captured stream, so a stage that prints without end cannot grow the runner's memory.
+const STAGE_MAX = 64 * 1024 * 1024;
 
 // The queue label: gh issue view lists labels as objects with a name. Pure, so the --issue rule is testable.
 export function isQueued(labels) {
@@ -66,11 +68,52 @@ export function releaseLock(path, pid) {
 
 // The real process call behind the deps: arrays only, no shell. A missing binary or a signal reads as a failure.
 // A timeout makes spawnSync kill the child and return an ETIMEDOUT error, which reads as a failure here.
+// SIGKILL, not SIGTERM: a child that ignores SIGTERM would otherwise hold spawnSync until it exits on its own.
 function realExec(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', input: opts.input, cwd: opts.cwd, env: opts.env ?? env,
-    maxBuffer: 64 * 1024 * 1024, timeout: opts.timeout });
+    maxBuffer: STAGE_MAX, timeout: opts.timeout, killSignal: 'SIGKILL' });
   // A timed-out child gives an empty stderr, so the error message (ETIMEDOUT) is the reason, not the empty string.
   return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr || r.error?.message || '' };
+}
+
+// The long stages (role runs, steps.sh, reviewers) run async in their own process group, so the event loop stays free for
+// the signal handler and a deadline can kill the whole group. A child that ignores SIGTERM is killed with SIGKILL.
+export function stageExec(cmd, args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { cwd: opts.cwd, env: opts.env ?? env, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    opts.onSpawn?.(child);
+    const killGroup = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* the group already exited */ } };
+    let out = '';
+    let err = '';
+    let timedOut = false;
+    let done = false;
+    const timer = opts.deadline === undefined
+      ? undefined
+      : setTimeout(() => { timedOut = true; killGroup(); }, Math.max(1, opts.deadline - Date.now()));
+    // Settles once. A timeout settles on 'close', after the child is reaped, so its pid is gone when the caller sees the error.
+    const finish = (value, failure) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (failure) reject(failure);
+      else resolve(value);
+    };
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    // Keeps the end of each stream: the report and the last lines of a red step are what callers read.
+    child.stdout.on('data', (d) => { out = (out + d).slice(-STAGE_MAX); });
+    child.stderr.on('data', (d) => { err = (err + d).slice(-STAGE_MAX); });
+    // A child that exits before it reads its input closes stdin with EPIPE; that is not an error for the caller.
+    child.stdin.on('error', () => {});
+    child.stdin.end(opts.input);
+    // A child that exits can leave a grandchild holding the pipes open, so the rest of the group is killed here.
+    child.on('exit', killGroup);
+    child.on('error', (e) => finish({ status: 1, stdout: '', stderr: e.message }));
+    child.on('close', (code, signal) => {
+      if (timedOut) finish(null, new Error(`timeout after ${opts.minutes} min: the running stage was stopped`));
+      else finish({ status: code ?? 1, stdout: out, stderr: err || signal || '' });
+    });
+  });
 }
 
 // The direct gh and git calls in main(): the same key-less env as the deps, since a git hook runs repo code.
@@ -89,9 +132,9 @@ const firstLine = (e) => String(e?.message ?? e).split('\n')[0];
 
 // The one place the deps are built: main and the tests both call it, so a dep the core needs cannot go missing here.
 // gh runs without the model key, the same as the git calls in runner-deps.mjs.
-export function buildDeps({ repo, home, exec, runner, nameWithOwner }) {
+export function buildDeps({ repo, home, exec, runner, nameWithOwner, stage }) {
   const gh = makeGh((cmd, args, opts = {}) => exec(cmd, args, { ...opts, env: opts.env ?? envWithoutKey() }), nameWithOwner);
-  return makeDeps({ repo, home, exec, runner, gh });
+  return makeDeps({ repo, home, exec, runner, gh, stage });
 }
 
 async function main(args) {
@@ -106,13 +149,19 @@ async function main(args) {
   repo = resolve(repo);
   const home = env.FLOW_TOWER_HOME || join(homedir(), '.config', 'flow-tower');
   const config = loadConfig(repo);
-  const limits = { usdPerIssue: config.runner.usdPerIssue, minutes: config.runner.minutes, fixRounds: config.runner.fixRounds, rules: taskRules(config) };
+  const limits = { usdPerIssue: config.runner.usdPerIssue, minutes: config.runner.minutes, fixRounds: config.runner.fixRounds, rules: taskRules(config),
+    // A project without the tests skill file gets no Skills line: a missing skill would stop the run.
+    testSkill: existsSync(join(repo, 'tools', 'squad', 'skills', 'tests.md')) ? 'tests' : '' };
 
   // gh needs owner/name for -R; the repo's own remote gives it, so the runner never guesses a repository.
   const named = quietExec('gh', ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'], { cwd: repo });
   if (named.status !== 0) throw new Error(`gh repo view failed: ${named.stderr.split('\n')[0]}`);
   const nameWithOwner = named.stdout.trim();
-  const deps = buildDeps({ repo, home, exec: realExec, runner: HERE, nameWithOwner });
+  // The stage deadline is the run's time limit, set only while a stage runs; the child in progress is kept for the signal.
+  let running;
+  let deadline;
+  const stage = (cmd, args, o = {}) => stageExec(cmd, args, { ...o, deadline, minutes: limits.minutes, onSpawn: (c) => { running = c; } });
+  const deps = buildDeps({ repo, home, exec: realExec, runner: HERE, nameWithOwner, stage });
 
   const fetchOne = (n) => JSON.parse(quietExec('gh', ['issue', 'view', String(n), '-R', nameWithOwner, '--json', ISSUE_FIELDS]).stdout);
   // --issue works an issue only when it carries squad:go, so a manual run cannot skip the queue's label rule.
@@ -138,13 +187,17 @@ async function main(args) {
   const release = () => releaseLock(lock, me);
   // The issue in progress, so a signal can report it as failed instead of leaving it squad:running with no comment.
   let current;
-  // Signals exit through process.exit, so the 'exit' handler above still removes the lock. The report is best effort:
-  // gh is synchronous, so a hang can only be cut by the child timeout. The report gets one 10 s deadline in total, and
-  // each gh call gets what is left of it; a failure is printed and ignored.
+  // Signals exit through process.exit, so the 'exit' handler above still removes the lock. The handler runs during a stage,
+  // because long stages no longer block the event loop; the stage's group is killed first, so it cannot keep working.
+  // The report is best effort: gh is synchronous, so a hang can only be cut by the child timeout. The report gets one
+  // 10 s deadline in total, and each gh call gets what is left of it; a failure is printed and ignored.
   let stopping = false;
   const onSignal = (code) => {
     if (stopping) return;
     stopping = true;
+    if (running && running.exitCode === null && running.signalCode === null) {
+      try { process.kill(-running.pid, 'SIGKILL'); } catch { /* the group already exited */ }
+    }
     if (current !== undefined) {
       const deadline = Date.now() + SIGNAL_REPORT_MS;
       const signalGh = makeGh((cmd, args, o = {}) => realExec(cmd, args,
@@ -177,7 +230,9 @@ async function main(args) {
     else {
       const issue = issues[0];
       current = issue.number;
+      deadline = Date.now() + limits.minutes * 60000;
       const outcome = await workIssue(issue, deps, limits);
+      deadline = undefined;
       current = undefined;
       console.log(`#${issue.number} -> ${outcome}`);
     }

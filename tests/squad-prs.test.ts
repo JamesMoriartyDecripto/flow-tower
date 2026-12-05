@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // The steward's helpers are plain ESM with no types, so they are imported as untyped modules here.
 // @ts-expect-error plain .mjs without declarations
-import { attemptModels, changedFiles, costOf, linkedIssue, outputDir, parseArgs, passOutcome, summaryRow, unverifiedCount, verdictSummary } from '../tools/squad/prs.mjs';
+import { attemptModels, changedFiles, costOf, gateLabel, linkedIssue, outputDir, parseArgs, passOutcome, summaryRow, unverifiedCount, verdictSummary } from '../tools/squad/prs.mjs';
 
 describe('parseArgs', () => {
   it('reads a list of PR numbers and flags', () => {
@@ -75,6 +75,10 @@ describe('passOutcome', () => {
 describe('attemptModels', () => {
   it('tries the security model twice, then the reviewer model', () => {
     expect(attemptModels('security', { reviewer: 'r', security: 's' })).toEqual(['s', 's', 'r']);
+  });
+
+  it('tries the security model twice when it is also the reviewer model', () => {
+    expect(attemptModels('security', { reviewer: 'm', security: 'm' })).toEqual(['m', 'm']);
   });
 
   it('tries the reviewer model twice', () => {
@@ -160,6 +164,23 @@ describe('unverifiedCount', () => {
 
   it('is 0 when the gate says READY with no unverified header', () => {
     expect(unverifiedCount('READY: #7 can be merged\n')).toBe(0);
+  });
+});
+
+describe('gateLabel', () => {
+  it('is READY with the gate text for exit code 0', () => {
+    expect(gateLabel({ code: 0, stdout: 'READY: #7 can be merged\n', stderr: '' }))
+      .toEqual({ label: 'READY', text: 'READY: #7 can be merged\n' });
+  });
+
+  it('is NOT READY with the gate text when the gate prints NOT READY', () => {
+    expect(gateLabel({ code: 1, stdout: 'NOT READY: #7\n- security: x\n', stderr: '' }))
+      .toEqual({ label: 'NOT READY', text: 'NOT READY: #7\n- security: x\n' });
+  });
+
+  it('is GATE ERROR with the first stderr line for a crash', () => {
+    expect(gateLabel({ code: 1, stdout: '', stderr: 'TypeError: boom\n  at gate.mjs:1\n' }))
+      .toEqual({ label: 'GATE ERROR', text: 'gate failed to run: TypeError: boom' });
   });
 });
 

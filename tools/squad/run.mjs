@@ -1,5 +1,5 @@
 // Dev-squad runner for non-Claude models through OpenRouter (session tooling, kept in the repo, #113).
-// node tools/squad/run.mjs --model <id> --role <triage|architect|researcher|coder|tester|reviewer|security|verifier|doc-writer> --node <tower node> --task <file> [--steps 40] [--issue <n>] [--repo <path>] [--oneshot|--batch|--loop]
+// node tools/squad/run.mjs --model <id> --role <role from roles.mjs> --node <tower node> --task <file> [--steps 40] [--issue <n>] [--repo <path>] [--oneshot|--batch|--loop]
 // Reviewer and security answer in one request with no tools by default (oneshot.mjs, #169, #322); --loop keeps the tool loop.
 // --batch sends that request through the OpenRouter Batch API (about half price, hours of wait).
 // The key is loaded from the user's key file into this process only; it is never printed.
@@ -7,14 +7,14 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync, appendFileSync, mkdirSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { env, argv, exit, loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { commandArgv, loadConfig, modelFor, styleRules, systemLine } from './config.mjs';
 import { ROLES, canWrite, finishRule as roleFinishRule, isRole, needsVerdict, roleRule, startupWrite } from './roles.mjs';
-import { appendRun, issueOf, ledgerPath, projectOf } from './ledger.mjs';
+import { appendRun, issueOf, ledgerPath, logsDir, projectOf } from './ledger.mjs';
 import { BATCH_NOTE, batchOne, chatUrl, deleteBatch, generationCost } from './batch.mjs';
-import { realRelIfAllowed, realTarget } from './guard.mjs';
+import { realRelIfAllowed, realTarget, relPosix } from './guard.mjs';
 import { parseVerdict } from './gate.mjs';
 import { skillsFor } from './skills.mjs';
 import { pickMode } from './mode.mjs';
@@ -26,7 +26,7 @@ import { toolSchema } from './tool-schema.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
 // A missing --task used to reach readFileSync and fail with a raw fs error: a usage line is the answer.
-const USAGE = 'usage: node tools/squad/run.mjs --role <triage|architect|researcher|coder|tester|reviewer|security|verifier|doc-writer> --task <file> [--model <id>] [--node <tower node>] [--steps 40] [--issue <n>] [--write a,b] [--repo <path>] [--base <rev>] [--oneshot | --batch | --loop]';
+const USAGE = `usage: node tools/squad/run.mjs --role <${Object.keys(ROLES).join('|')}> --task <file> [--model <id>] [--node <tower node>] [--steps 40] [--issue <n>] [--write a,b] [--repo <path>] [--base <rev>] [--oneshot | --batch | --loop]`;
 if (argv.includes('--help')) { console.log(USAGE); exit(0); }
 const taskFile = arg('task');
 // Checked before any git call, so a bare invocation fails on the usage, not on the checkout.
@@ -133,9 +133,13 @@ const hintCli = existsSync(checkoutCli) ? checkoutCli : env.FLOW_TOWER_CLI || cl
 const keyCommand = hintCli ? `node ${hintCli} squad key` : 'flow-tower squad key';
 if (!env.OPENROUTER_API_KEY) { console.error(`no key: run "${keyCommand}" (it stores the key in ${USER_ENV}), or export OPENROUTER_API_KEY`); exit(1); }
 
-// Old role logs are pruned before this run writes its own (#357). Pruning must never stop a run, so errors are ignored.
-try { pruneLogs(HERE); } catch { /* keep running */ }
-const log = join(HERE, `${role}-${Date.now()}.log`);
+// Old role logs are pruned before this run writes its own (#357), in the folder beside the ledger (#453).
+// Pruning must never stop a run, so errors are ignored.
+// A log holds the packed code and the model's answer, so a folder the run creates is private (#459).
+const LOGS = logsDir(env);
+mkdirSync(LOGS, { recursive: true, mode: 0o700 });
+try { pruneLogs(LOGS); } catch { /* keep running */ }
+const log = join(LOGS, `${role}-${Date.now()}.log`);
 // squad.json no longer names the checkout (machine-local, #265): init writes its path to .cli, git-ignored beside this script.
 // A squad.json that still has "cli" keeps working, and wins.
 const CLI_FILE = join(HERE, '.cli');
@@ -166,7 +170,7 @@ const WRITABLE = canWrite(role) ? new RegExp(`^(${dirs.map((d) => d.replace(/[.]
 const SCRATCH = /(^|\/)(tmp[-_.]|zz[-_]|[^/]*(probe|scratch)[^/]*$)/i;
 const inRepo = (p) => {
   const abs = resolve(REPO, String(p ?? ''));
-  const rel = relative(REPO, abs);
+  const rel = relPosix(REPO, abs);
   if (!rel || rel.startsWith('..') || SECRET.test(rel)) throw new Error(`path not allowed: ${p}`);
   return { abs, rel };
 };
@@ -188,7 +192,8 @@ const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', maxB
 const cap = (s, n = 40_000) => (s.length > n ? `${s.slice(0, n)}\n…[cut ${s.length - n} chars]` : s);
 // The project's commands run without the key (#265): the coder writes the tests they run, so a test could read it.
 const sh = (cmd, a) => {
-  try { return cap(execFileSync(cmd, a, { cwd: REPO, encoding: 'utf8', maxBuffer: 50e6, timeout: 600_000, stdio: ['ignore', 'pipe', 'pipe'], env: evEnv }), 20_000); }
+  // SIGTERM alone lets a child that ignores it outlive the timeout, so the kill is SIGKILL.
+  try { return cap(execFileSync(cmd, a, { cwd: REPO, encoding: 'utf8', maxBuffer: 50e6, timeout: 600_000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], env: evEnv }), 20_000); }
   catch (e) { return cap(`EXIT ${e.status}\n${e.stdout ?? ''}\n${e.stderr ?? ''}`, 20_000); }
 };
 
@@ -201,7 +206,8 @@ const RUNS = {
   ...(config.commands.test && { test: (f) => runCmd('test', readRel(f).rel) }),
   // The dirs a task may touch (--write) are the ones worth reviewing: a reviewer of tools/ would see nothing otherwise.
   // The commit list comes first, so a read-only role can confirm the commits it judges (a step's commit must exist).
-  diff: () => cap(`${git('log', '--oneline', '-n', '50', `${base}..HEAD`)}\n${git('diff', base, '--', ...dirs)}`),
+  // The diff runs from the merge base, not the base itself: a base that moved on would show its later commits as reverted.
+  diff: () => cap(`${git('log', '--oneline', '-n', '50', `${base}..HEAD`)}\n${git('diff', git('merge-base', base, 'HEAD').trim(), '--', ...dirs)}`),
   status: () => git('status', '--short'),
   ...(config.extras.includes('validate') && { validate: (f) => sh('node', [cliPath, 'validate', f ? readRel(f).rel : 'examples', '--json']) }),
   // An example script in dry-run mode (the coder could not verify scripts/*.mjs otherwise, #75). The key is

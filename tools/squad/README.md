@@ -43,7 +43,7 @@ it from what the project's files say. A missing file gives the defaults.
 | Key | Meaning | Default |
 |---|---|---|
 | `project` | one line on the stack; it opens every model's system prompt | empty |
-| `commands` | `check` (required: must pass after every step), optional `typecheck`, `test` (`{file}` is the test file), `lint`. Split on spaces and run without a shell: no pipes or quotes (wrap them in a package script) | `check: npm run check` |
+| `commands` | `check` (required: must pass after every step), optional `typecheck`, `test` (`{file}` is the test file), `lint`, and `setup`, which the autopilot runs once in each fresh worktree, read from the main checkout (`npm ci`, #462). Split on spaces and run without a shell: no pipes or quotes (wrap them in a package script) | `check: npm run check` |
 | `write` | folders the coder may write | `src, tests` |
 | `review` | folders the review diff covers | `src` |
 | `base` | the branch diffs are taken against | `origin/main` |
@@ -60,13 +60,15 @@ it from what the project's files say. A missing file gives the defaults.
 |---|---|---|---|
 | Lead (your current harness) | the session model | plans, verifies, commits | task files, commits |
 | Coder | `anthropic/claude-haiku-5.5` | cleanest result, 11 steps (#126); `CODER_MODEL` overrides | the `write` folders of squad.json (or `--write a,b`) |
-| Reviewer | `z-ai/glm-5.3-flash` | 12/12 on the squad's own review cases at $0.0001 a review (#322) | nothing (read-only, JSON verdict) |
-| Security | `deepseek/deepseek-v4.1-flash` | 11/12, every planted vulnerability found (#322) | nothing (read-only, JSON verdict) |
+| Reviewer | `minimax/minimax-m3.1-flash` | saw 7 of 12 kept defects on four real pull requests, no critical or high finding on a clean head (#447) | nothing (read-only, JSON verdict) |
+| Security | `minimax/minimax-m3.1-flash` | 0 failed runs in 24, 6 of 12 defects seen (#447) | nothing (read-only, JSON verdict) |
+| Architect | `openai/gpt-6.1-terra` | 9/9 plans from real issues (#362, #447) | nothing |
+| Lead-judge | `google/gemini-4-carbon` | 18/18 keep/drop sets on real review findings (#447) | nothing |
+| Researcher, verifier | `z-ai/glm-5.3-flash` | the model they ran on before #447; not measured | nothing |
 
 Additional loop roles: `triage`, `architect`, `researcher`, `tester`, `verifier`, `doc-writer`. Their node IDs
-come from the same canonical tower. Configure `models.<role>` or pass `--model`; unconfigured architect,
-researcher and verifier inherit the reviewer model, while triage, tester and doc-writer inherit the coder model.
-These are starting defaults, not new benchmark results. Only coder and doc-writer have file-write tools;
+come from the same canonical tower. Configure `models.<role>` or pass `--model`; triage, tester and doc-writer
+inherit the coder model, and a read-only role with no default of its own would inherit the reviewer's. Only coder and doc-writer have file-write tools;
 doc-writer requires explicit `--write` folders and never inherits coder folders. Only reviewer/security require
 JSON gate verdicts and support `--oneshot`/`--batch`; other roles use the tool loop.
 
@@ -83,9 +85,12 @@ project checks; only do this in trusted projects (use OS isolation where appropr
 cap is enforced: agree a budget, bound calls with `--steps`, inspect the ledger and stop before exceeding it.
 Read-only here does not promise an OS sandbox. There is no advertised autonomous `squad run` command.
 
-All at low reasoning effort: quick passes, and the review rounds re-check the work. The numbers come from a benchmark
-on this runner, not a generic one: [2026-10-27 squad roles](https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/examples/model-benchmark/results/2026-10-27-squad-roles.md),
-which also walks a fresh project from `squad init` to a fixed security finding for $0.0121. [OpenRouter](https://openrouter.ai) is just the gateway. Three families, so no reviewer shares the coder's blind spots.
+All at low reasoning effort: quick passes, and the review rounds re-check the work. The numbers come from benchmarks
+on this runner, not generic ones: [2026-11-22 squad roles](https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/examples/model-benchmark/results/2026-11-22-squad-roles.md)
+(four real pull requests of this repository) and [2026-10-27 squad roles](https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/examples/model-benchmark/results/2026-10-27-squad-roles.md),
+which also walks a fresh project from `squad init` to a fixed security finding for $0.0121. [OpenRouter](https://openrouter.ai) is just the gateway.
+Reviewer and security share one model since #447: on real pull requests no single pass saw more than 7 of the 12 kept
+defects, and more passes of different models saw more (#450).
 
 ## A task file
 
@@ -124,7 +129,13 @@ file (#432). A skill is `tools/squad/skills/<name>.md`: when it applies and what
 only, chosen by the lead. `run.mjs` appends them to the system prompt, after every other rule. Names only
 (`a-z`, `0-9`, `-`), regular files only, 4 KB per skill and 12 KB per run; a missing or refused skill stops the run
 before any request, naming it, and `squad doctor` checks the configured ones. With none set, prompts are unchanged.
-This repo's: `bash-3-2`, `untyped-mjs`, `file-size`.
+This repo's: `bash-3-2`, `untyped-mjs`, `file-size`, and the coding standards (#457): `code-standards`, given to the
+coder and the reviewer on every run so code is written and judged by the same rules (a finding cites the rule), and
+`tests`, named on the `Skills:` line of a step that adds or changes a test (the unattended lead's planner adds it
+itself to a step whose `Files:` names a test, when the project has the file); `design` goes to the architect: data
+shape first, two shapes compared, vertical steps with their test. The lead keeps them: a rule comes from the
+principles the maintainer works by or from a real failure, named by issue; it leaves once a test, a lint or `steps.sh`
+enforces it; when a review or a red step shows a mistake no rule covers, the lead adds one at the issue close.
 
 ## A step chain
 
@@ -148,7 +159,7 @@ paths: changes inside those folders or matching `Files:`. A root file such as `p
 Local changes that exist before the run (your own uncommitted edits, the task files) are listed at the start and
 never staged; a step that modifies one of them, or that names one exactly in `Files:`, is RED. To continue a red step,
 edit its task file (it runs again first, on its own leftovers) and rerun with `SQUAD_ADOPT=<paths>` (comma-separated, a
-trailing `/` names a folder): those leftovers count as the step's work, not yours (#416). Probe files the coder dropped (`tmp*`, `probe`, `scratch`) are
+trailing `/` names a folder): those leftovers count as the step's work, not yours (#416). Undo first the part of the leftovers that made the step red (`git checkout -- <file>` or a hand edit): the next run builds on what you adopt, and on #462 an adopted wrong sentence led the coder to change the test that quoted the right one. Probe files the coder dropped (`tmp*`, `probe`, `scratch`) are
 removed first. The script runs from a temporary copy of itself, so a step may edit `steps.sh`. Trailers are session-specific, so pass them in
 `SQUAD_TRAILERS` (one per line) or leave them out. Each step commit is signed off (`git commit -s`, the DCO rule in CONTRIBUTING.md) with the git identity of whoever runs the squad.
 
@@ -161,23 +172,23 @@ names the tower node that shows the run live; `ev.sh` posts those events to `FLO
 
 ```bash
 node tools/squad/pack.mjs --role reviewer --issue 113 --repo ../wt-113 > tasks/113-review.md
-node tools/squad/run.mjs --model z-ai/glm-5.3-flash --role reviewer --node quality.reviewer \
+node tools/squad/run.mjs --model minimax/minimax-m3.1-flash --role reviewer --node quality.reviewer \
   --task tasks/113-review.md --issue 113 --repo ../wt-113
 ```
 
 The reviewer is read-only and answers in one request, so the task holds everything it needs: `pack.mjs` embeds the
 brief (the issue, or `--brief <file>`), the diff, the files that changed and the answer format (JSON with a `verdict`
 and a finding list, each finding `file:line`, its quote, what is wrong, why it matters, a fix). Read the log
-afterwards: `role-*.log` next to the script holds every call.
+afterwards: `<role>-<ms>.log` in `squad-logs/` beside the cost ledger (`SQUAD_LOGS` overrides, #453) holds every call.
 
 ```bash
 node tools/squad/pack.mjs --role security --issue 113 --repo ../wt-113 > tasks/113-security.md
-node tools/squad/run.mjs --model deepseek/deepseek-v4.1-flash --role security --node quality.security \
+node tools/squad/run.mjs --model minimax/minimax-m3.1-flash --role security --node quality.security \
   --task tasks/113-security.md --issue 113 --repo ../wt-113
 ```
 
 Start the review and the security pass together (each in the background, then `wait`): both are read-only and
-independent, so the wait is the slower of the two. Each run writes its own `role-*.log` and its own ledger line.
+independent, so the wait is the slower of the two. Each run writes its own role log and its own ledger line.
 
 ## The merge gate
 
@@ -188,16 +199,18 @@ node tools/squad/gate.mjs --pr 300 --review /tmp/299-review.out --security /tmp/
 The last check before you merge, and a script, not a model, so it cannot hallucinate. It reads `gh pr checks`,
 `gh pr view` and `git rev-parse HEAD`, parses the two passes' answers and prints `READY` (exit 0) or `NOT READY`
 (exit 1) with one line per reason: a CI check not passed, a draft, a pull request that is not mergeable, a worktree not
-at the pull request head or with uncommitted changes, a missing or `changes` verdict, a pass that did not review the
-pull request head, a critical or high finding. It never merges and never approves. Both passes give every finding a
+at the pull request head or with uncommitted changes, a missing verdict, a pass that did not review the
+pull request head, a critical or high finding. The findings decide (#449): the pack asks for `changes` exactly when a
+finding is critical or high, so a `changes` verdict without one is a malformed answer, refused with its own reason. It never merges and never approves. Both passes give every finding a
 severity (critical, high, medium, low). `gate.mjs` blocks on critical and high, and on a finding with no known severity
-(a malformed answer fails closed); medium and low do not block it. A gate of your own keys on the verdict
-and those severities, never on an empty findings list (#427). Both are the model's judgement, not proof: a pass
+(a malformed answer fails closed); medium and low do not block it. A gate of your own keys on
+those severities, never on an empty findings list (#427). Both are the model's judgement, not proof: a pass
 steered by the diff can call a real issue `low` as easily as it can approve with no finding, so the lead still reads
 every finding before a merge.
 
 Only a packed review counts. `pack.mjs` writes `Reviewed commit: <sha>` on the task's third line when the tree is
-clean (it leaves the line out, with a warning, when it is not: the diff would hold uncommitted edits). `run.mjs`
+clean (it leaves the line out, with a warning, when it is not: the diff would hold uncommitted edits). The line after it is `Merge base: <sha>`: the diff is taken from the merge base of `--base` and
+the head, so changes the base gained after the branch started are not shown as reverted (#452). `run.mjs`
 prints it back as the second line of its output, `reviewed: <sha>`, right after `mode:`. The gate reads that line
 only there, so a `reviewed:` line a model writes in its answer counts for nothing. Without a commit (a tool-loop
 review, a pack from a dirty tree) the runner prints `reviewed: none`, so line 2 is never the model's, and the gate
@@ -214,8 +227,10 @@ made-up finding rarely comes back).
 ## The unattended runner (#320)
 
 `node tools/squad/runner.mjs` works issues labelled `squad:go` with no session open. The procedure lives in code; models make only the judgement calls:
-triage, the architect's plan (`openai/gpt-6.1-terra` by default), the lead-judge's keep/drop on review findings (`anthropic/claude-sonnet-5.5`),
+triage, the architect's plan (`openai/gpt-6.1-terra` by default), the lead-judge's keep/drop on review findings (`google/gemini-4-carbon`),
 the verifier. One issue at a time; it polls every `runner.pollMinutes` (10) minutes.
+The four labels it reads and sets must exist on the repository; create them once (#462):
+`for l in go running review failed; do gh label create "squad:$l"; done`.
 
 ```bash
 node tools/squad/runner.mjs --dry-run      # the queue and the limits; claims nothing
@@ -229,7 +244,7 @@ Per issue it:
 2. triages it (reject and needs_info are answered on the issue; a sensitive area such as auth, billing, secrets or
    personal data stops it for a person, and so does a plan or fix that edits `.github/`, `tools/squad/` or
    `package.json`, the files that run CI or the runner itself);
-3. makes a worktree `squad/<n>-<slug>` under the user folder;
+3. makes a worktree `<repo>-squad/<n>` beside the repo on a fresh branch `squad/<n>-<slug>` from `origin/main`, and runs `commands.setup` there (#462);
 4. plans as JSON, writes the task files and posts the plan on the issue;
 5. runs `steps.sh`;
 6. runs reviewer and security, has the lead-judge keep or drop each finding against the original issue and the plan,
@@ -261,8 +276,9 @@ node tools/squad/prs.mjs --dry-run       # what it would do: head, base, issue t
 For each pull request it fetches the head (`pull/<n>/head`) and the base, adds a detached worktree `wt-pr-<n>` in its own folder (below), packs
 the review and the security task against the PR's own base (stacked PRs too) with the PR text and the issue it closes
 (`Closes #n`) as brief, runs both passes at once (`SQUAD_PACE` from the environment, else `relaxed`), and runs the gate.
-An empty or cut answer is run once more; a second failure of the security model sends the security brief to the reviewer
-model (§ Pace). The runs are tagged with the linked issue, else the PR number, so `cost.mjs` sums them.
+An empty, cut or no-verdict answer is run once more; a second failure of the security model sends the security brief to the
+reviewer model (§ Pace) only when that is another model. Since #447 both default to the same model, so that fallback is
+dropped and security gets two tries (#456). The runs are tagged with the linked issue, else the PR number, so `cost.mjs` sums them.
 
 It prints one table row per PR (head, both verdicts with findings by severity, the gate, the cost), the gate's reasons
 for each NOT READY one, and its folder: `squad-prs/` next to the cost ledger (the flow-tower user folder, mode 700), with one
@@ -309,8 +325,8 @@ run fails). Any answer without a JSON verdict fails the run (`no-verdict` in the
 | Role | Default | Faster | Use the faster one when |
 |---|---|---|---|
 | Coder | `anthropic/claude-haiku-5.5` (212 s on #126) | `CODER_MODEL=openai/gpt-6-luna` (67 s, but missed the size goal) | the task is simple and mechanical |
-| Reviewer | `z-ai/glm-5.3-flash` | none: it is already the fastest at 12/12 (median 2.3 s, #322) | — |
-| Security | `deepseek/deepseek-v4.1-flash` (6/6) | `openai/gpt-6-luna` (5/6, 8 s) | the change does not touch auth, tokens, paths or anything a remote request reaches |
+| Reviewer | `minimax/minimax-m3.1-flash` (median 32 s, #447) | `meta/muse-ember` (11 s, 5 of 12 defects seen against 7) | the change is small and low-risk |
+| Security | `minimax/minimax-m3.1-flash` (median 22 s, #447) | `meta/muse-ember` (10 s, 4 of 12 against 6) | the change does not touch auth, tokens, paths or anything a remote request reaches |
 
 Never batch in a hurry: `now` and `relaxed` never touch the Batch API.
 
@@ -319,10 +335,10 @@ One-request and batch reviews have no tools: the task must hold the code. Build 
 ```bash
 node tools/squad/pack.mjs --role security --issue 164 --files src/server/enroll.ts,src/server/shared-towers.ts > tasks/164-security.md
 node tools/squad/pack.mjs --role reviewer --issue 249 --paths src,examples > tasks/249-review.md
-node tools/squad/run.mjs --model deepseek/deepseek-v4.1-flash --role security --node quality.security --task tasks/164-security.md --issue 164
+node tools/squad/run.mjs --model minimax/minimax-m3.1-flash --role security --node quality.security --task tasks/164-security.md --issue 164
 ```
 
-- **DeepSeek 4.1 Flash can answer empty in `--oneshot`** (2026-10-13: four of five security passes on #189-#194 returned `empty answer`). Re-run it once; if it is empty again, run the same packed task with the reviewer model and the security brief, and say so in the PR. The same day of #316 it also cut answers in the middle of the JSON: a oneshot or batch answer whose `finish_reason` is present and not `stop` now fails the run (`truncated answer`, ledger outcome `truncated-answer`) instead of passing as a normal one; treat it like an empty answer.
+- **DeepSeek 4.1 Flash, the security default until #447, can answer empty in `--oneshot`** (2026-10-13: four of five security passes on #189-#194 returned `empty answer`). Re-run it once; if it is empty again, run the same packed task with the reviewer model and the security brief, and say so in the PR. The same day of #316 it also cut answers in the middle of the JSON: a oneshot or batch answer whose `finish_reason` is present and not `stop` now fails the run (`truncated answer`, ledger outcome `truncated-answer`) instead of passing as a normal one; treat it like an empty answer.
 - **`--paths a,b` picks what the diff covers** (default: squad.json `review`). A change under `examples/` or `docs/`
   needs it, or the reviewer gets an empty diff. Paths are read literally (no globs, no `:(magic)`), and a changed file
   that looks like a secret (`.env*`, `*.pem`, `*.key`, `id_rsa*`...) is left out of the diff and named on stderr.
@@ -382,7 +398,7 @@ and the cache hit rate; method and older figures: [skills/flow-tower-costs/refer
 
 Every run (coder, reviewer, security, failed runs too) appends one line to `~/.config/flow-tower/squad-costs.jsonl`
 (`SQUAD_LEDGER` overrides the path). The run is tagged with `--issue <n>`, or with the number in the branch name.
-Housekeeping (#357): `steps.sh` deletes its output folder after ALL GREEN; a RED run keeps it for the logs, and folders of your own older than 7 days are removed at the next start. `run.mjs` keeps the newest 200 role logs (`tools/squad/<role>-<ms>.log`) and any under 14 days, and deletes the rest when it starts. The cost ledger in the user folder is never pruned.
+Housekeeping (#357): `steps.sh` deletes its output folder after ALL GREEN; a RED run keeps it for the logs, and folders of your own older than 7 days are removed at the next start. `run.mjs` keeps the newest 200 role logs (`squad-logs/<role>-<ms>.log` beside the cost ledger, #453; logs older runs left in `tools/squad/` can be deleted) and any under 14 days, and deletes the rest when it starts. The cost ledger in the user folder is never pruned.
 
 `steps.sh` adds a `Squad-Cost: $0.0123` trailer to each step commit. To see an issue's total:
 

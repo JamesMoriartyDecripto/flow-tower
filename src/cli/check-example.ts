@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { hostname, userInfo } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { exit, argv } from 'node:process';
+import { exit, argv, env } from 'node:process';
 import { parseDocument } from 'yaml';
 import { findTowerFiles, loadLibrary } from '../core/loader.ts';
 
@@ -205,8 +205,9 @@ const identities: [string, RegExp][] = [];
 // Short names ("dev", "box") match too much to be evidence of anything: ignore them.
 const machine = hostname();
 const user = userInfo().username;
-if (machine.length > 3) identities.push(['hostname', tokenRe(machine)]);
-if (user.length > 3) identities.push(['username', tokenRe(user)]);
+// On CI the machine belongs to the provider ("runner"): its names say nothing private.
+if (!env.CI && machine.length > 3) identities.push(['hostname', tokenRe(machine)]);
+if (!env.CI && user.length > 3) identities.push(['username', tokenRe(user)]);
 
 for (const rel of rels) {
   const abs = join(dir, rel);

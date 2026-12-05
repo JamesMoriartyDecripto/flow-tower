@@ -1,0 +1,24 @@
+# 480-17: container user from manifests, signals through a shell, secret findings once, history depth
+
+Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file: append cases, and change an existing assertion only where this task says so. Write the minimum. Plain Node 22 ESM, no dependencies (node:fs, node:path, node:child_process, node:crypto only). Comments explain why. Size: each file under 300 lines (new logic goes in its own detect-*.mjs file, not in inventory.mjs); write a file in parts of at most 80 lines (first part with write_file, each next part appended with edit_file, old = the file's current last line). Types: every .mjs a test imports has a sibling .d.mts declaring its exports; `npm run typecheck` covers tests: no implicit any, and narrow possibly-null values before use. Tests: each `it` with { timeout: 20000 }; build inputs with strings or temp dirs (mkdtempSync under os.tmpdir()), never read files outside the temp dir except the example's own checklist.md. Verify: run the step's test files; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#480): evaluation runs found: DOP11 called every image "runs as root" at line 1 (a license comment) although the Kubernetes manifests set `runAsNonRoot: true` and `runAsUser: 1000`; a container started as `CMD ["sh", "start.sh"]` whose script runs `node` without `exec` never passes SIGTERM to the app, and nothing noticed; DOP12 listed the same gitleaks finding once per commit (11 rows for 2 hits); a 20-commit shallow clone was reported as a clean history. The scripts only READ the target repos; never store a secret value.
+
+Read examples/devops-studio/scripts/detect-files.mjs (dockerfiles), inventory.mjs, checks-rules-runtime.mjs (DOP11, DOP38), checks-rules.mjs (DOP12), scanners.mjs (gitleaks), facts.d.mts, and tests/devops-studio-runtime.test.ts, tests/devops-studio-inventory.test.ts, tests/devops-studio-checks.test.ts.
+
+1. New `scripts/detect-container.mjs` (pure: relative paths and a reader in):
+   - `podSecurity(relPaths, read)`: Kubernetes YAML and Helm templates that set `runAsNonRoot: true` or `runAsUser:` with a non-zero number: `[{ path, line }]`.
+   - `shellEntrypoints(dockerfiles, read)`: for each Dockerfile whose last `CMD`/`ENTRYPOINT` is shell form (not a JSON array) or a JSON array starting with `sh`, `bash`, `/bin/sh` or `/bin/bash`: `{ path, line, script, exec }`, where `script` is the repo path of the script it runs when one is named and found next to the Dockerfile or at that path, and `exec` is true when that script's last command line starts with `exec ` (or the shell-form command itself starts with `exec`). Unknown script: `exec: null`.
+   inventory.mjs records `podSecurity` and `shellEntrypoints` on the repo (facts.d.mts).
+2. DOP11 (checks-rules-runtime.mjs): when `podSecurity` is not empty, a Dockerfile without `USER` is not a fail item; add a note "image has no USER; manifests enforce non-root" with the first podSecurity location. A missing `USER` is cited at the last `FROM` line, never line 1 by default; "single-stage build" cites the `FROM` line.
+3. DOP38: each `shellEntrypoints` entry with `exec` false adds evidence "the shell is PID 1 and does not forward SIGTERM: `exec` the app" and makes the predicate fail, whatever handlers exist elsewhere.
+4. DOP12: one evidence row per (path, line, rule); a finding seen in several commits says so in the note ("in N commits"), keeping the earliest-sorted order rules as today.
+5. History depth: inventory.mjs records `history: { commits, shallow }` per repo (`git rev-list --count HEAD`, `git rev-parse --is-shallow-repository`; null when git fails). DOP12's evidence adds a note "history scan covered N commits (shallow clone)" when shallow.
+
+Tests (append):
+- runtime: a repo with a Dockerfile without USER and `k8s/deploy.yaml` with `runAsNonRoot: true`: DOP11 has no "container runs as root" fail item and has the manifests note; without the manifest it fails at the FROM line.
+- runtime: `CMD ["sh", "start.sh"]` with `start.sh` ending in `node server.js` gives exec false and DOP38 fails; ending in `exec node server.js` gives exec true.
+- checks: two gitleaks findings with the same path, line and rule in different commits give one DOP12 evidence row with "in 2 commits".
+- inventory: a temp git repo with one commit has `history.commits` 1.
+
+Files: examples/devops-studio/scripts/detect-container.mjs, examples/devops-studio/scripts/detect-container.d.mts, examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/checks-rules-runtime.mjs, examples/devops-studio/scripts/checks-rules.mjs, examples/devops-studio/scripts/facts.d.mts, tests/devops-studio-runtime.test.ts, tests/devops-studio-checks.test.ts, tests/devops-studio-inventory.test.ts

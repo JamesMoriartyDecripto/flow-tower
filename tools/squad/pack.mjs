@@ -3,12 +3,12 @@
 // node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--brief <file>] [--max-kb 120]
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
-import { realRelIfAllowed } from './guard.mjs';
+import { realRelIfAllowed, relPosix } from './guard.mjs';
 
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
 const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--brief <file>] [--max-kb 120]';
@@ -39,11 +39,13 @@ try {
 const SECRET = /(^|\/)(\.env[^/]*|.*\.(key|pem|p12|pfx|crt)|id_rsa[^/]*|\.npmrc|\.git|node_modules|\.ssh|\.config\/flow-tower)(\/|$)/i;
 const inRepo = (p) => {
   const abs = resolve(REPO, p);
-  const rel = relative(REPO, abs);
+  const rel = relPosix(REPO, abs);
   if (!rel || rel.startsWith('..') || SECRET.test(rel)) throw new Error(`path not allowed: ${p}`);
   // readFileSync follows symlinks: a link inside the repo must not lead to a file outside it (guard.mjs).
-  if (realRelIfAllowed({ repo: REPO, abs, secret: SECRET, writable: /^/ }) === null) throw new Error(`path not allowed: ${p}`);
-  return { abs, rel };
+  const real = realRelIfAllowed({ repo: REPO, abs, secret: SECRET, writable: /^/ });
+  if (real === null) throw new Error(`path not allowed: ${p}`);
+  // Read the checked real path, not the name: a symlink swapped in after the check must not be followed (gate.mjs readInRepo).
+  return { abs: resolve(realpathSync(REPO), real), rel };
 };
 
 const FOCUS = {
@@ -66,10 +68,24 @@ const FORMAT = [
   // Every role gives a severity, so one gate rule (block on critical and high) covers both passes.
   '{"verdict":"approve"|"changes","findings":[{"severity":"critical|high|medium|low", '
     + '"file":"path:line","quote":"...","what":"...","why":"...","fix":"..."}]}',
-  'quote is the exact text of that line as shown in the diff or the files below, copied character by character, without the line number and without the leading + or - of a diff line. A finding whose quote is not at that line is dropped as unverified, so never paraphrase it and never cite a line you were not shown.',
+  'verdict is "changes" when at least one finding is critical or high, and "approve" otherwise, even when there are medium or low findings: the merge gate blocks on critical and high findings and refuses a "changes" verdict without one, and the lead reads every finding either way.',
+  'quote is the exact text of that line as shown in the diff or the files below, copied character by character, without the line number and without the leading + or - of a diff line. A finding whose quote is not at that line is listed as unverified, and an unverified critical, high or unknown-severity finding still blocks the merge, so never paraphrase it and never cite a line you were not shown.',
 ];
 
 const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', maxBuffer: 50e6 });
+// Diff against the merge base, not the base tip: when the base moved on after the branch started, its later
+// changes would show as reverted by this PR (#452). merge-base exits 1 when the two share no commit.
+let mergeBase;
+try {
+  mergeBase = git('merge-base', base, 'HEAD').trim();
+} catch (e) {
+  // Both a missing common commit and a shallow clone or unfetched base exit 1; only git's stderr tells them apart.
+  const why = String(e.stderr ?? '').trim();
+  stderr.write(e.status === 1 && why === ''
+    ? `base has no common commit with HEAD: ${base}\n`
+    : `git merge-base ${base} HEAD failed: ${why}\n`);
+  exit(1);
+}
 
 // The brief is --brief text, else the issue body; a failed gh call is said out loud, not hidden.
 function brief() {
@@ -104,7 +120,12 @@ function fileBlocks(list) {
 // the Reviewed commit line is left out then, and the merge gate refuses a review that has no such line.
 const dirty = git('status', '--porcelain', '--untracked-files=no').trim() !== '';
 if (dirty) stderr.write('pack: uncommitted changes, so no Reviewed commit line (the merge gate will not accept this review)\n');
-const reviewedLines = dirty ? [] : [`Reviewed commit: ${git('rev-parse', 'HEAD').trim()}`, ''];
+// The merge base is always named, dirty or not: it says what the diff is taken against.
+const reviewedLines = [
+  ...(dirty ? [] : [`Reviewed commit: ${git('rev-parse', 'HEAD').trim()}`]),
+  `Merge base: ${mergeBase}`,
+  '',
+];
 
 const head = [
   `# ${issue} ${role} review`,
@@ -146,7 +167,7 @@ if (pathsArg !== undefined) {
 // old + new, so both sides are checked: a key renamed to a plain name must not ride along under its new name.
 const entries = [];
 if (reviewPaths.length) {
-  const tokens = git('--literal-pathspecs', 'diff', '-z', '-M', '--name-status', base, '--', ...reviewPaths).split('\0');
+  const tokens = git('--literal-pathspecs', 'diff', '-z', '-M', '--name-status', mergeBase, '--', ...reviewPaths).split('\0');
   for (let i = 0; i < tokens.length && tokens[i] !== ''; ) {
     const n = /^[RC]/.test(tokens[i]) ? 2 : 1;
     entries.push({ paths: tokens.slice(i + 1, i + 1 + n) });
@@ -161,10 +182,10 @@ for (const { paths } of entries) {
   }
   kept.push(...paths);
 }
-const diffRaw = kept.length ? git('--literal-pathspecs', 'diff', base, '--', ...kept) : '';
-// (the -- above keeps the paths from being read as options; base was checked as a commit already)
+const diffRaw = kept.length ? git('--literal-pathspecs', 'diff', mergeBase, '--', ...kept) : '';
+// (the -- above keeps the paths from being read as options; mergeBase is a sha from git itself)
 const diffHead = '## Diff\n\nTests are not included (git diff '
-  + `${base} -- ${reviewPaths.join(' ')}).\n\n\`\`\`diff\n`;
+  + `${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${reviewPaths.join(' ')}).\n\n\`\`\`diff\n`;
 const diffTail = '\n```\n';
 
 const files = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];

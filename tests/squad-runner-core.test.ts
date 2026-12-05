@@ -1,3 +1,4 @@
+import { homedir, tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 // The procedure is plain JavaScript; the fakes below record every call so each route can be checked in order.
 // @ts-expect-error plain .mjs without declarations
@@ -78,6 +79,19 @@ describe('scrub', () => {
   it('leaves ordinary text alone', () => {
     const text = 'Step 2 failed in src/badge.ts: expected 3 items, got 2.';
     expect(scrub(text)).toBe(text);
+  });
+
+  it('replaces the home and temp folders with a label', () => {
+    const out = scrub(`log ${homedir()}/x/run.log out ${tmpdir()}/squad-1`);
+    expect(out).not.toContain(homedir());
+    expect(out).not.toContain(tmpdir());
+    expect(out).toContain('~/x/run.log');
+    expect(out).toContain('<tmp>/squad-1');
+  });
+
+  it('labels a prefix and skips a prefix of length 1 or less', () => {
+    expect(scrub('a /home/u/b', [['/home/u', '~']])).toBe('a ~/b');
+    expect(scrub('/a/b', [['/', '~']])).toBe('/a/b');
   });
 });
 
@@ -218,6 +232,25 @@ describe('workIssue', () => {
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
     expect(calls).toContain('writeTasks:91-review-fixes.md');
     expect(calls.filter((c) => c === 'steps')).toHaveLength(2);
+  });
+
+  it('gives the coder the judge reason for a kept finding in the fix task', async () => {
+    const review = { findings: [{ file: 'src/a.ts:3', what: 'bug', why: 'x', fix: 'y' }] };
+    const fixTexts: string[] = [];
+    const { deps } = fakeDeps({
+      writeTasks: async (_p: string, _n: number, files: { name: string; text: string }[]) => {
+        for (const f of files) if (f.name === '91-review-fixes.md') fixTexts.push(f.text);
+        return '/wt/tasks';
+      },
+    }, {
+      triage: [triageFull],
+      architect: [fence(PLAN)],
+      'lead-judge': [fence({ R1: { decision: 'keep', reason: 'reachable only when the cache is shared' } })],
+      verifier: ['PASS'],
+    }, [{ ok: true, review, security: { findings: [] } }, { ok: true, review: { findings: [] }, security: { findings: [] } }]);
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(fixTexts).toHaveLength(1);
+    expect(fixTexts[0]).toContain('Kept because: reachable only when the cache is shared');
   });
 
   it('opens the draft PR with the findings still kept after the fix rounds', async () => {

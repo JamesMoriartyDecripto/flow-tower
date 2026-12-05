@@ -8,7 +8,7 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { userHome } from '../core/secrets.ts';
 import { onPath } from './squad-detect.ts';
 // The runner's own loader: doctor and `squad run` must agree on what a valid squad.json is. It only reads data.
@@ -64,15 +64,20 @@ function entry(path: string): Stats | undefined {
   try { return lstatSync(path); } catch { return undefined; }
 }
 
-/** Whether the OpenRouter key is set: presence only, never the value. Environment first, then the user key file. */
-export function credentialSource(env: NodeJS.ProcessEnv, keyFile: string): string | undefined {
+/**
+ * Whether the OpenRouter key is set: presence only, never the value. Environment first, then each key file in order.
+ * A string is one file; the first file that holds the key wins.
+ */
+export function credentialSource(env: NodeJS.ProcessEnv, keyFiles: string | string[]): string | undefined {
   if (env[KEY_NAME]?.trim()) return `environment (${KEY_NAME})`;
-  // A directory, a FIFO or an unreadable file counts as no key: doctor must report it, never throw on it.
-  try {
-    if (!statSync(keyFile).isFile()) return undefined;
-    const m = KEY_LINE.exec(readFileSync(keyFile, 'utf8'));
-    if (m?.[1]?.trim()) return keyFile;
-  } catch { /* absent or unreadable: the same as no key */ }
+  for (const keyFile of [keyFiles].flat()) {
+    // A directory, a FIFO or an unreadable file counts as no key: doctor must report it, never throw on it.
+    try {
+      if (!statSync(keyFile).isFile()) continue;
+      const m = KEY_LINE.exec(readFileSync(keyFile, 'utf8'));
+      if (m?.[1]?.trim()) return keyFile;
+    } catch { /* absent or unreadable: the same as no key */ }
+  }
   return undefined;
 }
 
@@ -218,7 +223,10 @@ export function doctor(dir: string, opts: { exec?: Exec; env?: NodeJS.ProcessEnv
 
   checks.push(gitCheck(exec));
 
-  const cred = credentialSource(env, keyFile);
+  // run.mjs also reads the git-ignored key file of the main checkout: the parent of the shared git folder.
+  const common = exec('git', ['rev-parse', '--git-common-dir'], { cwd: root });
+  const mainKey = common.status === 0 ? [join(dirname(resolve(root, common.stdout.trim())), DOT)] : [];
+  const cred = credentialSource(env, [...new Set([keyFile, join(root, DOT), ...mainKey])]);
   checks.push({
     name: 'OpenRouter key',
     ok: !!cred,
