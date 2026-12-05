@@ -11,6 +11,8 @@ const CHECKLIST = resolve(dirname(fileURLToPath(import.meta.url)), '../checklist
 const countLines = (text) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
 
 /** Text of the file, or { error } when it cannot be read inside the repo. */
+const CITE = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/;
+
 function readCited(repo, path, withLines = false) {
   const rel = normalize(path);
   if (rel === '..' || rel.startsWith('../') || rel.startsWith('..\\') || rel.startsWith(sep) || /^[a-zA-Z]:/.test(rel)) return { error: 'outside the repo' };
@@ -111,7 +113,7 @@ export function checkGrounded(reportText, facts, scorecard, drafts, options = { 
     if (/^DOP\d\d$/.test(cite)) {
       reason = known.has(cite) ? null : 'unknown check';
     } else {
-      const m = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/.exec(cite);
+      const m = CITE.exec(cite);
       const repo = m && repos.get(m[1]);
       if (m && repo) {
         // A range "a-b" must run forward; line numbers start at 1.
@@ -191,19 +193,25 @@ export function checkGrounded(reportText, facts, scorecard, drafts, options = { 
   const squash = (s) => s.replace(/\s+/g, ' ').trim();
   const verifiedQuotes = new Set();
   const checkedQuotes = new Set();
+  const fileLines = new Map();
   for (const s of scan(body)) {
     if (s.quote === undefined || s.isNew || s.isChanged || judge(s.cite) !== null || /^DOP\d\d$/.test(s.cite)) continue;
     const key = `${s.cite}\0${s.quote}`;
     if (checkedQuotes.has(key)) continue;
     checkedQuotes.add(key);
-    const m = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/.exec(s.cite);
+    const m = CITE.exec(s.cite);
     const quote = squash(s.quote);
     if (!m[3]) { missing.push({ cite: s.cite, reason: 'quote needs a line' }); continue; }
     if (quote.length < 12) { missing.push({ cite: s.cite, reason: 'quote too short' }); continue; }
     const repo = repos.get(m[1]);
-    const nums = m[3].split(/[-,]/).map(Number);
-    const text = readCited(m[4] ? { ...repo, commit: m[4] } : repo, m[2], true).text.split('\n');
-    const cited = squash(text.slice(Math.min(...nums) - 1, Math.max(...nums)).join(' '));
+    const fileKey = `${m[1]}\0${m[2]}\0${m[4] || repo.commit}`;
+    if (!fileLines.has(fileKey)) fileLines.set(fileKey, readCited(m[4] ? { ...repo, commit: m[4] } : repo, m[2], true).text.split('\n'));
+    const text = fileLines.get(fileKey);
+    // Only the listed lines count: "2,4" is lines 2 and 4, not 2 to 4.
+    const cited = squash(m[3].split(',').map((part) => {
+      const [a, b = a] = part.split('-').map(Number);
+      return text.slice(a - 1, b).join(' ');
+    }).join(' '));
     if (cited.includes(quote)) verifiedQuotes.add(key);
     else missing.push({ cite: s.cite, reason: 'quote not on the cited lines' });
   }
@@ -238,7 +246,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const requireQuotes = args.includes('--quotes');
   const [reportFile, factsFile] = args.filter((a) => a !== '--json' && a !== '--quotes');
   if (!reportFile || !factsFile) {
-    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--drafts dir] [--json]');
+    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--drafts dir] [--quotes] [--json]');
     process.exit(2);
   }
   const result = checkGrounded(

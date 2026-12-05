@@ -63,6 +63,12 @@ describe('check-grounded quotes', () => {
     expect(checkGrounded(text, facts, undefined, undefined, { requireQuotes: true }).uncited).toEqual(['- **DOP02 · y** `api/src/a.js:1`']);
     expect(checkGrounded(text, facts).uncited).toEqual([]);
   });
+  it('checks a comma list against the listed lines only', { timeout: 20000 }, () => {
+    const ok = checkGrounded('`api/src/a.js:1,3` quote `if (!ok) return res.status(200)`', facts);
+    expect(ok.missing).toEqual([]);
+    const bad = checkGrounded(`\`api/src/a.js:1,3\` quote \`${Q}\``, facts);
+    expect(bad.missing).toEqual([{ cite: 'api/src/a.js:1,3', reason: 'quote not on the cited lines' }]);
+  });
   it('CLI --quotes exits 1 without a quote and 0 with one', { timeout: 20000 }, () => {
     const factsFile = join(dir, 'facts.json');
     writeFileSync(factsFile, JSON.stringify(facts));
