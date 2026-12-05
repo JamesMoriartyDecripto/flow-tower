@@ -463,8 +463,13 @@ describe('checks that state only what was checked', () => {
   it('DOP20 notes local state when there is no backend block', { timeout: 20000 }, () => {
     const tf = { path: 'infra', kind: 'terraform', lockfile: 'infra/.terraform.lock.hcl', providers: true, backend: null };
     const r = PREDICATES.DOP20(repo('a', { iac: [tf], ci: [validate] }), ctx());
+    expect(r.status).toBe('fail');
     expect(notes(r)).toContain('no backend block: local state');
     expect(notes(r)).not.toContain('backend lacks locking or encryption');
+  });
+  it('DOP20 passes a locked and encrypted backend with providers and a lock file', { timeout: 20000 }, () => {
+    const tf = { path: 'infra', kind: 'terraform', lockfile: 'infra/.terraform.lock.hcl', providers: true, backend: { line: 2, locking: true, encryption: true } };
+    expect(PREDICATES.DOP20(repo('a', { iac: [tf], ci: [validate] }), ctx()).status).toBe('pass');
   });
   it('the summary counts checks as checksNotRun', { timeout: 20000 }, () => {
     const summary = score(facts([repo('a')]), checks).summary;

@@ -217,11 +217,10 @@ export const PREDICATES = {
     if (!roots.length) return st('n/a', 'no terraform');
     const bad = roots.flatMap((i) => [
       ...(i.lockfile || !i.providers ? [] : [{ path: i.path, note: 'no provider lock' }]),
-      ...(!i.backend || (i.backend.locking && i.backend.encryption) ? [] : [{ path: i.path, line: i.backend.line, note: 'backend lacks locking or encryption' }]),
+      ...(!i.backend ? [{ path: i.path, note: 'no backend block: local state' }] : i.backend.locking && i.backend.encryption ? [] : [{ path: i.path, line: i.backend.line, note: 'backend lacks locking or encryption' }]),
     ]);
     if (!firstKind(repo, 'iac-validate')) bad.push({ note: 'no workflow validates the IaC' });
-    const local = roots.filter((i) => !i.backend).map((i) => ({ path: i.path, note: 'no backend block: local state' }));
-    return withNotes(withCounts(bad.length ? fail(...bad) : pass('IaC validated, locked and encrypted'), repo, ['checkov']), [...local, ...monNotes]);
+    return withNotes(withCounts(bad.length ? fail(...bad) : pass('IaC validated, locked and encrypted'), repo, ['checkov']), monNotes);
   },
   DOP21: (repo) => {
     const bad = [
