@@ -60,7 +60,7 @@ Run them from the root of this repo.
   editions replaced, plans repriced, practices reversed. A card is the fresh memory. A card listed in
   `stale-cards.json` (a source read more than 90 days before the run date) is used only after its sources
   are read again in the run; a fact you could not re-read goes in the report as "to verify", with the date
-  the card last read it.
+  the card last read it. A card listed under `undated` has no dated source: treat all of it the same way.
 
 - Add the project's own key formats to `<run>/gitleaks.toml` (the default rules miss keys that look like
   UUIDs), and allowlist documentation placeholders and test fixtures rather than counting them: the file
@@ -128,7 +128,7 @@ third round: list what is still open as a question.
 
 ## 5. Synthesis
 
-Give the synthesizer the run folder, the scorecard, the findings, the context and the cards that frame the
+Give the synthesizer the run date, the run folder, the scorecard, the findings, the context and the cards that frame the
 whole plan: PROC-ROADMAP (order), PROC-TEAM and INC-RESPONSE (who responds), SEC-BASELINES (the launch basics
 for personal data), CD-DBMIGRATIONS (rollback), COST-FINOPS and COST-TCO, plus the section of `architectures.md`
 for the tier (at tier 1: 1a, or 1b when the budget is under 100, the team has Linux skills and one person owns

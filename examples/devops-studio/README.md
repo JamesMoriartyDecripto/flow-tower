@@ -158,7 +158,7 @@ date. The checklist's Source column names these.
   - Art. 12, backups and restoration (DOP22).
   - Art. 17-19, incident management, classification and reporting (DOP31).
 - **NIST SP 800-218 SSDF v1.1**, [csrc.nist.gov](https://csrc.nist.gov/pubs/sp/800/218/final) (final, Feb 2022;
-  a v1.2 draft is out for comment). Practices PO.3, PO.5, PS.1, PW.7, PW.8, RV.1.
+  the v1.2 draft, SP 800-218 Rev. 1 of December 2025, is not final at 2026-12). Practices PO.3, PO.5, PS.1, PW.7, PW.8, RV.1.
 - **OWASP API Security Top 10 2023** (no newer API edition; the web app list is the
   [OWASP Top 10:2025](https://top10.owasp.org/2025/)), [api-security.owasp.org](https://api-security.owasp.org/editions/2023/en/0x11-t10/):
   "APIs tend to expose endpoints that handle object identifiers, creating a wide attack surface of Object
