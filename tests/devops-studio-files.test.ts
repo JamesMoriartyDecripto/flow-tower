@@ -28,6 +28,21 @@ describe('devops-studio file facts, round 3', () => {
   });
 });
 
+describe('devops-studio dockerfile user per stage', () => {
+  const user = (text: string) => dockerfiles(['Dockerfile'], reader({ Dockerfile: text }))[0];
+  it('does not carry a build stage user into the final stage', { timeout: 20000 }, () => {
+    expect(user('FROM node:20 AS build\nUSER node\nRUN npm ci\nFROM node:20-slim\nCOPY --from=build /app /app\nCMD ["node","app.js"]\n')?.user).toBeNull();
+  });
+  it('inherits the user of a referenced stage', { timeout: 20000 }, () => {
+    const d = user('FROM node:20 AS base\nUSER node\nFROM base\nCMD ["node","app.js"]\n');
+    expect(d?.user).toBe('node');
+    expect(d?.userLine).toBe(2);
+  });
+  it('resolves ARG values in USER', { timeout: 20000 }, () => {
+    expect(user('ARG APP_USER=app\nFROM node:20\nUSER ${APP_USER}\n')?.user).toBe('app');
+  });
+});
+
 describe('devops-studio file facts', () => {
   it('counts dependencies, finds the lockfile and guesses service', { timeout: 20000 }, () => {
     const files = {

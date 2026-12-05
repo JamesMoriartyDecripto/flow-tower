@@ -89,6 +89,8 @@ export function dockerfiles(relPaths, read) {
     const args = new Map();
     // Stage name -> the external image it ends up on, so a later FROM of a stage follows it.
     const stageBase = new Map();
+    const stageUser = new Map();
+    let curName = null;
     let base = null;
     let user = null;
     let userLine = null;
@@ -97,8 +99,12 @@ export function dockerfiles(relPaths, read) {
       const f = /^\s*FROM\s+(?:--\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?/i.exec(l);
       if (f) {
         stages++;
+        // Each stage starts with its base's user: a stage's final one, or unknown for an external image.
+        if (curName) stageUser.set(curName, { user, userLine });
+        curName = f[2] ?? null;
         if (f[2]) names.add(f[2]);
         const image = f[1];
+        ({ user, userLine } = stageUser.get(image) ?? { user: null, userLine: null });
         base = stageBase.get(image) ?? image;
         if (f[2]) stageBase.set(f[2], base);
         if (names.has(image)) return; // a stage reference, not an image
@@ -111,7 +117,7 @@ export function dockerfiles(relPaths, read) {
       const a = /^\s*ARG\s+(\w+)(?:=(\S*))?/i.exec(l);
       if (a) { if (a[2] === undefined) args.delete(a[1]); else args.set(a[1], a[2]); }
       const u = /^\s*USER\s+(\S+)/i.exec(l);
-      if (u) { user = u[1]; userLine = i + 1; }
+      if (u) { user = u[1].replace(/\$\{(\w+)(?::-([^}]*))?\}|\$(\w+)/g, (m, x, d, b) => args.get(x ?? b) ?? d ?? m); userLine = i + 1; }
     });
     // A test or dev image is not what ships, so runtime rules skip it.
     const test = /^(?:Dockerfile\.(.+)|(.+)\.Dockerfile)$/.exec(basename(p));
