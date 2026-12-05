@@ -66,6 +66,16 @@ describe('checkWorkflow', () => {
     expect(r.ok).toBe(true);
   });
 
+  it('reads a CRLF report', { timeout: 20000 }, () => {
+    expect(checkWorkflow(report(today, target).replace(/\n/g, '\r\n'))).toEqual([]);
+  });
+
+  it('checks a report that starts with a BOM and blank lines', { timeout: 20000 }, () => {
+    const r = checkGrounded('\uFEFF\n\n# Going to production: x\n\nno section\n', { repos: [] });
+    expect(r.workflow).toEqual(['no DevOps workflow section']);
+    expect(r.ok).toBe(false);
+  });
+
   it('prints the problem from the CLI', { timeout: 20000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'wf-'));
     writeFileSync(join(dir, 'report.md'), '# Going to production: x\n\n## Summary\n\nok\n');

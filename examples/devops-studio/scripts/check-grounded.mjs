@@ -77,7 +77,7 @@ export function checkWorkflow(reportText) {
   for (const [label, name] of [['Today', 'Today'], ['Target', 'Target']]) {
     const text = sub(name);
     if (text === null) { problems.push(`no ${label} diagram`); continue; }
-    const block = /^```mermaid[ \t]*\n([\s\S]*?)^```[ \t]*$/m.exec(text);
+    const block = /^```mermaid[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/m.exec(text);
     if (!block) { problems.push(`${label}: no mermaid block`); continue; }
     const lines = block[1].split('\n');
     if (!lines.find((l) => l.trim())?.trim().startsWith('flowchart')) { problems.push(`${label}: not a flowchart`); continue; }
@@ -201,7 +201,7 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
     if (!ok) uncited.push(entry.split('\n')[0]);
   }
   // Experts' findings files have no workflow section; only a report is checked.
-  const workflow = reportText.startsWith('# Going to production') ? checkWorkflow(reportText) : [];
+  const workflow = reportText.replace(/^\uFEFF/, '').trimStart().startsWith('# Going to production') ? checkWorkflow(reportText) : [];
   return { ok: !missing.length && !uncited.length && !workflow.length, citations, missing, uncited, proposed, workflow };
 }
 
