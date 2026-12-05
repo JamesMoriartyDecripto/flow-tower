@@ -41,7 +41,9 @@ When the form says the service replaces something that runs today, the plan incl
 
 Make a run folder outside any repo (for example in the flow-tower user folder), clone the repos into it, or use
 existing local checkouts as they are, read-only either way, and save the filled context form there as
-`context.md`.
+`context.md`. A repo received as a folder or an archive with its `.git` inside is cloned fresh first (`git
+clone <folder> <run>/<name>`): git and gitleaks obey the `.git/config` of the folder they run in, and a
+received one can name commands to run.
 
 ## 2. Facts
 

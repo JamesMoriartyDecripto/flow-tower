@@ -114,6 +114,9 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
 
 - The studio reviews delivery and operations only. Legal and regulatory mapping is out of scope; the DORA
   articles below are cited where an engineering practice supports them.
+- The scripts read the repos and run git and the scanners inside them. Git obeys a repo's own `.git/config`,
+  which a normal clone writes locally; a repo received as a folder or an archive with its `.git` is cloned
+  fresh into the run folder first.
 - Harnesses refuse report files written by subagents, so the synthesizer returns text and the lead writes the
   report.
 - PCI DSS applies only if the API stores, processes or transmits cardholder data, or can affect the
