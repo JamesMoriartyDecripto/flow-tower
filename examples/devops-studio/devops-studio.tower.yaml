@@ -43,6 +43,7 @@ prompts:
   security: { file: prompts/expert-security.md, description: "API security and software supply chain." }
   observability: { file: prompts/expert-observability.md, description: "Logs, metrics, traces, SLOs, alerting, incidents." }
   synthesizer: { file: prompts/synthesizer.md, description: "One report and one roadmap from the scorecard and the expert notes." }
+  fact-checker: { file: prompts/fact-checker.md, description: "Settles each product, price, legal and guarantee claim of the report at its source." }
 
 agents:
   lead:
@@ -124,6 +125,15 @@ agents:
     files: [report-template.md]
     evals:
       - { name: grounded findings, target: 100, unit: "%", description: "Share of findings whose cited file, line or fact exists; checked by script before a person reads them." }
+  factchecker:
+    name: Fact checker
+    prompt: fact-checker
+    model: claude-sonnet-5-5
+    runtime: harness
+    tools: [Read, WebFetch, WebSearch]
+    effect: read
+    evals:
+      - { name: wrong claims left, target: 0, unit: claims, description: "Claims a second fact check still finds wrong in the checked report." }
 
 layers:
   # 1 ───────────────────────────────────────────────────────────────
@@ -187,7 +197,8 @@ layers:
         description: >-
           Runs the ones installed, skips the rest and says so: gitleaks, osv-scanner, hadolint, actionlint,
           zizmor, checkov, semgrep. Their JSON goes into the facts as findings with path and rule; experts read
-          the findings, they never run a scanner.
+          the findings, they never run a scanner. A secret hit keeps path, line and rule only; the lead reads
+          its line through a mask, never the value.
         runtime: laptop
         effect: read
       - id: map
@@ -325,6 +336,14 @@ layers:
           and the report section by section (a launch gate, the tier's before-launch steps, the first month and
           quarter), and returns the report between markers: some harnesses refuse report files from subagents,
           and the lead then saves it.
+      - id: factcheck
+        agent: factchecker
+        label: Fact check
+        description: >-
+          Lists every claim about a product, a price, a law or a guarantee, settles each against the cards and
+          the vendors' own pages, rewrites rules of thumb as such and absolutes as what a source supports, and
+          writes the checked report and a claims table. Evaluation runs showed product facts from memory as the
+          main source of wrong advice.
       - id: grounded
         type: guard
         label: Grounded?
@@ -346,7 +365,9 @@ layers:
         description: "The user reads the report and accepts, edits or drops each launch-plan step and each drafted file."
         approval: { by: user, actions: [approve, edit, reject], per: launch-plan step }
     edges:
-      - synthesize -> grounded
+      - synthesize -> factcheck
+      - factcheck -> grounded
+      - "factcheck -> synthesize [return]: corrections that change a step, max 1"
       - grounded -> lint
       - "lint -> synthesize [return]: lint errors, max 2"
       - lint -> review

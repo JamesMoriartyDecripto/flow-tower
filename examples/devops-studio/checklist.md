@@ -137,7 +137,7 @@ Written so the script and its tests share one table: `scripts/checks.mjs` reads 
 
 | Id | Facts | Pass when |
 |---|---|---|
-| DOP01 | `ci[].triggers`, `ci[].runs` | a workflow triggers on `pull_request` (or a GitLab `merge_request_event`) and runs the repo's test or check command (`pull_request_target` alone does not count); `open` when the run is only on a non-hosted `runs-on` label, or in a non-GitHub/GitLab file next to a `.github/` folder |
+| DOP01 | `ci[].triggers`, `ci[].runs` | a workflow triggers on `pull_request` (or a GitLab `merge_request_event`) and runs the repo's test or check command (`pull_request_target` alone does not count); `open` when the run is only on a non-hosted `runs-on` label, or only in another CI system's file (Travis, CircleCI, Bitbucket, Azure, Jenkins): the file alone does not show the project is connected |
 | DOP02 | `manifests[].dependencies`, `manifests[].lockfile`, `iac[].lockfile` | every manifest with dependencies has a lockfile; every IaC root has `.terraform.lock.hcl` |
 | DOP03 | `ci[].uses[]`, `ci_lockfile` | with `.github/workflows/actions.lock`, every reusable workflow (`.github/workflows/` in the path) has a 40-character SHA ref; without it, every action outside the repo has one; `n/a` without a GitHub workflow |
 | DOP04 | `ci[].permissions`, `ci[].untrustedCheckout` | every workflow sets `permissions` at the top or on every job; a privileged trigger that checks out the PR head fails |
@@ -145,17 +145,17 @@ Written so the script and its tests share one table: `scripts/checks.mjs` reads 
 | DOP06 | `repo.protection`, `context.plan`, `context.profile.org` | `unavailable` when the context says the plan has no branch protection, or the profile's `org` is `solo` (no second person can review: required checks plus a recorded self-review compensate); otherwise `open`: the scripts do not call the code host, the lead checks the settings with `gh api` |
 | DOP07 | `tests.suites[]`, `ci[].runs` | a test command exists and a workflow runs it (same `open` cases as DOP01) |
 | DOP08 | `ci[].services[]` | hint: a database service container in a workflow; Testcontainers is not detected (`open`) |
-| DOP09 | `ci[].runs` | a coverage flag or report step |
+| DOP09 | `ci[].runs` | a coverage flag or report step; `open` when that workflow gates on a percentage (`--fail-under`, `--check-coverage`, `coverageThreshold`) |
 | DOP10 | `openapi[]` | hint: a spec exists; tests against it are an expert's call |
 | DOP11 | `supervisor[]`, `dockerfiles[]`, `scanners.hadolint` | each pm2 app or systemd unit sets a non-root user and a restart limit and has no `/root` or other-home path; each Dockerfile: `USER` not root, base by digest or exact tag, more than one `FROM`, no hadolint error |
 | DOP12 | `scanners.gitleaks`, `env_files[]` | gitleaks ran with no finding and every `.env*` file except examples is ignored; `not-run` without gitleaks |
 | DOP13 | `ci[].runs`, `ci[].uses[]`, `update_bots[]` | a dependency audit step that blocks (not `continue-on-error: true`; `npm audit`, osv-scanner, trivy) and a Dependabot or Renovate config; every bot found is listed |
 | DOP14 | `context.artifact`, `deploy.tags`, `health[].revision`, `ci[].runs` | a deploy script that tags (runbooks are not read) and a health route file that mentions a revision; from tier 2, for `image`/`package`, also an SBOM step and a Cosign or attestation step |
-| DOP15 | `ci[].uses[]`, `ci[].runs` | Semgrep in a workflow, or CodeQL when `context.plan.codeScanning` is true (`unavailable` when false, `open` when unknown) |
+| DOP15 | `ci[].uses[]`, `ci[].runs` | Semgrep in a workflow, or CodeQL when `context.plan.codeScanning` is true (`unavailable` when false, `open` when unknown); with neither in CI, `fail` only when code scanning is known to be off, else `open` (CodeQL default setup is a repository setting) |
 | DOP16 | `config.hardcoded[]`, `supervisor[].homePaths` | hint: no literal credentials, non-loopback hosts or absolute home paths in code and runtime config; loopback binds pass |
 | DOP18 | `ci[].environments[]`, `deploy.runbooks[]`, `context.deploy` | `pipeline`: a production environment exists (`unavailable` if the plan lacks reviewers; whether it has them is the lead's `gh api` check); `manual`: a deploy, rollback or runbook file exists (its content is the expert's call) |
 | DOP19 | `migrations` | hint: a migration tool, or a scripts folder with an applied-changes record; `fail` when change scripts are git-ignored |
-| DOP20 | `iac[]`, `ci[].runs` | a workflow validates the IaC, the provider lock is committed, the backend sets locking and encryption (a `cloud {}` block, `backend "remote"`, `"gcs"` and `"azurerm"` do it themselves); no IaC is `open` from tier 2, else `n/a` |
+| DOP20 | `iac[]`, `ci[].runs` | a workflow validates the IaC, the provider lock is committed, the backend sets locking and encryption (a `cloud {}` block, `backend "remote"`, `"gcs"` and `"azurerm"` do it themselves; no backend block is local state and fails); roots whose providers are only monitoring services (Checkly, Datadog, Grafana, PagerDuty and the like) are monitoring, not the platform; no IaC is `open` from tier 2, else `n/a` |
 | DOP21 | `mongo.uris[]` | hint: no credentials in a literal URI; `tls` or `mongodb+srv`; read as "no evidence of failure", the cluster settings stay open |
 | DOP23 | `mongo.indexes[]`, `ci[].runs` | hint: index declarations exist and a CI step mentions indexes |
 | DOP24 | `mongo.writeConcern[]`, `mongo.transactions[]` | hint: write concern and transaction use on the write paths |
