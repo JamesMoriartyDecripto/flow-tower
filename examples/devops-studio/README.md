@@ -112,6 +112,10 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
 
 ## Notes
 
+- The report is advice for a person to check, not a guarantee. In the last evaluation round an independent
+  fact check confirmed 78% of the product, price and legal claims in three reports from a source, and found
+  three that were wrong. Read the claims table (`run/claims.md`) before you act on a price, a plan feature
+  or a legal duty, and check prices on the vendor's page: the cards carry the date they were read.
 - The studio reviews delivery and operations only. Legal and regulatory mapping is out of scope; the DORA
   articles below are cited where an engineering practice supports them.
 - The scripts read the repos and run git and the scanners inside them. Git obeys a repo's own `.git/config`,
