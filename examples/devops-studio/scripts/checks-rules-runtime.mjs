@@ -51,7 +51,7 @@ export const RUNTIME_PREDICATES = {
     for (const f of found_(repo, 'hadolint')) if (f.level === 'error') bad.push({ path: f.path, line: f.line, note: `hadolint ${f.rule}` });
     if (bad.length) return fail(...bad, ...notes);
     if (inherited) return { status: 'open', evidence: notes };
-    if (repo.supervisor.length || judged) return { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }, ...notes] };
+    if (repo.supervisor.length || judged) return { status: 'pass', evidence: [{ note: repo.supervisor.length ? 'unprivileged and supervised' : 'unprivileged image' }, ...notes] };
     return repo.dockerfiles.length ? { status: 'n/a', evidence: [{ note: 'only dev images' }] } : open('no supervisor or Dockerfile found');
   },
   DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open(`no ${[repo.logging.libs.length ? '' : 'structured logger', repo.supervisor.some((s) => s.logRotation) ? '' : 'rotation'].filter(Boolean).join(' or ')} seen`)),
@@ -89,13 +89,21 @@ export const RUNTIME_PREDICATES = {
       }
     }
     // Two stated versions of one runtime must agree on major.minor (major only where minors are not pinned).
+    // A CI matrix may test several versions: CI pins need not agree, but each code pin must be one of them.
     const all = [...(r.pins ?? []), ...(r.ciPins ?? [])];
     for (const eco of new Set(all.map((s) => s.ecosystem))) {
       const key = (v) => (MAJOR_ONLY.has(eco) ? String(major(v)) : /^\D*(\d+(?:\.\d+)?)/.exec(v)?.[1] ?? null);
-      const vs = all.filter((s) => s.ecosystem === eco && !s.floor && key(s.version) !== null);
-      const first = vs[0];
-      const other = first && vs.find((s) => key(s.version) !== key(first.version));
+      const usable = (list) => list.filter((s) => s.ecosystem === eco && !s.floor && key(s.version) !== null);
+      const pins = usable(r.pins ?? []);
+      const cis = usable(r.ciPins ?? []);
+      const vs = [...pins, ...cis];
+      const first = pins[0];
+      const other = first && pins.find((s) => key(s.version) !== key(first.version));
       if (other) bad.push({ path: first.path, line: first.line, note: `${eco} ${first.version} differs from ${other.version}` }, { path: other.path, line: other.line, note: `${eco} ${other.version}` });
+      else if (cis.length) {
+        const missing = pins.find((p) => !cis.some((c) => key(c.version) === key(p.version)));
+        if (missing) bad.push({ path: missing.path, line: missing.line, note: `${eco} ${missing.version} is not among the versions CI tests (${cis.map((c) => c.version).join(', ')})` }, ...cis.map((c) => ({ path: c.path, line: c.line, note: `${eco} ${c.version} in CI` })));
+      }
       // A floor is a minimum: it fails only when a version that runs is below it.
       const num = (v) => (key(v) ?? '0').split('.').map(Number);
       const below = (a, b) => a[0] < b[0] || (a[0] === b[0] && (a[1] ?? 0) < (b[1] ?? 0));

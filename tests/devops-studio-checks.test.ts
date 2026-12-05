@@ -420,6 +420,21 @@ describe('third-round evidence rules', () => {
     expect(r.status).not.toBe('fail');
     expect(r.evidence.map((e) => e.note)).toContain('single-stage build');
   });
+  it('DOP39 accepts a pin among the CI matrix versions and fails one outside', { timeout: 20000 }, () => {
+    const pin = { ecosystem: 'python', version: '3.12', path: 'Dockerfile', line: 1, floor: false };
+    const cis = (...vs: string[]) => vs.map((version, i) => ({ ecosystem: 'python', version, path: 'ci.yml', line: i + 1, floor: false }));
+    const run = (...vs: string[]) => PREDICATES.DOP39(repo('a', { runtime: { nvmrc: null, engines: null, ciVersions: [], pins: [pin], ciPins: cis(...vs) } }), {});
+    expect(run('3.11', '3.12').status).not.toBe('fail');
+    const bad = run('3.10', '3.11');
+    expect(bad.status).toBe('fail');
+    expect(bad.evidence.filter((e: { note: string }) => e.note.includes('is not among the versions CI tests'))).toHaveLength(1);
+  });
+  it('DOP11 says unprivileged image when no supervisor was judged', { timeout: 20000 }, () => {
+    const d = { path: 'Dockerfile', from: [{ image: 'node:20', line: 1, pinned: 'tag' }, { image: 'node:20', line: 5, pinned: 'tag' }], user: 'node', userLine: 8, stages: 2, inherits: null, test: false };
+    const r = PREDICATES.DOP11(repo('a', { dockerfiles: [d], supervisor: [] }), {});
+    expect(r.status).toBe('pass');
+    expect(r.evidence[0].note).toBe('unprivileged image');
+  });
   it('DOP16 names a committed compose password without its value', { timeout: 20000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'dop16-'));
     writeFileSync(join(dir, 'docker-compose.yml'), 'services:\n  db:\n    environment:\n      POSTGRES_PASSWORD: postgres\n');

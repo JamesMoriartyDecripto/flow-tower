@@ -42,7 +42,7 @@ const SIGTERM = /process\.(?:on|once)\(\s*['"]SIGTERM['"]|signal\.signal\(signal
 // A degraded state answered with 200 is not a failure status, whatever else the file sets.
 export const healthTraits = (text) => ({
   failStatus: FAIL_STATUS.test(text) && !(/['"]degraded['"]/.test(text) && !/503/.test(text)),
-  revision: /GIT_SHA|APP_VERSION|COMMIT|version/.test(text),
+  revision: /GIT_SHA|GIT_COMMIT|COMMIT_SHA|SOURCE_VERSION|APP_VERSION|BUILD_ID|npm_package_version|RELEASE|\bversion["']?\s*(?::|=(?!=))|return\s+["']?version\b/.test(text),
 });
 
 // Env reads a line regex cannot see: pydantic settings fields, and the keys of a Joi/zod schema that validates process.env.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scanSource } from '../examples/devops-studio/scripts/detect-code.mjs';
+import { scanSource, healthTraits } from '../examples/devops-studio/scripts/detect-code.mjs';
 import { openapi } from '../examples/devops-studio/scripts/detect-files.mjs';
 import { detectHealth } from '../examples/devops-studio/scripts/detect-health.mjs';
 
@@ -203,5 +203,9 @@ describe('scanSource method definitions and Elixir env', () => {
     const names = (t: string) => scanSource('config/runtime.exs', t, { isTest: false }).envReads.map((e: { name: string }) => e.name);
     expect(names('config :app, secret: System.fetch_env!("SECRET_KEY_BASE")')).toEqual(['SECRET_KEY_BASE']);
     expect(names('port = System.get_env("PORT", "4000")')).toEqual(['PORT']);
+  });
+  it('counts a revision only when a build id or a version key is reported', { timeout: 20000 }, () => {
+    expect(healthTraits("app.get('/health', (q, r) => r.json({ ok: true })) // version 2 of the API").revision).toBe(false);
+    expect(healthTraits('r.json({ ok: true, version: process.env.GIT_SHA })').revision).toBe(true);
   });
 });
