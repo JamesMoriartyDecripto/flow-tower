@@ -20,7 +20,7 @@ describe('service status without systemd', () => {
   it('says the library is not managed as a service and never suggests install', () => {
     const logs: string[] = [];
     const ctx: ServiceContext = {
-      home, env: {}, checkout: CHECKOUT, node: '/usr/bin/node', platform: 'linux', uid: 1000, user: 'mimir',
+      home, env: {}, checkout: CHECKOUT, node: '/usr/bin/node', platform: 'linux', uid: 1000, user: 'ada',
       run: noSystemctl(), log: (l) => logs.push(l),
     };
     expect(runService(['status'], ctx)).toBe(1);

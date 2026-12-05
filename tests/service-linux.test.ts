@@ -22,7 +22,7 @@ function fakeRun() {
 }
 
 function ctx(run: ServiceContext['run'], logs: string[]): ServiceContext {
-  return { home, env: {}, checkout: CHECKOUT, node: '/usr/bin/node', platform: 'linux', uid: 1000, user: 'mimir', run, log: (l) => logs.push(l) };
+  return { home, env: {}, checkout: CHECKOUT, node: '/usr/bin/node', platform: 'linux', uid: 1000, user: 'ada', run, log: (l) => logs.push(l) };
 }
 
 describe('systemd unit exit codes', () => {
@@ -116,7 +116,7 @@ describe('service install on Linux with the library', () => {
     const logs: string[] = [];
     const { run } = fakeRun();
     expect(runService(['install', '--port', '5399'], { ...ctx(run, logs), env: { XDG_SESSION_TYPE: 'tty' } })).toBe(0);
-    expect(logs.join('\n')).toContain('loginctl enable-linger mimir');
+    expect(logs.join('\n')).toContain('loginctl enable-linger ada');
   });
 });
 
