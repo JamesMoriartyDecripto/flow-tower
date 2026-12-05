@@ -70,7 +70,7 @@ they hurt; revisit when the first paying user arrives.
 | Files | Presigned direct upload and download, versioning, lifecycle rules, a bucket per environment (2 for small files) | [DATA-FILES](cards/DATA-FILES.md) 3 |
 | Email | Provider API, and reset, invite and receipt mail sent from a queue | [TOPO-EMAIL](cards/TOPO-EMAIL.md) 1 + 2 |
 | Infrastructure code | The PaaS config file in the repo; OpenTofu or Terraform only for cloud resources with more than one environment | [IAC-TOOLS](cards/IAC-TOOLS.md) 2 (+4) |
-| CI | Required checks and review on main (on a private repo of a free plan, where the host does not enforce them: the same checks, plus a team rule that nobody merges red, until the plan is upgraded), least-privilege token; container image built in CI, tag = version + commit | [CD-PIPELINE](cards/CD-PIPELINE.md) 3 · [CD-ARTIFACT](cards/CD-ARTIFACT.md) 3 · [RUN-CONTAINERS](cards/RUN-CONTAINERS.md) 1 |
+| CI | Required checks and review on main (on a private repo of a free plan, where the host does not enforce them: the same checks, plus a team rule that nobody merges red, until the plan is upgraded), least-privilege token; the PaaS build while production is the only environment, then a container image built once in CI, tag = version + commit | [CD-PIPELINE](cards/CD-PIPELINE.md) 3 · [CD-ARTIFACT](cards/CD-ARTIFACT.md) 3 · [RUN-CONTAINERS](cards/RUN-CONTAINERS.md) 1 |
 | Release and rollback | CD to staging, production by runbook or CD with a recorded go; every deploy tagged; migration tool as a deploy step, tested in CI | [CD-RELEASE](cards/CD-RELEASE.md) 2 / 1-2 · [IAC-GITOPS](cards/IAC-GITOPS.md) 2 · [CD-DBMIGRATIONS](cards/CD-DBMIGRATIONS.md) 2 + 3's CI |
 | Environments | Staging on demand from the same config and artifact; production in its own project or team | [TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 2 |
 | Secrets and access | Platform secrets (2 if config is in git), leak scanner in CI, OIDC or a deploy-scoped token; named accounts with MFA; admin panels behind SSO or an access proxy | [SEC-SECRETS](cards/SEC-SECRETS.md) 1 · [SEC-ACCESS](cards/SEC-ACCESS.md) 1 · [SEC-NETWORK](cards/SEC-NETWORK.md) PaaS row |
@@ -242,6 +242,24 @@ two sites, or 8 on one; audit and tooling come on top ([SEC-BASELINES](cards/SEC
 demands; first month, step 4; first quarter, step 5 complete and audited (separation of duties with evidence,
 tested recovery objectives on a schedule, dynamic scans in staging, field-level protection, vendor and change
 records for the frame).
+
+**Small team in a regulated frame** (`regulated` selects tier 3, but `budget` is under 1k and `ops` is 0; a
+startup asked for SOC 2 by its first enterprise customer, for example): build the smallest setup that
+produces the frame's evidence, on managed services whose own certifications cover the layers below.
+
+- Runtime: the tier 2 shape on a managed container service or PaaS, two instances in two zones; zone-loss
+  capacity, a service mesh and a SIEM go to "not now".
+- Data: managed database with high availability and point-in-time recovery, backups copied to a separate
+  account with object lock, one timed restore before the customer arrives.
+- Change and access: the tier 3 CI row as far as the plan allows, with the recorded go as evidence where the
+  plan cannot enforce it; SSO or MFA on every provider, a quarterly access review, offboarding tickets.
+- Response: business hours plus self-healing redundancy, written in the contract; 24/7 only when a contract
+  requires it, then through a provider ([PROC-TEAM](cards/PROC-TEAM.md)).
+- The compliance workstream (scope, policies, risk assessment, vendor list) has its own owner
+  ([SEC-BASELINES](cards/SEC-BASELINES.md)).
+
+Cost (illustrative): a few hundred a month for the platform, plus the auditor and any compliance tool, which
+are not infrastructure lines.
 
 ## Same service, two profiles
 

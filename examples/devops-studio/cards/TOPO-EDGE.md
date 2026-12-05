@@ -43,7 +43,10 @@ Plan for shorter certificate lifetimes: renewal must be automatic and monitored.
   assets, illustrative) → CDN caching of assets (step 3).
 - **Two or more app instances** → a load balancer with health checks (step 4), or the proxy with several
   upstreams.
-- **A customer, auditor or PCI scope asks for a WAF** → step 4.
+- **A customer, auditor or PCI scope asks for a WAF** → step 4. On AWS WAF, the core rule set's
+  `SizeRestrictions_BODY` blocks request bodies over 8 KB, and an ALB inspects only the first 8 KB by default
+  (up to 64 KB): scope that rule down on upload and import routes with a label match instead of dropping the
+  rule set, and enforce real body limits in the app or proxy.
 - **Targeted attacks continue after step 4**, or the contract requires a DDoS response team → step 5.
 
 ## Do not adopt when
@@ -204,6 +207,8 @@ the app, which logs it; accept a client's id only from trusted hops, and keep to
   demonstrated targeted attack.
 
 ## Sources
+- [Baseline rule groups](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html) · AWS · core rule set `SizeRestrictions_BODY` blocks bodies over 8 KB (read 2026-12-05)
+- [Body inspection limit](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-setting-body-inspection-limit.html) · AWS · ALB default 8 KB, configurable to 64 KB, oversize handling (read 2026-12-05)
 - [From 90 to 45 days](https://letsencrypt.org/2025/12/02/from-90-to-45/) · Let's Encrypt · lifetime and authorization-reuse timeline, ARI, renew at two thirds, monitor (read 2026-12-04)
 - [Rate limits](https://letsencrypt.org/docs/rate-limits/) · Let's Encrypt · per-domain, duplicate and failed-validation limits, staging (read 2026-12-04)
 - [Certificate Authority Authorization (CAA)](https://letsencrypt.org/docs/caa/) · Let's Encrypt · CAA syntax, accounturi, validationmethods (read 2026-12-04)

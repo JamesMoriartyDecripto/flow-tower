@@ -76,6 +76,19 @@ logs, patching, tested backups, change records and an incident process with repo
 
 ## Minimum good setup
 
+**Launch basics with personal data** (GDPR from the first EU user; in the launch gate, [PROC-ROADMAP](PROC-ROADMAP.md)):
+- a processor agreement with every provider that holds the data (hosting, database, email, error tracking,
+  analytics), and a list of them with their regions and transfer basis;
+- a privacy notice that names those processors, the retention and the contact for requests;
+- access and erasure requests answered within a month (Art. 12), with erasure reaching backups when they
+  expire (say the backup retention);
+- a breach procedure: who decides, the 72-hour clock to the authority (Art. 33), the contact list.
+
+**A report for customers (SOC 2, ISO 27001)** is a company workstream, not an infrastructure setting: scope,
+policies, a risk assessment, the vendor list, access reviews and the audit period are owned by a named person
+outside the infrastructure work. The infrastructure supplies evidence for the operations criteria (for SOC 2:
+logical access CC6, system operations CC7, change management CC8, availability and recovery A1).
+
 Most of the operations evidence any frame asks for already exists if the other cards are followed:
 
 | Evidence | Card and check | What to keep |

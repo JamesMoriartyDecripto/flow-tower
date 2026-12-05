@@ -26,9 +26,9 @@ evidence, or when several teams push to the same registry. What changes the answ
 ## Default by profile
 | Profile | Step | Why |
 |---|---|---|
-| On a PaaS ([RUN-WHERE](RUN-WHERE.md) step 1-2) | the PaaS build (buildpack) at tier 0, or an image built in CI (3) from tier 1 | the platform records the build; an image lets you promote the same bytes and leave the platform |
+| On a PaaS ([RUN-WHERE](RUN-WHERE.md) step 1-2) | the PaaS build (buildpack) while production is the only environment; an image built once in CI (3) when staging and production must run the same build, or to leave the platform | the platform records the build; an image lets you promote the same bytes and leave the platform |
 | Tier 0 · prototype | 1 if [RUN-WHERE](RUN-WHERE.md) chose a VM, or the PaaS's own build | Nothing to promote yet; tag what you deploy |
-| Tier 1 · first customers | 3 (image) on a PaaS or containers; if [RUN-WHERE](RUN-WHERE.md) chose a systemd VM, a CI-built tarball (2); revision reporting either way | Build once in CI, not on the host; roll back to a named version |
+| Tier 1 · first customers | on a PaaS, its own build until a second environment needs the same bytes, then 3 (image); 3 on containers; if [RUN-WHERE](RUN-WHERE.md) chose a systemd VM, a CI-built tarball (2); revision reporting either way | Build once in CI, not on the host; roll back to a named version |
 | Tier 2 · growth | 3, with 4 once images exist | Same bytes in staging and production; answer CVE questions fast |
 | Tier 3 · enterprise or regulated | 4, then 5 when customers or auditors ask | Traceability from source to running artifact (SLSA, EU DORA ICT change management, SOC 2 change evidence) |
 | Selling software or devices into the EU | 4 at least | The Cyber Resilience Act applies to products with digital elements: reporting from 2026-09-11, fully from 2027-12-11 (applicability to a pure SaaS: to verify with counsel) |

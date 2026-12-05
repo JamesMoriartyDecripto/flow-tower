@@ -115,7 +115,7 @@ services:
     restart: unless-stopped             # Docker doubles the delay between restarts, so a crash loop backs off
     init: true
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: [/tmp]                       # ECS on Fargate has no tmpfs: use a bind-mount task volume
     env_file: /etc/app/api.env          # outside the repo, mode 0600
     ports: ["127.0.0.1:3000:3000"]      # only the proxy is public
     stop_grace_period: 30s
@@ -182,6 +182,7 @@ container (brief downtime); for zero downtime on one host use Kamal or two repli
   [RUN-WHERE](RUN-WHERE.md)); build multi-arch with buildx.
 
 ## Sources
+- [Fargate task definition differences](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html) · AWS · `tmpfs` not supported on Fargate, bind mounts for ephemeral storage (read 2026-12-05)
 - [Docker build best practices](https://docs.docker.com/build/building/best-practices/) · Docker · minimal and trusted bases, digest pinning with Dependabot, multi-stage, USER, `--pull`, `exec "$@"` (read 2026-12-04)
 - [Multi-stage builds](https://docs.docker.com/build/building/multi-stage/) · Docker · `COPY --from`, `--target` (read 2026-12-04)
 - [Dockerfile reference](https://docs.docker.com/reference/dockerfile/) · Docker · HEALTHCHECK defaults, STOPSIGNAL, shell vs exec form and signals (read 2026-12-04)

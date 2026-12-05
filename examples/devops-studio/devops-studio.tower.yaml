@@ -338,8 +338,8 @@ layers:
       - id: review
         type: human
         label: Review
-        description: "The user reads the report and accepts, edits or drops each roadmap item and each drafted file."
-        approval: { by: user, actions: [approve, edit, reject], per: roadmap item }
+        description: "The user reads the report and accepts, edits or drops each launch-plan step and each drafted file."
+        approval: { by: user, actions: [approve, edit, reject], per: launch-plan step }
     edges:
       - synthesize -> grounded
       - grounded -> lint
@@ -354,15 +354,16 @@ layers:
     nodes:
       - id: report
         type: output
-        label: Readiness report
+        label: Going-live report
         description: >-
-          Markdown, optionally a PDF with `flow-tower report`: per area what is already good (with evidence),
-          what to improve, with which tool and how, and the gaps no one could close from the code.
+          Markdown, optionally a PDF with `flow-tower report`: a verdict; where it runs and the monthly bill;
+          the service promise in minutes and who responds; how to run it and what to do when it breaks; what
+          is already good and each finding with evidence; the gaps no one could close from the code.
         files: [report-template.md]
       - id: roadmap
         type: output
-        label: Roadmap
-        description: "The accepted items in three phases, each with the check it closes, the tool and the expert who proposed it."
+        label: Launch plan
+        description: "Ordered steps with an owner from the team, effort in days and dependencies: a short launch gate, then the first month, then not now with the signal to revisit."
       - id: branch
         type: process
         label: Draft PR

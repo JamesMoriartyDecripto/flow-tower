@@ -57,6 +57,10 @@ This table applies once [IAC-TOOLS](IAC-TOOLS.md) step 4 (OpenTofu or Terraform)
 - **Exotic backends** (`consul`, `pg`, `http`) when the cloud has object storage: more to run and back up.
 
 ## Minimum good setup
+AWS CDK and CloudFormation keep the state in the CloudFormation stack, not in a file: what this card says
+about the state file becomes stack termination protection, a stack policy on stateful resources, and change
+sets reviewed before they run.
+
 **Backend (OpenTofu or Terraform, S3 example):**
 ```hcl
 terraform {

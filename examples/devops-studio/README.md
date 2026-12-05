@@ -11,9 +11,14 @@ Scripts read the repos and check a written checklist ([DOP01-DOP42](checklist.md
 experts, run as subagents of your own harness session, judges only what the scripts leave open. Every
 finding cites a file and line, and a script checks those citations before you read the report. You get:
 
-- a readiness report: what is good, with evidence; what to improve, with the tool and how;
-- a roadmap in three phases: before production, first 30 days, later;
-- draft pipeline files for each repo, opened as a draft PR once you accept them.
+- a verdict, where to run the service and its monthly bill, and what availability the team can honestly
+  promise, in minutes of downtime and who responds;
+- an ordered launch plan with owners from your team and effort in days: a short launch gate, the first
+  month, and what to skip for now with the signal to revisit it;
+- how to run it (deploy and roll back, backups and restore, alerts, routine) and what to do when it breaks;
+- what is already good and each finding, with evidence and the fix;
+- draft files for each repo (workflows, deploy and rollback scripts, runbooks), opened as a draft PR once
+  you accept them.
 
 Nothing is deployed. The worked case is an HTTP API for financial institutions with a MongoDB data layer,
 where a missed control is costly: the checklist and the [reference pipeline](towers/reference-pipeline.tower.yaml)
@@ -76,7 +81,7 @@ Run a review from your harness (Claude Code, Codex, Pi) in a checkout of this re
 4. The lead shows you the repo roles it guessed, then runs the panel. The synthesizer returns the report,
    the lead writes `run/report.md`, and `check-grounded.mjs run/report.md run/facts.json` checks every
    citation against the reviewed commit.
-5. You accept, edit or drop each roadmap item. Accepted files go to a draft PR per repo.
+5. You accept, edit or drop each launch-plan step. Accepted files go to a draft PR per repo.
 
 Keep run folders of private repos out of this repository, for example in your flow-tower user folder.
 

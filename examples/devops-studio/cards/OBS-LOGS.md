@@ -145,7 +145,8 @@ deploy for a small team; worth adding from tier 1:
   `du` on the Docker containers dir; vacuum (`journalctl --vacuum-size=1G`), set rotation, then find the
   noisy logger.
 - **A secret or personal data found in logs**: treat it as an incident: rotate the secret, delete or expire
-  the affected streams where the store allows, fix the redaction, check who had access ([SEC-ACCESS](SEC-ACCESS.md)).
+  the affected streams where the store allows (Google Cloud Logging deletes a whole log or bucket, not single
+  entries: shorten the bucket's retention or delete the log, after saving what the incident needs), fix the redaction, check who had access ([SEC-ACCESS](SEC-ACCESS.md)).
 - **Logs missing after a reboot or redeploy**: volatile journald or container logs removed with the
   container: enable persistent storage or ship them (step 2).
 - **Shipper falls behind or drops lines**: the agent's own metrics (queue, retries); journald rate limiting
@@ -165,6 +166,7 @@ deploy for a small team; worth adding from tier 1:
 - Shorter retention for debug streams, longer only for audit streams.
 
 ## Sources
+- [Log buckets](https://docs.cloud.google.com/logging/docs/buckets) · Google Cloud · retention per bucket, deleting logs and buckets (read 2026-12-05)
 - [Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) · OWASP · what to log, what never to log, injection, protection, retention (read 2026-12-04)
 - [JSON File logging driver](https://docs.docker.com/engine/logging/drivers/json-file/) · Docker · no rotation by default, `max-size`/`max-file`, applies to new containers only (read 2026-12-04)
 - [journald.conf](https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html) · systemd · `Storage=auto`, 10%/4 GB cap, no age limit, rate limit defaults (read 2026-12-04)

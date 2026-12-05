@@ -126,7 +126,9 @@ Notes on the settings:
 
 **Graceful shutdown** (DOP38): on SIGTERM, stop accepting connections, finish in-flight requests, close the DB
 pool, exit within `TimeoutStopSec`. systemd then sends SIGKILL. Under pm2 the default signal is SIGINT and the
-kill timeout 1.6 s: raise `kill_timeout`.
+kill timeout 1.6 s: handle SIGINT like SIGTERM and raise `kill_timeout`. After `max_restarts` (16 by default) crashes in a row,
+each within `min_uptime` of starting, pm2 marks the app `errored` and stops restarting it: alert on that
+state.
 
 **pm2** (step 2), `ecosystem.config.cjs` in the repo:
 ```js
@@ -194,6 +196,7 @@ the host and ports 80/443 are open.
 - The cost that grows is people time: script everything you did twice.
 
 ## Sources
+- [God.js](https://github.com/Unitech/pm2/blob/master/lib/God.js) · PM2 source · `unstable_restarts` against `max_restarts` (default 16), `errored` status (read 2026-12-05)
 - [systemd.service](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) · systemd · Restart=, RestartSec, RestartSteps, TimeoutStopSec, Type=exec/notify, SIGTERM then SIGKILL (read 2026-12-04)
 - [systemd.unit](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html) · systemd · StartLimitIntervalSec/Burst in [Unit], StartLimitAction (read 2026-12-04)
 - [systemd-system.conf](https://www.freedesktop.org/software/systemd/man/latest/systemd-system.conf.html) · systemd · defaults 90 s stop, 10 s / 5 starts, 100 ms restart (read 2026-12-04)

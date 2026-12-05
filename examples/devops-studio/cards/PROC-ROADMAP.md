@@ -2,7 +2,7 @@
 
 - **Area**: process
 - **Owner**: release
-- **Related checks**: tier 0 blockers DOP12, DOP22, DOP26; tier 1 blockers DOP01, DOP02, DOP06, DOP07, DOP08, DOP11, DOP13, DOP16, DOP19, DOP21, DOP24, DOP28, DOP29, DOP31, DOP33, DOP34, DOP36; later steps DOP14, DOP17, DOP18, DOP20, DOP30, DOP32, DOP27
+- **Related checks**: launch gate DOP12, DOP22, DOP26, DOP28, DOP31, DOP36; first month DOP01, DOP02, DOP06, DOP07, DOP08, DOP11, DOP13, DOP16, DOP18, DOP19, DOP21, DOP24, DOP29, DOP33, DOP34; first quarter and later DOP14, DOP17, DOP20, DOP25, DOP27, DOP30, DOP32
 - **Last checked**: 2026-12-04
 
 ## Short answer
@@ -18,10 +18,10 @@ Each step is a bundle of work; a team does them in order and stops at the step i
 
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 · Go live safely | Secrets out of the repo and history (DOP12); authentication and authorization on every route (DOP26); automatic backups off the host plus one restore (DOP22); TLS at the edge; health route (`/readyz` or `/healthz`) probed from outside, alert to a phone (DOP28, DOP36); with real data, the database apart from the app host and managed ([DATA-HOSTING](DATA-HOSTING.md)); deploy and rollback as one command, written down (DOP31); one budget alert ([COST-FINOPS](COST-FINOPS.md)) | Every tier, before real users or real data | Free to tens: an uptime monitor free tier, object storage for backups | One developer | 2-5 days |
-| 2 · First month | CI on every pull request with tests and lockfiles (DOP01, DOP02, DOP07); integration tests against the real database version (DOP08); dependency scanning and update bot (DOP13); branch protection with review (DOP06); config from the environment, refusing unsafe values (DOP16, DOP34); migrations versioned (DOP19); request ids and no secrets in logs (DOP29); unprivileged, supervised process (DOP11); rate limits before credential checks (DOP33) | Tier 1: real users, `99%` | CI minutes on the code host's free or team plan | The developers; a reviewer for each change | 2-4 weeks alongside product work |
+| 1 · Go live safely (the launch gate) | Secrets out of the repo and history (DOP12); authentication and authorization on every route (DOP26); automatic backups off the host plus one restore (DOP22); TLS at the edge; health route (`/readyz` or `/healthz`) probed from outside, alert to a phone (DOP28, DOP36); with real data, the database apart from the app host and managed ([DATA-HOSTING](DATA-HOSTING.md)); deploy and rollback as one command, written down, rollback without migrations (DOP31); MFA on every provider account and a second way into each (a second person, or sealed recovery codes); with personal data, the privacy basics ([SEC-BASELINES](SEC-BASELINES.md)); the main user journeys tested end to end on the production setup; one budget alert ([COST-FINOPS](COST-FINOPS.md)) | Every tier, before real users or real data | Free to tens: an uptime monitor free tier, object storage for backups | One developer | 2-5 days |
+| 2 · First month | CI on every pull request with tests and lockfiles (DOP01, DOP02, DOP07); a recorded go for each production change (DOP18: an issue or deployment record, or environment reviewers where the plan has them); integration tests against the real database version (DOP08); dependency scanning and update bot (DOP13); branch protection with review (DOP06); config from the environment, refusing unsafe values (DOP16, DOP34); migrations versioned (DOP19); request ids and no secrets in logs (DOP29); unprivileged, supervised process (DOP11); rate limits before credential checks (DOP33) | Tier 1: real users, `99%` | CI minutes on the code host's free or team plan | The developers; a reviewer for each change | 2-4 weeks alongside product work |
 | 3 · First quarter | Staging running the same artifact and infrastructure code (DOP17); infrastructure as code with locked state (DOP20); identifiable artifacts (DOP14); structured, bounded logs (DOP35); SLIs measured, then SLOs (DOP30); a load test stating capacity (DOP32); on-call rotation and blameless reviews ([PROC-TEAM](PROC-TEAM.md)); monthly cost review | Tier 2 or a tier 1 that is growing | Staging on demand; observability volume grows | Developers, or the first ops hire | A quarter |
-| 4 · Growth hardening | No single point of failure that matters (redundant app instances, a database standby); recorded production approvals (DOP18); burn-rate alerts; capacity for 10x tested; commitments on steady compute | Tier 2, `99.9%` | Roughly doubles the always-on footprint | An ops or platform owner | A quarter or two |
+| 4 · Growth hardening | No single point of failure that matters (redundant app instances, a database standby); production approvals enforced by the platform; burn-rate alerts; capacity for 10x tested; commitments on steady compute | Tier 2, `99.9%` | Roughly doubles the always-on footprint | An ops or platform owner | A quarter or two |
 | 5 · Audited operations | Separation of duties with evidence; tested recovery objectives on a schedule; dynamic scans in staging (DOP27); field-level protection where needed (DOP25); vendor and change records for the frame (DORA, SOC 2, PCI DSS) | Tier 3 | Audit, tooling and people | A security and compliance owner beside ops | Quarters |
 
 ## Default by profile
@@ -76,7 +76,10 @@ The go-live list as a pull request template or launch issue, checked before the 
 - [ ] backup runs automatically to storage off the host; one restore done on <date>, took <minutes> (DOP22)
 - [ ] TLS on the public edge; HTTP redirects to HTTPS
 - [ ] /readyz (or /healthz) fails when the database is down; an outside probe pages <person> (DOP28, DOP36)
-- [ ] deploy and rollback: one command each, written in docs/runbooks/ (DOP31)
+- [ ] deploy and rollback: one command each, written in docs/runbooks/; rollback never runs migrations (DOP31)
+- [ ] MFA on the code host, cloud, database, DNS and email provider accounts; a second way into each
+- [ ] personal data: processor agreements signed, privacy notice live, erasure covers backups, breach steps written
+- [ ] the main user journeys (sign-up, log-in, the core action, password reset email) pass on production
 - [ ] budget alert at 80% forecast to <person>
 - [ ] what happens if the machine dies: <rebuild steps and time>
 - [ ] known gaps filed as issues with the tier that requires them
@@ -85,6 +88,18 @@ The go-live list as a pull request template or launch issue, checked before the 
 Sequence rule for everything after launch: order by (chance of the failure) x (cost of the failure) /
 (effort to prevent it), and finish each item to good enough before the next. Write what was skipped and its
 trigger in `docs/decisions/` so the next review starts from it.
+
+### Replacing a live system
+When the new service takes over from one that runs today, the launch is a cutover, not a first deploy:
+
+- **Move traffic in steps** (a route, a tenant or a percentage at a time) through the edge or a feature flag,
+  with the old path still able to take it back.
+- **One owner per piece of data** at each step. Writes that both systems make (orders, payments, accounts)
+  get an idempotency key, so a retry or a switch back cannot repeat or lose one.
+- **Reconcile** counts and totals between old and new daily until the old one is off; a mismatch stops the
+  next step.
+- **The way back** is written and rehearsed before each step: what is switched, what data flows back.
+- The old system is turned off only after a full billing or reporting cycle on the new one.
 
 Dangerous defaults: launching with a debug mode or default admin credentials; backups on the same disk as
 the database; an alert that emails a shared inbox; "we will add auth after launch".

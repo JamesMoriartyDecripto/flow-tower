@@ -43,6 +43,9 @@ techniques), and the engine (document databases change shape in code, not in DDL
   production-sized copy, then step 4 techniques, then step 5.
 
 ## Do not adopt when
+- **Migrations run at app start or inside the deploy command**: every rollback and every new instance runs
+  them again, and a rollback to an older image runs that image's migrations against the newer schema. Run
+  them as one step before the deploy (a release phase, a one-off task or job), with their own credentials.
 - **Down migrations as the rollback plan**: they rarely get tested and cannot bring back dropped data. Keep
   changes compatible so the code can roll back alone; restore only for data loss (and know the restore
   time from a test, DOP22). Prisma's own guidance: "a rollback is one more planned migration".

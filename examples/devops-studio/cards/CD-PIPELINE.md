@@ -76,6 +76,7 @@ jobs:
         ports: ["5432:5432"]
     steps:
       - uses: actions/checkout@<40-char-sha> # vX.Y.Z
+        with: { persist-credentials: false }
       - uses: actions/setup-node@<40-char-sha> # vX.Y.Z
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci                 # fails if package-lock.json is missing or stale (DOP02)
@@ -85,6 +86,24 @@ jobs:
         env: { DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres }
       - run: npx --yes osv-scanner scan source -r .   # or npm audit; plus Dependabot/Renovate (DOP13)
 ```
+
+Other stacks run the same jobs with their own locked install and test commands: `uv sync --locked` and
+`pytest`; `go test ./...`; `bundle exec rspec`; `mix test`; `mvn -B verify` or `./gradlew check`;
+`dotnet test`; Yarn Classic `yarn install --frozen-lockfile` (`--pure-lockfile` only skips writing the lockfile
+and does not fail on drift).
+
+What GitHub offers on **private** repositories, by plan (public repositories get all of it on every plan):
+
+| Feature | Free (personal or org) | Pro (personal) | Team (org) | Enterprise Cloud |
+|---|---|---|---|---|
+| Protected branches | no | yes | yes | yes |
+| Rulesets | no | not stated | yes | yes |
+| Environment required reviewers, wait timers | no | no | no | yes |
+| Environment deployment branch rules, environment secrets | no | yes | yes | yes |
+| Code scanning (CodeQL) | no | no | with GitHub Code Security, paid | with GitHub Code Security, paid |
+
+Below the plan that enforces it, the control becomes a written rule plus evidence: a recorded go in the PR or
+an issue, CODEOWNERS on deploy config, and a check that fails red rather than a gate that blocks.
 
 Settings that make it count:
 - **Required checks**: ruleset (GitHub Team+ for private org repos) or protected branch on `main`: require the
@@ -133,7 +152,9 @@ can open a PR can read a base-branch cache).
   `id-token`, `pull_request_target`, `merge_group`), `.github/workflows/actions.lock`,
   `.github/dependabot.yml`, `renovate.json`, `.github/CODEOWNERS`, `.gitlab-ci.yml` (`include:`, `rules:`,
   `id_tokens:`, `services:`), `.pre-commit-config.yaml`, lockfiles next to every manifest, `nx.json`,
-  `turbo.json`, `pnpm-workspace.yaml`, `WORKSPACE`/`MODULE.bazel` (monorepo).
+  `turbo.json`, `pnpm-workspace.yaml`, `WORKSPACE`/`MODULE.bazel` (monorepo); other CI systems:
+  `.circleci/config.yml`, `.travis.yml`, `Jenkinsfile`, `bitbucket-pipelines.yml`, `azure-pipelines.yml`,
+  `.buildkite/`. A job gated on `if: github.repository == '<upstream>'` runs nothing in a fork or a copy.
 - **Outside the repo** (read-only): `gh api repos/{o}/{r}/rulesets`, `gh api repos/{o}/{r}/branches/main/protection`,
   `gh api repos/{o}/{r}/actions/permissions/workflow` (default token permission),
   `gh run list --limit 50 --json conclusion,createdAt,updatedAt` (duration and failure rate),
@@ -165,6 +186,11 @@ can open a PR can read a base-branch cache).
 - [Pricing of Actions runners](https://docs.github.com/en/billing/reference/actions-runner-pricing) · GitHub · per-minute rates (read 2026-12-04)
 - [Update to GitHub Actions pricing](https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/) · GitHub changelog · self-hosted platform charge announced, later postponed (read 2026-12-04)
 - [GitHub pricing](https://github.com/pricing) · GitHub · Team 4 USD, Enterprise 21 USD per user/month; repository rules on Free for public repos only (read 2026-12-04)
+- [GitHub's plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) · GitHub · protected branches in private repos from Pro (read 2026-12-05)
+- [About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) · GitHub · rulesets for Team and Enterprise (read 2026-12-05)
+- [Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · GitHub · required reviewers and wait timers on private repos only with Enterprise; deployment branches and environment secrets from Pro and Team (read 2026-12-05)
+- [About GitHub Advanced Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security) · GitHub · code scanning on private repos needs GitHub Code Security, Team or Enterprise (read 2026-12-05)
+- [yarn install](https://classic.yarnpkg.com/en/docs/cli/install) · Yarn · `--frozen-lockfile` fails when an update is needed, `--pure-lockfile` does not (read 2026-12-05)
 - [About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) · GitHub · available settings (read 2026-12-04)
 - [About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) · GitHub (read 2026-12-04)
 - [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) · GitHub · `merge_group` trigger (read 2026-12-04)

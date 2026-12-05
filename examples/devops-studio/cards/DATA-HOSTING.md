@@ -33,6 +33,7 @@ premium is smaller than that share of a salary, managed wins.
 |---|---|---|
 | Tier 0 · prototype | 1 | free or near-free, backups by the provider; protect the connection string |
 | Tier 1 · first customers | 2, apart from the app host | restore from any failure in hours; PITR is the defence against a bad migration or a deleted table. Self-run (on the app VM or its own) only with `budget` <100, Linux skills and a tested restore ([COST-TCO](COST-TCO.md) step 3) |
+| `budget` <100 at tier 1 | 1 on a paid plan (free tiers pause, expire or have no backups), apart from the app host, plus the nightly dump ([DATA-BACKUPS](DATA-BACKUPS.md) step 2) | point-in-time recovery is the first upgrade when the budget allows |
 | Tier 2 · growth | 3 | no single point of failure that matters; failover without a human |
 | Tier 3 · enterprise or regulated | 3, self-run (4-5) only when residency or a contract requires it | audited change, customer-managed keys, tested recovery objectives; managed services carry the provider's certifications |
 | No ops people (`team.ops` 0) | 1-3, never 4-5 | nobody to page at night for a self-run primary |

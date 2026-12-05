@@ -63,9 +63,13 @@ hours, with no code freezes, and warns that running the old process more often i
 ## Minimum good setup
 Runbook (`docs/runbooks/deploy.md`, or the `ops` repo), at step 1 and kept at every step:
 1. Preconditions: CI green on the commit, migrations reviewed ([CD-DBMIGRATIONS](CD-DBMIGRATIONS.md)), go recorded (who, when, link).
-2. `./deploy.sh v2026.12.04-1` : tags, deploys that exact tag, waits for health, prints the running revision.
+2. `./migrate.sh v2026.12.04-1` (expand-only migrations, after a backup or snapshot), then
+   `./deploy.sh v2026.12.04-1`: tags, deploys that exact tag, waits for health, prints the running revision.
+   Migrations and seeds are their own step, never part of starting the app or of `deploy.sh`.
 3. Verify: the health route reports the new revision (DOP14); error rate and latency for 15 minutes.
-4. Rollback: `./deploy.sh <previous tag>`; if a migration ran, read the migration's rollback note first.
+4. Rollback: `./deploy.sh <previous tag>`. It runs no migration and no seed: the previous code works on the
+   new schema because migrations are backward compatible. A migration that broke data is a restore, a
+   separate decision ([CD-DBMIGRATIONS](CD-DBMIGRATIONS.md)).
 
 GitHub Actions at step 2:
 

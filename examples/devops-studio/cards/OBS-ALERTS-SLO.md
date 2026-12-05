@@ -38,7 +38,7 @@ redundancy that heals without a human; it says so in the `availability` it promi
 | Tier 0 · prototype | 1 | know it is down before a user tells you; free |
 | Tier 1 · first customers | 1 + 2 (error ratio and latency pages, disk and backup alerts as tickets) | `99%` gives hours per month: one person can answer a phone alert in time |
 | Tier 2 · growth | 3 | `99.9%` leaves ~43 min/month: burn-rate alerts, self-healing redundancy plus business-hours response or a staffed rotation; budget decides release pace |
-| Tier 3 · enterprise or regulated | 4 once real traffic flows; before launch, step 2's probe and thresholds | documented thresholds, audited response, incident classification and reporting (DORA, NIS2, contracts) |
+| Tier 3 · enterprise or regulated | 4 once real traffic flows; before launch, step 1's probe and step 2's thresholds | documented thresholds, audited response, incident classification and reporting (DORA, NIS2, contracts) |
 | `ops` = 0 | 1 + 2 to the developers' phones, business hours promised | no rotation means no 24/7 promise |
 | low traffic (`load` = `tiny`) | 1 + 2 with longer windows | one failed request is 10% of an hour's traffic at 10 req/h; use probes as synthetic traffic, longer windows, or a lower SLO |
 

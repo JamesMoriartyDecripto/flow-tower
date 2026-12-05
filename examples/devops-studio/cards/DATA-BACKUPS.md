@@ -73,8 +73,10 @@ tier 2 RPO 5 min, RTO 1 h.
   `mysqlbinlog` replay from the last full backup.
 - **MongoDB**: Atlas Cloud Backup (M10+) with continuous backup for PITR and snapshot distribution to other
   regions; self-run: Ops Manager/Cloud Manager, or filesystem snapshots with the journal on the same volume.
-  `mongodump` only for small deployments; on a sharded cluster it needs extra steps and consistency is not
-  guaranteed.
+  `mongodump` only for small deployments; on a live replica set it is a single point in time only with
+  `--oplog`, which needs a full dump (not `--db` or `--collection`) and does not work on a sharded cluster.
+  Atlas Flex and Free: which backups the tier includes is to verify on the Atlas pages; keep the nightly dump
+  either way.
 - **Redis/Valkey**: RDB files are safe to copy while the server runs; Redis docs suggest hourly snapshots for
   48 hours, daily ones for a month or two, and at least one copy a day outside the machine. Redis 8.10+ has
   the `BACKUP START/SEAL` family for a consistent BASE + INCR backup. Managed: turn on the provider's
@@ -86,7 +88,8 @@ tier 2 RPO 5 min, RTO 1 h.
   off-site copy.
 
 **Off-site and encryption**: the copy lives in another account (or provider) and ideally another region, with
-write-only credentials for the backup job, encryption at rest (provider KMS or `age`/`gpg` before upload),
+credentials that can only reach the backup bucket (some stores have no write-only key: Cloudflare R2 object
+tokens always include read and list, so add object lock or versioning against deletion), encryption at rest (provider KMS or `age`/`gpg` before upload),
 and the decryption key stored where losing the main account does not lose it. Immutable: S3 Object Lock in
 compliance mode cannot be deleted by any user, "including the root user", until retention expires.
 
@@ -153,6 +156,8 @@ delete it.
 - Back up from a replica (MySQL docs describe it) to keep load off the primary.
 
 ## Sources
+- [mongodump](https://www.mongodb.com/docs/database-tools/mongodump/) · MongoDB · `--oplog` for a point-in-time dump, its limits (read 2026-12-05)
+- [R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/) · Cloudflare · four permission sets, none write-only (read 2026-12-05)
 - [Continuous archiving and PITR](https://www.postgresql.org/docs/current/continuous-archiving.html) · PostgreSQL 19 docs · WAL archiving, `archive_timeout`, testing, `pg_wal` full (read 2026-12-04)
 - [pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html) · PostgreSQL · consistent dumps, formats, `pg_dumpall` for globals (read 2026-12-04)
 - [pg_verifybackup](https://www.postgresql.org/docs/current/app-pgverifybackup.html) · PostgreSQL · what it checks, still test restores (read 2026-12-04)

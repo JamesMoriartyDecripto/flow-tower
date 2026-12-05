@@ -14,9 +14,9 @@ and the synthesizer use the cost and process cards to build the target platform 
 
 | Card | Question | Loaded by |
 |---|---|---|
-| [CD-ARTIFACT](CD-ARTIFACT.md) | What exactly do we deploy, and how do we prove which build it is? | cicd, release |
+| [CD-ARTIFACT](CD-ARTIFACT.md) | What exactly do we deploy, and how do we prove which build it is? | cicd, release, security |
 | [CD-DBMIGRATIONS](CD-DBMIGRATIONS.md) | How do schema and data changes ship without breaking the running app? | release, data, testing |
-| [CD-PIPELINE](CD-PIPELINE.md) | What runs on every pull request, and what must pass before a merge? | cicd, security |
+| [CD-PIPELINE](CD-PIPELINE.md) | What runs on every pull request, and what must pass before a merge? | cicd, testing, security |
 | [CD-RELEASE](CD-RELEASE.md) | How do we deploy, and how do we take a bad deploy back? | release |
 | [COST-FINOPS](COST-FINOPS.md) | What drives our cloud bill, and how do we keep it in check? | lead, synthesizer, runtime |
 | [COST-TCO](COST-TCO.md) | Managed service or run it ourselves: which costs less in total? | lead, synthesizer, runtime |
@@ -49,7 +49,7 @@ and the synthesizer use the cost and process cards to build the target platform 
 | [SEC-NETWORK](SEC-NETWORK.md) | What is reachable from the internet, and how do we reach the rest? | security |
 | [SEC-PATCHING](SEC-PATCHING.md) | How do we keep the OS, images, runtimes and dependencies patched without breaking production? | security |
 | [SEC-SECRETS](SEC-SECRETS.md) | Where do our secrets live, who can read them, and what happens when one leaks? | security |
-| [TOPO-EDGE](TOPO-EDGE.md) | What sits between the internet and our app? | runtime |
+| [TOPO-EDGE](TOPO-EDGE.md) | What sits between the internet and our app? | runtime, security |
 | [TOPO-EMAIL](TOPO-EMAIL.md) | How does our app send email (sign-up, password reset, receipts) and land in the inbox? | runtime |
 | [TOPO-ENVIRONMENTS](TOPO-ENVIRONMENTS.md) | Which environments do we need besides production? | release, testing |
 | [TOPO-SCALING](TOPO-SCALING.md) | How much capacity do we need, and how do we grow it? | testing, runtime |
@@ -87,9 +87,22 @@ The tier is the highest one any of these selects:
 - `org`: `solo` and `startup` select 0, `scaleup` 2, `enterprise` 3;
 - real users, or `data` `personal` or `sensitive`: at least 1, whatever the `org`;
 - `availability`: `99%` selects 1, `99.9%` 2, `99.95%+` 3;
-- `regulated` other than `no` selects 3; GDPR alone, with no special category data, selects 1.
+- `regulated` other than `no` selects 3, with two exceptions: GDPR alone, with no special category data,
+  selects 1; PCI DSS where the card is entered only on the provider's hosted page or fields (SAQ A) selects
+  1 plus the controls that SAQ names ([SEC-BASELINES](SEC-BASELINES.md)), and card data in the team's own
+  systems (SAQ D) selects 3.
 
-The lead states the tier and which field selected it; the user can correct it.
+The lead states the tier and which field selected it; the user can correct it. A regulated frame keeps the
+checks it names at their level even when their tier is above the project's (card data under PCI DSS keeps
+DOP25, for example).
+
+## Reading a card
+
+A card's "Default by profile" has a row per tier and rows for notable cases (budget, `ops 0`, solo,
+regulated, sensitive data). When several rows match, **the most specific one wins**: a budget or team row
+over the tier row, and a regulation row over both for the controls the regulation names. A heavier step the
+winning row leaves out goes to "not now" with the tier row's reason as its signal to revisit. Say which row
+you used.
 
 ## Card format
 

@@ -11,7 +11,9 @@ answers at 3 a.m., plus the expected cost of the failures it brings, plus the co
 with no ops people, a managed database and a managed or simple app runtime almost always win: the price
 gap is a few tens a month, the people time is hours a month. Self-running pays when the team already runs
 that component well (`skills`), the managed premium is large (hundreds to thousands a month for one
-component), and nobody is promised a 24/7 response the team cannot staff.
+component), and nobody is promised a 24/7 response the team cannot staff. Price the biggest data store first (an analytics
+column store, a search cluster, a large database): it is often most of the bill, and its managed and
+self-run prices differ the most.
 
 ## The ladder
 From the least people time to the most. Each step moves work from the provider to the team.

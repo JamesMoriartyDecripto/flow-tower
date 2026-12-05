@@ -21,8 +21,10 @@ the lead confirms the repo roles the inventory guessed.
 - **Profile and tier**: who builds the project and what it promises (organisation, team, budget, load,
   availability, regulation, data, deadline, skills, cloud), as defined in [cards/README.md](cards/README.md#the-project-profile).
   The profile places the project on a maturity tier, and each check applies from its own tier.
-- **Stage**: `prototype`, `pre-production` (nothing real in production yet) or `production`. In `pre-production` a
-  `blocker` means "before the first customer or the first real data"; in `production` it means "now".
+- **Stage**: `prototype`, `pre-production` (nothing real in production yet) or `production`. A `blocker` is
+  required at the project's tier; when it is due comes from [PROC-ROADMAP](cards/PROC-ROADMAP.md): the launch
+  gate (its step 1) before the first customer or the first real data, the other blockers within the first
+  month. In `production` an open blocker is due now.
 - **Deploy model**: `manual` (a person deploys from a runbook) or `pipeline` (CI deploys). Checks about deploy
   gates accept either form.
 - **Artifact**: `commit` (the host runs a git checkout), `image` (containers) or `package`. Supply-chain checks
@@ -86,7 +88,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP17 | A staging environment runs the same artifact and infrastructure code as production, on synthetic data; created on demand is fine | should | 1 | expert | service | release | DORA Art. 24-25 |
 | DOP18 | A production change has a second person or a recorded go: environment reviewers with a pipeline, a runbook with a recorded go and revision with a manual deploy | blocker | 1 | code | service | release | DORA Art. 9 (change management) |
 | DOP19 | Schema and data changes are versioned and recorded per environment (a migration tool, or idempotent scripts with an applied-changes record), dry-run by default; rollback is backward compatibility plus restore | blocker | 1 | hint | service | release | engineering judgement |
-| DOP20 | Infrastructure is code: validated in CI, provider lock committed, state locked and encrypted, production state separate from staging | should | 2 | code | iac | runtime | SSDF PO.5 |
+| DOP20 | Infrastructure is code: validated in CI, provider lock committed, state locked and encrypted (or kept by the stack service, as CloudFormation does), production state separate from staging | should | 2 | code | all | runtime | SSDF PO.5 |
 | DOP34 | The service refuses to boot with unsafe config: every variable it reads is in the example file, missing or example values fail, security settings fail closed | blocker | 1 | hint | service | release | engineering judgement |
 
 ## Runtime
@@ -106,7 +108,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP23 | Indexes for the API's queries are declared (in migrations, the ORM schema or index scripts), and unique constraints are verified applied in each environment | should | 1 | hint | service | data | PostgreSQL indexes; MongoDB production notes |
 | DOP24 | Writes that move money or state are durable and atomic: a transaction where several rows or documents change together, and the engine's durable write setting (PostgreSQL `synchronous_commit` on, MySQL `innodb_flush_log_at_trx_commit=1`, MongoDB majority write concern) | blocker | 1 | hint | service | data | PostgreSQL WAL; MongoDB production notes |
 | DOP25 | Fields that need more than disk encryption are named, and protected (application-level encryption with a managed key, `pgcrypto`, MongoDB client-side field level or Queryable Encryption) | should | 3 | expert | service | data | MongoDB security checklist |
-| DOP37 | Retention is decided per data class and enforced (a scheduled deletion job, dropped partitions or TTL indexes where deletion is allowed) | should | 2 | expert | service | data | engineering judgement |
+| DOP37 | Retention is decided per data class and enforced (a scheduled deletion job, dropped partitions or TTL indexes where deletion is allowed) | should | 1 | expert | service | data | engineering judgement |
 | DOP40 | A database shared by several repos has one schema source and a drift check in CI | should | 2 | hint | service | data | engineering judgement |
 
 ## API and runtime security

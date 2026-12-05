@@ -76,6 +76,17 @@ if (!invoice) return reply.code(404).send();   // 404, not 403: do not confirm t
 **Abuse resistance (DOP33, API4)**
 - Rate limit by IP before authentication, then per account or key after; stricter on login, reset, OTP, sign-up,
   search, exports, email-sending routes ([TOPO-EMAIL](TOPO-EMAIL.md)). Answer 429 with `Retry-After`.
+- Key on the real client IP, read only from the hops you trust (Express `app.set('trust proxy', <hops or
+  ranges>)`, Rails `config.action_dispatch.trusted_proxies`, Phoenix the `remote_ip` plug with its `proxies` list,
+  Django and FastAPI a helper or middleware configured with the proxy count or ranges, uvicorn
+  `--forwarded-allow-ips`): behind a proxy with no setting, every user shares the proxy's address; with
+  `true` or the left-most `X-Forwarded-For`, any client picks its own.
+- Keep the counters where every worker and instance sees them (Redis, the database, the edge): an in-memory
+  limiter is per process, so four workers on two instances allow eight times the limit and lose it on restart.
+- Count every attempt on email-sending routes (reset, invite, verify): a "skip successful requests" option
+  lets anyone send unlimited mail.
+- Turn limits on in every environment the public reaches, and test them; a limiter mounted only when
+  `NODE_ENV=production` is untested and absent when the variable is unset.
 - Credential lookup by an indexed unique field (key prefix or id), then one slow-hash or HMAC compare; never
   load many rows and hash-compare each.
 - Body limits per route (1 MB default, larger only on upload routes; [DATA-FILES](DATA-FILES.md)), 413 above;

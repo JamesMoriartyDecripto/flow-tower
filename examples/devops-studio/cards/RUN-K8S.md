@@ -89,7 +89,7 @@ spec:
       terminationGracePeriodSeconds: 30     # default 30; the app drains on SIGTERM within it
       securityContext:
         runAsNonRoot: true
-        seccompProfile: { type: RuntimeDefault }
+        seccompProfile: { type: RuntimeDefault }   # GKE Autopilot applies it to every workload already
       topologySpreadConstraints:
         - { maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway,
             labelSelector: { matchLabels: { app: api } } }
@@ -201,6 +201,7 @@ auto-updated, etcd backups if self-run.
 - Load balancers per Service add up: share one Gateway.
 
 ## Sources
+- [Autopilot security](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/autopilot-security) · Google Cloud · `RuntimeDefault` seccomp on all workloads, release channel and auto-upgrades always on (read 2026-12-05)
 - [Production environment](https://kubernetes.io/docs/setup/production-environment/) · Kubernetes · HA control plane on 3 machines, etcd backups, managed options (read 2026-12-04)
 - [Resource management for pods and containers](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/) · Kubernetes · requests, limits, OOM kill, throttling (read 2026-12-04)
 - [Liveness, readiness and startup probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/) · Kubernetes · probe roles and the cascading-failure warning (read 2026-12-04)
