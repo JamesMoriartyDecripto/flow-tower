@@ -39,7 +39,8 @@ export const RUNTIME_PREDICATES = {
         inherited = true;
       } else if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? d.from.at(-1)?.line, note: 'container runs as root' });
       for (const f of d.from) if (f.pinned === 'none') bad.push({ path: d.path, line: f.line, note: 'base image not pinned' });
-      if (d.stages < 2) bad.push({ path: d.path, line: d.from[0]?.line, note: 'single-stage build' });
+      // Single-stage is neither unprivileged nor supervised: a note, not a failure.
+      if (d.stages < 2 && !d.inherits) notes.push({ path: d.path, line: d.from[0]?.line, note: 'single-stage build' });
     }
     for (const f of found_(repo, 'hadolint')) if (f.level === 'error') bad.push({ path: f.path, line: f.line, note: `hadolint ${f.rule}` });
     if (bad.length) return fail(...bad, ...notes);

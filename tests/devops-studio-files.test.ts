@@ -60,6 +60,16 @@ describe('devops-studio file facts', () => {
     expect(d[0]?.user).toBe('node');
   });
 
+  it('treats env.sample and app.env.example as examples', { timeout: 20000 }, () => {
+    const out = envFiles(['podman/env.sample', 'app.env.example', '.env.example'], '');
+    expect(out.map((e) => e.example)).toEqual([true, true, true]);
+  });
+
+  it('does not count a tag without a version as pinned', { timeout: 20000 }, () => {
+    const d = dockerfiles(['Dockerfile'], reader({ Dockerfile: 'FROM node:alpine\nFROM node:20-alpine\n' }));
+    expect(d[0]?.from.map((f) => f.pinned)).toEqual(['none', 'tag']);
+  });
+
   it('reads a terraform folder', { timeout: 20000 }, () => {
     const files = {
       'infra/main.tf': 'terraform {\n  backend "s3" {\n    use_lockfile = true\n  }\n  encryption {\n  }\n}\n',

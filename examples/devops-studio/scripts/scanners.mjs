@@ -91,7 +91,15 @@ const SCANNERS = {
     }
     return { ran: true, findings };
   },
-  actionlint: (repo) => viaJson('actionlint', ['-format', '{{json .}}'], repo, [1], (v) => (v ?? []).map((f) => ({ path: f.filepath, line: f.line, rule: f.kind }))),
+  actionlint(repo) {
+    const args = ['-format', '{{json .}}'];
+    const map = (v) => (v ?? []).map((f) => ({ path: f.filepath, line: f.line, rule: f.kind }));
+    const r = viaJson('actionlint', args, repo, [1], map);
+    if (r.ran || !r.reason.includes('exit 3')) return r;
+    // Exit 3 is a shellcheck that cannot run (a version-manager shim): lint without it.
+    const again = viaJson('actionlint', [...args, '-shellcheck='], repo, [1], map);
+    return again.ran ? { ...again, note: 'shellcheck did not run' } : r;
+  },
   zizmor: (repo) => viaJson('zizmor', ['--offline', '--format=sarif', '.'], repo, [0, 10, 11, 12, 13, 14], (v) => parseSarif(v, repo.root)),
   semgrep: (repo) => viaJson('semgrep', ['scan', '--config', 'p/default', '--sarif', '--metrics', 'off', '.'], repo, [1], (v) => parseSarif(v, repo.root)),
   checkov: (repo) => viaJson('checkov', ['-d', '.', '-o', 'json', '--soft-fail', '--compact', '--quiet'], repo, [0, 1], (v) =>

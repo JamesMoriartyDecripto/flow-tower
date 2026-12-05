@@ -102,7 +102,7 @@ export function dockerfiles(relPaths, read) {
         if (f[2]) stageBase.set(f[2], base);
         if (names.has(image)) return; // a stage reference, not an image
         const tag = image.split('@')[0].split('/').pop().split(':')[1];
-        const pinned = image.includes('@sha256:') ? 'digest' : tag && tag !== 'latest' ? 'tag' : 'none';
+        const pinned = image.includes('@sha256:') ? 'digest' : /\d/.test(tag ?? '') ? 'tag' : 'none';
         from.push({ image, line: i + 1, pinned });
       }
       const u = /^\s*USER\s+(\S+)/i.exec(l);
@@ -171,7 +171,7 @@ export function iac(relPaths, read) {
   return out;
 }
 
-const EXAMPLES = /^\.env\.(example|sample|template)$/;
+const EXAMPLES = /^(?:\.env|env|.+\.env)\.(example|sample|template)$/;
 
 function gitignored(path, gitignoreText) {
   const parts = path.split('/');
@@ -188,7 +188,7 @@ function gitignored(path, gitignoreText) {
 }
 
 export function envFiles(relPaths, gitignoreText) {
-  return relPaths.filter((p) => /^\.env(\..+)?$/.test(basename(p))).map((p) => ({
+  return relPaths.filter((p) => /^\.env(\..+)?$/.test(basename(p)) || EXAMPLES.test(basename(p))).map((p) => ({
     path: p,
     ignored: gitignored(p, gitignoreText),
     example: EXAMPLES.test(basename(p)),

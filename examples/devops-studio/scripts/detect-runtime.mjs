@@ -67,7 +67,7 @@ export function runtimeVersions(read, relPaths = []) {
   const nvmrc = (read('.nvmrc') ?? read('.node-version'))?.trim() || null;
   let engines = null;
   try { engines = JSON.parse(read('package.json') ?? '').engines?.node ?? null; } catch { /* no manifest */ }
-  const ci = relPaths.filter((p) => /^\.github\/workflows\/.+\.ya?ml$/.test(p) || p === '.gitlab-ci.yml');
+  const ci = relPaths.filter((p) => /^\.github\/workflows\/.+\.ya?ml$/.test(p) || /^\.github\/actions\/[^/]+\/action\.ya?ml$/.test(p) || p === '.gitlab-ci.yml');
   // Every version of one setup-action key in one file, with its line.
   const ciHits = (p, key) => (read(p) ?? '').split('\n').flatMap((l, i, all) => {
     const m = new RegExp(`${key.source}\\s*(.*?)\\s*(?:#.*)?$`).exec(l);
@@ -82,9 +82,17 @@ export function runtimeVersions(read, relPaths = []) {
     } else vs = clean(m[1].replace(/^\[|\]$/g, '').split(','));
     return vs.map((version) => ({ version, path: p, line: i + 1, floor: /^[>^~]/.test(version) }));
   });
-  const ciVersions = ci.flatMap((p) => ciHits(p, ECOSYSTEMS[0].ci[0]).map((h) => h.version));
-  const ciPins = ECOSYSTEMS.flatMap((e) => e.ci.flatMap((key) => ci.flatMap((p) => ciHits(p, key)
-    .map((h) => ({ ecosystem: e.id, ...h })))));
+  const travis = relPaths.filter((p) => p === '.travis.yml');
+  const nodeHits = [
+    ...ci.flatMap((p) => ciHits(p, ECOSYSTEMS[0].ci[0])),
+    ...travis.flatMap((p) => ciHits(p, /\bnode_js:/)),
+  ];
+  const ciVersions = nodeHits.map((h) => h.version);
+  const ciPins = [
+    ...ECOSYSTEMS.flatMap((e) => e.ci.flatMap((key) => ci.flatMap((p) => ciHits(p, key)
+      .map((h) => ({ ecosystem: e.id, ...h }))))),
+    ...nodeHits.filter((h) => h.path === '.travis.yml').map((h) => ({ ecosystem: 'node', ...h })),
+  ];
   return { nvmrc, engines, ciVersions, pins: pins(read, relPaths), ciPins };
 }
 

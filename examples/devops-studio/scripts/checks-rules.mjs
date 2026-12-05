@@ -39,7 +39,7 @@ const decideRun = (repo, cands, none) => {
   return fail({ note: none.fail });
 };
 // Per-environment env files, loaded on purpose: .env.development, .env.dev, .env.test, .env.ci (also under config/).
-const devOnly = (e) => /^(?:config\/)?\.env\.(development|dev|test|ci)$/.test(e.path);
+const devOnly = (e) => /^(?:config\/)?\.env\.(.+)$/.exec(e.path)?.[1].split(/[._-]/).some((s) => ['dev', 'development', 'test', 'ci', 'e2e', 'load', 'local'].includes(s)) ?? false;
 const CLOUD_KEY = /AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|GOOGLE_CREDENTIALS|GCP_SA_KEY|GCP_CREDENTIALS|AZURE_CREDENTIALS|^credentials_json$/;
 
 export const PREDICATES = {

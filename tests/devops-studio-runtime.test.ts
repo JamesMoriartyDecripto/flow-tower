@@ -41,6 +41,15 @@ describe('detect-runtime', () => {
     expect(r.ciVersions).toEqual(['20', '22', '18', '20']);
   });
 
+  it('reads local composite actions and .travis.yml for CI versions', { timeout: 20000 }, () => {
+    const act: Record<string, string> = { '.github/actions/node-install/action.yml': 'node-version: v24.x\n' };
+    expect(runtimeVersions((p) => act[p] ?? null, Object.keys(act)).ciVersions).toEqual(['v24.x']);
+    const trv: Record<string, string> = { '.travis.yml': "node_js:\n  - '12'\n" };
+    const r = runtimeVersions((p) => trv[p] ?? null, Object.keys(trv));
+    expect(r.ciVersions).toEqual(['12']);
+    expect(r.ciPins[0]).toMatchObject({ version: '12', path: '.travis.yml' });
+  });
+
   it('finds deploy files', { timeout: 20000 }, () => {
     const files: Record<string, string> = { 'docs/deploy.md': '# Deploy\n', 'deploy.sh': 'git tag v1\n' };
     const d = deployFiles(Object.keys(files), (p) => files[p] ?? null);

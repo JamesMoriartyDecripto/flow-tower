@@ -381,6 +381,23 @@ describe('third-round evidence rules', () => {
     expect(r.status).toBe('open');
     expect(r.evidence[0].note).toBe('config/.env.dev committed: dev or test values only? to verify');
   });
+  it('DOP12 sees e2e, ce, load and local env files as dev or test only', { timeout: 20000 }, () => {
+    const paths = ['.env.e2e_test', '.env.ce_dev', '.env.load', 'config/.env.local'];
+    const gitleaks = { ran: true, findings: [] };
+    const r = PREDICATES.DOP12(repo('x', { env_files: paths.map((path) => ({ path, ignored: false, example: false })), scanners: { gitleaks } }), {});
+    const notes = r.evidence.map((e) => e.note);
+    for (const p of paths) expect(notes).toContain(`${p} committed: dev or test values only? to verify`);
+    expect(notes).not.toContain('.env file not git-ignored');
+    const prod = PREDICATES.DOP12(repo('x', { env_files: [{ path: '.env.production', ignored: false, example: false }], scanners: { gitleaks } }), {});
+    expect(prod.evidence.map((e) => e.note)).toContain('.env file not git-ignored');
+  });
+  it('DOP11 notes a single-stage build without failing', { timeout: 20000 }, () => {
+    const d = { path: 'Dockerfile', from: [{ image: 'node:20', line: 1, pinned: 'tag' }], user: 'node', userLine: 2, stages: 1, inherits: null, test: false };
+    const sup = { kind: 'systemd', path: 'a.service', line: 1, user: 'svc', userUnit: false, restartLimit: true, homePaths: [] };
+    const r = PREDICATES.DOP11(repo('a', { dockerfiles: [d], supervisor: [sup] }), {});
+    expect(r.status).not.toBe('fail');
+    expect(r.evidence.map((e) => e.note)).toContain('single-stage build');
+  });
   it('DOP16 names a committed compose password without its value', { timeout: 20000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'dop16-'));
     writeFileSync(join(dir, 'docker-compose.yml'), 'services:\n  db:\n    environment:\n      POSTGRES_PASSWORD: postgres\n');
