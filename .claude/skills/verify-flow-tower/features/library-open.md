@@ -20,7 +20,7 @@ Preconditions:
 
 - `doctor --project <project>` reports the project as served.
 
-- **List.** Go to `<url>/?quality=eco` and wait for `window.__flowTower`. The page has one `[data-card]` element per project: 39 with the checkout's examples. The heading reads `39 projects`.
+- **List.** Go to `<url>/?quality=eco` and wait for `window.__flowTower`. The page has one `[data-card]` element per project, and the heading reads `<n> projects` with the same count: compare the two, not a fixed number.
 - **Open.** Click `[data-card="<project id>"]`. The store's `stack[0]` becomes the project id, `library` is `false` and `view` is `tower`. The top bar shows the tower's name and a `canvas` fills the middle.
 - **Back.** Press `l`. The store's `library` becomes `true` and the cards are on screen again.
 - **Proof.** A picture of the library, a picture of the tower, and the store state read after each step.

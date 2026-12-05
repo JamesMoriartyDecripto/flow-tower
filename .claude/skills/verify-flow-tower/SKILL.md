@@ -24,7 +24,7 @@ V=.claude/skills/verify-flow-tower/scripts/verify.mjs
 $N $V launch --port <port>
 ```
 
-Use the port you were asked to use, or any free port from 5320 up. It prints `ready`, the run folder and the project count (39 with the checkout's examples), then the `doctor` and `stop` commands with the run folder filled in. Keep the run folder: every later command needs `--run <folder>`.
+Use the port you were asked to use, or any free port from 5320 up. It prints `ready`, the run folder and the project count (the checkout's examples, plus any project the run adds), then the `doctor` and `stop` commands with the run folder filled in. Keep the run folder: every later command needs `--run <folder>`.
 
 - **Never port 5317.** It is the default port, so a server there is the developer's or a live hub. `launch` refuses a port that is taken.
 - **The instance is isolated.** It gets its own empty user folder, and every `FLOW_TOWER_*` variable of your shell is dropped, so it reads no personal config, uses no token and joins no hub. Start a server by hand and you lose all of that.
@@ -75,4 +75,4 @@ It stops the server by the process id recorded at launch, after checking that th
 - Never stop a server by process name. A pattern also matches the shell that runs it.
 - Run `stop` after a failed drive too.
 
-To keep the feature map true as the app changes, run `/pstack:maintain-verification-skill`.
+When a drive finds a feature file out of date (a selector, a key, an end state), fix the file in the same pull request.
