@@ -10,6 +10,89 @@ The verdict in one line: **ready**, **ready after the launch gate**, or **not re
 it). Then three to five sentences: what blocks the launch, the days of work to get through the launch gate,
 the monthly cost, and what is already solid.
 
+## DevOps workflow
+
+The whole path a change takes, from a developer's commit to running in production and back (rollback,
+restore, incident), drawn twice: as it runs today and as it should run in production at this tier. Each is a
+Mermaid `flowchart LR` under its own heading; `check-grounded.mjs` checks the shape.
+
+- **Steps, in order**: change and review, CI checks, merge, release (the tag or artifact that gets deployed),
+  config and secrets, schema changes, staging (when the tier has one), the go, deploy, post-deploy check,
+  rollback, backups and restore, alerts and first response, routine upkeep. Group them with `subgraph`
+  (code, release, production, operations) when the diagram gets wide.
+- **Every node is defined once with its kind**: `id["label"]:::auto` (a tool runs it), `:::manual` (a person
+  runs it) or `:::missing` (nothing shows it exists). Labels are short and in quotes; no backticks inside the
+  diagram. Each diagram ends with the three `classDef` lines below, so the kinds read the same everywhere.
+- **Today** draws what the repos and the findings show. A step that is not there is drawn as `missing`, never
+  left out: the gaps are what the team must see. A step the repo cannot show (a console setting, a habit) is
+  `manual` with "to verify" in the table.
+- **Target for production** draws the same path at the tier's level, with no `missing` node. It is the
+  workflow the launch plan builds, not a wish list: a step the tier does not need yet stays out, and goes to
+  "Not now" in the Target pipeline.
+
+### Today
+
+The examples show the syntax and the grouping; a real diagram has every step of the list above.
+
+```mermaid
+flowchart LR
+  subgraph code["Code"]
+    commit["Commit and PR"]:::manual
+    ci["CI checks"]:::auto
+    review["Review"]:::missing
+  end
+  subgraph production["Production"]
+    deploy["Deploy by hand"]:::manual
+    rollback["Rollback"]:::missing
+  end
+  subgraph operations["Operations"]
+    backup["Backups"]:::missing
+    alerts["Alerts"]:::missing
+  end
+  commit --> ci --> review --> deploy --> rollback
+  deploy --> alerts
+  backup --> rollback
+  classDef auto fill:#d7f0dd,stroke:#2e7d32
+  classDef manual fill:#fff1c2,stroke:#b8860b
+  classDef missing fill:#fde2e2,stroke:#c62828,stroke-dasharray:4 3
+```
+
+| Step | Kind | Who or what | Evidence |
+|---|---|---|---|
+
+One row per node, in diagram order. Evidence is a citation (`repo/path:line`) or "none found".
+
+### Target for production
+
+The same path, every step present:
+
+```mermaid
+flowchart LR
+  subgraph code["Code"]
+    commit["Commit and PR"]:::manual
+    ci["CI checks, required"]:::auto
+    review["Review by another person"]:::manual
+  end
+  subgraph production["Production"]
+    deploy["deploy.sh with a recorded go"]:::manual
+    rollback["deploy.sh --rollback"]:::manual
+  end
+  subgraph operations["Operations"]
+    backup["Backups every 2 h"]:::auto
+    alerts["Outside probe and heartbeat"]:::auto
+  end
+  commit --> ci --> review --> deploy --> rollback
+  deploy --> alerts
+  backup --> rollback
+  classDef auto fill:#d7f0dd,stroke:#2e7d32
+  classDef manual fill:#fff1c2,stroke:#b8860b
+  classDef missing fill:#fde2e2,stroke:#c62828,stroke-dasharray:4 3
+```
+
+
+| Step | Kind | Who or what | Launch-plan row | Draft or tool |
+|---|---|---|---|---|
+
 ## Where it runs and what it costs
 
 The tier and why. Then, per piece (runtime and hosts, edge, data and backups, user files, email, infrastructure

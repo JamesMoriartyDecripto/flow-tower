@@ -13,6 +13,9 @@ finding cites a file and line, and a script checks those citations before you re
 
 - a verdict, where to run the service and its monthly bill, and what availability the team can honestly
   promise, in minutes of downtime and who responds;
+- the DevOps workflow drawn twice, as it runs today and as it should run in production: every step from a
+  commit to production and back (rollback, restore, incident), each marked as run by a tool, by a person or
+  missing;
 - an ordered launch plan with owners from your team and effort in days: a short launch gate, the first
   month, and what to skip for now with the signal to revisit it;
 - how to run it (deploy and roll back, backups and restore, alerts, routine) and what to do when it breaks;
@@ -40,7 +43,8 @@ offers. A team that deploys by hand with pm2 or systemd gets advice for that, no
   and a signature, integration tests on a real MongoDB, staging, DAST and load tests, a second-person
   approval, canary, rollback. Each stage names the checks it closes.
 - **Grounded output.** `check-grounded.mjs` flags every citation whose file or line does not exist at the
-  reviewed commit; the lead fixes or drops those findings. Drafted files pass their linters (actionlint, hadolint, kubeconform, terraform validate)
+  reviewed commit, and a workflow diagram that is missing, has a node of no known kind or still has a
+  missing step in the target; the lead fixes or drops those findings. Drafted files pass their linters (actionlint, hadolint, kubeconform, terraform validate)
   before you see them.
 - **Private code stays private.** The lead is your own session, so code goes only to the model vendor you
   already use. The scripts never install or run the target repos' code. Scanners report secrets by path and

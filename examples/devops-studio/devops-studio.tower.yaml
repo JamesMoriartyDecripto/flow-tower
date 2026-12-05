@@ -364,9 +364,9 @@ layers:
         agent: synthesizer
         label: Synthesize
         description: >-
-          Merges the scorecard and the findings, settles conflicts by reading the cited code, writes the drafts
-          and the report section by section (a launch gate, the tier's before-launch steps, the first month and
-          quarter), and returns the report between markers: some harnesses refuse report files from subagents,
+          Merges the scorecard and the findings, settles conflicts by reading the cited code, draws the DevOps
+          workflow today and for production, writes the drafts and the report section by section (a launch
+          gate, the tier's before-launch steps, the first month and quarter), and returns the report between markers: some harnesses refuse report files from subagents,
           and the lead then saves it.
       - id: factcheck
         agent: factchecker
@@ -381,8 +381,9 @@ layers:
         label: Grounded?
         match: ["tool:bash&message:*devops*studio*scripts*check*grounded*"]
         description: >-
-          A script flags every citation whose path or line does not exist at the reviewed commit, and every
-          finding without one; the lead fixes or drops them and lists the dropped ones. A model never checks
+          A script flags every citation whose path or line does not exist at the reviewed commit, every
+          finding without one, and a workflow diagram that is missing, has a node of no known kind or still
+          has a missing step in the target; the lead fixes or drops them and lists the dropped ones. A model never checks
           its own citations.
         runtime: laptop
       - id: lint
@@ -417,7 +418,8 @@ layers:
         label: Going-live report
         match: ["role:devops*synth*&tool:write&message:*devops*studio*report*md*", "role:devops*fact*&tool:write&message:*devops*studio*report*checked*"]
         description: >-
-          Markdown, optionally a PDF with `flow-tower report`: a verdict; where it runs and the monthly bill;
+          Markdown, optionally a PDF with `flow-tower report`: a verdict; the DevOps workflow today and the
+          target for production, as two Mermaid diagrams; where it runs and the monthly bill;
           the service promise in minutes and who responds; how to run it and what to do when it breaks; what
           is already good and each finding with evidence; the gaps no one could close from the code.
         files: [report-template.md]
