@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseGithubWorkflow, parseGitlabCi } from './detect-ci.mjs';
 import { parseOtherCi } from './detect-ci-other.mjs';
 import { scanSource } from './detect-code.mjs';
+import { podSecurity, shellEntrypoints } from './detect-container.mjs';
 import { detectHealth } from './detect-health.mjs';
 import { ECOSYSTEMS, isTestPath } from './ecosystems.mjs';
 import { detectPlatform } from './detect-platform.mjs';
@@ -90,6 +91,16 @@ function headCommit(dir) {
   }
 }
 
+// A shallow clone hides older commits, so a clean secret scan of it proves less.
+function historyDepth(dir) {
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    return { commits: Number(git('rev-list', '--count', 'HEAD')), shallow: git('rev-parse', '--is-shallow-repository') === 'true' };
+  } catch {
+    return null;
+  }
+}
+
 // Servers that drain on SIGTERM by default: dependency name (or csproj SDK) and the manifest or Dockerfile that names it.
 const DRAINING_SERVERS = [
   { re: /(^|[^\w-])(uvicorn|gunicorn|hypercorn|granian|puma)($|[^\w-])/, file: /(^|\/)(pyproject\.toml|requirements[^/]*\.txt|Pipfile|Gemfile|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
@@ -140,6 +151,7 @@ export function inventoryRepo(dir) {
   const gitignore = read('.gitignore') ?? '';
   const manifests = files.manifests(relPaths, read);
   const iac = files.iac(relPaths, read);
+  const dockerfiles = files.dockerfiles(relPaths, read);
 
   const languages = {};
   const scans = [];
@@ -181,7 +193,10 @@ export function inventoryRepo(dir) {
     roles,
     languages,
     manifests,
-    dockerfiles: files.dockerfiles(relPaths, read),
+    dockerfiles,
+    podSecurity: podSecurity(relPaths, read),
+    shellEntrypoints: shellEntrypoints(dockerfiles, read),
+    history: historyDepth(root),
     iac,
     ci,
     // walk() skips symlinks, so a symlinked lockfile is not in the set.

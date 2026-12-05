@@ -12,6 +12,8 @@ const MAJOR_ONLY = new Set(['node', 'jvm', 'dotnet']);
 export const RUNTIME_PREDICATES = {
   DOP11: (repo, found_) => {
     const bad = [];
+    const notes = [];
+    const pod = repo.podSecurity ?? [];
     for (const s of repo.supervisor) {
       const at = { path: s.path, line: s.line };
       if ((!s.user && !s.userUnit) || s.user === 'root') bad.push({ ...at, note: 'runs as root' });
@@ -19,16 +21,20 @@ export const RUNTIME_PREDICATES = {
       for (const h of s.homePaths) bad.push({ ...h, note: 'path into another home' });
     }
     for (const d of repo.dockerfiles.filter((x) => !x.test)) {
-      if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? 1, note: 'container runs as root' });
+      if (!d.user && pod.length) notes.push({ ...pod[0], note: 'image has no USER; manifests enforce non-root' });
+      else if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? d.from.at(-1)?.line, note: 'container runs as root' });
       for (const f of d.from) if (f.pinned === 'none') bad.push({ path: d.path, line: f.line, note: 'base image not pinned' });
-      if (d.stages < 2) bad.push({ path: d.path, note: 'single-stage build' });
+      if (d.stages < 2) bad.push({ path: d.path, line: d.from[0]?.line, note: 'single-stage build' });
     }
     for (const f of found_(repo, 'hadolint')) if (f.level === 'error') bad.push({ path: f.path, line: f.line, note: `hadolint ${f.rule}` });
-    if (bad.length) return fail(...bad);
-    return repo.supervisor.length || repo.dockerfiles.length ? { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }] } : open('no supervisor or Dockerfile found');
+    if (bad.length) return fail(...bad, ...notes);
+    return repo.supervisor.length || repo.dockerfiles.length ? { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }, ...notes] } : open('no supervisor or Dockerfile found');
   },
   DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open(`no ${[repo.logging.libs.length ? '' : 'structured logger', repo.supervisor.some((s) => s.logRotation) ? '' : 'rotation'].filter(Boolean).join(' or ')} seen`)),
   DOP38: (repo) => {
+    const noFwd = (repo.shellEntrypoints ?? []).filter((e) => e.exec === false)
+      .map((e) => ({ path: e.path, line: e.line, note: 'the shell is PID 1 and does not forward SIGTERM: `exec` the app' }));
+    if (noFwd.length) return fail(...noFwd);
     if (!repo.shutdown.length) return fail({ note: 'no SIGTERM handler' });
     const via = repo.shutdown[0].via ?? 'handler';
     const r = found(repo.shutdown[0], repo.supervisor.some((s) => s.stopTimeout) ? `SIGTERM handled by ${via} and stop timeout` : `SIGTERM handled by ${via}`);

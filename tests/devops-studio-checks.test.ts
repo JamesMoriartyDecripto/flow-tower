@@ -61,6 +61,14 @@ describe('devops-studio checks', () => {
     expect(r.evidence.map((e) => e.path)).toEqual(['src/b.ts', 'tests/a.ts']);
   });
 
+  it('DOP12 lists one row for a finding seen in several commits', { timeout: 20000 }, () => {
+    const f = { path: 'src/a.ts', line: 3, rule: 'k' };
+    const gitleaks = { ran: true, findings: [{ ...f, commit: 'c1' }, { ...f, commit: 'c2' }] };
+    const r = PREDICATES.DOP12(repo('x', { scanners: { gitleaks } }), {});
+    expect(r.evidence).toHaveLength(1);
+    expect(r.evidence[0].note).toContain('in 2 commits');
+  });
+
   it('DOP33 fails on a credential lookup even with a rate limiter', { timeout: 20000 }, () => {
     const at = { path: 'src/auth.ts', line: 4 };
     const r = PREDICATES.DOP33(repo('x', { security: { rateLimits: [{ path: 'src/app.ts', line: 1 }], credentialLookups: [at] } }), {});

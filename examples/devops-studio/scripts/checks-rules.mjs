@@ -100,12 +100,22 @@ export const PREDICATES = {
     // Only path, line and kind are kept: never the secret value.
     // Tests and docs last: real source findings are the ones to read first.
     const minor = (e) => /\.md$/i.test(e.path) || isTestPath(e.path);
+    // The scanner reports one row per commit; the same path, line and rule is one finding.
+    const seen = new Map();
+    for (const f of g.findings ?? []) {
+      const key = `${f.path}\0${f.line}\0${f.rule}`;
+      seen.set(key, { f, commits: new Set([...(seen.get(key)?.commits ?? []), f.commit ?? key]) });
+    }
     const bad = [
-      ...(g.findings ?? []).map((f) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}${f.atHead === false ? ' (history only)' : ''}`, history: f.atHead === false })),
+      ...[...seen.values()].map(({ f, commits }) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}${f.atHead === false ? ' (history only)' : ''}${commits.size > 1 ? ` (in ${commits.size} commits)` : ''}`, history: f.atHead === false })),
       ...repo.env_files.filter((e) => !e.ignored && !e.example).map((e) => ({ path: e.path, note: '.env file not git-ignored' })),
     ].sort((a, b) => (a.history ?? false) - (b.history ?? false) || minor(a) - minor(b))
       .map(({ history, ...e }) => e);
-    return bad.length ? fail(...bad) : pass('gitleaks clean and .env files ignored');
+    const h = repo.history;
+    const depth = h?.shallow ? [{ note: `history scan covered ${h.commits} commits (shallow clone)` }] : [];
+    if (bad.length) return fail(...bad, ...depth);
+    const ok = pass('gitleaks clean and .env files ignored');
+    return { ...ok, evidence: [...ok.evidence, ...depth] };
   },
   DOP13: (repo) => {
     const a = firstKind(repo, 'audit');

@@ -162,4 +162,14 @@ describe('devops-studio inventory', () => {
     expect(f.update_bots).toEqual([]);
     expect(f.update_bots_disabled).toEqual(['.github/dependabot.yml']);
   });
+
+  it('records the history depth', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-hist-'));
+    put(dir, 'a.txt', 'x');
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, stdio: 'ignore' });
+    git('init');
+    git('add', '.');
+    git('commit', '-m', 'one');
+    expect(inventoryRepo(dir).history).toEqual({ commits: 1, shallow: false });
+  });
 });

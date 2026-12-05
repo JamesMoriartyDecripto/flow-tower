@@ -81,6 +81,9 @@ export interface RepoFacts {
   languages: Record<string, number>;
   manifests: ManifestFact[];
   dockerfiles: DockerfileFact[];
+  podSecurity: Loc[];
+  shellEntrypoints: (Loc & { script: string | null; exec: boolean | null })[];
+  history: { commits: number; shallow: boolean } | null;
   iac: IacFact[];
   ci: CiFact[];
   ci_lockfile: boolean;

@@ -1,4 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { inventoryRepo } from '../examples/devops-studio/scripts/inventory.mjs';
+import { RUNTIME_PREDICATES } from '../examples/devops-studio/scripts/checks-rules-runtime.mjs';
 import { parsePm2, parseSystemdUnit, runtimeVersions, deployFiles } from '../examples/devops-studio/scripts/detect-runtime.mjs';
 
 describe('detect-runtime', () => {
@@ -55,5 +60,36 @@ describe('detect-runtime', () => {
     expect(parseSystemdUnit('a.service', 'ExecStart=/x\n[Install]\nWantedBy=default.target\n').userUnit).toBe(true);
     expect(parseSystemdUnit('b.service', 'ExecStart=/x\n[Install]\nWantedBy=multi-user.target\n').userUnit).toBe(false);
     expect(parseSystemdUnit('c.service', 'ExecStart=/x\n').userUnit).toBe(false);
+  });
+});
+
+const tmp = (files: Record<string, string>) => {
+  const dir = mkdtempSync(join(tmpdir(), 'rt-'));
+  for (const [rel, text] of Object.entries(files)) {
+    mkdirSync(join(dir, rel, '..'), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  }
+  return inventoryRepo(dir);
+};
+
+describe('container facts', () => {
+  const docker = '# license\nFROM node:20@sha256:abc\nCMD ["node", "x.js"]\n';
+
+  it('takes the user from manifests', { timeout: 20000 }, () => {
+    const withPod = tmp({ Dockerfile: docker, 'k8s/deploy.yaml': 'spec:\n  securityContext:\n    runAsNonRoot: true\n' });
+    const r = RUNTIME_PREDICATES.DOP11(withPod as never, () => []);
+    expect(r.evidence.some((e: { note: string }) => e.note === 'container runs as root')).toBe(false);
+    expect(r.evidence.some((e: { note: string }) => e.note === 'image has no USER; manifests enforce non-root')).toBe(true);
+    const bare = RUNTIME_PREDICATES.DOP11(tmp({ Dockerfile: docker }) as never, () => []);
+    expect(bare.evidence).toContainEqual({ path: 'Dockerfile', line: 2, note: 'container runs as root' });
+  });
+
+  it('checks that a shell entrypoint execs the app', { timeout: 20000 }, () => {
+    const cmd = 'FROM node:20@sha256:abc\nCMD ["sh", "start.sh"]\n';
+    const no = tmp({ Dockerfile: cmd, 'start.sh': '#!/bin/sh\nnode server.js\n' });
+    expect(no.shellEntrypoints).toEqual([{ path: 'Dockerfile', line: 2, script: 'start.sh', exec: false }]);
+    expect(RUNTIME_PREDICATES.DOP38({ ...no, shutdown: [{ path: 'a.js', line: 1 }], supervisor: [] } as never, () => []).status).toBe('fail');
+    const yes = tmp({ Dockerfile: cmd, 'start.sh': '#!/bin/sh\nexec node server.js\n' });
+    expect(yes.shellEntrypoints[0].exec).toBe(true);
   });
 });
