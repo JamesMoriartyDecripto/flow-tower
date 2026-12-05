@@ -61,6 +61,18 @@ describe('squad pack (#169)', () => {
     expect(r.stdout).toContain('export const b = 3;');
   });
 
+  it('writes a/ and b/ headers without color whatever the git config (#478)', { timeout: 20000 }, () => {
+    git(repo, 'config', 'diff.mnemonicprefix', 'true');
+    git(repo, 'config', 'diff.noprefix', 'true');
+    git(repo, 'config', 'color.ui', 'always');
+    const r = run(['--role', 'reviewer', '--issue', '478']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('diff --git a/src/a.ts b/src/a.ts');
+    expect(r.stdout).toContain('--- a/src/a.ts');
+    expect(r.stdout).toContain('+++ b/src/a.ts');
+    expect(r.stdout).not.toContain('\x1b');
+  });
+
   it('asks for severities for a security review', () => {
     const r = run(['--role', 'security', '--issue', '169']);
     expect(r.status).toBe(0);
