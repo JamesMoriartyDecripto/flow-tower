@@ -1,5 +1,6 @@
 // Tells which step of each decision card a repo is on, from file paths and contents only.
 import { PLATFORM_SIGNALS } from './platform-signals.mjs';
+import { isTestPath } from './ecosystems.mjs';
 
 const SKIP = new Set(['node_modules', '.git', 'vendor', 'dist', 'build']);
 const MAX_CHARS = 256 * 1024;
@@ -16,6 +17,7 @@ export function detectPlatform(files) {
       if (s.inPath && !s.inPath.test(f.path)) continue;
       let line = null;
       if (s.text) {
+        if (isTestPath(f.path)) continue; // a test dependency says nothing about the platform
         if (text === undefined) {
           const t = f.read();
           text = t !== null && t.length <= MAX_CHARS ? t : null;

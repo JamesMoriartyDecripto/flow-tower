@@ -1,9 +1,32 @@
 import { describe, it, expect } from 'vitest';
 import {
-  manifests, dockerfiles, iac, envFiles, guessRoles, migrationsInfo,
+  manifests, dockerfiles, iac, envFiles, guessRoles, migrationsInfo, loggingLibs, testSuites,
 } from '../examples/devops-studio/scripts/detect-files.mjs';
 
 const reader = (files: Record<string, string>) => (p: string) => files[p] ?? null;
+
+describe('devops-studio file facts, round 3', () => {
+  it('counts pyproject dependencies with extras', { timeout: 20000 }, () => {
+    const text = '[project]\ndependencies = [\n "fastapi[standard]<1.0.0,>=0.114.2",\n "uvicorn[standard]",\n "pydantic"\n]\n';
+    expect(manifests(['pyproject.toml'], reader({ 'pyproject.toml': text }))[0]?.dependencies).toBe(3);
+  });
+  it('guesses service for hono even with exports', { timeout: 20000 }, () => {
+    const files = { 'package.json': JSON.stringify({ dependencies: { hono: '4' }, exports: './dist/index.js' }) };
+    const read = reader(files);
+    const roles = guessRoles({ relPaths: ['package.json'], read, manifests: manifests(['package.json'], read), iac: [] });
+    expect(roles).toContain('service');
+    expect(roles).not.toContain('library');
+  });
+  it('finds go logging modules', { timeout: 20000 }, () => {
+    const mod = 'module x\n\nrequire (\n\tgithub.com/sirupsen/logrus v1.9.3\n\tgo.uber.org/zap v1.27.0\n)\n';
+    expect(loggingLibs(['go.mod'], reader({ 'go.mod': mod }))).toEqual(expect.arrayContaining(['logrus', 'zap']));
+  });
+  it('finds a pytest suite from conftest.py', { timeout: 20000 }, () => {
+    const files = { 'backend/tests/conftest.py': '', 'pyproject.toml': '[project]\nname = "x"\n' };
+    const suites = testSuites(Object.keys(files), reader(files)).filter((s) => s.command === 'pytest');
+    expect(suites).toHaveLength(1);
+  });
+});
 
 describe('devops-studio file facts', () => {
   it('counts dependencies, finds the lockfile and guesses service', { timeout: 20000 }, () => {

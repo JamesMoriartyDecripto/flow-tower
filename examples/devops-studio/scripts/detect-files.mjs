@@ -26,7 +26,8 @@ function countDeps(path, kind, text) {
   }
   if (base === 'requirements.txt') return codeLines(text).length;
   if (base === 'pyproject.toml') {
-    const pep = /^dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(text)?.[1] ?? '';
+    // The list ends at the first `]` outside quotes: extras like "fastapi[standard]" hold one inside.
+    const pep = /^dependencies\s*=\s*\[((?:"[^"]*"|'[^']*'|[^\]"'])*)\]/m.exec(text)?.[1] ?? '';
     const poetry = /^\[tool\.poetry\.dependencies\]\s*\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m.exec(text)?.[1] ?? '';
     const keys = poetry.split('\n').filter((l) => /^\s*[\w.-]+\s*=/.test(l) && !/^\s*python\s*=/.test(l));
     return (pep.match(/["'][^"']+["']/g) ?? []).length + keys.length;
@@ -264,6 +265,12 @@ export function testSuites(relPaths, read) {
     } else if (b.endsWith('_test.go')) out.push({ command: 'go test', path: p });
     else if (b.endsWith('_test.exs')) out.push({ command: 'mix test', path: p });
   }
+  if (!out.some((s) => s.command === 'pytest')) {
+    const conftest = relPaths.find((p) => basename(p) === 'conftest.py');
+    const listed = relPaths.find((p) => /^requirements.*\.txt$|^pyproject\.toml$/.test(basename(p)) && /^\s*["']?pytest(?![\w-])/m.test(read(p) ?? ''));
+    const path = conftest ?? listed;
+    if (path) out.push({ command: 'pytest', path });
+  }
   return out;
 }
 
@@ -305,12 +312,16 @@ export function migrationsInfo(relPaths, gitignoreText, read) {
 
 export function loggingLibs(relPaths, read) {
   const text = manifests(relPaths, read).map((m) => depText(m, read)).join('\n');
-  return ['pino', 'winston', 'bunyan', 'structlog', 'loguru', 'zap', 'zerolog', 'logback', 'log4j'].filter((l) => hasDep(text, l));
+  const found = ['pino', 'winston', 'bunyan', 'structlog', 'loguru', 'python-json-logger', 'serilog', 'monolog', 'logback', 'log4j'].filter((l) => hasDep(text, l));
+  // Go modules are named by path, which hasDep refuses.
+  const goMods = { zap: 'go.uber.org/zap', zerolog: 'github.com/rs/zerolog', logrus: 'github.com/sirupsen/logrus' };
+  return [...found, ...Object.keys(goMods).filter((k) => text.includes(goMods[k]))];
 }
 
 // Server routes only: a client call (`api.get('/mcp')`, `fetch(`) names someone else's endpoint.
 const MCP_ROUTE = /(?:^\s*(?:get|post|put|patch|delete|match|forward|scope)\s+|\b(?:app|router|server)\.(?:get|post|all|use)\(\s*|@app\.(?:get|post|route)\(\s*)['"`]\/mcp(?![\w-])/m;
-const SERVERS = ['express', 'fastify', 'koa', 'hapi', '@nestjs/core', 'flask', 'fastapi', 'django', 'gin', 'echo', 'spring-boot'];
+const SERVERS = ['express', 'fastify', 'koa', 'hapi', '@nestjs/core', 'flask', 'fastapi', 'django', 'gin', 'echo', 'spring-boot',
+  'hono', '@hono/node-server', 'next', '@react-router/serve', '@remix-run/serve', '@remix-run/express', 'nuxt', '@sveltejs/kit', 'starlette', 'rails', 'phoenix', 'laravel/framework'];
 
 // One place for implied roles, shared by guessed and context roles.
 export function withImplied(roles) {

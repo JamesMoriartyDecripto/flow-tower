@@ -20,7 +20,7 @@ const BOOT_SCHEMA = /\.validate\(process\.env\)|cleanEnv\(|\.parse\(process\.env
 const RATE_CALL = /\b(\w*(?:[rR]ateLimit|[lL]imiter)|slowDown|RateLimit\.check\w*|check_rate|rate_limit)\(/g;
 // A limiter whose line, or the one before it, tests the environment runs in some environments only.
 // Only a condition that enables it for production alone counts; switching it off in tests leaves production mounted.
-const ENV_GATE = /(?:NODE_ENV|app\.get\(\s*['"]env['"]\s*\))\s*===?\s*['"](?:production|prod)['"]|Rails\.env\.production\?/;
+const ENV_GATE = /(?:NODE_ENV|\w\.(?:env|environment|ENVIRONMENT)|app\.get\(\s*['"]env['"]\s*\))\s*===?\s*['"](?:production|prod)['"]|Rails\.env\.production\?/;
 const SSL_MODE = /\bsslmode\b['"]?\s*[=:]\s*['"]?([a-z-]+)/i;
 const VALIDATES_ENV = /\b(?:validate|parse|safeParse)\(\s*process\.env\b/;
 const RATE_MOUNT = /(?:app|router)\.use\(\s*(?:['"][^'"]*['"]\s*,\s*)?\w*[lL]imiter\b|@limiter\.limit\(|Hammer\.check_rate\(|PlugAttack|Rack::Attack/;
@@ -43,7 +43,7 @@ export const healthTraits = (text) => ({
 // Env reads a line regex cannot see: pydantic settings fields, and the keys of a Joi/zod schema that validates process.env.
 function schemaEnvReads(lines, text, relPath) {
   const out = [];
-  const validated = new Set([...text.matchAll(/\b(\w+)\.(?:validate|parse|safeParse)\(\s*process\.env\b/g)].map((m) => m[1]));
+  const validated = new Set([...text.matchAll(/\b(\w+)(?:\.\w+\([^()]*\))*\.(?:validate|parse|safeParse)\(\s*process\.env\b/g)].map((m) => m[1]));
   lines.forEach((l, i) => {
     if (/^class\s+\w+\([^)]*\bBaseSettings\b[^)]*\):/.test(l)) {
       let indent = null;
@@ -149,7 +149,7 @@ export function scanSource(relPath, rawText, { isTest }) {
       if (name && !name.startsWith('...')) out.envReads.push({ name, ...at });
     }
     const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
-    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || BOOT_SCHEMA.test(l) || (top[i] && /\b(?:requireEnv|required_env)\(/.test(l)) || /requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)
+    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || BOOT_SCHEMA.test(l) || (top[i] && /\b(?:requireEnv|required_env)\(/.test(l) && !/=>|\bfunction\b/.test(l.split(/\b(?:requireEnv|required_env)\(/)[0])) || /requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)
       || (/if\s*\(\s*!process\.env\./.test(l) && /\bthrow\b/.test(lines.slice(i, i + 4).join('\n')))
       || /class\s+\w+\(BaseSettings\)/.test(l) || /ENV\.fetch\(\s*["'][^"']+["']\s*\)/.test(l)
       || (/@ConfigurationProperties/.test(l) && /@Validated/.test(text)) || (/required:"true"/.test(l) && /envconfig/.test(text))) out.bootCheck.push(at);

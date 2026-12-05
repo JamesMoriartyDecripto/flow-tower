@@ -11,6 +11,15 @@ const put = (root: string, rel: string, text: string) => {
   writeFileSync(join(root, rel), text);
 };
 
+describe('platform signals in test paths', () => {
+  it('ignores a text signal under a test path', { timeout: 20000 }, () => {
+    const text = '{ "dependencies": { "@modelcontextprotocol/sdk": "1.0.0" } }';
+    const steps = (path: string) => detectPlatform([{ path, read: () => text }]).map((h) => h.step);
+    expect(steps('e2e/package.json')).not.toContain('mcp-server');
+    expect(steps('package.json')).toContain('mcp-server');
+  });
+});
+
 describe('platform signals', () => {
   it('finds the steps a repo is on', { timeout: 20000 }, () => {
     const root = mkdtempSync(join(tmpdir(), 'plat-'));

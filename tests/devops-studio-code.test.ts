@@ -39,6 +39,20 @@ describe('scanSource review fixes of steps 21-24', () => {
   });
 });
 
+describe('scanSource round 3', () => {
+  it('sees a config.env gate', { timeout: 20000 }, () => {
+    expect(scan("if (config.env === 'production') app.use('/v1/auth', authLimiter);").rateLimits[0]).toMatchObject({ gated: true });
+  });
+  it('follows chained calls to the schema', { timeout: 20000 }, () => {
+    const r = scan("const envVarsSchema = Joi.object().keys({ JWT_SECRET: Joi.string() });\nconst { value: envVars } = envVarsSchema.prefs({ errors: { label: 'key' } }).validate(process.env);");
+    expect(r.envReads.map((e: { name: string }) => e.name)).toContain('JWT_SECRET');
+  });
+  it('ignores a lazy requireEnv at top level', { timeout: 20000 }, () => {
+    expect(scan("export const getKey = () => requireEnv('KEY');").bootCheck).toHaveLength(0);
+    expect(scan("const KEY = requireEnv('KEY');").bootCheck).toHaveLength(1);
+  });
+});
+
 describe('scanSource Joi keys()', () => {
   it('reads Joi.object().keys as schema keys', { timeout: 20000 }, () => {
     const r = scan('const s = Joi.object().keys({\n  JWT_SECRET: Joi.string(),\n})\ns.validate(process.env);');
