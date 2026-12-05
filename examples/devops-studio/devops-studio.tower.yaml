@@ -174,10 +174,10 @@ layers:
         type: process
         label: inventory.mjs
         description: >-
-          Per repo: a guessed role, manifests and lockfiles, CI and the Actions lockfile, supervisors or
-          Dockerfiles, IaC, tests, env variables, database use, health routes and runbooks; the profile and tier;
-          and which step of each decision card the repo is on, from path and content signals (hints, never a
-          check).
+          Per repo, read through one ecosystem table (Node, Python, Go, Ruby, JVM, Elixir, PHP, .NET, Rust):
+          manifests and lockfiles, runtime pins, migrations, CI and its scripts, supervisors or Dockerfiles,
+          IaC, tests, config, database use, shutdown, health routes; the profile and tier; and the step of each
+          decision card the repo is on (hints, never a check).
         runtime: laptop
         effect: read
       - id: tools
