@@ -118,6 +118,10 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   or a legal duty, and check prices on the vendor's page: the cards carry the date they were read.
 - The studio reviews delivery and operations only. Legal and regulatory mapping is out of scope; the DORA
   articles below are cited where an engineering practice supports them.
+- osv-scanner queries the public OSV.dev API: package names, versions, ecosystems and file hashes leave the
+  machine, never the code. The other scanners run offline. When even the dependency list of a private repo
+  must stay local, leave osv-scanner off `PATH` for the run (`scanners.mjs` then reports it as not run) and
+  scan by hand with `osv-scanner scan source --offline-vulnerabilities --download-offline-databases`.
 - The scripts read the repos and run git and the scanners inside them. Git obeys a repo's own `.git/config`,
   which a normal clone writes locally; a repo received as a folder or an archive with its `.git` is cloned
   fresh into the run folder first.
@@ -177,6 +181,7 @@ Checked on 2026-12-04. The checklist's Source column names these.
   - [Schemathesis](https://schemathesis.readthedocs.io/en/stable/) (DOP10)
   - [gitleaks](https://github.com/gitleaks/gitleaks) (DOP12)
   - [osv-scanner](https://google.github.io/osv-scanner/) (DOP13)
+  - [OSV-Scanner offline mode](https://google.github.io/osv-scanner/usage/offline-mode/) · what the online mode sends (read 2026-12-05)
   - [hadolint](https://github.com/hadolint/hadolint) (DOP11)
   - [actionlint](https://github.com/rhysd/actionlint)
   - [Trivy](https://trivy.dev/docs/latest/guide/)
