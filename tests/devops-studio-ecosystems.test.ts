@@ -9,6 +9,13 @@ const rt = (files: Record<string, string>) => runtimeVersions(reader(files), Obj
 const dop39 = (files: Record<string, string>) =>
   PREDICATES.DOP39({ runtime: rt(files), supervisor: [] }, {});
 
+describe('isTestPath review fixes', () => {
+  it('separates product folders from test folders', { timeout: 20000 }, () => {
+    for (const p of ['src/e2e/encrypt.ts', 'packages/playwright/src/server.ts', 'api/spec/openapi.yaml', 'src/ABTest.java']) expect(isTestPath(p)).toBe(false);
+    for (const p of ['e2e/login.spec.ts', 'src/UserServiceTest.java']) expect(isTestPath(p)).toBe(true);
+  });
+});
+
 describe('devops-studio ecosystems', () => {
   it('recognises test paths by folder and file name', { timeout: 20000 }, () => {
     for (const p of ['src/lib/url.test.ts', 'packages/app-tests/e2e/a.spec.ts', 'svc/handler_test.go', 'tests/x.py', 'docker-compose.test.yml']) expect(isTestPath(p)).toBe(true);

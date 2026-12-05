@@ -118,11 +118,19 @@ export const ECOSYSTEMS = [
   },
 ];
 
-const TEST_DIR = /^(tests?|__tests__|spec|fixtures|e2e|cypress|playwright|__mocks__|testdata)$|[-_]tests$/;
-const TEST_FILE = /\.(test|spec)\.|_test\.go$|^test_.*\.py$|_test\.py$|Test\.java$|Tests\.cs$|_spec\.rb$/;
+const TEST_DIR = /^(tests?|__tests__|fixtures|__mocks__|testdata)$|[-_]tests$/;
+// These names also hold product code (a spec folder of API docs, a playwright package), so source folders veto them.
+const WEAK_TEST_DIR = /^(spec|e2e|cypress|playwright)$/;
+const SOURCE_DIR = /^(src|lib|app|pkg|internal)$/;
+const TEST_FILE = /\.(test|spec)\.|_test\.go$|^test_.*\.py$|_test\.py$|[a-z0-9]Test\.java$|[a-z0-9]Tests\.cs$|_spec\.rb$/;
 
 // Colocated test files are tests too: a folder name alone missed them.
 export function isTestPath(path) {
   const parts = path.split('/');
-  return parts.slice(0, -1).some((s) => TEST_DIR.test(s)) || TEST_FILE.test(parts[parts.length - 1]);
+  const file = parts[parts.length - 1];
+  if (/^(openapi|swagger)\./i.test(file)) return false;
+  const dirs = parts.slice(0, -1);
+  // A source folder anywhere on the path makes a weak name product code (src/e2e/x.ts, playwright/src/server.ts).
+  const product = dirs.some((s) => SOURCE_DIR.test(s));
+  return dirs.some((s) => TEST_DIR.test(s) || (!product && WEAK_TEST_DIR.test(s))) || TEST_FILE.test(file);
 }

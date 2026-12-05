@@ -154,6 +154,13 @@ describe('check-grounded', () => {
     expect(r.missing).toEqual([{ cite: 'api/deploy.sh', reason: 'no draft' }]);
   });
 
+  it('rejects a draft citation that climbs out of the drafts folder', { timeout: 20000 }, () => {
+    const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
+    const r = checkGrounded('`api/../../etc/passwd (new)`', facts, undefined, drafts);
+    expect(r.proposed).toEqual([]);
+    expect(r.missing).toHaveLength(1);
+  });
+
   it('checks a finding that opens with a bold new', { timeout: 20000 }, () => {
     const r = checkGrounded('## Findings\n\n- **new · something** bad, see `repo/missing.md:3`\n', facts);
     expect(r.ok).toBe(false);

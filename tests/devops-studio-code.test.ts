@@ -3,6 +3,21 @@ import { scanSource } from '../examples/devops-studio/scripts/detect-code.mjs';
 
 const scan = (t: string, isTest = false) => scanSource('src/a.ts', t, { isTest });
 
+describe('scanSource review fixes', () => {
+  it('counts status, up and ping only as the whole path', { timeout: 20000 }, () => {
+    expect(scan("router.get('/status/:jobId', h);").health).toHaveLength(0);
+    expect(scan("router.get('/status', h);").health).toHaveLength(1);
+    expect(scan("api.get('/health')").health).toHaveLength(0);
+  });
+  it('keeps a hash private member as code and blanks block comments', { timeout: 20000 }, () => {
+    expect(scanSource('src/a.js', '  #limiter = rateLimit({max:5})', { isTest: false }).rateLimits).toHaveLength(1);
+    expect(scan("/*\n app.get('/health', h)\n*/").health).toHaveLength(0);
+  });
+  it('records PORT, not the rest element', { timeout: 20000 }, () => {
+    expect(scan('const { PORT = 3000, ...rest } = process.env;').envReads.map((e: { name: string }) => e.name)).toEqual(['PORT']);
+  });
+});
+
 describe('scanSource', () => {
   it('flags credentialed srv uri without leaking it', { timeout: 20000 }, () => {
     const r = scan("const u = 'mongodb+srv://user:s3cret@cluster0.example.net/app';");

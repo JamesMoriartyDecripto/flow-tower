@@ -1,13 +1,15 @@
 // Container facts: non-root enforced by manifests, and whether a shell entrypoint forwards SIGTERM. Pure: paths and a reader in.
 import { basename, dirname, posix } from 'node:path';
+import { isTestPath } from './ecosystems.mjs';
 
 const NON_ROOT = /\brunAsNonRoot:\s*true\b|\brunAsUser:\s*([1-9]\d*)\b/;
 
 // Dockerfile USER says nothing when the cluster sets the user, so manifests count as evidence.
 export function podSecurity(relPaths, read) {
   const out = [];
-  for (const p of relPaths.filter((x) => /\.ya?ml$/.test(x))) {
-    const i = (read(p) ?? '').split('\n').findIndex((l) => NON_ROOT.test(l));
+  for (const p of relPaths.filter((x) => /\.ya?ml$/.test(x) && !isTestPath(x))) {
+    // A commented-out `# runAsNonRoot: true` (helm create's default) is not enforcement.
+    const i = (read(p) ?? '').split('\n').findIndex((l) => !l.trim().startsWith('#') && NON_ROOT.test(l));
     if (i >= 0) out.push({ path: p, line: i + 1 });
   }
   return out;

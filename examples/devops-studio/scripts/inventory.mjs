@@ -35,7 +35,8 @@ export function parseContext(md) {
     else if (key === 'Code host plan') {
       // An enterprise plan has every feature unless the text names one it lacks.
       const flag = (feature) => (/enterprise/i.test(text) ? !new RegExp(`no ${feature}`, 'i').test(text) : planFlag(text, feature));
-      const tier = /enterprise/i.test(text) ? 'enterprise' : /\bteam\b/i.test(text) ? 'team' : /\bpro\b/i.test(text) ? 'pro' : /\bfree\b/i.test(text) ? 'free' : null;
+      // The plan is the word right after "GitHub"; "a team of three" is not a plan.
+      const tier = /enterprise/i.test(text) ? 'enterprise' : /\bgithub\s+(team|pro|free)\b/i.exec(text)?.[1].toLowerCase() ?? null;
       ctx.plan = {
         protection: flag('branch protection'),
         environments: flag('environment reviewers'),

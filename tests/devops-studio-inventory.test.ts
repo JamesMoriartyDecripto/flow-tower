@@ -39,6 +39,13 @@ function setup() {
   return { base, a, b, ctx };
 }
 
+describe('plan tier', () => {
+  it('reads the word after GitHub only', { timeout: 20000 }, () => {
+    const c = parseContext('- **Code host plan**: GitHub Free, private repos, a team of three\n');
+    expect(c.plan).toMatchObject({ protection: false, environments: false, codeScanning: false });
+  });
+});
+
 describe('devops-studio inventory', () => {
   it('reads file routes and platform health checks', { timeout: 20000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'inv-health-'));

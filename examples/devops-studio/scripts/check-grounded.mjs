@@ -2,7 +2,7 @@
 // Verifies every citation in a report against the facts: code decides, never a model.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { resolve, sep, normalize, dirname, join } from 'node:path';
+import { resolve, sep, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseChecklist } from './checks.mjs';
 
@@ -114,7 +114,7 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
     const repo = repos.get(cite.split('/')[0]);
     if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
     else if (!readCited(repo, cite.slice(cite.indexOf('/') + 1)).error) missing.push({ cite, reason: 'exists, not new' });
-    else if (drafts && !existsSync(join(drafts, cite))) missing.push({ cite, reason: 'no draft' });
+    else if (drafts && !(resolve(drafts, cite).startsWith(resolve(drafts) + sep) && existsSync(resolve(drafts, cite)))) missing.push({ cite, reason: 'no draft' });
     else proposed.push(cite);
   }
   const spans = (text) => scan(text).filter((s) => !s.isNew).map((s) => s.cite);

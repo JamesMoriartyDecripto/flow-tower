@@ -183,7 +183,7 @@ export const PREDICATES = {
     return z ? found(z, 'ZAP step') : fail({ note: 'no ZAP step' });
   },
   DOP28: (repo) => {
-    const probe = repo.platformChecks[0];
+    const probe = (repo.platformChecks ?? [])[0];
     if (!repo.health.length) return probe ? found(probe, `health probed by the platform (${probe.kind})`) : open('no health route');
     const bad = repo.health.filter((h) => h.failStatus === false);
     if (bad.length) return fail(...bad.map((h) => ({ path: h.path, line: h.line, note: `${h.route} never returns non-2xx` })));

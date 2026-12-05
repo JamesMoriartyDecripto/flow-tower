@@ -6,10 +6,12 @@ const IPV4 = /^\d+\.\d+\.\d+\.\d+$/;
 // Other public domain names are links in data and stay out of config.hardcoded.
 const isHardcodedHost = (host, port) => !LOOPBACK.test(host) && (!!port || IPV4.test(host) || !host.includes('.'));
 const RESERVED_HOST = /^(localhost|.*\.(invalid|test|example|localhost|local))$/i;
-const NAMES = 'healthz|health|readyz|livez|ready|heartbeat|ping|status|up';
-const HEALTH = new RegExp(`['"\`]\\/(${NAMES})\\b`);
+// status, up and ping are common path prefixes (/status/:jobId), so they count only as the whole path.
+const NAMES = '(?:healthz|health|readyz|livez|ready|heartbeat)\\b|(?:ping|status|up)(?=\\/?[\'"`])';
+const HEALTH = new RegExp(`['"\`]\\/(${NAMES})`);
 // Django urlconf paths have no leading slash.
-const HEALTH_DJANGO = new RegExp(`\\bpath\\(\\s*['"](${NAMES})\\b`);
+const HEALTH_DJANGO = new RegExp(`\\bpath\\(\\s*['"](${NAMES})`);
+const CLIENT_CALL = /\b(?:api|axios|fetch|http|https|client)\.get\(|\bfetch\(/;
 const ROUTE_LINE = /\.get\(|\.route\(|router\.|app\.|^\s*(?:get|match|forward)\s+['"]|HandleFunc\(/;
 const ENV_DESTRUCTURE = /(?:const|let|var)\s*\{([^}]*)\}\s*=\s*process\.env\b/;
 const BOOT_SCHEMA = /\.validate\(process\.env\)|cleanEnv\(|\.parse\(process\.env\)|convict\(/;
@@ -33,7 +35,22 @@ export const healthTraits = (text) => ({
 
 export function scanSource(relPath, rawText, { isTest }) {
   // Blank comment lines (keeping numbering) so commented-out code is not a fact.
-  const lines = rawText.split('\n').map((l) => (/^\s*(\/\/|#|--|\*|\/\*)/.test(l) ? '' : l));
+  // `#` opens a comment only in some languages (JS private members start with it); block comments span lines.
+  const ext = relPath.split('.').pop().toLowerCase();
+  const hashComments = ['py', 'rb', 'ex', 'exs', 'sh', 'yaml', 'yml'].includes(ext);
+  const blockComments = ['js', 'ts', 'java', 'go', 'cs', 'php', 'kt', 'scala', 'rs'].includes(ext);
+  let inBlock = false;
+  const lines = rawText.split('\n').map((l) => {
+    if (inBlock) {
+      if (l.includes('*/')) inBlock = false;
+      return '';
+    }
+    if (blockComments && /^\s*\/\*/.test(l)) {
+      inBlock = !l.includes('*/', l.indexOf('/*') + 2);
+      return '';
+    }
+    return /^\s*(\/\/|--|\*|\/\*)/.test(l) || (hashComments && /^\s*#/.test(l)) ? '' : l;
+  });
   const text = lines.join('\n');
   const out = {
     uris: [], indexes: [], transactions: [], writeConcern: [], health: [], hardcoded: [], hosts: [], envReads: [],
@@ -57,7 +74,7 @@ export function scanSource(relPath, rawText, { isTest }) {
     if (INDEX.test(l) || (isMongoose && /index:\s*true/.test(l))) out.indexes.push(at);
     if (TRANSACTION.test(l)) out.transactions.push(at);
     if (/writeConcern|w:\s*['"]majority['"]|w=majority/.test(l)) out.writeConcern.push(at);
-    const route = HEALTH_DJANGO.exec(l) ?? (ROUTE_LINE.test(l) ? HEALTH.exec(l) : null);
+    const route = HEALTH_DJANGO.exec(l) ?? (ROUTE_LINE.test(l) && !CLIENT_CALL.test(l) ? HEALTH.exec(l) : null);
     // Only a route definition is a health fact; a skip-list that names the path is not.
     if (route) {
       const elsewhere = DELEGATED.test(l) || ROUTER_FILE.test(relPath);
@@ -71,7 +88,7 @@ export function scanSource(relPath, rawText, { isTest }) {
     for (const m of l.matchAll(ENV_READ)) out.envReads.push({ name: m.slice(1).find(Boolean), ...at });
     for (const part of ENV_DESTRUCTURE.exec(l)?.[1].split(',') ?? []) {
       const name = part.split(/[:=]/)[0].trim();
-      if (name) out.envReads.push({ name, ...at });
+      if (name && !name.startsWith('...')) out.envReads.push({ name, ...at });
     }
     const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
     if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || BOOT_SCHEMA.test(l) || /requireEnv\(|requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)

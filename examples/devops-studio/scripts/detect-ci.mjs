@@ -138,18 +138,36 @@ function gatedTo(lines) {
   const body = i < 0 ? [] : block(lines, i, 0);
   if (!body.length) return null;
   const jobIndent = indentOf(lines[body[0]]);
-  for (const j of body) {
-    if (indentOf(lines[j]) !== jobIndent + 2) continue;
-    const m = /^\s*if:\s*\S*?\s*github\.repository\s*(==|!=)\s*['"]([^'"]+)['"]/.exec(lines[j]);
-    if (m) return m[1] === '==' ? m[2] : null;
-  }
-  return null;
+  // Every job must carry the same gate: one gated publish job leaves the tests running in a copy.
+  const starts = body.filter((j) => indentOf(lines[j]) === jobIndent);
+  const gates = starts.map((s, n) => {
+    const end = n + 1 < starts.length ? starts[n + 1] : Infinity;
+    for (const j of body) {
+      if (j <= s || j >= end || indentOf(lines[j]) !== jobIndent + 2) continue;
+      const m = /^\s*if:\s*\S*?\s*github\.repository\s*(==|!=)\s*['"]([^'"]+)['"]/.exec(lines[j]);
+      if (m) return m[1] === '==' ? m[2] : null;
+    }
+    return null;
+  });
+  return gates.length && gates.every((g) => g && g === gates[0]) ? gates[0] : null;
 }
 
 // A privileged trigger that checks out the PR head runs a fork's code with the repo's secrets.
 function untrustedCheckout(lines, trig) {
   if (!trig.some((t) => t === 'pull_request_target' || t === 'workflow_run')) return null;
-  const i = lines.findIndex((l) => /^\s*(?:-\s*)?(?:ref|repository):.*(?:head_sha|head\.sha|head_ref|head\.ref|head_repository|pull_request\.head)/.test(l));
+  const HEAD = /head_sha|head\.sha|head_ref|head\.ref|head_repository|pull_request\.head/;
+  const i = lines.findIndex((l, n) => {
+    if (/^\s*(?:-\s*)?run:/.test(l)) return /gh pr checkout|git (?:checkout|fetch)\b/.test(l) && HEAD.test(l);
+    if (!/^\s*(?:-\s*)?(?:ref|repository):/.test(l) || !HEAD.test(l)) return false;
+    // The ref counts only inside a step that uses actions/checkout.
+    let s = n;
+    while (s > 0 && !/^\s*-\s/.test(lines[s])) s--;
+    const ind = indentOf(lines[s]);
+    for (let j = s; j < lines.length && (j === s || blank(lines[j]) || indentOf(lines[j]) > ind); j++) {
+      if (/uses:\s*['"]?actions\/checkout\b/.test(lines[j])) return true;
+    }
+    return false;
+  });
   return i < 0 ? null : { line: i + 1 };
 }
 

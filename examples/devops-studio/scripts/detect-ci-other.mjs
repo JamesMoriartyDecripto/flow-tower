@@ -13,7 +13,8 @@ const indentOf = (l) => l.length - l.trimStart().length;
 function triggersOf(system, text) {
   if (system === 'travis' || system === 'circleci') return ['pull_request'];
   if (system === 'bitbucket') return /^\s*pull-requests:/m.test(text) ? ['pull_request'] : [];
-  if (system === 'azure') return /^pr:/m.test(text) ? ['pull_request'] : [];
+  // Azure builds pull requests by default; only `pr: none` or `pr: []` turns that off.
+  if (system === 'azure') return /^pr:\s*(?:none|\[\s*\])\s*(?:#.*)?$/m.test(text) ? [] : ['pull_request'];
   return [];
 }
 
@@ -21,9 +22,17 @@ function triggersOf(system, text) {
 function commandsOf(system, lines) {
   const out = [];
   let listKey = '';
+  let quote = ''; // closing quotes of an open Jenkins `sh '''` block
   lines.forEach((l, i) => {
+    if (quote) {
+      if (l.includes(quote)) quote = '';
+      else if (l.trim()) out.push([l.trim(), i + 1]);
+      return;
+    }
     if (/^\s*#/.test(l)) return;
     if (system === 'jenkins') {
+      const block = /\bsh\s*\(?\s*('''|""")/.exec(l);
+      if (block) { quote = block[1]; return; }
       const m = /\bsh\s*\(?\s*(['"])(.*?)\1/.exec(l);
       if (m) out.push([m[2], i + 1]);
       return;
@@ -53,7 +62,8 @@ function servicesOf(system, lines) {
       // The first image under a docker: list is the job's own container; the rest are services.
       if (!/^\s*docker:\s*$/.test(l)) return;
       let first = true;
-      for (let j = i + 1; j < lines.length && /^\s*-\s|^\s+\w/.test(lines[j]); j++) {
+      const ind = indentOf(l);
+      for (let j = i + 1; j < lines.length && (!lines[j].trim() || indentOf(lines[j]) > ind || (indentOf(lines[j]) === ind && /^\s*-\s/.test(lines[j]))); j++) {
         const m = /^\s*-\s*image:\s*(.+)$/.exec(lines[j]);
         if (!m) continue;
         if (!first) out.push({ image: unquote(m[1]), line: j + 1 });

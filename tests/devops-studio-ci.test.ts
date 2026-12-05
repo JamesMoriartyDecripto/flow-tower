@@ -111,6 +111,19 @@ describe('detect-ci github', () => {
     expect(parseGithubWorkflow('w.yml', wf('pull_request')).untrustedCheckout).toBeNull();
   });
 
+  it('review fixes for gates, azure, circleci, jenkins and checkout', { timeout: 20000 }, () => {
+    const gate = "    if: github.repository == 'acme/app'\n";
+    expect(parseGithubWorkflow('w.yml', `on: push\njobs:\n  test:\n    steps: []\n  publish:\n${gate}    steps: []\n`).gatedTo).toBeNull();
+    expect(parseOtherCi('azure-pipelines.yml', 'pr: none\n')?.triggers).toEqual([]);
+    expect(parseOtherCi('azure-pipelines.yml', 'trigger:\n  - main\n')?.triggers).toEqual(['pull_request']);
+    const circle = 'jobs:\n  build:\n    docker:\n      - image: cimg/node:20\n  lint:\n    docker:\n      - image: cimg/python:3.12\n';
+    expect(parseOtherCi('.circleci/config.yml', circle)?.services).toEqual([]);
+    const jf = parseOtherCi('Jenkinsfile', "stage('t') {\n  sh '''\n    npm test\n  '''\n}\n");
+    expect(jf?.runs[0].kinds).toContain('test');
+    const wf = 'on: workflow_run\njobs:\n  a:\n    steps:\n      - uses: actions/cache@v4\n        with:\n          ref: ${{ github.event.workflow_run.head_sha }}\n';
+    expect(parseGithubWorkflow('w.yml', wf).untrustedCheckout).toBeNull();
+  });
+
   it('reads a repository gate', { timeout: 20000 }, () => {
     const t = "on: push\njobs:\n  a:\n    if: github.repository == 'acme/app'\n    steps: []\n";
     expect(parseGithubWorkflow('w.yml', t).gatedTo).toBe('acme/app');

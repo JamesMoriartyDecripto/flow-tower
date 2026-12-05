@@ -84,6 +84,12 @@ describe('container facts', () => {
     expect(bare.evidence).toContainEqual({ path: 'Dockerfile', line: 2, note: 'container runs as root' });
   });
 
+  it('ignores a commented runAsNonRoot and a dev Dockerfile entrypoint', { timeout: 20000 }, () => {
+    expect(tmp({ 'chart/values.yaml': '# runAsNonRoot: true\n' }).podSecurity).toEqual([]);
+    const dev = tmp({ 'Dockerfile.dev': 'FROM node:20\nCMD npm run dev\n' });
+    expect(RUNTIME_PREDICATES.DOP38({ ...dev, shutdown: [{ path: 'a.js', line: 1 }], supervisor: [] } as never, () => []).status).not.toBe('fail');
+  });
+
   it('does not call a pm2 app without uid root or unlimited', { timeout: 20000 }, () => {
     const notes = (json: string) => RUNTIME_PREDICATES.DOP11(tmp({ 'ecosystem.config.json': json }) as never, () => []).evidence.map((e: { note: string }) => e.note);
     const plain = notes('{ "apps": [\n{ "name": "api", "script": "x.js" }\n] }');

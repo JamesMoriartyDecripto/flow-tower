@@ -1,4 +1,5 @@
 // Predicates for process supervision and runtime versions, split from checks-rules.mjs for size.
+import { isTestPath } from './ecosystems.mjs';
 const fail = (...evidence) => ({ status: 'fail', evidence });
 const open = (note) => ({ status: 'open', evidence: [{ note }] });
 const found = (hit, note) => ({ status: 'pass', evidence: [{ path: hit.path, line: hit.line, note }] });
@@ -35,7 +36,9 @@ export const RUNTIME_PREDICATES = {
   },
   DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open(`no ${[repo.logging.libs.length ? '' : 'structured logger', repo.supervisor.some((s) => s.logRotation) ? '' : 'rotation'].filter(Boolean).join(' or ')} seen`)),
   DOP38: (repo) => {
-    const noFwd = (repo.shellEntrypoints ?? []).filter((e) => e.exec === false)
+    // Dev and test images are never the deployed process, so their entrypoints say nothing (as in DOP11).
+    const skipped = new Set(repo.dockerfiles.filter((d) => d.test || /\.(dev|development|local|test)$/i.test(d.path) || isTestPath(d.path)).map((d) => d.path));
+    const noFwd = (repo.shellEntrypoints ?? []).filter((e) => e.exec === false && !skipped.has(e.path))
       .map((e) => ({ path: e.path, line: e.line, note: 'the shell is PID 1 and does not forward SIGTERM: `exec` the app' }));
     if (noFwd.length) return fail(...noFwd);
     if (!repo.shutdown.length) return fail({ note: 'no SIGTERM handler' });
