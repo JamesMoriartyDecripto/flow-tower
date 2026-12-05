@@ -232,8 +232,8 @@ production approvals, burn-rate alerts, capacity tested, commitments on steady c
 ([TOPO-SERVERS](cards/TOPO-SERVERS.md) step 4); a managed container service 100-5,000
 ([RUN-WHERE](cards/RUN-WHERE.md) step 5); managed Kubernetes about 73 per cluster plus nodes, load balancers and
 observability, usually 2+ clusters ([RUN-K8S](cards/RUN-K8S.md) step 4). People: a first ops hire up to an SRE
-team ([PROC-TEAM](cards/PROC-TEAM.md) steps 3-5); 99.95%+ needs a staffed rotation of at least 6 people per site on
-two sites, or 8 on one; audit and tooling come on top ([SEC-BASELINES](cards/SEC-BASELINES.md) step 3-4).
+team ([PROC-TEAM](cards/PROC-TEAM.md) steps 3-5); 99.95%+ needs a staffed rotation, and a common sizing (the Google
+SRE book's) is 6 people per site on two sites, or 8 on one; audit and tooling come on top ([SEC-BASELINES](cards/SEC-BASELINES.md) step 3-4).
 
 **Skipped on purpose**:
 - A second region: a contract term, a regulator's finding, or an RTO shorter than a region outage the provider has had ([TOPO-SERVERS](cards/TOPO-SERVERS.md), [INC-DR](cards/INC-DR.md)).

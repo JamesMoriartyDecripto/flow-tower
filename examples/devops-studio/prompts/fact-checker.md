@@ -22,7 +22,7 @@ bodies, the official text of a law.
    - `settled`: the report said "to verify" and a primary source answers it: write the answer and the URL;
    - `wrong`: write the correct statement and its source;
    - `to verify`: you could not reach a source: keep or add "to verify: <what, where>".
-   Never mark a claim `ok` from memory, and never invent a source.
+   Never mark a claim `ok` from memory, and never invent a source. When the official text of a law refuses automated access, an unofficial reproduction may settle the claim if its line says so. The drafts are not yours to check, except option names and versions the report itself states.
 3. Write `<run>/report.checked.md`: the report with only the sentences you settled differently changed. Keep
    every citation, heading, table shape and row id. An absolute becomes what the source supports ("users
    should not notice one pod's drain; verify it in the load test"). A price you settle updates its bill line

@@ -104,7 +104,10 @@ For any step:
   or `/healthz` where the platform takes one combined probe (DOP28), wired to the platform's health check;
   an outside uptime probe as well.
 - **Graceful shutdown** on SIGTERM within the platform's stop timeout (DOP38): ECS and Fargate wait 30 s by
-  default (`stopTimeout`, up to 120 s on Fargate) before killing the container.
+  default (`stopTimeout`, up to 120 s on Fargate) before killing the container. Behind a load balancer the
+  waits run one after the other: ECS first deregisters the task and waits the target group's deregistration
+  delay (300 s by default on an ALB) so requests in flight finish, then sends SIGTERM, then kills after
+  `stopTimeout`. Set the delay above the slowest request; it does not have to be below `stopTimeout`.
 - **At least two instances** once `availability` is `99.9%` or higher, so a deploy or a crash is not an outage.
 - **Staging on the same platform** from the same artifact (DOP17); on a PaaS a preview environment is enough.
 - **Region next to the database**: cross-region DB calls add latency to every request.
@@ -196,6 +199,8 @@ scales the bill); free tiers for real users.
 - [Netlify Deploy Previews](https://docs.netlify.com/deploy/deploy-types/deploy-previews/) · Netlify · a preview per pull request (read 2026-12-04)
 - [Cloudflare Pages](https://developers.cloudflare.com/pages/) · Cloudflare · static and full-stack sites; start new projects on Workers (read 2026-12-04)
 - [Restrict access to an Amazon S3 origin](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html) · AWS · origin access control keeps the bucket private (read 2026-12-04)
+- [Task lifecycle](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-lifecycle-explanation.html) · AWS · deregistration from the load balancer before SIGTERM (read 2026-12-05)
+- [Target group attributes](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html) · AWS · deregistration delay, 300 s default (read 2026-12-05)
 - [Kamal](https://kamal-deploy.org/) · 37signals · container deploys to plain Linux servers (read 2026-12-04)
 - [EKS pricing](https://aws.amazon.com/eks/pricing/) · AWS · $0.10 per cluster-hour standard support (read 2026-12-04)
 - [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) · Google Cloud · $0.10 per cluster-hour, $74.40 monthly credit (read 2026-12-05)

@@ -63,6 +63,7 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
 - A setting the repo does not show may still be set on the platform (a managed default, a console setting):
   write "to verify" and where to look, not "missing".
 - Do not add anything the scorecard, the findings and the cards do not support.
+- Before you return, run `node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts` from the flow-tower root and fix what it lists: your own count of citations is not the check. Never install a tool.
 - Write the report section by section into the file, so a stall leaves the finished sections on disk.
   Keep it under about 400 lines at tier 0 and 1, 600 at tier 2 and 3: the launch plan and the findings carry the detail; Running it and When it
   breaks point to drafted runbooks rather than repeating them.

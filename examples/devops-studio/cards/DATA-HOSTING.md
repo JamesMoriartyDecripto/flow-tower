@@ -110,7 +110,10 @@ private interface only, a backup tool with PITR (pgBackRest, WAL-G, XtraBackup, 
 snapshots for MongoDB), an alert on backup age, and a written failover and restore runbook.
 
 **Write durability** (DOP24): keep the engine defaults that make a commit durable, and use transactions where
-several rows or documents must change together (money, stock, state machines). See
+several rows or documents must change together (money, stock, state machines). A capacity limit (seats,
+stock, bookings) holds only when the check and the write are one step: a conditional update of the counter
+and the booking insert in one transaction, or one document that holds both. A unique index stops the same
+person booking twice; it does not stop overbooking. See
 [DATA-SCALING](DATA-SCALING.md) for the per-engine settings.
 
 **User files** (uploads, exports) live in a private object storage bucket, never on the app host's disk or
@@ -138,7 +141,8 @@ in the database: see [DATA-FILES](DATA-FILES.md).
   in MySQL, `db.version()` and `db.adminCommand({getCmdLineOpts:1})` in mongosh, `INFO server` in Redis.
 
 ## Operate it
-- **Failover** (step 3): connections drop for about a minute; clients that cache DNS keep failing (AWS advises
+- **Failover** (step 3): connections drop, typically for 60-120 s on RDS Multi-AZ and longer with large
+  transactions to recover; clients that cache DNS keep failing (AWS advises
   a JVM DNS TTL of no more than 60 seconds). First response: confirm the provider's "failover completed"
   event, restart app instances that do not reconnect, then review retry settings.
 - **Storage full**: writes fail; RDS stops automated backups while the instance is in `storage_full`. Turn on

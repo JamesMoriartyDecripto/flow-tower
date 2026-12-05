@@ -27,3 +27,5 @@ keywords = ["api_keys", "apikeys", "api-keys"]
 # description = "documentation placeholders and test fixtures"
 # paths = ['''^docs/''', '''\.mdx$''', '''(^|/)__fixtures__/''']
 # regexes = ['''YOUR_API_TOKEN''', '''<your-[a-z-]+>''']
+# regexes match the secret alone; to match words around it (a doctest `iex>` line, an example comment), add:
+# regexTarget = "line"
