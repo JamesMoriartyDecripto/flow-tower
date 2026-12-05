@@ -66,7 +66,8 @@ Run them from the root of this repo.
 - Check branch protection, rulesets and environment reviewers yourself with `gh api` (read-only) when you have
   access; the scripts leave DOP06 open. What each GitHub plan offers on private repos is in
   [CD-PIPELINE](../cards/CD-PIPELINE.md).
-- Read the scorecard (`summary` for the counts and scanners, `checks[]` for each status and its evidence), not
+- Read the scorecard (`summary` for the counts and scanners, where `later` counts the checks above the tier and the
+  other counts leave them out; `checks[]` for each status and its evidence), not
   the whole facts file. A check decided by `hint` is a lead for an expert, whatever its status.
 - Never print a secret value, not even one the code calls inactive or one in a public repo. facts.json keeps
   only the path, line and rule of a gitleaks hit. To judge a hit, print its line, or the lines around it,
