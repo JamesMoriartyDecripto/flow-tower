@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { staleCards } from '../examples/devops-studio/scripts/stale-cards.mjs';
 
 function makeDir(): string {
@@ -22,6 +23,23 @@ describe('staleCards', () => {
 
   it('finds nothing stale with a longer window', { timeout: 20000 }, () => {
     expect(staleCards(makeDir(), '2026-12-05', 400).stale).toEqual([]);
+  });
+
+  it('counts a date followed by a note', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cards-'));
+    writeFileSync(join(dir, 'N.md'), '- a (read 2026-01-10; secondary source)\n');
+    expect(staleCards(dir, '2026-12-05', 90).stale).toEqual([{ card: 'N', oldest: '2026-01-10', ageDays: 329 }]);
+  });
+
+  it('throws on a bad today or days', { timeout: 20000 }, () => {
+    const dir = makeDir();
+    expect(() => staleCards(dir, '2026-13-01', 90)).toThrow('2026-13-01');
+    expect(() => staleCards(dir, '2026-12-05', -1)).toThrow('-1');
+  });
+
+  it('exits 1 when an option has no value', { timeout: 20000 }, () => {
+    const r = spawnSync(process.execPath, ['examples/devops-studio/scripts/stale-cards.mjs', '--today'], { timeout: 15000 });
+    expect(r.status).toBe(1);
   });
 
   it('finds the real cards fresh and dated', { timeout: 20000 }, () => {
