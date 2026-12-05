@@ -16,8 +16,8 @@ Read examples/devops-studio/scripts/scanners.mjs (exec, viaJson, actionlint), ch
 2. checks-rules.mjs `devOnly`: an env file `.env.<suffix>` (also under `config/`) is dev or test only when the suffix contains one of dev, development, test, ci, e2e, load, local as a part separated by `.`, `_` or `-` (`.env.e2e_test`, `.env.ce_dev`, `.env.load`, `.env.local`); `.env.production` and `.env` are not.
 3. detect-files.mjs EXAMPLES: also `env.example|sample|template` with no leading dot and `<name>.env.example|sample|template` (`podman/env.sample`, `app.env.example`).
 4. detect-files.mjs FROM pinning: a tag with no digit (`alpine`, `slim`, `lts-alpine`, `stable`, `bookworm`) is `pinned: 'none'`; a tag with a digit (`20-alpine`, `3.12-slim`) stays `'tag'`; a digest stays `'digest'`.
-5. checks-rules-runtime.mjs DOP11: "single-stage build" becomes a note in the evidence, not a failure entry; a Dockerfile whose only problem is being single-stage no longer fails DOP11.
-6. detect-runtime.mjs: `.travis.yml` is read for CI versions with the key `node_js:` (scalar, inline list or `- ` list, as the GitHub key is read), feeding the same CI versions DOP39 compares.
+5. checks-rules-runtime.mjs DOP11: "single-stage build" becomes a note in the evidence, not a failure entry; a Dockerfile whose only problem is being single-stage no longer fails DOP11. A Dockerfile that extends another image the repo builds (`inherits` is set) gets no single-stage note at all.
+6. detect-runtime.mjs: local composite actions (`.github/actions/*/action.yml` and `action.yaml`) are read for CI versions as workflows are (a `node-version: v24.x` there counts). `.travis.yml` is read for CI versions with the key `node_js:` (scalar, inline list or `- ` list, as the GitHub key is read), feeding the same CI versions DOP39 compares.
 
 Tests (append):
 - scanners: with a fake `actionlint` on PATH (a temp dir script) that exits 3 unless `-shellcheck=` is among its arguments, and then prints `[]`, the actionlint result is `ran: true` with the note `shellcheck did not run`.
@@ -25,6 +25,7 @@ Tests (append):
 - files: env files `podman/env.sample` and `app.env.example` are examples; `.env.example` still is.
 - files: `FROM node:alpine` is `pinned: 'none'`; `FROM node:20-alpine` is `'tag'`.
 - checks: DOP11 on a Dockerfile with `USER node`, a pinned base, one stage and a supervisor is not `fail`, and its evidence has a "single-stage build" note.
+- runtime: `.github/actions/node-install/action.yml` with `node-version: v24.x` gives a CI version `v24.x`.
 - runtime: a `.travis.yml` with `node_js:\n  - '12'\n` gives a CI version `12` from `.travis.yml`.
 
 Files: examples/devops-studio/scripts/scanners.mjs, examples/devops-studio/scripts/checks-rules.mjs, examples/devops-studio/scripts/detect-files.mjs, examples/devops-studio/scripts/checks-rules-runtime.mjs, examples/devops-studio/scripts/detect-runtime.mjs, tests/devops-studio-scanners.test.ts, tests/devops-studio-checks.test.ts, tests/devops-studio-files.test.ts, tests/devops-studio-runtime.test.ts
