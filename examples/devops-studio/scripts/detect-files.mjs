@@ -86,6 +86,7 @@ export function dockerfiles(relPaths, read) {
     const lines = (read(p) ?? '').split('\n');
     const from = [];
     const names = new Set();
+    const args = new Map();
     // Stage name -> the external image it ends up on, so a later FROM of a stage follows it.
     const stageBase = new Map();
     let base = null;
@@ -101,10 +102,14 @@ export function dockerfiles(relPaths, read) {
         base = stageBase.get(image) ?? image;
         if (f[2]) stageBase.set(f[2], base);
         if (names.has(image)) return; // a stage reference, not an image
-        const tag = image.split('@')[0].split('/').pop().split(':')[1];
-        const pinned = image.includes('@sha256:') ? 'digest' : /\d/.test(tag ?? '') ? 'tag' : 'none';
+        // Judge the tag on the image with its ARG defaults filled in; `image` keeps the text as written.
+        const resolved = image.replace(/\$\{(\w+)(?::-([^}]*))?\}|\$(\w+)/g, (m, a, d, b) => args.get(a ?? b) ?? d ?? m);
+        const tag = resolved.split('@')[0].split('/').pop().split(':')[1];
+        const pinned = resolved.includes('$') ? 'arg' : resolved.includes('@sha256:') ? 'digest' : /\d/.test(tag ?? '') ? 'tag' : 'none';
         from.push({ image, line: i + 1, pinned });
       }
+      const a = /^\s*ARG\s+(\w+)(?:=(\S*))?/i.exec(l);
+      if (a) { if (a[2] === undefined) args.delete(a[1]); else args.set(a[1], a[2]); }
       const u = /^\s*USER\s+(\S+)/i.exec(l);
       if (u) { user = u[1]; userLine = i + 1; }
     });

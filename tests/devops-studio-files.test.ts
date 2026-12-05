@@ -70,6 +70,15 @@ describe('devops-studio file facts', () => {
     expect(d[0]?.from.map((f) => f.pinned)).toEqual(['none', 'tag']);
   });
 
+  it('resolves ARG values in the FROM image', { timeout: 20000 }, () => {
+    const pin = (text: string) => dockerfiles(['Dockerfile'], reader({ Dockerfile: text }))[0]?.from[0]?.pinned;
+    expect(pin('ARG NODE_VERSION=20\nFROM node:${NODE_VERSION}-alpine')).toBe('tag');
+    expect(pin('ARG NODE_VERSION=lts\nFROM node:${NODE_VERSION}-alpine')).toBe('none');
+    expect(pin('ARG BASE\nFROM ${BASE}')).toBe('arg');
+    expect(pin('FROM node:alpine')).toBe('none');
+    expect(pin('FROM node:20-alpine')).toBe('tag');
+  });
+
   it('reads a terraform folder', { timeout: 20000 }, () => {
     const files = {
       'infra/main.tf': 'terraform {\n  backend "s3" {\n    use_lockfile = true\n  }\n  encryption {\n  }\n}\n',

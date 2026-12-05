@@ -12,7 +12,7 @@ export interface Context {
 
 export interface ManifestFact { path: string; kind: string; dependencies: number; lockfile: string | null; lockNote?: string }
 
-export interface DockerFrom { image: string; line: number; pinned: 'digest' | 'tag' | 'none' }
+export interface DockerFrom { image: string; line: number; pinned: 'digest' | 'tag' | 'none' | 'arg' }
 export interface DockerfileFact { path: string; from: DockerFrom[]; user: string | null; userLine: number | null; stages: number; inherits: string | null; test: boolean }
 
 export interface IacBackend { line: number; locking: boolean; encryption: boolean }
