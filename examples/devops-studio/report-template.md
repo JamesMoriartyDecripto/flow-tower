@@ -37,11 +37,16 @@ runs each, and which stages the tier does not need yet.
 
 ## Roadmap
 
-| Phase | Item | Check | Tool | Effort | Files |
-|---|---|---|---|---|---|
-| Before production | | | | | |
-| First 30 days | | | | | |
-| Later | | | | | |
+| Phase | Item | Check | Tool | Effort | Owner | Files |
+|---|---|---|---|---|---|---|
+| Before production | | | | | | |
+| First 30 days | | | | | | |
+| Later | | | | | | |
+
+## Drafted files
+
+One line per file in `drafts/`: its target path in the repo, the roadmap item it serves, and what the team
+must fill in (`TODO(verify)`).
 
 ## Open questions
 

@@ -20,7 +20,7 @@ the secret manager generate them. Policy as code, drift schedules and a TACOS co
 | 2 | Remote backend in object storage: versioning on, encryption on, native lock (`use_lockfile`), public access blocked | first shared use, tier 1 | under $1 for storage (illustrative) | basic cloud IAM | an hour |
 | 3 | Separate state per environment and per component (network, data, app); modules pinned; lock file committed | staging + production, tier 1-2 | same | HCL module design | a day or two |
 | 4 | Plan in PR from CI with OIDC (or a scoped token where the target has no OIDC), apply after review; lint and security scan (tflint, Checkov or Trivy) | 2+ people change infra, DOP18 | CI minutes | CI, OIDC | 1-3 days |
-| 5 | Client-side state encryption (OpenTofu `encryption` block with KMS), scheduled drift detection | `data: sensitive`, regulated, or state holds connection details | KMS key, cents to a few dollars | KMS | a day |
+| 5 | Client-side state encryption (OpenTofu `encryption` block with KMS; Terraform relies on the backend: S3 with SSE-KMS or GCS with a customer key, read access limited to the deploy role, to verify for your version), scheduled drift detection | `data: sensitive`, regulated, or state holds connection details | KMS key, cents to a few dollars | KMS | a day |
 | 6 | Policy as code on the plan (OPA/Conftest, Sentinel/OPA in HCP Terraform), TACOS with run history and RBAC (HCP Terraform, Spacelift, env0, Scalr, or Atlantis self-hosted) | tier 3, several teams, auditors | HCP Terraform free to 500 resources then per resource-hour; others to verify | platform owner | weeks |
 
 ## Default by profile

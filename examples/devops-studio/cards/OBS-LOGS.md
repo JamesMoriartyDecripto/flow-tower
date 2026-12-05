@@ -110,8 +110,11 @@ database.
 deploy for a small team; worth adding from tier 1:
 - Tag every event with the release (`release` = the deployed commit or tag, `SENTRY_RELEASE` in the
   environment) and the environment, so a new error is tied to the deploy that brought it (DOP14).
-- Same redaction rules as the logs: limit what the SDK collects (`dataCollection`, in older SDKs
-  `sendDefaultPii`; check the default of your SDK version); strip anything left in `beforeSend`; keep the server-side
+- Same redaction rules as the logs: limit what the SDK collects (`dataCollection` in JavaScript,
+  `data_collection` in Python; `sendDefaultPii` / `send_default_pii` in older SDKs). Passing a data-collection
+  setting switches to more permissive defaults (user, request bodies), and sentry-python 3.x no longer scrubs
+  stack-frame locals: set each category you need and nothing else. Strip anything left in `beforeSend`
+  (`before_send`); keep the server-side
   scrubbing (on by default: passwords, tokens, card-like numbers) and add your own field names.
 - Alert on a **new** issue and on a resolved issue that comes back, routed like other alerts
   ([OBS-ALERTS-SLO](OBS-ALERTS-SLO.md)); not on every event.
@@ -176,6 +179,8 @@ deploy for a small team; worth adding from tier 1:
 - [Datadog pricing](https://www.datadoghq.com/pricing/) · Datadog · log ingestion and indexing prices (read 2026-12-04)
 - [Releases](https://docs.sentry.io/product/releases/) · Sentry · regressions and suspect commits per release (read 2026-12-04)
 - [Configuration options (Node)](https://docs.sentry.io/platforms/javascript/guides/node/configuration/options/) · Sentry · `release`, `environment`, `dataCollection` and deprecated `sendDefaultPii`, `beforeSend` (read 2026-12-04)
+- [Data collected (Python)](https://docs.sentry.io/platforms/python/data-management/data-collected/) · Sentry · `data_collection` defaults, `send_default_pii` removal in 3.0 (read 2026-12-05)
+- [Migration 2.x to 3.x (Python)](https://docs.sentry.io/platforms/python/migration/2.x-to-3.x) · Sentry · permissive defaults, locals no longer scrubbed (read 2026-12-05)
 - [Server-side data scrubbing](https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/) · Sentry · on by default, fields scrubbed (read 2026-12-04)
 - [Alert types](https://docs.sentry.io/product/alerts/alert-types/) · Sentry · alerts on new and regressed issues (read 2026-12-04)
 - [Redaction](https://raw.githubusercontent.com/pinojs/pino/main/docs/redaction.md) · pino · `redact` paths, `censor`, `remove` (read 2026-12-04)

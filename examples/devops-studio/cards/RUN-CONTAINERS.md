@@ -112,7 +112,7 @@ Compose on one host (`compose.yaml` plus `compose.production.yaml` override):
 services:
   api:
     image: ghcr.io/ORG/api@sha256:<digest>
-    restart: unless-stopped
+    restart: unless-stopped             # Docker doubles the delay between restarts, so a crash loop backs off
     init: true
     read_only: true
     tmpfs: [/tmp]

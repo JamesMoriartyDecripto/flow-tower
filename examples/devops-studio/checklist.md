@@ -72,7 +72,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 
 | Id | Check | Level | Tier | Decided by | Applies to | Owner | Source |
 |---|---|---|---|---|---|---|---|
-| DOP11 | The service runs unprivileged and supervised: a non-root user, a restart policy with a limit, no paths into another user's home. Containers: pinned base, non-root `USER`, multi-stage, hadolint clean | blocker | 1 | code | service | runtime | hadolint; systemd.exec; engineering judgement |
+| DOP11 | The service runs unprivileged and supervised: a non-root user, a restart policy that backs off or stops after a limit (systemd `StartLimit*`, pm2 `max_restarts`; Docker and Kubernetes back off on their own), no paths into another user's home. Containers: pinned base, non-root `USER`, multi-stage, hadolint clean | blocker | 1 | code | service | runtime | hadolint; systemd.exec; engineering judgement |
 | DOP12 | No secrets in the repo or its history (scanner, with custom rules for the project's key formats); `.env` files are git-ignored | blocker | 0 | code | all | security | gitleaks; SSDF PS.1 |
 | DOP13 | Dependencies are scanned for known vulnerabilities in CI, and updates are automated | blocker | 1 | code | service, library, static-site | security | osv-scanner; SSDF RV.1 |
 | DOP14 | The deployed artifact is identifiable: `commit`, a tag per deploy and the running revision reported (health or log); `image`/`package`, an SBOM and a signature or provenance | should | 2 | code | service | release | SLSA Build L2; Syft; Cosign |
@@ -83,8 +83,8 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | Id | Check | Level | Tier | Decided by | Applies to | Owner | Source |
 |---|---|---|---|---|---|---|---|
 | DOP16 | Configuration comes from the environment: no credentials, remote hosts or absolute host paths in code or runtime config (loopback binds are fine) | blocker | 1 | hint | service | release | engineering judgement |
-| DOP17 | A staging environment runs the same artifact and infrastructure code as production, on synthetic data; created on demand is fine | blocker | 2 | expert | service | release | DORA Art. 24-25 |
-| DOP18 | A production change has a second person or a recorded go: environment reviewers with a pipeline, a runbook with a recorded go and revision with a manual deploy | blocker | 2 | code | service | release | DORA Art. 9 (change management) |
+| DOP17 | A staging environment runs the same artifact and infrastructure code as production, on synthetic data; created on demand is fine | should | 1 | expert | service | release | DORA Art. 24-25 |
+| DOP18 | A production change has a second person or a recorded go: environment reviewers with a pipeline, a runbook with a recorded go and revision with a manual deploy | blocker | 1 | code | service | release | DORA Art. 9 (change management) |
 | DOP19 | Schema and data changes are versioned and recorded per environment (a migration tool, or idempotent scripts with an applied-changes record), dry-run by default; rollback is backward compatibility plus restore | blocker | 1 | hint | service | release | engineering judgement |
 | DOP20 | Infrastructure is code: validated in CI, provider lock committed, state locked and encrypted, production state separate from staging | should | 2 | code | iac | runtime | SSDF PO.5 |
 | DOP34 | The service refuses to boot with unsafe config: every variable it reads is in the example file, missing or example values fail, security settings fail closed | blocker | 1 | hint | service | release | engineering judgement |
@@ -97,16 +97,16 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP39 | The runtime version on the hosts is the one CI tests (`.nvmrc`, `engines`, unit, image) | should | 1 | hint | service | runtime | engineering judgement |
 | DOP42 | The edge (reverse proxy, TLS, real client IP, body and rate limits at the edge) is configured in a repo | should | 1 | expert | service | runtime | engineering judgement |
 
-## Data (MongoDB)
+## Data
 
 | Id | Check | Level | Tier | Decided by | Applies to | Owner | Source |
 |---|---|---|---|---|---|---|---|
 | DOP21 | Connections use TLS and authentication, with one least-privilege user per service; credentials come from the environment | blocker | 1 | hint | service | data | MongoDB security checklist |
 | DOP22 | Backups are automatic, stored off-cluster, and a restore has been tested against the stated recovery time | blocker | 0 | expert | service | data | MongoDB backups; DORA Art. 12 |
-| DOP23 | Indexes for the API's queries are declared, and unique indexes are verified applied in each environment | should | 1 | hint | service | data | MongoDB production notes |
-| DOP24 | Writes that move money or state use majority write concern and transactions where several documents change together | blocker | 1 | hint | service | data | MongoDB production notes |
-| DOP25 | Fields that need more than disk encryption are named, and protected (client-side field level or Queryable Encryption) | should | 3 | expert | service | data | MongoDB security checklist |
-| DOP37 | Retention is decided per data class and enforced (TTL indexes where deletion is allowed) | should | 2 | expert | service | data | engineering judgement |
+| DOP23 | Indexes for the API's queries are declared (in migrations, the ORM schema or index scripts), and unique constraints are verified applied in each environment | should | 1 | hint | service | data | PostgreSQL indexes; MongoDB production notes |
+| DOP24 | Writes that move money or state are durable and atomic: a transaction where several rows or documents change together, and the engine's durable write setting (PostgreSQL `synchronous_commit` on, MySQL `innodb_flush_log_at_trx_commit=1`, MongoDB majority write concern) | blocker | 1 | hint | service | data | PostgreSQL WAL; MongoDB production notes |
+| DOP25 | Fields that need more than disk encryption are named, and protected (application-level encryption with a managed key, `pgcrypto`, MongoDB client-side field level or Queryable Encryption) | should | 3 | expert | service | data | MongoDB security checklist |
+| DOP37 | Retention is decided per data class and enforced (a scheduled deletion job, dropped partitions or TTL indexes where deletion is allowed) | should | 2 | expert | service | data | engineering judgement |
 | DOP40 | A database shared by several repos has one schema source and a drift check in CI | should | 2 | hint | service | data | engineering judgement |
 
 ## API and runtime security

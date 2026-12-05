@@ -38,7 +38,7 @@ redundancy that heals without a human; it says so in the `availability` it promi
 | Tier 0 · prototype | 1 | know it is down before a user tells you; free |
 | Tier 1 · first customers | 1 + 2 (error ratio and latency pages, disk and backup alerts as tickets) | `99%` gives hours per month: one person can answer a phone alert in time |
 | Tier 2 · growth | 3 | `99.9%` leaves ~43 min/month: burn-rate alerts, self-healing redundancy plus business-hours response or a staffed rotation; budget decides release pace |
-| Tier 3 · enterprise or regulated | 4 | documented thresholds, audited response, incident classification and reporting (DORA, NIS2, contracts) |
+| Tier 3 · enterprise or regulated | 4 once real traffic flows; before launch, step 2's probe and thresholds | documented thresholds, audited response, incident classification and reporting (DORA, NIS2, contracts) |
 | `ops` = 0 | 1 + 2 to the developers' phones, business hours promised | no rotation means no 24/7 promise |
 | low traffic (`load` = `tiny`) | 1 + 2 with longer windows | one failed request is 10% of an hour's traffic at 10 req/h; use probes as synthetic traffic, longer windows, or a lower SLO |
 
@@ -69,7 +69,9 @@ redundancy that heals without a human; it says so in the `availability` it promi
 restart probe), `/readyz` (dependencies: DB ping with a short timeout, required queues; for readiness, the
 load balancer and the external probe), and `/healthz` where the platform takes a single combined probe.
 `/readyz` and `/healthz` answer 200 with `{"status":"ok","version":"<git sha>"}` only if the process can
-serve, otherwise 503 with the failed check. None reveals secrets or internal hostnames. Probe once or twice a
+serve, otherwise 503 with the failed check. None reveals secrets or internal hostnames. A service that already
+has a health route (`/api/v1/utils/health-check/`, Spring `/actuator/health/liveness`) keeps it: the two
+meanings matter, not the path; add only the one that is missing. Probe once or twice a
 minute: the SRE book calls more than that unnecessary for `99.9%`.
 
 **Silent failures** (DOP36): each cron job, backup and queue worker pings a dead man's switch on success

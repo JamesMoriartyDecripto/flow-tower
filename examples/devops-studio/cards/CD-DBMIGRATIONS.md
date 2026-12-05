@@ -77,7 +77,7 @@ ALTER TABLE orders ALTER COLUMN status SET NOT NULL;            -- scan skipped 
 
 Retry a migration that hit `lock_timeout`; never raise it to "make it pass".
 
-MongoDB (the stack in `checklist.md`): no DDL, so the shape lives in code. Use the schema-versioning pattern
+MongoDB: no DDL, so the shape lives in code. Use the schema-versioning pattern
 (a `schemaVersion` field; the code reads every live version), backfill in batches with a background job,
 declare indexes in a versioned migration (migrate-mongo or the app's own), and build them before the code
 that needs them ships (DOP23).

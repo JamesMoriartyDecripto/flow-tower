@@ -61,7 +61,10 @@ rotation; run Vault or OpenBao only for dynamic credentials or PKI, with someone
 ## Minimum good setup
 
 **Repo** (DOP12, DOP34): `.gitignore` has `.env*` and `!.env.example`; the example lists every variable with
-a dummy value, and the service refuses to boot on a missing or example value.
+a dummy value, and the service refuses to boot on a missing or example value. A committed development `.env`
+is a trap even with dummy values: a CI or deploy job that checks out the repo loads it, so a secret missing from
+the job falls back to the development value (and often to a development mode that only warns). Deploy jobs
+delete it or set every variable explicitly, and fail when one is empty.
 
 **Host** (step 1): prefer systemd credentials over environment variables. They are not inherited by child
 processes and the kernel checks access on each read ([systemd](https://systemd.io/CREDENTIALS/)).

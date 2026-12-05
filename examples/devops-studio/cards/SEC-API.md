@@ -129,7 +129,8 @@ st run ./openapi.yaml --url "$API_URL" --header "Authorization: Bearer $TEST_TOK
   `drf-spectacular`, `springdoc`; auth middleware (`passport`, `@fastify/jwt`, `jose`, `express-jwt`,
   `next-auth`/`@auth/*`, `django.contrib.auth`, `devise`, `spring-security`), `authorize`/`can`/`policy`/`@Roles`
   decorators, `casl`, `oso`, `openfga`, `cedar`; route files with no auth hook; rate limiters (`express-rate-limit`,
-  `@fastify/rate-limit`, `rate-limiter-flexible`, `django-ratelimit`, `rack-attack`); body limits
+  `@fastify/rate-limit`, `rate-limiter-flexible`, `django-ratelimit`, `slowapi`, `fastapi-limiter`, `flask-limiter`, `rack-attack`, `bucket4j`,
+  Laravel `RateLimiter`, Go `x/time/rate` or `httprate`); body limits
   (`express.json({ limit`, `bodyLimit`, `client_max_body_size`); API key tables (`api_keys`, `key_hash`, `prefix`);
   MCP: `@modelcontextprotocol/sdk`, `mcp` (Python SDK), `FastMCP`, `.well-known/oauth-protected-resource`,
   `registerTool`/`server.tool(`/`@mcp.tool`; `schemathesis`/`st run`, `zap-api-scan`, `dredd` in CI.

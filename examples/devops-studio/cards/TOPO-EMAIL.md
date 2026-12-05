@@ -34,7 +34,7 @@ this for every customer.
 | Tier 0 · prototype | 1 on a free plan; staging and local to Mailpit | Sign-up and reset must work and not hit spam; nothing else yet |
 | Tier 1 · first customers | 1 + 2 for password reset, invites and receipts | A provider blip must not lose a reset email; bounces handled |
 | Tier 2 · growth | 2 + 3; consider 4 for a second provider if email is on the critical path (login by magic link, OTP) | Marketing mail must not damage the reputation of transactional mail |
-| Tier 3 · enterprise or regulated | 3 or 4, provider under a data processing agreement, region chosen, DMARC at `p=reject` | Audit, data residency and spoofing protection |
+| Tier 3 · enterprise or regulated | as tier 2 (3 when you also send marketing mail, 4 only at steady volume), provider under a data processing agreement, region chosen, DMARC at `p=reject` | Audit, data residency and spoofing protection |
 | Personal or sensitive data | 1-2 with no sensitive content in the body: send a link to the app instead | Email bodies are stored by the provider and by every mailbox they pass |
 | Login by email (magic link, OTP) | 2 with a second provider ready (4) | Email down means nobody can sign in |
 | No ops people | 1-2 on a managed provider; never 5 | No one to watch IP reputation |

@@ -16,7 +16,7 @@ and the synthesizer use the cost and process cards to build the target platform 
 |---|---|---|
 | [CD-ARTIFACT](CD-ARTIFACT.md) | What exactly do we deploy, and how do we prove which build it is? | cicd, release |
 | [CD-DBMIGRATIONS](CD-DBMIGRATIONS.md) | How do schema and data changes ship without breaking the running app? | release, data, testing |
-| [CD-PIPELINE](CD-PIPELINE.md) | What runs on every pull request, and what must pass before a merge? | cicd |
+| [CD-PIPELINE](CD-PIPELINE.md) | What runs on every pull request, and what must pass before a merge? | cicd, security |
 | [CD-RELEASE](CD-RELEASE.md) | How do we deploy, and how do we take a bad deploy back? | release |
 | [COST-FINOPS](COST-FINOPS.md) | What drives our cloud bill, and how do we keep it in check? | lead, synthesizer, runtime |
 | [COST-TCO](COST-TCO.md) | Managed service or run it ourselves: which costs less in total? | lead, synthesizer, runtime |
@@ -82,8 +82,14 @@ answer for the most likely value and names the field that would change it.
 | 2 · growth | scaleup, `99.9%`, several services or teams | repeatable deploys, measured reliability, no single point of failure that matters |
 | 3 · enterprise or regulated | enterprise, or `regulated` not `no`, or `99.95%+` | audited change, separation of duties, tested recovery objectives, defence in depth |
 
-The tier is the highest one any of these selects: `org`, `availability`, `regulated`, `data` (`sensitive`
-is at least tier 1). The lead states the tier and why; the user can correct it.
+The tier is the highest one any of these selects:
+
+- `org`: `solo` and `startup` select 0, `scaleup` 2, `enterprise` 3;
+- real users, or `data` `personal` or `sensitive`: at least 1, whatever the `org`;
+- `availability`: `99%` selects 1, `99.9%` 2, `99.95%+` 3;
+- `regulated` other than `no` selects 3; GDPR alone, with no special category data, selects 1.
+
+The lead states the tier and which field selected it; the user can correct it.
 
 ## Card format
 

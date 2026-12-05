@@ -70,7 +70,7 @@ they hurt; revisit when the first paying user arrives.
 | Files | Presigned direct upload and download, versioning, lifecycle rules, a bucket per environment (2 for small files) | [DATA-FILES](cards/DATA-FILES.md) 3 |
 | Email | Provider API, and reset, invite and receipt mail sent from a queue | [TOPO-EMAIL](cards/TOPO-EMAIL.md) 1 + 2 |
 | Infrastructure code | The PaaS config file in the repo; OpenTofu or Terraform only for cloud resources with more than one environment | [IAC-TOOLS](cards/IAC-TOOLS.md) 2 (+4) |
-| CI | Required checks and review on main, least-privilege token; container image built in CI, tag = version + commit | [CD-PIPELINE](cards/CD-PIPELINE.md) 3 · [CD-ARTIFACT](cards/CD-ARTIFACT.md) 3 · [RUN-CONTAINERS](cards/RUN-CONTAINERS.md) 1 |
+| CI | Required checks and review on main (on a private repo of a free plan, where the host does not enforce them: the same checks, plus a team rule that nobody merges red, until the plan is upgraded), least-privilege token; container image built in CI, tag = version + commit | [CD-PIPELINE](cards/CD-PIPELINE.md) 3 · [CD-ARTIFACT](cards/CD-ARTIFACT.md) 3 · [RUN-CONTAINERS](cards/RUN-CONTAINERS.md) 1 |
 | Release and rollback | CD to staging, production by runbook or CD with a recorded go; every deploy tagged; migration tool as a deploy step, tested in CI | [CD-RELEASE](cards/CD-RELEASE.md) 2 / 1-2 · [IAC-GITOPS](cards/IAC-GITOPS.md) 2 · [CD-DBMIGRATIONS](cards/CD-DBMIGRATIONS.md) 2 + 3's CI |
 | Environments | Staging on demand from the same config and artifact; production in its own project or team | [TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 2 |
 | Secrets and access | Platform secrets (2 if config is in git), leak scanner in CI, OIDC or a deploy-scoped token; named accounts with MFA; admin panels behind SSO or an access proxy | [SEC-SECRETS](cards/SEC-SECRETS.md) 1 · [SEC-ACCESS](cards/SEC-ACCESS.md) 1 · [SEC-NETWORK](cards/SEC-NETWORK.md) PaaS row |
@@ -82,7 +82,10 @@ they hurt; revisit when the first paying user arrives.
 **Cost and people (illustrative)**: 30-200 a month for app and data apart ([TOPO-SERVERS](cards/TOPO-SERVERS.md)
 step 2), within 5-60 per PaaS service ([RUN-WHERE](cards/RUN-WHERE.md) step 1), plus 0-50 for staging while it
 runs ([TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) step 2); the developers, one named owner in business hours
-([PROC-TEAM](cards/PROC-TEAM.md) steps 1-2).
+([PROC-TEAM](cards/PROC-TEAM.md) steps 1-2). With `budget` `<100`: one smallest paid instance (a free tier
+sleeps), the database provider's smallest paid plan with daily backups instead of point-in-time recovery, the
+nightly dump to object storage in another account, staging only on demand, free tiers for probe and errors;
+the target is about 20-60 a month. Below that, tier 1b is cheaper only with the Linux skills it needs.
 
 **Skipped on purpose**:
 - A second app instance and a database standby: a contract states 99.9% or deploys cause downtime users notice ([TOPO-SERVERS](cards/TOPO-SERVERS.md)).
@@ -216,7 +219,7 @@ production approvals, burn-rate alerts, capacity tested, commitments on steady c
 | Release and rollback | Required reviewers who are not the author, deploy history, change records; zero-downtime; migrations reviewed by a second person, output kept | [CD-RELEASE](cards/CD-RELEASE.md) 2 + 3 · [IAC-GITOPS](cards/IAC-GITOPS.md) 2 protected (5 on Kubernetes) · [CD-DBMIGRATIONS](cards/CD-DBMIGRATIONS.md) 4 |
 | Environments | Governed chain dev, test, pre-prod, production with one promoted artifact and approvals | [TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 5 |
 | Secrets and access | Managed secret store (a secrets platform only for dynamic credentials or PKI); SSO plus just-in-time access; segmented network with egress control | [SEC-SECRETS](cards/SEC-SECRETS.md) 3 · [SEC-ACCESS](cards/SEC-ACCESS.md) 3 + 4 · [SEC-NETWORK](cards/SEC-NETWORK.md) 3 + 4 |
-| Observability and alerts | Self-run Loki or a full-text index plus a separate audit log; HA metrics with long retention; Collector with redaction; organisation-wide SLOs | [OBS-LOGS](cards/OBS-LOGS.md) 3 or 4 · [OBS-METRICS](cards/OBS-METRICS.md) 3 or 4 · [OBS-TRACING](cards/OBS-TRACING.md) 2 or 3 · [OBS-ALERTS-SLO](cards/OBS-ALERTS-SLO.md) 4 |
+| Observability and alerts | Managed log store in an approved region, or self-run Loki or a full-text index where residency or cost asks for it, plus a separate audit log; HA metrics with long retention; Collector with redaction; organisation-wide SLOs | [OBS-LOGS](cards/OBS-LOGS.md) 3 or 4 · [OBS-METRICS](cards/OBS-METRICS.md) 3 or 4 · [OBS-TRACING](cards/OBS-TRACING.md) 2 or 3 · [OBS-ALERTS-SLO](cards/OBS-ALERTS-SLO.md) 4 |
 | Incidents and on-call | Incident roles plus regulated classification and reporting clocks; audited runbooks; learning programme and regulator reviews; isolated copies, pilot light or warm standby only where the RTO or a regulator demands | [INC-RESPONSE](cards/INC-RESPONSE.md) 4 + 5 · [INC-RUNBOOKS](cards/INC-RUNBOOKS.md) 3 + 4 or 5 · [INC-POSTMORTEM](cards/INC-POSTMORTEM.md) 4 + 5 · [INC-DR](cards/INC-DR.md) 3 (+4-5) · [PROC-TEAM](cards/PROC-TEAM.md) 3-5 |
 | Security operations | Image triage plus fleet patch management; API controls 1-4, gateway and sender-constrained tokens where the frame asks; attested and regulated operations | [SEC-PATCHING](cards/SEC-PATCHING.md) 3 + 4 · [SEC-API](cards/SEC-API.md) 1-4 (5) · [SEC-BASELINES](cards/SEC-BASELINES.md) 3 + 4 |
 | Cost controls | Commitments and a FinOps practice; managed services on an attested provider (or self-run with an ops team) | [COST-FINOPS](cards/COST-FINOPS.md) 4-5 · [COST-TCO](cards/COST-TCO.md) 1-2 (4) |
