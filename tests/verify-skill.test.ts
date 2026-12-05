@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
@@ -164,4 +164,41 @@ describe('verify.mjs CLI', () => {
     }
   });
 
+  it('launch --port 5317 exits 1 with the reason and starts no process', { timeout: 20000 }, async () => {
+    const base = tempDir();
+    const { code, out } = await verify(['launch', '--port', '5317', '--base', base]);
+    expect(code).toBe(1);
+    expect(out).toContain("FAIL port 5317 is the default port of a developer's or a live hub's server: pick another");
+    expect(readdirSync(base)).toEqual([]);
+  });
+
+  it('stop on a dead PID while another server answers the port exits 1 with still answers', { timeout: 20000 }, async () => {
+    const server: HttpServer = createHttpServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{"projects":["a"],"towers":{}}');
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const dead = spawnSync(process.execPath, ['-e', '']).pid;
+      const dir = join(tempDir(), 'r4');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'run.json'), JSON.stringify({ runId: 'r4', port, url: `http://127.0.0.1:${port}`, pid: dead }));
+      const { code, out } = await verify(['stop', '--run', dir]);
+      expect(code).toBe(1);
+      expect(out).toContain('still answers');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('commandLineOf keeps --port for a command line over 200 characters', { timeout: 20000 }, async () => {
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 10000)', 'x'.repeat(250), '--port', '5555']);
+    try {
+      const { commandLineOf } = await import(SCRIPT);
+      expect(commandLineOf(child.pid)).toContain('--port 5555');
+    } finally {
+      child.kill();
+    }
+  });
 });

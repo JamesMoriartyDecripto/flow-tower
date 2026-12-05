@@ -120,6 +120,10 @@ async function launch(args) {
     console.log('--port needs a number from 1024 to 65535');
     return 2;
   }
+  if (args.port === 5317) {
+    console.log("FAIL port 5317 is the default port of a developer's or a live hub's server: pick another");
+    return 1;
+  }
   const url = `http://127.0.0.1:${args.port}`;
   // Refuse before creating anything: a live server on this port is not ours to restart.
   if (await portInUse(args.port)) {
@@ -158,7 +162,8 @@ async function launch(args) {
   const deadline = Date.now() + READY_TIMEOUT_MS;
   while (!exited && Date.now() < deadline) {
     const ws = await workspaceOf(url, 2000);
-    if (ws && ws.projects.length > 0) {
+    // An answer only counts while our child lives: if it exited, another process may own the port.
+    if (ws && ws.projects.length > 0 && !exited) {
       console.log(`ready ${url}`);
       console.log(`run ${dir}`);
       console.log(`projects ${ws.projects.length}`);
@@ -251,9 +256,10 @@ function hasPortFlag(cmd, port) {
 }
 
 /** The command line of a PID, or null when no such process exists. */
-function commandLineOf(pid) {
+export function commandLineOf(pid) {
   try {
-    return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
+    // -ww: BSD ps cuts the line to the terminal width otherwise, losing --port.
+    return execFileSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
   } catch {
     return null;
   }
@@ -278,7 +284,11 @@ async function stop(args) {
   // Only the home goes: the evidence and the log are what the run leaves for review.
   rmSync(join(dir, 'home'), { recursive: true, force: true });
   // A server that still answers keeps its Vite cache, since the cache is in use until the server is gone.
-  if (run.port !== undefined && !(await workspaceOf(run.url, 2000))) removeViteCache(run.port);
+  if (await workspaceOf(run.url, 2000)) {
+    console.log(`FAIL port ${run.port} still answers: not stopped`);
+    return 1;
+  }
+  if (run.port !== undefined) removeViteCache(run.port);
   console.log(`stopped pid ${run.pid}`);
   console.log(`evidence kept in ${join(dir, 'evidence')}`);
   return 0;
@@ -313,9 +323,12 @@ async function main(argv) {
 }
 
 // An error no drive expected ends here as one FAIL line; a stack trace would only show the script's internals.
-main(process.argv.slice(2))
-  .then((code) => { process.exitCode = code; })
-  .catch((e) => {
-    console.log(`FAIL ${String(e.message).split('\n')[0]}`);
-    process.exitCode = 1;
-  });
+// Importing the file (a test reads commandLineOf) must not run the CLI.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2))
+    .then((code) => { process.exitCode = code; })
+    .catch((e) => {
+      console.log(`FAIL ${String(e.message).split('\n')[0]}`);
+      process.exitCode = 1;
+    });
+}
