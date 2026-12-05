@@ -110,8 +110,16 @@ function runs(lines, gitlab, read) {
   const run = makeRun(read);
   if (!gitlab) return out;
   lines.forEach((l, i) => {
-    const m = /^(\s*)script:\s*$/.exec(l);
+    const m = /^(\s*)(?:before_|after_)?script:\s*(.*)$/.exec(l);
     if (!m) return;
+    if (/^[|>][+-]?\s*$/.test(m[2])) {
+      for (const j of block(lines, i, m[1].length)) out.push(run(lines[j], j + 1));
+      return;
+    }
+    if (m[2].trim()) {
+      out.push(run(unquote(m[2]), i + 1));
+      return;
+    }
     for (let j = i + 1; j < lines.length && (blank(lines[j]) || /^\s*-\s/.test(lines[j])); j++) {
       if (!blank(lines[j])) out.push(run(lines[j], j + 1));
     }

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseGithubWorkflow } from '../examples/devops-studio/scripts/detect-ci.mjs';
+import { parseGithubWorkflow, parseGitlabCi } from '../examples/devops-studio/scripts/detect-ci.mjs';
 import { parseOtherCi } from '../examples/devops-studio/scripts/detect-ci-other.mjs';
 import { inventoryRepo } from '../examples/devops-studio/scripts/inventory.mjs';
 
@@ -189,5 +189,23 @@ describe('detect-ci github', () => {
     expect(parseGithubWorkflow('w.yml', wf('dotnet test')).runs[0].kinds).toContain('test');
     expect(parseGithubWorkflow('w.yml', wf('npm install')).runs[0].kinds).toContain('npm-install');
     expect(parseGithubWorkflow('w.yml', wf('npm ci')).runs[0].kinds).not.toContain('npm-install');
+  });
+});
+
+describe('detect-ci gitlab script forms', () => {
+  const kinds = (t: string) => parseGitlabCi('.gitlab-ci.yml', t).runs.flatMap((r) => r.kinds);
+  it('reads a string script', { timeout: 20000 }, () => {
+    expect(kinds('test:\n  script: npm test\n')).toContain('test');
+  });
+
+  it('reads a block script with the line of each command', { timeout: 20000 }, () => {
+    const runs = parseGitlabCi('.gitlab-ci.yml', 'test:\n  script: |\n    npm ci\n    npm test\n').runs;
+    expect(runs.find((r) => r.kinds.includes('test'))?.line).toBe(4);
+  });
+
+  it('reads before_script and the list form', { timeout: 20000 }, () => {
+    const k = kinds('test:\n  before_script:\n    - npm audit --audit-level=high\n  script:\n    - npm test\n');
+    expect(k).toContain('audit');
+    expect(k).toContain('test');
   });
 });
