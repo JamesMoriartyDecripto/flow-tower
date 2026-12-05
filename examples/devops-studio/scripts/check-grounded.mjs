@@ -62,6 +62,40 @@ function pathProblem(repo, path, lines) {
   return null;
 }
 
+const NOT_NODE = /^(?:subgraph|end|classDef|class |style|linkStyle|%%|direction|flowchart)/;
+const NODE = /(?<![\w-])([A-Za-z_][\w-]*)\s*(?:\[\[|\[\(|\(\(|\(\[|\{\{|[[({])\s*(?:"[^"]*"|[^[\](){}"]*?)\s*[\])}]+(?::::([\w-]+))?/g;
+
+/** Problems of the DevOps workflow section of a report: both diagrams must be flowcharts with a kind on every node. */
+export function checkWorkflow(reportText) {
+  const sec = /^## DevOps workflow[ \t]*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(reportText);
+  if (!sec) return ['no DevOps workflow section'];
+  const sub = (name) => {
+    const m = new RegExp(`^### ${name}.*$([\\s\\S]*?)(?=^### |(?![\\s\\S]))`, 'm').exec(sec[1]);
+    return m ? m[1] : null;
+  };
+  const problems = [];
+  for (const [label, name] of [['Today', 'Today'], ['Target', 'Target']]) {
+    const text = sub(name);
+    if (text === null) { problems.push(`no ${label} diagram`); continue; }
+    const block = /^```mermaid[ \t]*\n([\s\S]*?)^```[ \t]*$/m.exec(text);
+    if (!block) { problems.push(`${label}: no mermaid block`); continue; }
+    const lines = block[1].split('\n');
+    if (!lines.find((l) => l.trim())?.trim().startsWith('flowchart')) { problems.push(`${label}: not a flowchart`); continue; }
+    let nodes = 0;
+    for (const line of lines) {
+      if (NOT_NODE.test(line.trim())) continue;
+      for (const m of line.matchAll(NODE)) {
+        nodes++;
+        if (!m[2]) problems.push(`${label}: node ${m[1]} has no kind`);
+        else if (!['auto', 'manual', 'missing'].includes(m[2])) problems.push(`${label}: node ${m[1]} has unknown kind ${m[2]}`);
+        else if (label === 'Target' && m[2] === 'missing') problems.push(`Target: missing step ${m[1]}`);
+      }
+    }
+    if (!nodes) problems.push(`${label}: no nodes`);
+  }
+  return problems;
+}
+
 export function checkGrounded(reportText, facts, scorecard, drafts) {
   const repos = new Map(facts.repos.map((r) => [r.name, r]));
   const known = scorecard
@@ -166,7 +200,9 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
       || scan(entry).some((s) => (s.isNew || s.isChanged) && okMarked.has(s.cite));
     if (!ok) uncited.push(entry.split('\n')[0]);
   }
-  return { ok: !missing.length && !uncited.length, citations, missing, uncited, proposed };
+  // Experts' findings files have no workflow section; only a report is checked.
+  const workflow = reportText.startsWith('# Going to production') ? checkWorkflow(reportText) : [];
+  return { ok: !missing.length && !uncited.length && !workflow.length, citations, missing, uncited, proposed, workflow };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
@@ -190,6 +226,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   else {
     for (const m of result.missing) console.log(`missing: ${m.cite} (${m.reason})`);
     for (const u of result.uncited) console.log(`uncited: ${u}`);
+    for (const w of result.workflow) console.log(`workflow: ${w}`);
     console.log(result.ok ? 'grounded' : 'NOT grounded');
   }
   process.exit(result.ok ? 0 : 1);
