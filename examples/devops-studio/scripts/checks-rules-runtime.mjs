@@ -56,6 +56,8 @@ export const RUNTIME_PREDICATES = {
     const skipped = new Set(repo.dockerfiles.filter((d) => d.test || isDevDockerfile(d.path) || isTestPath(d.path)).map((d) => d.path));
     const noFwd = (repo.shellEntrypoints ?? []).filter((e) => e.exec === false && !skipped.has(e.path))
       .map((e) => ({ path: e.path, line: e.line, note: 'the shell is PID 1 and does not forward SIGTERM: `exec` the app' }));
+    const unread = (repo.shellEntrypoints ?? []).filter((e) => e.exec === null && !skipped.has(e.path))
+      .map((e) => ({ path: e.path, line: e.line, note: 'entrypoint script not read: check it forwards SIGTERM' }));
     const bad = [...noFwd, ...(repo.shutdown.length ? [] : [{ note: 'no SIGTERM handler' }])];
     if (bad.length) return fail(...bad);
     const k8s = repo.iac.find((i) => i.terminationGrace);
@@ -63,6 +65,7 @@ export const RUNTIME_PREDICATES = {
     const via = repo.shutdown[0].via ?? 'handler';
     const r = found(repo.shutdown[0], timeout ? `SIGTERM handled by ${via} and stop timeout` : `SIGTERM handled by ${via}`);
     if (!timeout) r.evidence.push({ note: 'no stop timeout set' });
+    r.evidence.push(...unread);
     return r;
   },
   DOP39: (repo) => {

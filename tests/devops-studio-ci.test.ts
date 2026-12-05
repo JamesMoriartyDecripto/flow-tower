@@ -68,6 +68,12 @@ describe('detect-ci script chains', () => {
     const f = parseGithubWorkflow('w.yml', wf('      - run: bash a.sh\n'), (p: string) => (p === 'a.sh' ? 'bash a.sh\n' : null));
     expect(f.runs[0].kinds).not.toContain('test');
   });
+  it('does not count an install as a test run', { timeout: 20000 }, () => {
+    const kinds = (cmd: string) => parseGithubWorkflow('w.yml', wf(`      - run: ${cmd}\n`), () => null).runs[0].kinds;
+    expect(kinds('npm install --save-dev jest')).not.toContain('test');
+    expect(kinds('npm ci && npx jest')).toContain('test');
+    expect(kinds('pip install pytest && pytest')).toContain('test');
+  });
 });
 
 describe('detect-ci github', () => {

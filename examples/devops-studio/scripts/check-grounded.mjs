@@ -148,8 +148,9 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
   // Entries start at a bold check id; sub-bullets such as "- **Fix:**" stay inside the entry.
   // A finding with no check id opens with a bold "new".
   // A heading of level 3-6 with a check id or "new" opens an entry too (findings files); other headings are groups.
-  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*(?:DOP|new)|#{1,6} )/m)
-    .filter((e) => /^(?:- )?\*\*(?:DOP|new)/.test(e) || /^#{3,6} .*(?:DOP\d\d|\bnew\b)/.test(e.split('\n')[0]));
+  // A bullet-less line starting with ** opens an entry too: the template's shape without the id.
+  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*(?:DOP|new)|\*\*|#{1,6} )/m)
+    .filter((e) => /^(?:- )?\*\*(?:DOP|new)/.test(e) || e.startsWith('**') || /^#{3,6} .*(?:DOP\d\d|\bnew\b)/.test(e.split('\n')[0]));
   for (const entry of entries) {
     const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null)
       || scan(entry).some((s) => (s.isNew || s.isChanged) && okMarked.has(s.cite));

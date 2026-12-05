@@ -213,4 +213,7 @@ describe('check-grounded', () => {
     const hint = checkGrounded('`livez.ts`', facts, undefined, drafts);
     expect(hint.missing).toEqual([{ cite: 'livez.ts', reason: 'missing repo prefix: api/livez.ts (new)' }]);
   });
+  it('checks an entry with no bullet and no check id', { timeout: 20000 }, () => {
+    expect(checkGrounded('## Findings\n\n**Missing MFA** · must · S · security\n- no citation\n', facts).uncited).toHaveLength(1);
+  });
 });

@@ -77,9 +77,12 @@ function withScripts(text, read, seen, depth) {
   }
   return all;
 }
+const INSTALL = /\b(?:(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|ci)|pip3?\s+install|python3?\s+-m\s+pip\s+install|uv\s+(?:add|pip\s+install)|poetry\s+add)\b[^&;|\n]*/g;
 export const makeRun = (read) => (text, line) => {
   const all = withScripts(text, read, new Set(), SCRIPT_DEPTH);
-  return { line, kinds: RUN_KINDS.filter((k) => k.re.test(all)).map((k) => k.kind) };
+  // An install names a framework without running it, so it must not count as a test run.
+  const noInstall = all.replace(INSTALL, '');
+  return { line, kinds: RUN_KINDS.filter((k) => k.re.test(k.kind === 'test' ? noInstall : all)).map((k) => k.kind) };
 };
 
 // Repo scripts are read relative to the step's working-directory, else the job's `defaults.run` one.

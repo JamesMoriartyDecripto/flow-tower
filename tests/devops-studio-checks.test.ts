@@ -138,6 +138,10 @@ describe('devops-studio checks', () => {
     expect(r.evidence.some((e) => e.note === 'no stop timeout set')).toBe(true);
     expect(run('DOP38').status).toBe('fail');
   });
+  it('DOP38 notes a shell entrypoint whose script was not read', { timeout: 20000 }, () => {
+    const r = run('DOP38', { shutdown: [{ path: 'a.ts', line: 3 }], shellEntrypoints: [{ path: 'Dockerfile', line: 3, exec: null }] });
+    expect(r.evidence.some((e) => e.note?.includes('entrypoint script not read'))).toBe(true);
+  });
   it('DOP39 fails on engines below CI and on a supervisor mismatch', { timeout: 20000 }, () => {
     const rt = (engines: string | null) => ({ nvmrc: null, engines, ciVersions: ['22'] });
     const a = run('DOP39', { runtime: rt('>=18') });
