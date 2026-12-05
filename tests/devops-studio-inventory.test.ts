@@ -52,7 +52,7 @@ describe('devops-studio inventory', () => {
     put(dir, 'apps/web/app/api/health/route.ts', 'export const GET = () => Response.json({ ok: true });\n');
     put(dir, 'render.yaml', 'services:\n  - healthCheckPath: /healthz\n');
     const facts = inventoryRepo(dir);
-    expect(facts.health.map((h) => h.route)).toContain('/health');
+    expect(facts.health.map((h) => h.route)).toContain('/api/health');
     expect(facts.platformChecks[0]).toMatchObject({ path: 'render.yaml', line: 2 });
   });
 
@@ -178,5 +178,30 @@ describe('devops-studio inventory', () => {
     git('add', '.');
     git('commit', '-m', 'one');
     expect(inventoryRepo(dir).history).toEqual({ commits: 1, shallow: false });
+  });
+
+  it('keeps guessed roles and mcp facts when the form says service', { timeout: 20000 }, () => {
+    const base = mkdtempSync(join(tmpdir(), 'inv-'));
+    const dir = join(base, 'svc');
+    put(dir, 'mix.exs', 'x');
+    put(dir, 'lib/app_web/router.ex', 'forward "/mcp", McpPlug\n');
+    const facts = inventory([dir], parseContext('- **Repos and roles**: `svc` (service)'));
+    expect(facts.repos[0].roles).toContain('service');
+    expect(facts.repos[0].guessedRoles).toContain('mcp-server');
+    expect(facts.repos[0].mcp).not.toBeNull();
+  });
+
+  it('ignores the MCP SDK in a test package devDependencies', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-'));
+    put(dir, 'e2e/package.json', JSON.stringify({ devDependencies: { '@modelcontextprotocol/sdk': '1.0.0' } }));
+    expect(inventoryRepo(dir).roles).not.toContain('mcp-server');
+  });
+
+  it('records generated API specs but never a package.json', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-'));
+    put(dir, 'app/main.py', 'app = FastAPI(title="x")\n');
+    put(dir, 'other/main.py', 'app = FastAPI(openapi_url=None)\n');
+    put(dir, 'package.json', JSON.stringify({ scripts: { 'openapi:build': 'x' } }));
+    expect(inventoryRepo(dir).openapi).toEqual([{ path: 'app/main.py', line: 1, generated: true }]);
   });
 });

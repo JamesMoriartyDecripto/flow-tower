@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { scanSource } from '../examples/devops-studio/scripts/detect-code.mjs';
+import { detectHealth } from '../examples/devops-studio/scripts/detect-health.mjs';
 
 const scan = (t: string, isTest = false) => scanSource('src/a.ts', t, { isTest });
 
@@ -111,5 +112,12 @@ describe('scanSource', () => {
     expect(scan(src).health[0].failStatus).toBe(true);
     const ex = scanSource('lib/app_web/router.ex', 'get "/health", Api.SystemController, :readiness', { isTest: false });
     expect(ex.health[0].failStatus).toBeNull();
+  });
+
+  it('records the literal route path and the path a file route serves', { timeout: 20000 }, () => {
+    expect(scanSource('api/h.py', '@router.get("/health-check/")\n', { isTest: false }).health[0].route).toBe('/health-check/');
+    const src = 'export const loader = () => {\n  return json({}, { status: 500 });\n};\n';
+    const out = detectHealth(['apps/remix/app/routes/api+/health.ts'], () => src);
+    expect(out.health[0]).toMatchObject({ route: '/api/health', line: 2 });
   });
 });

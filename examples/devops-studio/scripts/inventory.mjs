@@ -242,8 +242,10 @@ export function inventoryRepo(dir) {
 export function inventory(dirs, context) {
   const repos = dirs.map(inventoryRepo);
   for (const r of repos) {
+    // The form must not erase a guessed MCP server: DOP41 applies to what the code is.
+    r.guessedRoles = r.roles;
     if (context.roles[r.name]) r.roles = files.withImplied(context.roles[r.name]);
-    if (!r.roles.includes('mcp-server')) r.mcp = null;
+    if (!r.roles.includes('mcp-server') && !r.guessedRoles.includes('mcp-server')) r.mcp = null;
   }
   const links = [];
   for (const from of repos) {

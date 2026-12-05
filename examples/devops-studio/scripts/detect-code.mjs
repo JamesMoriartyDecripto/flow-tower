@@ -8,7 +8,8 @@ const isHardcodedHost = (host, port) => !LOOPBACK.test(host) && (!!port || IPV4.
 const RESERVED_HOST = /^(localhost|.*\.(invalid|test|example|localhost|local))$/i;
 // status, up and ping are common path prefixes (/status/:jobId), so they count only as the whole path.
 const NAMES = '(?:healthz|health|readyz|livez|ready|heartbeat)\\b|(?:ping|status|up)(?=\\/?[\'"`])';
-const HEALTH = new RegExp(`['"\`]\\/(${NAMES})`);
+// Group 1 is the literal path as written, router prefix included.
+const HEALTH = new RegExp(`['"\`](\\/(?:[\\w.:{}-]+\\/)*(?:${NAMES})[^'"\`]*)`);
 // Django urlconf paths have no leading slash.
 const HEALTH_DJANGO = new RegExp(`\\bpath\\(\\s*['"](${NAMES})`);
 const CLIENT_CALL = /\b(?:api|axios|fetch|http|https|client)\.get\(|\bfetch\(/;
@@ -18,7 +19,7 @@ const BOOT_SCHEMA = /\.validate\(process\.env\)|cleanEnv\(|\.parse\(process\.env
 const RATE_CALL = /\b(\w*(?:[rR]ateLimit|[lL]imiter)|slowDown)\(/g;
 const RATE_MOUNT = /(?:app|router)\.use\(\s*(?:['"][^'"]*['"]\s*,\s*)?\w*Limiter\b|@limiter\.limit\(|Hammer\.check_rate\(|PlugAttack|Rack::Attack/;
 const RATE_DECLARATION = /\bfunction\b|\bdef\s|\bconst\s+\w+\s*=\s*(?:async\s*)?\(/;
-const FAIL_STATUS = /\bstatus(?:_code|Code)?\b[^\n]{0,40}?\b5\d\d\b|HTTP_50\d|SERVICE_UNAVAILABLE|:service_unavailable|abort\(\s*50\d|http\.Status(?:ServiceUnavailable|InternalServerError)/;
+export const FAIL_STATUS = /\bstatus(?:_code|Code)?\b[^\n]{0,40}?\b5\d\d\b|HTTP_50\d|SERVICE_UNAVAILABLE|:service_unavailable|abort\(\s*50\d|http\.Status(?:ServiceUnavailable|InternalServerError)/;
 // A route line that names a handler defined elsewhere says nothing about its status.
 const DELEGATED = /^\s*(?:get|match)\s+['"][^'"]*['"]\s*,\s*[A-Z][\w.]*\s*,\s*:\w+|\bto:\s*['"]\w+#\w+|\bpath\(\s*['"][^'"]*['"]\s*,\s*[\w.]+\s*[,)]/;
 const ROUTER_FILE = /(?:^|\/)(?:router|routes|urls)\.\w+$/;
@@ -78,7 +79,7 @@ export function scanSource(relPath, rawText, { isTest }) {
     // Only a route definition is a health fact; a skip-list that names the path is not.
     if (route) {
       const elsewhere = DELEGATED.test(l) || ROUTER_FILE.test(relPath);
-      out.health.push({ ...at, route: '/' + route[1], ...traits, failStatus: elsewhere ? null : traits.failStatus });
+      out.health.push({ ...at, route: route[1].startsWith('/') ? route[1] : '/' + route[1], ...traits, failStatus: elsewhere ? null : traits.failStatus });
     }
     for (const m of l.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)(?::(\d+))?/gi)) {
       if (RESERVED_HOST.test(m[1])) continue; // RFC 2606 / 6761 names are never real hosts

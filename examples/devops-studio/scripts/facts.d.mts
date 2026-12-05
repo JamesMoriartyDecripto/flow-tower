@@ -79,6 +79,7 @@ export interface RepoFacts {
   root: string;
   commit: string | null;
   roles: string[];
+  guessedRoles?: string[];
   languages: Record<string, number>;
   manifests: ManifestFact[];
   dockerfiles: DockerfileFact[];
@@ -95,7 +96,7 @@ export interface RepoFacts {
     ciPins: { ecosystem: string; version: string; path: string; line: number; floor: boolean }[];
   };
   tests: TestsFact;
-  openapi: string[];
+  openapi: (string | (Loc & { generated: true }))[];
   env_files: { path: string; ignored: boolean; example: boolean }[];
   update_bots: string[];
   update_bots_disabled: string[];

@@ -94,8 +94,14 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
         // anything else may be a command or a generic name, so it stays ignored.
         const p = /^([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?$/.exec(cite);
         if (p && /[/.]/.test(p[1])) {
+          // A drafted file wins over the repo file of the same name: the span most likely means the draft.
+          const drafted = drafts ? facts.repos.find((r) => {
+            const f = resolve(drafts, r.name, p[1]);
+            return f.startsWith(resolve(drafts) + sep) && existsSync(f) && statSync(f).isFile();
+          }) : undefined;
           const hits = facts.repos.filter((r) => !readCited(r, p[1], true).error);
-          if (hits.length === 1) reason = `missing repo prefix: ${hits[0].name}/${p[1]}`;
+          if (drafted) reason = `missing repo prefix: ${drafted.name}/${p[1]} (${hits.includes(drafted) ? 'changed' : 'new'})`;
+          else if (hits.length === 1) reason = `missing repo prefix: ${hits[0].name}/${p[1]}`;
         }
       }
     }
@@ -105,28 +111,42 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
   };
 
   // The marker may sit inside the span or right after it; both mean a file the fix creates.
-  const scan = (text) => [...text.matchAll(/`([^`\n]+)`( \(new\))?/g)].map((m) => {
-    const inside = /^(.*\S) \(new\)$/.exec(m[1]);
-    return { cite: inside ? inside[1] : m[1], isNew: !!(inside || m[2]) };
+  // "(changed)" marks a draft that rewrites an existing file.
+  const scan = (text) => [...text.matchAll(/`([^`\n]+)`( \((?:new|changed)\))?/g)].map((m) => {
+    const inside = /^(.*\S) \((new|changed)\)$/.exec(m[1]);
+    const kind = inside ? inside[2] : m[2]?.slice(2, -1);
+    return { cite: inside ? inside[1] : m[1], isNew: kind === 'new', isChanged: kind === 'changed' };
   });
+  // The lead records fixed citations under Dropped; they are not claims of the report.
+  const body = reportText.replace(/^## Dropped\s*$[\s\S]*?(?=^## |(?![\s\S]))/m, '');
   const proposed = [];
-  for (const cite of new Set(scan(reportText).filter((s) => s.isNew).map((s) => s.cite))) {
+  const okMarked = new Set(); // new/changed cites that resolve, so they can ground a finding
+  const hasDraft = (cite) => resolve(drafts, cite).startsWith(resolve(drafts) + sep) && existsSync(resolve(drafts, cite));
+  for (const cite of new Set(scan(body).filter((s) => s.isNew).map((s) => s.cite))) {
     const repo = repos.get(cite.split('/')[0]);
     if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
     else if (!readCited(repo, cite.slice(cite.indexOf('/') + 1)).error) missing.push({ cite, reason: 'exists, not new' });
-    else if (drafts && !(resolve(drafts, cite).startsWith(resolve(drafts) + sep) && existsSync(resolve(drafts, cite)))) missing.push({ cite, reason: 'no draft' });
-    else proposed.push(cite);
+    else if (drafts && !hasDraft(cite)) missing.push({ cite, reason: 'no draft' });
+    else { proposed.push(cite); okMarked.add(cite); }
   }
-  const spans = (text) => scan(text).filter((s) => !s.isNew).map((s) => s.cite);
-  const citations = [...new Set(spans(reportText).filter((c) => judge(c) !== undefined))];
+  for (const cite of new Set(scan(body).filter((s) => s.isChanged).map((s) => s.cite))) {
+    const repo = repos.get(cite.split('/')[0]);
+    if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
+    else if (readCited(repo, cite.slice(cite.indexOf('/') + 1), true).error) missing.push({ cite, reason: 'file not found' });
+    else if (drafts && !hasDraft(cite)) missing.push({ cite, reason: 'no draft' });
+    else okMarked.add(cite);
+  }
+  const spans = (text) => scan(text).filter((s) => !s.isNew && !s.isChanged).map((s) => s.cite);
+  const citations = [...new Set(spans(body).filter((c) => judge(c) !== undefined))];
 
   const uncited = [];
-  const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(reportText);
+  const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(body);
   // Entries start at a bold check id; sub-bullets such as "- **Fix:**" stay inside the entry.
   // A finding with no check id opens with a bold "new".
   const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*(?:DOP|new)|#{1,6} )/m).filter((e) => /^(?:- )?\*\*(?:DOP|new)/.test(e));
   for (const entry of entries) {
-    const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null);
+    const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null)
+      || scan(entry).some((s) => (s.isNew || s.isChanged) && okMarked.has(s.cite));
     if (!ok) uncited.push(entry.split('\n')[0]);
   }
   return { ok: !missing.length && !uncited.length, citations, missing, uncited, proposed };

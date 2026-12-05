@@ -166,4 +166,27 @@ describe('check-grounded', () => {
     expect(r.ok).toBe(false);
     expect(r.uncited).toEqual(['- **new · something** bad, see `repo/missing.md:3`']);
   });
+
+  it('resolves a (changed) citation against the commit and the draft', { timeout: 20000 }, () => {
+    const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
+    mkdirSync(join(drafts, 'api/src'), { recursive: true });
+    writeFileSync(join(drafts, 'api/src/a.js'), 'y\n');
+    expect(checkGrounded('`api/src/a.js (changed)`', facts, undefined, drafts).missing).toEqual([]);
+    const none = mkdtempSync(join(tmpdir(), 'drafts-'));
+    expect(checkGrounded('`api/src/a.js (changed)`', facts, undefined, none).missing).toEqual([{ cite: 'api/src/a.js', reason: 'no draft' }]);
+  });
+
+  it('ignores the Dropped section', { timeout: 20000 }, () => {
+    expect(missingOf('## Dropped\n\n- `api/src/none.js`\n\n## Next\n')).toEqual([]);
+  });
+
+  it('counts a drafted new file as a citation and hints a draft behind a bare name', { timeout: 20000 }, () => {
+    const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
+    mkdirSync(join(drafts, 'api'), { recursive: true });
+    writeFileSync(join(drafts, 'api/livez.ts'), 'x\n');
+    const r = checkGrounded('## Findings\n\n- **DOP01 · x** see `api/livez.ts (new)`\n', facts, undefined, drafts);
+    expect(r.uncited).toEqual([]);
+    const hint = checkGrounded('`livez.ts`', facts, undefined, drafts);
+    expect(hint.missing).toEqual([{ cite: 'livez.ts', reason: 'missing repo prefix: api/livez.ts (new)' }]);
+  });
 });

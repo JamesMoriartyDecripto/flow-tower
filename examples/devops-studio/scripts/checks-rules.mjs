@@ -101,7 +101,7 @@ export const PREDICATES = {
     const r = firstKind(repo, 'coverage');
     return r ? found(r, 'coverage step') : fail({ note: 'no coverage step in CI' });
   },
-  DOP10: (repo) => (repo.openapi.length ? pass('spec exists', repo.openapi[0]) : open('no API spec found')),
+  DOP10: (repo) => (repo.openapi.length ? (typeof repo.openapi[0] === 'string' ? pass('spec exists', repo.openapi[0]) : pass('spec generated from code', repo.openapi[0].path, repo.openapi[0].line)) : open('no API spec found')),
   DOP11: (repo) => RUNTIME_PREDICATES.DOP11(repo, found_),
   DOP12: (repo) => {
     const g = repo.scanners?.gitleaks;

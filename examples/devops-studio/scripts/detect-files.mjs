@@ -1,6 +1,6 @@
 // Facts from file names and manifests. Pure: callers pass the repo's relative paths and a reader.
 import { dirname, basename, posix } from 'node:path';
-import { ECOSYSTEMS } from './ecosystems.mjs';
+import { ECOSYSTEMS, isTestPath } from './ecosystems.mjs';
 
 const join = (dir, name) => (dir === '.' ? name : posix.join(dir, name));
 const dirOf = (p) => dirname(p);
@@ -168,8 +168,21 @@ export function updateBots(relPaths, read) {
   return { active: all.filter((p) => !disabled.includes(p)), disabled };
 }
 
+// Code that makes the framework serve a spec. FastAPI serves one unless the same call turns it off.
+const GENERATED = [
+  /FastAPI\((?![^)]*openapi_url\s*=\s*None)/, /swagger-jsdoc|swaggerJsdoc\(/, /OpenApiSpex/, /generateOpenApiDocument\(/,
+  /SwaggerModule\.createDocument\(/, /springdoc-openapi/, /drf[-_]spectacular/,
+];
+const GENERATOR_FILE = /\.(?:py|[mc]?[jt]s|ex|exs|java|kt|toml|txt|xml|gradle|kts)$|(?:^|\/)Pipfile$/;
+
 export function openapi(relPaths, read) {
-  return relPaths.filter((p) => /\.(ya?ml|json)$/.test(p) && /^\s*["']?(openapi|swagger)["']?\s*:/m.test(read(p) ?? ''));
+  const specs = relPaths.filter((p) => /\.(ya?ml|json)$/.test(p) && basename(p) !== 'package.json' && /^\s*["']?(openapi|swagger)["']?\s*:/m.test(read(p) ?? ''));
+  const generated = relPaths.filter((p) => GENERATOR_FILE.test(p) && !isTestPath(p)).flatMap((p) => {
+    const lines = (read(p) ?? '').split('\n');
+    const line = lines.findIndex((l) => !/^\s*(#|\/\/)/.test(l) && GENERATED.some((re) => re.test(l)));
+    return line < 0 ? [] : [{ path: p, line: line + 1, generated: true }];
+  });
+  return [...specs, ...generated];
 }
 
 export function loadTests(relPaths, read) {
@@ -250,7 +263,13 @@ export function guessRoles({ relPaths, read, manifests: mans, iac: iacFacts }) {
   if (!mans.length && iacFacts.length) roles.push('iac');
   if (!server && ['index.html', 'public/index.html'].some((p) => relPaths.includes(p))) roles.push('static-site');
   if (server) roles.push('service');
-  if (text.includes('@modelcontextprotocol/') || hasDep(text, 'mcp')) roles.push('mcp-server');
+  // The SDK counts as a runtime dependency only; a test package's devDependency is not a server.
+  const sdk = mans.some((m) => basename(m.path) === 'package.json'
+    ? !isTestPath(m.path) && Object.keys(json(read(m.path))?.dependencies ?? {}).some((d) => d.startsWith('@modelcontextprotocol/'))
+    : (read(m.path) ?? '').includes('@modelcontextprotocol/'));
+  const mcpRoute = relPaths.some((p) => !isTestPath(p) && (/(^|\/)mcp\/route\.[jt]s$/.test(p)
+    || (/\.(?:ex|exs|py|[mc]?[jt]s|rb|go|java|kt)$/.test(p) && /(?:forward\s+|\.\w+\(|@\w+\.\w+\()\s*['"`]\/mcp\b/.test(read(p) ?? ''))));
+  if (sdk || mcpRoute || hasDep(text, 'mcp')) roles.push('mcp-server');
   const lib = mans.some((m) => m.kind === 'node' && (() => { const j = json(read(m.path)) ?? {}; return j.main || j.exports; })());
   if (lib && !server) roles.push('library');
   return roles.length ? withImplied(roles) : ['ops'];

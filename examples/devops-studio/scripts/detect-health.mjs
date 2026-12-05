@@ -1,15 +1,16 @@
 // Health facts that come from file paths, gRPC services and platform config rather than a route line. Pure: paths and a reader in.
-import { healthTraits } from './detect-code.mjs';
+import { healthTraits, FAIL_STATUS } from './detect-code.mjs';
 import { isTestPath } from './ecosystems.mjs';
 
 const NAMES = 'healthz|health|readyz|livez|ready|heartbeat|ping|status|up';
 // Next.js app and pages routers, Remix flat and folder routes, SvelteKit server routes.
+// `prefix` is the part of the served path the file name does not carry.
 const FILE_ROUTES = [
-  new RegExp(`(?:^|/)app/api/(${NAMES})/route\\.(?:ts|js)$`),
-  new RegExp(`(?:^|/)pages/api/(${NAMES})\\.(?:ts|js)$`),
-  new RegExp(`(?:^|/)routes/api\\+/(${NAMES})\\.ts$`),
-  new RegExp(`(?:^|/)routes/api\\.(${NAMES})\\.ts$`),
-  new RegExp(`(?:^|/)routes/(${NAMES})/\\+server\\.(?:ts|js)$`),
+  { re: new RegExp(`(?:^|/)app/api/(${NAMES})/route\\.(?:ts|js)$`), prefix: '/api/' },
+  { re: new RegExp(`(?:^|/)pages/api/(${NAMES})\\.(?:ts|js)$`), prefix: '/api/' },
+  { re: new RegExp(`(?:^|/)routes/api\\+/(${NAMES})\\.ts$`), prefix: '/api/' },
+  { re: new RegExp(`(?:^|/)routes/api\\.(${NAMES})\\.ts$`), prefix: '/api/' },
+  { re: new RegExp(`(?:^|/)routes/(${NAMES})/\\+server\\.(?:ts|js)$`), prefix: '/' },
 ];
 const GRPC = /grpc\.health\.v1|grpc_health_probe|health\.NewServer\(/;
 const SCANNED = /\.(?:go|py|js|ts|java|kt|ex|exs|rb|cs|ya?ml)$|(?:^|\/)(?:Dockerfile[^/]*|[^/]*\.Dockerfile)$/;
@@ -24,8 +25,12 @@ export function detectHealth(relPaths, read) {
   const health = [];
   const platformChecks = [];
   for (const p of relPaths) {
-    const name = FILE_ROUTES.map((re) => re.exec(p)?.[1]).find(Boolean);
-    if (name) health.push({ path: p, line: 1, route: '/' + name, ...healthTraits(read(p) ?? '') });
+    const hit = FILE_ROUTES.map((f) => ({ name: f.re.exec(p)?.[1], prefix: f.prefix })).find((f) => f.name);
+    if (hit) {
+      const text = read(p) ?? '';
+      const fail = text.split('\n').findIndex((l) => FAIL_STATUS.test(l));
+      health.push({ path: p, line: fail >= 0 ? fail + 1 : 1, route: hit.prefix + hit.name, ...healthTraits(text) });
+    }
     if (isTestPath(p)) continue;
     const plat = PLATFORM.filter((x) => x.file.test(p));
     if (!plat.length && !SCANNED.test(p)) continue;
