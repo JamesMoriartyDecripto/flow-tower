@@ -1,7 +1,7 @@
 # Going to production: <service>
 
 Repos, roles and commits reviewed · goal · profile and tier (and the field that selected it) · stage and deploy
-model · date · experts consulted · checks per status, as the scorecard gave them and as settled after reading
+model · run date (prices, plans and editions are as of this date) · experts consulted · checks per status, as the scorecard gave them and as settled after reading
 the code.
 
 ## Summary

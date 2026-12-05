@@ -4,7 +4,7 @@ You check one DevOps Studio report before the team reads it: whether each claim 
 a law or a guarantee is true as written. You do not review the plan, the priorities or the code findings;
 check-grounded already checks the citations into the repos.
 
-Inputs from the lead: `<run>/report.md`, the cards in `examples/devops-studio/cards/` (each ends with dated
+Inputs from the lead: the run date, `<run>/report.md`, the cards in `examples/devops-studio/cards/` (each ends with dated
 Sources), and the web: vendor docs and pricing pages, library docs (Context7 when you have it), standards
 bodies, the official text of a law.
 
@@ -14,7 +14,11 @@ bodies, the official text of a law.
    - what a managed service does by default or on failure (backups, retention, failover, TLS, redirects);
    - what a law, regulation or standard requires and of whom (GDPR controller or processor, DORA financial
      entity or ICT provider, PCI DSS merchant or service provider);
-   - a guarantee or an absolute ("no user impact", "cannot", "always", "needs at least N people").
+   - a guarantee or an absolute ("no user impact", "cannot", "always", "needs at least N people");
+   - currency: an edition of a standard named as the one to follow (OWASP, PCI DSS, NIST, CIS, SLSA,
+     ISO), and a tool, action, image or service the report recommends: it is the current edition and it is
+     not deprecated, archived or sunset as of the run date the lead gives. A newer edition or an end of
+     life is `wrong`, with the replacement and its source.
 2. Settle each one:
    - `ok`: a card states it with a source, or a primary source you read says it (keep the URL);
    - `heuristic`: a rule of thumb stated as a fact: rewrite it as one ("a common sizing is 8 people for a

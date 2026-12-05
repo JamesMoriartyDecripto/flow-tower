@@ -8,8 +8,9 @@
 ## Short answer
 Every route authenticates by default, and every handler checks that the caller may do this action (function
 level) on this record (object level); tests prove it for a second user (DOP26). That covers the top of the
-OWASP API Security Top 10 2023: API1 broken object level authorization (BOLA), API2 broken authentication,
-API5 broken function level authorization. Bound what one caller can consume: a rate limit before the credential
+OWASP API Security Top 10 2023 (still the current API edition at 2026-12; the separate OWASP Top 10:2025 for
+web apps puts broken access control first and adds software supply chain failures): API1 broken object level
+authorization (BOLA), API2 broken authentication, API5 broken function level authorization. Bound what one caller can consume: a rate limit before the credential
 check, an indexed credential lookup, body and page-size limits (DOP33, API4). Keep an OpenAPI spec in the repo
 and test the routes against it (DOP10, API9). Browser clients use the app's session or OIDC tokens; machines use
 API keys you can rotate and revoke. An MCP server is an API too: read-only scopes by default, a token on its HTTP
@@ -178,7 +179,8 @@ st run ./openapi.yaml --url "$API_URL" --header "Authorization: Bearer $TEST_TOK
 - [Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · OWASP · Argon2id minimum parameters, bcrypt work factor 10 or more, 72-byte limit (read 2026-12-05)
 - [passport-jwt](https://github.com/mikenicholson/passport-jwt) · passport-jwt README · `algorithms` option, `jsonWebTokenOptions` (read 2026-12-05)
 - [node-jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) · Auth0 README · `jwt.sign` `algorithm`, `jwt.verify` `algorithms` and key-type defaults (read 2026-12-05)
-- [OWASP API Security Top 10 2023](https://api-security.owasp.org/editions/2023/en/0x11-t10) · OWASP · API1-API10 list (read 2026-12-04)
+- [OWASP API Security Top 10 2023](https://api-security.owasp.org/editions/2023/en/0x11-t10) · OWASP · API1-API10 list; no newer API edition (read 2026-12-05)
+- [OWASP Top 10:2025](https://top10.owasp.org/2025/) · OWASP · web app list, A01 broken access control, A03 software supply chain failures (read 2026-12-05)
 - [API1:2023 Broken Object Level Authorization](https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization) · OWASP · per-object checks, random ids, tests that block deploys (read 2026-12-04)
 - [API4:2023 Unrestricted Resource Consumption](https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption) · OWASP · rate, body and spending limits (read 2026-12-04)
 - [REST Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html) · OWASP · API keys, 401/403/429, JWT iss/aud/exp and alg none, 413 (read 2026-12-04)
