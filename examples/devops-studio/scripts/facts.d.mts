@@ -114,7 +114,7 @@ export interface RepoFacts {
     bootCheck: Loc | null;
   };
   logging: { libs: string[]; requestId: Loc | null; redaction: Loc | null };
-  security: { rateLimits: (Loc & { gated?: boolean })[]; credentialLookups: Loc[] };
+  security: { rateLimits: (Loc & { gated?: boolean; definition?: boolean })[]; credentialLookups: Loc[] };
   shutdown: (Loc & { via?: 'handler' | 'server' })[];
   mcp: McpFact | null;
   protection: null;

@@ -54,13 +54,16 @@ function schemaEnvReads(lines, text, relPath) {
         if (f[1].length === indent) out.push({ name: f[2].toUpperCase(), path: relPath, line: j + 1 });
       }
     }
-    if (!/\b(?:Joi|z)\.object\((?:\)\.keys\()?\s*\{/.test(l)) return;
+    // `Joi.object()` alone on a line with `.keys({` on the next: the keys start there.
+    const next = /\b(?:const|let|var)\s+\w+\s*=\s*(?:Joi|z)\.object\(\)\s*;?\s*$/.test(l) ? lines.findIndex((x, k) => k > i && x.trim()) : -1;
+    const s = next > 0 && /^\s*\.keys\(\{/.test(lines[next]) ? next : i;
+    if (s === i && !/\b(?:Joi|z)\.object\((?:\)\.keys\()?\s*\{/.test(l)) return;
     // Only the schema handed to the call that validates process.env describes the environment.
     const id = /\b(?:const|let|var)\s+(\w+)\s*=/.exec(l)?.[1];
     if (id ? !validated.has(id) : /\w\s*:\s*(?:Joi|z)\./.test(l) || !VALIDATES_ENV.test(text)) return;
     let depth = 1;
-    for (let j = i; j < Math.min(lines.length, i + 60) && depth > 0; j++) {
-      const row = j === i ? l.slice(l.indexOf('{') + 1) : lines[j];
+    for (let j = s; j < Math.min(lines.length, s + 60) && depth > 0; j++) {
+      const row = j === s ? lines[s].slice(lines[s].indexOf('{') + 1) : lines[j];
       if (depth === 1) for (const m of row.matchAll(/(?:^|,)\s*([A-Z][A-Z0-9_]*)\s*:/g)) out.push({ name: m[1], path: relPath, line: j + 1 });
       depth += (row.match(/\{/g) ?? []).length - (row.match(/\}/g) ?? []).length;
     }
@@ -157,7 +160,9 @@ export function scanSource(relPath, rawText, { isTest }) {
     if (/redact|sanitize/i.test(l) && /log|logger/i.test(near)) out.redaction.push(at);
     // Calls and mounts only: enums, strings, declarations and reset/clear helpers are not limiters.
     if (RATE_MOUNT.test(l) || (!RATE_DECLARATION.test(l) && [...l.matchAll(RATE_CALL)].some((m) => !/reset|clear/i.test(m[1])))) {
-      out.rateLimits.push({ ...at, ...(ENV_GATE.test(l) || ENV_GATE.test(lines[i - 1] ?? '') ? { gated: true } : {}) });
+      // Creating a limiter is not mounting it: DOP33 judges the mounts when there are any.
+      const definition = /\b(?:const|let|var)\s+\w+\s*=\s*(\w*(?:[rR]ateLimit|[lL]imiter)|slowDown|RateLimit\.check\w*|check_rate|rate_limit)\(/.test(l);
+      out.rateLimits.push({ ...at, ...(definition ? { definition: true } : {}), ...(ENV_GATE.test(l) || ENV_GATE.test(lines[i - 1] ?? '') ? { gated: true } : {}) });
     }
     const ssl = SSL_MODE.exec(l);
     // Rides on `uris` (the only connection-string fact that reaches facts.json); DOP21 reads `sslmode`.

@@ -255,9 +255,11 @@ export const PREDICATES = {
   DOP33: (repo) => {
     const s = repo.security;
     if (s.credentialLookups.length) return fail(...s.credentialLookups.map((l) => ({ ...l, note: 'credential lookup scans rows with a slow compare' })));
-    const gated = s.rateLimits.filter((r) => r.gated);
-    if (gated.length && gated.length === s.rateLimits.length) return fail(...gated.map((r) => ({ path: r.path, line: r.line, note: 'mounted only in some environments' })));
-    return s.rateLimits.length ? found(s.rateLimits.find((r) => !r.gated), 'rate limiter mounted') : open('no rate limiter seen');
+    const mounts = s.rateLimits.filter((r) => !r.definition);
+    const limits = mounts.length ? mounts : s.rateLimits;
+    const gated = limits.filter((r) => r.gated);
+    if (gated.length && gated.length === limits.length) return fail(...gated.map((r) => ({ path: r.path, line: r.line, note: 'mounted only in some environments' })));
+    return limits.length ? found(limits.find((r) => !r.gated), 'rate limiter mounted') : open('no rate limiter seen');
   },
   DOP34: (repo) => {
     const ex = repo.env_files.filter((e) => e.example);

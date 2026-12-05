@@ -165,6 +165,12 @@ describe('scanSource', () => {
     expect(scan("app.use('/v1/auth', authLimiter)").rateLimits).toHaveLength(1);
   });
 
+  it('reads a Joi schema split over two lines and marks limiter definitions', { timeout: 20000 }, () => {
+    const src = "const envVarsSchema = Joi.object()\n  .keys({\n    JWT_SECRET: Joi.string().required(),\n  })\n  .unknown();\nconst { value } = envVarsSchema.prefs({ errors: { label: 'key' } }).validate(process.env);\n";
+    expect(scan(src).envReads.map((e) => e.name)).toContain('JWT_SECRET');
+    expect(scan('const authLimiter = rateLimit({ windowMs: 1000, max: 20 });').rateLimits[0]).toMatchObject({ definition: true });
+  });
+
   it('reads a 5xx status in a conditional and leaves a delegated route unknown', { timeout: 20000 }, () => {
     const src = "app.get('/health', (req, res) => {\n  return Response.json(body, { status: overallStatus === 'error' ? 500 : 200 });\n});";
     expect(scan(src).health[0].failStatus).toBe(true);

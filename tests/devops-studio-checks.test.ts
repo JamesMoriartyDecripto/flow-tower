@@ -80,6 +80,15 @@ describe('devops-studio checks', () => {
     expect(r.evidence).toEqual([{ ...at, note: 'credential lookup scans rows with a slow compare' }]);
   });
 
+  it('DOP33 judges mounts, not limiter definitions', { timeout: 20000 }, () => {
+    const def = { path: 'src/middlewares/rateLimiter.js', line: 3, definition: true };
+    const sec = (rateLimits: object[]) => ({ security: { rateLimits, credentialLookups: [] } });
+    const r = PREDICATES.DOP33(repo('x', sec([def, { path: 'src/app.js', line: 50, gated: true }])), {});
+    expect(r.status).toBe('fail');
+    expect(JSON.stringify(r.evidence)).toContain('mounted only in some environments');
+    expect(PREDICATES.DOP33(repo('x', sec([def])), {}).status).toBe('pass');
+  });
+
   it('combines repos', { timeout: 20000 }, () => {
     const bad = repo('bad', { manifests: [{ path: 'package.json', kind: 'npm', dependencies: 3, lockfile: null }] });
     const card = score(facts([bad, repo('good')]), checks);
