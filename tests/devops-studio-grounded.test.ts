@@ -231,4 +231,10 @@ describe('check-grounded', () => {
   it('checks an entry with no bullet and no check id', { timeout: 20000 }, () => {
     expect(checkGrounded('## Findings\n\n**Missing MFA** · must · S · security\n- no citation\n', facts).uncited).toHaveLength(1);
   });
+  it('flags a wrong repo prefix on a real path and ignores a generic path', { timeout: 20000 }, () => {
+    const r = checkGrounded('## Findings\n\n- **DOP01 · x** `wrong/src/a.js` `docs/nothing.md`\n', facts);
+    expect(r.missing).toHaveLength(1);
+    expect(r.missing[0].cite).toBe('wrong/src/a.js');
+    expect(r.missing[0].reason).toContain('unknown repo prefix');
+  });
 });

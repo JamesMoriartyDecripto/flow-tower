@@ -104,6 +104,13 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
           else if (hits.length === 1) reason = `missing repo prefix: ${hits[0].name}/${p[1]}`;
           // A line makes the span certainly a citation, so a typo or an ambiguous path must not escape.
           else if (p[2]) reason = hits.length ? `in several repos: add the prefix (${hits.map((r) => r.name).join(', ')})` : 'no repo has this file';
+          // A wrong first segment on a real path is a bad prefix; paths no repo has stay ignored.
+          if (!reason && p[1].includes('/')) {
+            const [first, ...tail] = p[1].split('/');
+            const rest = tail.join('/');
+            const owners = facts.repos.filter((r) => !readCited(r, rest, true).error);
+            if (owners.length === 1) reason = `unknown repo prefix "${first}": did you mean ${owners[0].name}/${rest}?`;
+          }
         }
       }
     }
