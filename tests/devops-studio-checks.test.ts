@@ -425,6 +425,23 @@ describe('tiers that match the cards, runner and stage checks', () => {
     expect(PREDICATES.DOP32(r, ctx({ tier: 1 })).status).toBe('pass');
     expect(PREDICATES.DOP32(r, ctx({ tier: 2 })).status).toBe('fail');
   });
+  it('DOP14 from tier 2 needs the deploy tag and revision as well as SBOM and signature', { timeout: 20000 }, () => {
+    const supply = ci({ runs: [{ line: 1, kinds: ['sbom'], runsOn: null }, { line: 2, kinds: ['sign'], runsOn: null }] });
+    const health = [{ path: 'h.ts', line: 1, route: '/h', failStatus: true, revision: true }];
+    const c = ctx({ artifact: 'image', tier: 2 });
+    const bad = PREDICATES.DOP14(repo('a', { ci: [supply] }), c);
+    expect(bad.status).toBe('fail');
+    expect(bad.evidence[0].note).toContain('no deploy tag');
+    const good = repo('a', { ci: [supply], health, deploy: { runbooks: [], scripts: [], tags: true } });
+    expect(PREDICATES.DOP14(good, c).status).toBe('pass');
+  });
+  it('the summary leaves checks of a later tier out of its counts', { timeout: 20000 }, () => {
+    const row = { id: 'DOP14', title: 't', area: 'a', level: 'must', tier: 3, owner: 'o', decidedBy: 'auto', appliesTo: ['all'] };
+    const card = score({ ...facts([repo('a')]), context: { ...facts([]).context, artifact: 'commit', tier: 0 } } as never, [row] as never);
+    expect(card.checks[0].status).toBe('fail');
+    expect(card.summary.fail).toBe(0);
+    expect(card.summary.later).toBe(1);
+  });
   it('DOP01 is open on a non-hosted runner or a leftover CI file', { timeout: 20000 }, () => {
     const w = parseGithubWorkflow('.github/workflows/ci.yml', 'on: pull_request\njobs:\n  t:\n    runs-on: warp-ubuntu-2204-x64-8x\n    steps:\n      - run: npm test\n');
     const r = PREDICATES.DOP01(repo('a', { ci: [ci({ runs: w.runs })], tests: suites }), ctx());

@@ -61,7 +61,8 @@ export function score(facts, checks) {
     const lean = leans.includes('fail') ? 'fail' : leans.includes('pass') ? 'pass' : undefined;
     return { id, title, area, level, tier, ...(later && { note: `applies from tier ${tier}` }), owner, decidedBy, status: combine(Object.values(perRepo)), ...(lean && { lean }), perRepo, leanPerRepo, evidence };
   });
-  const n = (s) => results.filter((c) => c.status === s).length;
+  // Checks above the project's tier are counted apart, not as its pass or fail.
+  const n = (s) => results.filter((c) => c.level !== 'later' && c.status === s).length;
   const scanners = {};
   for (const repo of facts.repos) {
     for (const [name, s] of Object.entries(repo.scanners ?? {})) {
@@ -76,7 +77,7 @@ export function score(facts, checks) {
     context: facts.context,
     commits: Object.fromEntries(facts.repos.map((r) => [r.name, r.commit ?? null])),
     checks: results,
-    summary: { pass: n('pass'), fail: n('fail'), open: n('open'), na: n('n/a'), unavailable: n('unavailable'), checksNotRun: n('not-run'), scanners },
+    summary: { pass: n('pass'), fail: n('fail'), open: n('open'), na: n('n/a'), unavailable: n('unavailable'), checksNotRun: n('not-run'), later: results.filter((c) => c.level === 'later').length, scanners },
   };
 }
 

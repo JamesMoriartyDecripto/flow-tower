@@ -157,10 +157,13 @@ export const PREDICATES = {
   DOP14: (repo, ctx) => {
     if (!ctx.artifact) return open('artifact kind not stated');
     const rev = repo.health.find((h) => h.revision);
-    if (ctx.artifact === 'commit' || !(ctx.tier >= 2)) {
-      return repo.deploy.tags && rev ? found(rev, 'tag per deploy and revision reported') : fail({ note: 'no deploy tag or no reported revision' });
+    const missing = [...(repo.deploy.tags ? [] : ['no deploy tag']), ...(rev ? [] : ['no reported revision'])];
+    if (ctx.artifact !== 'commit' && ctx.tier >= 2) {
+      // From tier 2 the SBOM and signature come on top of the tag and revision.
+      if (!firstKind(repo, 'sbom')) missing.push('no SBOM');
+      if (!firstKind(repo, 'sign')) missing.push('no signature/provenance step');
     }
-    return firstKind(repo, 'sbom') && firstKind(repo, 'sign') ? pass('SBOM and signature steps') : fail({ note: 'no SBOM or signature/provenance step' });
+    return missing.length ? fail({ note: missing.join(' and ') }) : found(rev, 'tag per deploy and revision reported');
   },
   DOP15: (repo, ctx) => {
     const sem = firstUse(repo, /semgrep/i) ?? firstKind(repo, 'semgrep');
