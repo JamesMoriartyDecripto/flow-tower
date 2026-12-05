@@ -240,7 +240,7 @@ function untrustedCheckout(lines, trig) {
   const i = lines.findIndex((l, n) => {
     // gh pr checkout of a PR number fetches the fork's head without naming a head ref; the line may sit in a `run: |` block.
     if (/gh pr checkout/.test(l)) return true;
-    if (/git (?:checkout|fetch)\b/.test(l)) return HEAD.test(l);
+    if (/git (?:checkout|fetch)\b/.test(l)) return HEAD.test(l) || /\$|pull\/|FETCH_HEAD/.test(l);
     if (/^\s*(?:-\s*)?run:/.test(l)) return false;
     if (!/^\s*(?:-\s*)?(?:ref|repository):/.test(l) || !HEAD.test(l)) return false;
     // The ref counts only inside a step that uses actions/checkout.

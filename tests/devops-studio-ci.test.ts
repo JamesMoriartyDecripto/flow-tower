@@ -184,6 +184,13 @@ describe('detect-ci github', () => {
     expect(parseGithubWorkflow('w.yml', wf).untrustedCheckout).not.toBeNull();
   });
 
+  it('flags a git fetch or checkout of a variable ref', { timeout: 20000 }, () => {
+    const wf = (cmd: string) => `on: pull_request_target\njobs:\n  a:\n    steps:\n      - run: |\n          ${cmd}\n`;
+    expect(parseGithubWorkflow('w.yml', wf('git fetch origin pull/$PR/head')).untrustedCheckout).not.toBeNull();
+    expect(parseGithubWorkflow('w.yml', wf('git checkout $PR_SHA')).untrustedCheckout).not.toBeNull();
+    expect(parseGithubWorkflow('w.yml', wf('git checkout main')).untrustedCheckout).toBeNull();
+  });
+
   it('reads a repository gate', { timeout: 20000 }, () => {
     const t = "on: push\njobs:\n  a:\n    if: github.repository == 'acme/app'\n    steps: []\n";
     expect(parseGithubWorkflow('w.yml', t).gatedTo).toBe('acme/app');
