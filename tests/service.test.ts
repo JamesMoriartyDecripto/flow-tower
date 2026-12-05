@@ -28,7 +28,7 @@ function fakeRun(answers: Record<string, Partial<RunResult>> = {}) {
 }
 
 function ctx(platform: NodeJS.Platform, run: ServiceContext['run'], logs: string[]): ServiceContext {
-  return { home, env: {}, checkout: CHECKOUT, node: '/opt/node 22/bin/node', platform, uid: 501, user: 'mimir', run, log: (l) => logs.push(l) };
+  return { home, env: {}, checkout: CHECKOUT, node: '/opt/node 22/bin/node', platform, uid: 501, user: 'ada', run, log: (l) => logs.push(l) };
 }
 
 describe('service file text', () => {
@@ -73,7 +73,7 @@ describe('service install and status', () => {
       'systemctl --user enable --now flow-tower',
     ]);
     expect(existsSync(join(home, '.config', 'systemd', 'user', 'flow-tower.service'))).toBe(true);
-    expect(logs.join('\n')).toContain('loginctl enable-linger mimir');
+    expect(logs.join('\n')).toContain('loginctl enable-linger ada');
   });
 
   it('on Linux without systemctl writes nothing and prints the nohup line', () => {

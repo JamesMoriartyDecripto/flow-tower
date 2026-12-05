@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 - `examples/devops-studio` lights up live while a review runs (#493). The tower's `match:` rules light the scripts, the linters on the drafts, the run's branch and draft PR from the lead's commands (the run folder is now named `devops-studio-<project>-<run date>` so the rules can tell it apart), each expert, the synthesizer and the fact checker from the `DevOps <expert>` description the lead now launches them with, and the cards, facts, scorecard, skills and MCP servers when an expert uses them. Work on the repository lights nothing, and the dev squad's own `security` and `release` runs no longer light the experts of the same name. A test feeds Claude Code hook payloads through the adapter and checks which nodes each one lights.
 
+### Changed
+
+- Service tests and a changelog example use placeholder account and machine names (#495).
+
 ## [0.20.0] - 2026-12-05
 
 ### Added
@@ -318,7 +322,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - CI: a job checks the DCO sign-off on every commit of a PR, and a step runs `check-example` on the example folders a PR adds (#122).
 - Squad: `tools/squad/cost.mjs <issue>` prints an issue's total cost from the local ledger, and step commits carry a `Squad-Cost:` trailer (#156).
 - Voice: "cosa sta succedendo?" / "what is happening?" calls the new `live_status` tool: errors, running and busiest nodes of the last 10 minutes (on a hub, machines running or silent), metadata only; it selects the node in trouble (#160).
-- Hub: live chips name the machine a node runs on (`Triage · Bash @decripto`), and library cards list the machines that sent events for a project in the last 15 minutes (#95).
+- Hub: live chips name the machine a node runs on (`Triage · Bash @laptop`), and library cards list the machines that sent events for a project in the last 15 minutes (#95).
 - Tower documentation as PDF (#65): the PDF button (or `D`) and `flow-tower export <tower> --pdf --level 1|2|3` print a project as an audit-style report. The PDF opens with a cover, a document control page with a sha256 fingerprint and no date, so the same tower always gives the same file, and an executive summary of counts. It covers every tower and sub-tower of the project, each with a 3D snapshot and its infographics: a layer-to-layer matrix, layer composition, edges by kind, most connected nodes, governance coverage, runtimes and models by layer, and a sub-tower tree. Each layer gets its diagram, a node table with refs (`N-L01.03`) and its connections. Level 3 adds node cards, validation findings (`V-01`) and an appendix with the full text of every referenced file. Every word comes from the tower: the content is built by deterministic code, with no generated text. The CLI writes the file only when its blocking checks pass: every tower, layer, node and file present, counts matching, no dead link, no raw JSON, the page fully rendered. Chrome prints it with a Flow Tower letterhead in the page margins, bookmarks and a tagged PDF.
 - PDF level 4 (#65): one document for several projects, a library cover with the project count and totals, a contents list, then each project at overview level. `?doc=library&level=4[&projects=a,b]` in the app, a fourth entry in the PDF menu when the workspace has more than one project, and `flow-tower export <dir> --pdf --level 4`, which runs the checks per project. Anchors are project-prefixed, so ids stay unique.
 
