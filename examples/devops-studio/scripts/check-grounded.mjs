@@ -10,9 +10,10 @@ const CHECKLIST = resolve(dirname(fileURLToPath(import.meta.url)), '../checklist
 
 const countLines = (text) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
 
-/** Text of the file, or { error } when it cannot be read inside the repo. */
+// One citation: repo/path, optional lines (a, a-b, a,b), optional @commit.
 const CITE = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/;
 
+/** Text of the file, or { error } when it cannot be read inside the repo. */
 function readCited(repo, path, withLines = false) {
   const rel = normalize(path);
   if (rel === '..' || rel.startsWith('../') || rel.startsWith('..\\') || rel.startsWith(sep) || /^[a-zA-Z]:/.test(rel)) return { error: 'outside the repo' };
