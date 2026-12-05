@@ -72,6 +72,23 @@ const tmp = (files: Record<string, string>) => {
   return inventoryRepo(dir);
 };
 
+describe('compose secrets and migrations review fixes', () => {
+  const secretsOf = (files: Record<string, string>) => tmp(files).iac.flatMap((i) => (i as { secrets?: { name: string }[] }).secrets ?? []).map((s) => s.name);
+  it('ignores empty-allowed, variable and boolean values', { timeout: 20000 }, () => {
+    expect(secretsOf({ 'docker-compose.yml': 'services:\n  d:\n    environment:\n      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"\n      POSTGRES_PASSWORD: $DB_PASSWORD\n' })).toEqual([]);
+  });
+  it('flags a literal SECRET_KEY_BASE', { timeout: 20000 }, () => {
+    expect(secretsOf({ 'docker-compose.yml': 'services:\n  d:\n    environment:\n      SECRET_KEY_BASE: abcdef\n' })).toEqual(['SECRET_KEY_BASE']);
+  });
+  it('skips a test compose file', { timeout: 20000 }, () => {
+    expect(secretsOf({ 'docker-compose.test.yml': 'services:\n  d:\n    environment:\n      SECRET_KEY_BASE: abcdef\n' })).toEqual([]);
+  });
+  it('fails DOP19 for manage.py migrate at start', { timeout: 20000 }, () => {
+    const r = tmp({ Dockerfile: 'FROM python:3\nCMD ["sh", "start.sh"]\n', 'start.sh': 'python manage.py migrate && exec gunicorn app\n' });
+    expect(r.shellEntrypoints[0].migrates).toBe(true);
+  });
+});
+
 describe('container facts', () => {
   const docker = '# license\nFROM node:20@sha256:abc\nCMD ["node", "x.js"]\n';
 

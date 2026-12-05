@@ -27,7 +27,9 @@ export const RUNTIME_PREDICATES = {
       for (const h of s.homePaths) bad.push({ ...h, note: 'path into another home' });
     }
     let podNoted = false;
-    for (const d of repo.dockerfiles.filter((x) => !x.test && !isDevDockerfile(x.path))) {
+    const judgedFiles = repo.dockerfiles.filter((x) => !x.test && !isDevDockerfile(x.path));
+    const judged = judgedFiles.length > 0;
+    for (const d of judgedFiles) {
       if (!d.user && pod.length) {
         // The same manifest line proves every image; cite it once per repo.
         if (!podNoted) notes.push({ ...pod[0], note: 'image has no USER; manifests enforce non-root' });
@@ -42,7 +44,8 @@ export const RUNTIME_PREDICATES = {
     for (const f of found_(repo, 'hadolint')) if (f.level === 'error') bad.push({ path: f.path, line: f.line, note: `hadolint ${f.rule}` });
     if (bad.length) return fail(...bad, ...notes);
     if (inherited) return { status: 'open', evidence: notes };
-    return repo.supervisor.length || repo.dockerfiles.length ? { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }, ...notes] } : open('no supervisor or Dockerfile found');
+    if (repo.supervisor.length || judged) return { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }, ...notes] };
+    return repo.dockerfiles.length ? { status: 'n/a', evidence: [{ note: 'only dev images' }] } : open('no supervisor or Dockerfile found');
   },
   DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open(`no ${[repo.logging.libs.length ? '' : 'structured logger', repo.supervisor.some((s) => s.logRotation) ? '' : 'rotation'].filter(Boolean).join(' or ')} seen`)),
   DOP38: (repo) => {

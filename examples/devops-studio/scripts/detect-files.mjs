@@ -148,10 +148,12 @@ export function iac(relPaths, read) {
     else if (/^(docker-compose.*|compose)\.ya?ml$/.test(b)) {
       // Name and line only: the value is a secret.
       const secrets = [];
-      (read(p) ?? '').split('\n').forEach((l, i) => {
-        const m = /^\s*-?\s*([A-Z0-9_]*(?:PASSWORD|SECRET|_KEY))\s*[:=]\s*(.*?)\s*(?:#.*)?$/.exec(l);
+      // Test and dev compose files hold throwaway values, not what ships.
+      const throwaway = isTestPath(p) || dirOf(p).split('/').some((s) => /^(dev|development|local)$/.test(s));
+      (throwaway ? [] : (read(p) ?? '').split('\n')).forEach((l, i) => {
+        const m = /^\s*-?\s*([A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN)[A-Z0-9_]*|[A-Z0-9_]*_KEY)\s*[:=]\s*(.*?)\s*(?:#.*)?$/.exec(l);
         const v = m?.[2].replace(/^["']|["']$/g, '');
-        if (m && v && !v.includes('${')) secrets.push({ path: p, line: i + 1, name: m[1] });
+        if (m && v && !m[1].includes('ALLOW_EMPTY') && !/^\$|^(?:yes|no|true|false)$/i.test(v)) secrets.push({ path: p, line: i + 1, name: m[1] });
       });
       out.push({ path: p, kind: 'compose', lockfile: null, backend: null, secrets });
     } else if (/\.ya?ml$/.test(b)) {
@@ -203,16 +205,33 @@ export function updateBots(relPaths, read) {
 
 // Code that makes the framework serve a spec. FastAPI serves one unless the same call turns it off.
 const GENERATED = [
-  /FastAPI\((?![^)]*openapi_url\s*=\s*None)/, /swagger-jsdoc|swaggerJsdoc\(/, /OpenApiSpex/, /generateOpenApiDocument\(/,
+  /swagger-jsdoc|swaggerJsdoc\(/, /OpenApiSpex/, /generateOpenApiDocument\(/,
   /SwaggerModule\.createDocument\(/, /springdoc-openapi/, /drf[-_]spectacular/,
 ];
-const GENERATOR_FILE = /\.(?:py|[mc]?[jt]s|ex|exs|java|kt|toml|txt|xml|gradle|kts)$|(?:^|\/)Pipfile$/;
+const GENERATOR_FILE = /\.(?:py|[mc]?[jt]s|ex|exs|java|kt|toml|xml|gradle|kts)$|(?:^|\/)Pipfile$/;
+
+// FastAPI serves a spec unless the same call, possibly over several lines, passes openapi_url=None.
+function fastapiLine(lines) {
+  return lines.findIndex((l, i) => {
+    if (/^\s*#/.test(l) || !/FastAPI\(/.test(l)) return false;
+    let depth = 0;
+    let args = '';
+    for (const ch of lines.slice(i).join('\n').slice(l.indexOf('FastAPI(') + 7)) {
+      args += ch;
+      depth += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+      if (depth === 0) break;
+    }
+    return !/openapi_url\s*=\s*None/.test(args);
+  });
+}
 
 export function openapi(relPaths, read) {
   const specs = relPaths.filter((p) => /\.(ya?ml|json)$/.test(p) && basename(p) !== 'package.json' && /^\s*["']?(openapi|swagger)["']?\s*:/m.test(read(p) ?? ''));
   const generated = relPaths.filter((p) => GENERATOR_FILE.test(p) && !isTestPath(p)).flatMap((p) => {
     const lines = (read(p) ?? '').split('\n');
-    const line = lines.findIndex((l) => !/^\s*(#|\/\/)/.test(l) && GENERATED.some((re) => re.test(l)));
+    const plain = lines.findIndex((l) => !/^\s*(#|\/\/)/.test(l) && GENERATED.some((re) => re.test(l)));
+    const fast = fastapiLine(lines);
+    const line = [plain, fast].filter((n) => n >= 0).sort((a, b) => a - b)[0] ?? -1;
     return line < 0 ? [] : [{ path: p, line: line + 1, generated: true }];
   });
   return [...specs, ...generated];
@@ -286,6 +305,8 @@ export function loggingLibs(relPaths, read) {
   return ['pino', 'winston', 'bunyan', 'structlog', 'loguru', 'zap', 'zerolog', 'logback', 'log4j'].filter((l) => hasDep(text, l));
 }
 
+// Server routes only: a client call (`api.get('/mcp')`, `fetch(`) names someone else's endpoint.
+const MCP_ROUTE = /(?:^\s*(?:get|post|put|patch|delete|match|forward|scope)\s+|\b(?:app|router|server)\.(?:get|post|all|use)\(\s*|@app\.(?:get|post|route)\(\s*)['"`]\/mcp(?![\w-])/m;
 const SERVERS = ['express', 'fastify', 'koa', 'hapi', '@nestjs/core', 'flask', 'fastapi', 'django', 'gin', 'echo', 'spring-boot'];
 
 // One place for implied roles, shared by guessed and context roles.
@@ -305,7 +326,7 @@ export function guessRoles({ relPaths, read, manifests: mans, iac: iacFacts }) {
     ? !isTestPath(m.path) && Object.keys(json(read(m.path))?.dependencies ?? {}).some((d) => d.startsWith('@modelcontextprotocol/'))
     : (read(m.path) ?? '').includes('@modelcontextprotocol/'));
   const mcpRoute = relPaths.some((p) => !isTestPath(p) && (/(^|\/)mcp\/route\.[jt]s$/.test(p)
-    || (/\.(?:ex|exs|py|[mc]?[jt]s|rb|go|java|kt)$/.test(p) && /(?:forward\s+|\.\w+\(|@\w+\.\w+\()\s*['"`]\/mcp\b/.test(read(p) ?? ''))));
+    || (/\.(?:ex|exs|py|[mc]?[jt]s|rb|go|java|kt)$/.test(p) && MCP_ROUTE.test(read(p) ?? ''))));
   if (sdk || mcpRoute || hasDep(text, 'mcp')) roles.push('mcp-server');
   const lib = mans.some((m) => m.kind === 'node' && (() => { const j = json(read(m.path)) ?? {}; return j.main || j.exports; })());
   if (lib && !server) roles.push('library');

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { scanSource } from '../examples/devops-studio/scripts/detect-code.mjs';
+import { openapi } from '../examples/devops-studio/scripts/detect-files.mjs';
 import { detectHealth } from '../examples/devops-studio/scripts/detect-health.mjs';
 
 const scan = (t: string, isTest = false) => scanSource('src/a.ts', t, { isTest });
@@ -16,6 +17,25 @@ describe('scanSource review fixes', () => {
   });
   it('records PORT, not the rest element', { timeout: 20000 }, () => {
     expect(scan('const { PORT = 3000, ...rest } = process.env;').envReads.map((e: { name: string }) => e.name)).toEqual(['PORT']);
+  });
+});
+
+describe('scanSource review fixes of steps 21-24', () => {
+  it('counts a health segment but not a nested status', { timeout: 20000 }, () => {
+    expect(scan("router.get('/orders/:id/status', h)\n").health).toEqual([]);
+    expect(scan("router.get('/api/health', h)\n").health).toHaveLength(1);
+  });
+  it('gates only a production-only limiter', { timeout: 20000 }, () => {
+    expect(scan("if (process.env.NODE_ENV !== 'test') app.use(apiLimiter)\n").rateLimits[0]).not.toHaveProperty('gated');
+    expect(scan("if (process.env.NODE_ENV === 'production') app.use(limiter)\n").rateLimits[0]).toHaveProperty('gated', true);
+  });
+  it('counts requireEnv outside function bodies only', { timeout: 20000 }, () => {
+    expect(scan("const config = {\n  db: requireEnv('DB'),\n}\n").bootCheck).toHaveLength(1);
+    expect(scan("function f() {\n  requireEnv('X')\n}\n").bootCheck).toHaveLength(0);
+  });
+  it('sees openapi_url=None across lines', { timeout: 20000 }, () => {
+    const files = [{ path: 'a.py', text: 'app = FastAPI(\n  title="x",\n  openapi_url=None,\n)\n' }];
+    expect(openapi(files.map((f) => f.path), (p) => files.find((f) => f.path === p)?.text ?? null)).toEqual([]);
   });
 });
 

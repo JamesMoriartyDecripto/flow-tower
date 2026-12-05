@@ -27,6 +27,33 @@ jobs:
           K: \${{ secrets.DEPLOY_KEY }}
 `;
 
+describe('detect-ci review fixes of steps 21-24', () => {
+  const wf = (steps: string, job = '') => `on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n${job}    steps:\n${steps}`;
+  it('keeps a declared service for make test', { timeout: 20000 }, () => {
+    const f = parseGithubWorkflow('w.yml', wf('      - run: make test\n', '    services:\n      db:\n        image: postgres:16\n'));
+    expect(f.services.map((s) => s.image)).toEqual(['postgres:16']);
+  });
+  it('counts a compose up before the test on one line', { timeout: 20000 }, () => {
+    const f = parseGithubWorkflow('w.yml', wf('      - run: docker compose up -d db && npm test\n'));
+    expect(f.services).toHaveLength(1);
+  });
+  it('follows a script under the working-directory', { timeout: 20000 }, () => {
+    const read = (p: string) => (p === 'backend/scripts/t.sh' ? 'pytest\n' : null);
+    const f = parseGithubWorkflow('w.yml', wf('      - run: bash scripts/t.sh\n        working-directory: backend\n'), read);
+    expect(f.runs[0].kinds).toContain('test');
+  });
+  it('finds runs-on at 4-space job indentation', { timeout: 20000 }, () => {
+    const f = parseGithubWorkflow('w.yml', 'on: push\njobs:\n    t:\n        runs-on: self-hosted\n        steps:\n            - run: npm test\n');
+    expect(f.runs[0].runsOn).toBe('self-hosted');
+  });
+  it('sets deploy tags for an image tagged with the commit', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ci-tag-'));
+    mkdirSync(join(dir, '.github/workflows'), { recursive: true });
+    writeFileSync(join(dir, '.github/workflows/r.yml'), wf('      - uses: docker/build-push-action@v5\n        with:\n          push: true\n          tags: ghcr.io/x/y:${{ github.sha }}\n'));
+    expect(inventoryRepo(dir).deploy.tags).toBe(true);
+  });
+});
+
 describe('detect-ci github', () => {
   it('reads the main facts', { timeout: 20000 }, () => {
     const f = parseGithubWorkflow('.github/workflows/ci.yml', MAIN);

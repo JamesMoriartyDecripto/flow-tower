@@ -40,10 +40,12 @@ export function score(facts, checks) {
     const evidence = [];
     for (const repo of facts.repos) {
       let r;
-      const applies = c.appliesTo.includes('all') || repo.roles.some((x) => c.appliesTo.includes(x));
+      // The form must not erase a guessed MCP server: DOP41 applies to what the code is.
+      const roles = c.appliesTo.includes('mcp-server') ? [...repo.roles, ...(repo.guessedRoles ?? [])] : repo.roles;
+      const applies = c.appliesTo.includes('all') || roles.some((x) => c.appliesTo.includes(x));
       if (!applies) r = { status: 'n/a', evidence: [] };
       else if (c.decidedBy === 'expert' || !PREDICATES[c.id]) r = { status: 'open', evidence: [{ note: 'expert' }] };
-      else r = PREDICATES[c.id](repo, facts.context, facts.repos.length);
+      else r = PREDICATES[c.id](repo, facts.context, facts.repos.length, facts.repos);
       // A hint is not proof: it only leans, the expert decides.
       if (c.decidedBy === 'hint' && (r.status === 'pass' || r.status === 'fail')) {
         leanPerRepo[repo.name] = r.status;

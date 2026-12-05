@@ -6,22 +6,24 @@ const IPV4 = /^\d+\.\d+\.\d+\.\d+$/;
 // Other public domain names are links in data and stay out of config.hardcoded.
 const isHardcodedHost = (host, port) => !LOOPBACK.test(host) && (!!port || IPV4.test(host) || !host.includes('.'));
 const RESERVED_HOST = /^(localhost|.*\.(invalid|test|example|localhost|local))$/i;
-// status, up and ping are common path prefixes (/status/:jobId), so they count only as the whole path.
-const NAMES = '(?:healthz|health|readyz|livez|ready|heartbeat)\\b|(?:ping|status|up)(?=\\/?[\'"`])';
-// Group 1 is the literal path as written, router prefix included.
-const HEALTH = new RegExp(`['"\`](\\/(?:[\\w.:{}-]+\\/)*(?:${NAMES})[^'"\`]*)`);
+// status, up and ping are common segments (/orders/:id/status), so they count only as the whole path or /api/<name>.
+const HEALTH_SEGMENT = /^(?:health|healthz|healthcheck|health-check|readyz|livez|ready|heartbeat)$/;
+const isHealthPath = (p) => p.split('?')[0].split('/').some((s) => HEALTH_SEGMENT.test(s)) || /^\/(?:api\/)?(?:status|up|ping)\/?$/.test(p);
+// The first quoted path of the line that is a health path, as written (router prefix included).
+const healthPath = (l) => [...l.matchAll(/['"`](\/[^'"`]*)/g)].find((m) => isHealthPath(m[1])) ?? null;
 // Django urlconf paths have no leading slash.
-const HEALTH_DJANGO = new RegExp(`\\bpath\\(\\s*['"](${NAMES})`);
+const djangoHealth = (l) => { const m = /\bpath\(\s*['"]([^'"]*)/.exec(l); return m && isHealthPath('/' + m[1]) ? m : null; };
 const CLIENT_CALL = /\b(?:api|axios|fetch|http|https|client)\.get\(|\bfetch\(/;
 const ROUTE_LINE = /\.get\(|\.route\(|router\.|app\.|^\s*(?:get|match|forward)\s+['"]|HandleFunc\(/;
 const ENV_DESTRUCTURE = /(?:const|let|var)\s*\{([^}]*)\}\s*=\s*process\.env\b/;
 const BOOT_SCHEMA = /\.validate\(process\.env\)|cleanEnv\(|\.parse\(process\.env\)|convict\(/;
 const RATE_CALL = /\b(\w*(?:[rR]ateLimit|[lL]imiter)|slowDown|RateLimit\.check\w*|check_rate|rate_limit)\(/g;
 // A limiter whose line, or the one before it, tests the environment runs in some environments only.
-const ENV_GATE = /\bNODE_ENV\b|app\.get\(\s*['"]env['"]\s*\)|Rails\.env/;
+// Only a condition that enables it for production alone counts; switching it off in tests leaves production mounted.
+const ENV_GATE = /(?:NODE_ENV|app\.get\(\s*['"]env['"]\s*\))\s*===?\s*['"](?:production|prod)['"]|Rails\.env\.production\?/;
 const SSL_MODE = /\bsslmode\b['"]?\s*[=:]\s*['"]?([a-z-]+)/i;
 const VALIDATES_ENV = /\b(?:validate|parse|safeParse)\(\s*process\.env\b/;
-const RATE_MOUNT = /(?:app|router)\.use\(\s*(?:['"][^'"]*['"]\s*,\s*)?\w*Limiter\b|@limiter\.limit\(|Hammer\.check_rate\(|PlugAttack|Rack::Attack/;
+const RATE_MOUNT = /(?:app|router)\.use\(\s*(?:['"][^'"]*['"]\s*,\s*)?\w*[lL]imiter\b|@limiter\.limit\(|Hammer\.check_rate\(|PlugAttack|Rack::Attack/;
 const RATE_DECLARATION = /\bfunction\b|\bdef\s|\bconst\s+\w+\s*=\s*(?:async\s*)?\(/;
 export const FAIL_STATUS = /\bstatus(?:_code|Code)?\b[^\n]{0,40}?\b5\d\d\b|HTTP_50\d|SERVICE_UNAVAILABLE|:service_unavailable|abort\(\s*50\d|http\.Status(?:ServiceUnavailable|InternalServerError)/;
 // A route line that names a handler defined elsewhere says nothing about its status.
@@ -41,6 +43,7 @@ export const healthTraits = (text) => ({
 // Env reads a line regex cannot see: pydantic settings fields, and the keys of a Joi/zod schema that validates process.env.
 function schemaEnvReads(lines, text, relPath) {
   const out = [];
+  const validated = new Set([...text.matchAll(/\b(\w+)\.(?:validate|parse|safeParse)\(\s*process\.env\b/g)].map((m) => m[1]));
   lines.forEach((l, i) => {
     if (/^class\s+\w+\([^)]*\bBaseSettings\b[^)]*\):/.test(l)) {
       let indent = null;
@@ -51,14 +54,40 @@ function schemaEnvReads(lines, text, relPath) {
         if (f[1].length === indent) out.push({ name: f[2].toUpperCase(), path: relPath, line: j + 1 });
       }
     }
-    if (!VALIDATES_ENV.test(text) || !/\b(?:Joi|z)\.object\(\s*\{/.test(l)) return;
-    for (let j = i; j < Math.min(lines.length, i + 60); j++) {
+    if (!/\b(?:Joi|z)\.object\(\s*\{/.test(l)) return;
+    // Only the schema handed to the call that validates process.env describes the environment.
+    const id = /\b(?:const|let|var)\s+(\w+)\s*=/.exec(l)?.[1];
+    if (id ? !validated.has(id) : /\w\s*:\s*(?:Joi|z)\./.test(l) || !VALIDATES_ENV.test(text)) return;
+    let depth = 1;
+    for (let j = i; j < Math.min(lines.length, i + 60) && depth > 0; j++) {
       const row = j === i ? l.slice(l.indexOf('{') + 1) : lines[j];
-      for (const m of row.matchAll(/(?:^|[{,])\s*([A-Z][A-Z0-9_]*)\s*:/g)) out.push({ name: m[1], path: relPath, line: j + 1 });
-      if (/\}\s*\)/.test(row) && (j === i || /^\s*\}/.test(row))) break;
+      if (depth === 1) for (const m of row.matchAll(/(?:^|,)\s*([A-Z][A-Z0-9_]*)\s*:/g)) out.push({ name: m[1], path: relPath, line: j + 1 });
+      depth += (row.match(/\{/g) ?? []).length - (row.match(/\}/g) ?? []).length;
     }
   });
   return out;
+}
+
+// Per line: true when it is not inside a function body (top level, or in a top-level object or array literal).
+function topLevelLines(lines) {
+  const stack = [];
+  const defs = [];
+  return lines.map((l) => {
+    const indent = l.length - l.trimStart().length;
+    if (l.trim()) while (defs.length && defs.at(-1) >= indent) defs.pop();
+    // An indented line outside every bracket sits in a body whose opener is not tracked (JS blocks): not top level.
+    const top = !stack.includes(true) && !defs.length && (indent === 0 || stack.length > 0);
+    if (/^\s*def\s/.test(l)) defs.push(indent);
+    let before = '';
+    for (const ch of l) {
+      if (ch === '[') stack.push(false);
+      else if (ch === ']') stack.pop();
+      else if (ch === '{') stack.push(/\bfunction\b[^{}]*$|=>\s*$|\)\s*$/.test(before));
+      else if (ch === '}') stack.pop();
+      before += ch;
+    }
+    return top;
+  });
 }
 
 export function scanSource(relPath, rawText, { isTest }) {
@@ -89,6 +118,7 @@ export function scanSource(relPath, rawText, { isTest }) {
   // Mongoose declares indexes with `index: true`; React Router uses the same key for routes.
   const isMongoose = /Schema\(|mongoose/.test(text);
   const isMcp = /mcp/i.test(text);
+  const top = topLevelLines(lines);
   lines.forEach((l, i) => {
     const line = i + 1;
     const at = { path: relPath, line };
@@ -102,7 +132,7 @@ export function scanSource(relPath, rawText, { isTest }) {
     if (INDEX.test(l) || (isMongoose && /index:\s*true/.test(l))) out.indexes.push(at);
     if (TRANSACTION.test(l)) out.transactions.push(at);
     if (/writeConcern|w:\s*['"]majority['"]|w=majority/.test(l)) out.writeConcern.push(at);
-    const route = HEALTH_DJANGO.exec(l) ?? (ROUTE_LINE.test(l) && !CLIENT_CALL.test(l) ? HEALTH.exec(l) : null);
+    const route = djangoHealth(l) ?? (ROUTE_LINE.test(l) && !CLIENT_CALL.test(l) ? healthPath(l) : null);
     // Only a route definition is a health fact; a skip-list that names the path is not.
     if (route) {
       const elsewhere = DELEGATED.test(l) || ROUTER_FILE.test(relPath);
@@ -119,7 +149,7 @@ export function scanSource(relPath, rawText, { isTest }) {
       if (name && !name.startsWith('...')) out.envReads.push({ name, ...at });
     }
     const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
-    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || BOOT_SCHEMA.test(l) || /^(?=\S)[^\n]*?\b(?:requireEnv|required_env)\(/.test(l) || /requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)
+    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || BOOT_SCHEMA.test(l) || (top[i] && /\b(?:requireEnv|required_env)\(/.test(l)) || /requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)
       || (/if\s*\(\s*!process\.env\./.test(l) && /\bthrow\b/.test(lines.slice(i, i + 4).join('\n')))
       || /class\s+\w+\(BaseSettings\)/.test(l) || /ENV\.fetch\(\s*["'][^"']+["']\s*\)/.test(l)
       || (/@ConfigurationProperties/.test(l) && /@Validated/.test(text)) || (/required:"true"/.test(l) && /envconfig/.test(text))) out.bootCheck.push(at);

@@ -39,6 +39,20 @@ function setup() {
   return { base, a, b, ctx };
 }
 
+describe('mcp route guess', () => {
+  const guess = (rel: string, text: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'mcp-'));
+    put(dir, rel, text);
+    return inventoryRepo(dir).roles;
+  };
+  it('ignores a client call to /mcp-servers', { timeout: 20000 }, () => {
+    expect(guess('src/settings.ts', "api.get('/mcp-servers')\n")).not.toContain('mcp-server');
+  });
+  it('sees a Phoenix route', { timeout: 20000 }, () => {
+    expect(guess('router.ex', '  post "/mcp", MCP.MCPController, :handle\n')).toContain('mcp-server');
+  });
+});
+
 describe('plan tier', () => {
   it('reads the word after GitHub only', { timeout: 20000 }, () => {
     const c = parseContext('- **Code host plan**: GitHub Free, private repos, a team of three\n');

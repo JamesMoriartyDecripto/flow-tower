@@ -23,6 +23,20 @@ beforeAll(() => {
 
 const missingOf = (text: string) => checkGrounded(text, facts).missing.map((m) => m.cite);
 
+describe('check-grounded draft rules', () => {
+  it('rejects a draft that is a folder', { timeout: 20000 }, () => {
+    const drafts = join(dir, 'drafts');
+    // The folder must not exist in the repo, or the report is "exists, not new" first.
+    mkdirSync(join(drafts, 'api/newdir'), { recursive: true });
+    const r = checkGrounded('`api/newdir/ (new)`', facts, undefined, drafts);
+    expect(r.missing).toContainEqual({ cite: 'api/newdir/', reason: 'no draft' });
+  });
+  it('does not ground a finding on a new citation without drafts', { timeout: 20000 }, () => {
+    const r = checkGrounded('## Findings\n\n- **DOP01 · x** `api/x.ts (new)`\n', facts);
+    expect(r.uncited).toHaveLength(1);
+  });
+});
+
 describe('check-grounded', () => {
   it('accepts a real line', { timeout: 20000 }, () => {
     const r = checkGrounded('See `api/src/a.js:2`.', facts);

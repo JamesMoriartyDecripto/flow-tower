@@ -131,6 +131,18 @@ export function deployFiles(relPaths, read) {
   const runbooks = docs.filter((p) => !guides.includes(p)
     && (p.split('/').slice(0, -1).some((d) => /^(runbooks?|ops|playbooks)$/i.test(d)) || /runbook|rollback|restore/i.test(basename(p))));
   const scripts = relPaths.filter((p) => /^deploy[^/]*\.sh$/.test(basename(p)) || /(^|\/)scripts\/deploy[^/]*$/.test(p));
-  const tags = scripts.some((p) => /git\s+tag\b|git\s+checkout\s+"?\$\{?\w*tag\w*/i.test(read(p) ?? ''));
+  // An image pushed with the commit or release tag is a tag per deploy too.
+  const REV = /github\.sha|GITHUB_SHA|github\.ref_name|CI_COMMIT_SHA|CI_COMMIT_TAG/;
+  const imageTagged = relPaths.filter((p) => /^\.github\/workflows\/[^/]+\.ya?ml$|^\.gitlab-ci\.yml$/.test(p)).some((p) => {
+    const lines = (read(p) ?? '').split('\n');
+    return lines.some((l, i) => {
+      if (/docker\s+(?:tag|push)\b/.test(l)) return REV.test(l);
+      const m = /^(\s*)(?:-\s*)?tags:/.exec(l);
+      if (!m || !/docker\/build-push-action/.test(lines.slice(Math.max(0, i - 12), i).join('\n'))) return false;
+      const rest = lines.slice(i + 1).findIndex((x) => x.trim() && x.length - x.trimStart().length <= m[1].length);
+      return REV.test([l, ...lines.slice(i + 1, rest < 0 ? undefined : i + 1 + rest)].join('\n'));
+    });
+  });
+  const tags = imageTagged || scripts.some((p) => /git\s+tag\b|git\s+checkout\s+"?\$\{?\w*tag\w*/i.test(read(p) ?? ''));
   return { runbooks, guides, scripts, tags };
 }

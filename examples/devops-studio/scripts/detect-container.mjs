@@ -16,7 +16,7 @@ export function podSecurity(relPaths, read) {
 }
 
 const SHELLS = new Set(['sh', 'bash']);
-const MIGRATE = /\bmigrate (?:deploy|up)\b|\balembic upgrade\b|\bdb:migrate\b|\becto\.migrate\b|\bflyway migrate\b|\bknex migrate:latest\b/;
+const MIGRATE = /\bmigrate (?:deploy|up)\b|\balembic upgrade\b|\bdb:migrate\b|\becto\.migrate\b|\bflyway migrate\b|\bknex migrate:latest\b|\bmanage\.py migrate\b/;
 
 // Dev and test images are never the deployed process; DOP11 and DOP38 both skip them.
 export const isDevDockerfile = (path) => /\.(dev|development|local|test)$/i.test(basename(path)) || dirname(path).split('/').some((s) => /^(dev|development|test)$/.test(s));
@@ -30,6 +30,8 @@ function scriptExecs(text) {
 export function shellEntrypoints(dockerfiles, read) {
   const out = [];
   for (const d of dockerfiles) {
+    // A dev image may migrate at start on purpose; only what ships counts.
+    if (isDevDockerfile(d.path)) continue;
     const lines = (read(d.path) ?? '').split('\n');
     let at = -1;
     lines.forEach((l, i) => { if (/^\s*(CMD|ENTRYPOINT)\s/i.test(l)) at = i; });

@@ -28,11 +28,13 @@ const HOSTED = /^(ubuntu|windows|macos)-/;
 const decideRun = (repo, cands, none) => {
   const system = (r) => repo.ci.find((c) => c.path === r.path)?.system;
   const hasGithub = repo.ci.some((c) => c.path.startsWith('.github/')) || repo.update_bots.some((p) => p.startsWith('.github/'));
-  const hosted = cands.filter((r) => !r.runsOn || HOSTED.test(r.runsOn));
+  // A GitHub job whose label was not found (null) is not hosted; other CI systems have no label to doubt.
+  const unknown = (r) => r.runsOn === null && system(r) === 'github';
+  const hosted = cands.filter((r) => (!r.runsOn && !unknown(r)) || (r.runsOn && HOSTED.test(r.runsOn)));
   const ok = hosted.find((r) => ['github', 'gitlab'].includes(system(r)) || !hasGithub);
   if (ok) return gatedOf(repo, ok) ? open(gatedOf(repo, ok)) : found(ok, none.pass);
-  const off = cands.find((r) => r.runsOn && !HOSTED.test(r.runsOn));
-  if (off && !hosted.length) return open(`runs on ${off.runsOn}: a runner the repo must provide`);
+  const off = cands.find((r) => !hosted.includes(r));
+  if (off && !hosted.length) return open(!off.runsOn ? 'runner label not found: verify the runner is hosted' : `runs on ${off.runsOn}: a runner the repo must provide`);
   if (hosted.length) return open(`${system(hosted[0])} file present: verify the project is connected`);
   return fail({ note: none.fail });
 };
@@ -197,9 +199,16 @@ export const PREDICATES = {
     if (m.tool || m.record) return pass('migrations versioned', m.record?.path, m.record?.line);
     return open('no migration evidence');
   },
-  DOP20: (repo, ctx) => {
-    if (!repo.iac.length) return ctx.tier >= 2 ? open(`no infrastructure code: at tier ${ctx.tier} the platform should be code`) : st('n/a', 'no infrastructure code');
-    const roots = repo.iac.filter((i) => i.kind === 'terraform');
+  DOP20: (repo, ctx, repoCount, repos = []) => {
+    // Compose files describe a dev stack, not the platform.
+    const code = repo.iac.filter((i) => i.kind !== 'compose');
+    if (!code.length) {
+      const other = repos.find((r) => r !== repo && r.iac.some((i) => /^(terraform|pulumi|cdk|cloudformation)$/.test(i.kind)));
+      if (other) return st('n/a', `infrastructure code lives in ${other.name}`);
+      const owns = repo.roles.some((x) => x === 'service' || x === 'infra');
+      return ctx.tier >= 2 && owns ? open(`no infrastructure code: at tier ${ctx.tier} the platform should be code`) : st('n/a', 'no infrastructure code');
+    }
+    const roots = code.filter((i) => i.kind === 'terraform');
     if (!roots.length) return st('n/a', 'no terraform');
     const bad = roots.flatMap((i) => [
       ...(i.lockfile || !i.providers ? [] : [{ path: i.path, note: 'no provider lock' }]),

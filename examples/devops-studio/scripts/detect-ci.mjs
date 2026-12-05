@@ -45,7 +45,7 @@ function permissions(lines) {
 
 // Command text can hold credentials, so each command is classified where it is parsed and only the kinds are kept.
 export const RUN_KINDS = [
-  { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\bbun test\b|\b(?:npx|bunx|pnpm exec|yarn) playwright test\b|\brspec\b|\brails test\b|\bbundle exec rake(?: test)?\b|\bmix test\b|\bdotnet test\b|\bphpunit\b|\bartisan test\b|\bgradlew (?:test|check|build)\b|\bmvn (?:verify|test|package)\b/ },
+  { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\bbun test\b|\b(?:npx|bunx|pnpm exec|yarn) playwright test\b|\brspec\b|\brails test\b|\bbundle exec rake(?: test)?\b|\bmix test\b|\bdotnet test\b|\bphpunit\b|\bartisan test\b|\bgradlew (?:test|check|build)\b|\bmvn (?:verify|test|package)\b|\bmake (?:test|check)\b|\b(?:tox|nox)\b|\bjust test\b|\brake (?:test|spec)\b|\bbundle exec rspec\b/ },
   // `gradle test`, `./gradlew test` and `mvn test` are matched in the test pattern above.
   { kind: 'npm-install', re: /\bnpm\s+(?:install|i)\b(?!\s+(?:-g|--global)\b)/ },
   { kind: 'coverage', re: /coverage|--cov|\bc8\b|\bnyc\b/ },
@@ -67,17 +67,32 @@ export const makeRun = (read) => (text, line) => {
   return { line, kinds: RUN_KINDS.filter((k) => k.re.test(all)).map((k) => k.kind) };
 };
 
+// Repo scripts are read relative to the step's working-directory, else the job's `defaults.run` one.
+function workDir(lines, i) {
+  let s = i;
+  while (s > 0 && !/^\s*-\s/.test(lines[s])) s--;
+  const ind = indentOf(lines[s]);
+  for (let j = s; j < lines.length && (j === s || blank(lines[j]) || indentOf(lines[j]) > ind); j++) {
+    const m = /^\s*(?:-\s*)?working-directory:\s*(\S+)/.exec(lines[j]);
+    if (m) return unquote(m[1]);
+  }
+  const d = lines.findLastIndex((l, n) => n < i && /^\s*working-directory:/.test(l) && /^\s*run:\s*$/.test(lines[n - 1] ?? '') && /^\s*defaults:\s*$/.test(lines[n - 2] ?? ''));
+  return d < 0 ? null : unquote(lines[d].replace(/^\s*working-directory:/, ''));
+}
+
 function runs(lines, gitlab, read) {
-  const run = makeRun(read);
   const out = [];
   lines.forEach((l, i) => {
     if (gitlab) return;
     const m = /^(\s*)(?:-\s*)?run:\s*(.*)$/.exec(l);
     if (!m) return;
+    const wd = workDir(lines, i);
+    const run = makeRun(wd && read ? (p) => read(`${wd.replace(/\/$/, '')}/${p}`) ?? read(p) : read);
     if (/^[|>][+-]?\s*$/.test(m[2])) {
       for (const j of block(lines, i, m[1].length + (/^\s*-/.test(l) ? 2 : 0))) out.push(run(lines[j], j + 1));
     } else if (m[2].trim()) out.push(run(unquote(m[2]), i + 1));
   });
+  const run = makeRun(read);
   if (!gitlab) return out;
   lines.forEach((l, i) => {
     const m = /^(\s*)script:\s*$/.exec(l);
@@ -146,7 +161,8 @@ function jobServices(lines, js, jobRuns, read) {
     const test = mine.find((r) => r.kinds.includes('test'));
     if (!test) return [];
     const job = /^\s*([\w-]+)/.exec(lines[j.start])?.[1] ?? '';
-    const compose = mine.filter((r) => r.line < test.line && startsCompose(lines[r.line - 1], read))
+    // `up -d db && npm test` on one line starts the service before the test, so the test's own line counts.
+    const compose = mine.filter((r) => r.line <= test.line && startsCompose(lines[r.line - 1], read))
       .map((r) => ({ image: 'compose', line: r.line }));
     return [...compose, ...declared(lines, false, j.start, Math.min(j.end, lines.length))].map((s) => ({ ...s, job }));
   });
@@ -215,7 +231,9 @@ function jobs(lines) {
   const starts = body.filter((j) => indentOf(lines[j]) === jobIndent);
   return starts.map((s, n) => {
     const end = n + 1 < starts.length ? starts[n + 1] : Infinity;
-    const at = body.find((j) => j > s && j < end && indentOf(lines[j]) === jobIndent + 2 && /^\s*runs-on\s*:/.test(lines[j]));
+    // The job's keys sit at whatever indent its first child has (2 or 4 spaces).
+    const keyIndent = indentOf(lines[body.find((j) => j > s)] ?? '');
+    const at = body.find((j) => j > s && j < end && indentOf(lines[j]) === keyIndent && /^\s*runs-on\s*:/.test(lines[j]));
     let v = at === undefined ? '' : lines[at].replace(/^\s*runs-on\s*:/, '').replace(/#.*/, '').trim();
     if (at !== undefined && !v) v = (/^\s*-\s*(.+)$/.exec(lines[body.find((j) => j > at && !blank(lines[j]))] ?? '')?.[1] ?? '').trim();
     if (v.startsWith('[')) v = v.slice(1).split(',')[0];

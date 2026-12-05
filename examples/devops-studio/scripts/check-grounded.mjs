@@ -121,20 +121,21 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
   const body = reportText.replace(/^## Dropped\s*$[\s\S]*?(?=^## |(?![\s\S]))/m, '');
   const proposed = [];
   const okMarked = new Set(); // new/changed cites that resolve, so they can ground a finding
-  const hasDraft = (cite) => resolve(drafts, cite).startsWith(resolve(drafts) + sep) && existsSync(resolve(drafts, cite));
+  // A draft is a file: a folder of that name is not one.
+  const hasDraft = (cite) => resolve(drafts, cite).startsWith(resolve(drafts) + sep) && existsSync(resolve(drafts, cite)) && statSync(resolve(drafts, cite)).isFile();
   for (const cite of new Set(scan(body).filter((s) => s.isNew).map((s) => s.cite))) {
     const repo = repos.get(cite.split('/')[0]);
     if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
     else if (!readCited(repo, cite.slice(cite.indexOf('/') + 1)).error) missing.push({ cite, reason: 'exists, not new' });
     else if (drafts && !hasDraft(cite)) missing.push({ cite, reason: 'no draft' });
-    else { proposed.push(cite); okMarked.add(cite); }
+    else { proposed.push(cite); if (drafts) okMarked.add(cite); }
   }
   for (const cite of new Set(scan(body).filter((s) => s.isChanged).map((s) => s.cite))) {
     const repo = repos.get(cite.split('/')[0]);
     if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
     else if (readCited(repo, cite.slice(cite.indexOf('/') + 1), true).error) missing.push({ cite, reason: 'file not found' });
     else if (drafts && !hasDraft(cite)) missing.push({ cite, reason: 'no draft' });
-    else okMarked.add(cite);
+    else if (drafts) okMarked.add(cite);
   }
   const spans = (text) => scan(text).filter((s) => !s.isNew && !s.isChanged).map((s) => s.cite);
   const citations = [...new Set(spans(body).filter((c) => judge(c) !== undefined))];

@@ -225,6 +225,30 @@ describe('devops-studio checks', () => {
   });
 });
 
+describe('review fixes of steps 21-24', () => {
+  const ctx = { ...facts([]).context, tier: 2 };
+  const compose = { path: 'docker-compose.yml', kind: 'compose', lockfile: null, backend: null, secrets: [] };
+  it('DOP41 applies to a service whose guessed role is mcp-server', { timeout: 20000 }, () => {
+    const card = score(facts([repo('a', { roles: ['service'], guessedRoles: ['mcp-server'] })]), checks);
+    expect(get(card, 'DOP41').perRepo.a).not.toBe('n/a');
+  });
+  it('DOP20 is n/a for a repo without IaC when another repo has Terraform', { timeout: 20000 }, () => {
+    const front = repo('web', { roles: ['frontend'] });
+    const infra = repo('infra', { roles: ['infra'], iac: [{ path: 'tf', kind: 'terraform', lockfile: null, providers: false, backend: null }] });
+    const r = PREDICATES.DOP20(front, ctx, 2, [front, infra]);
+    expect(r.status).toBe('n/a');
+    expect(r.evidence[0].note).toBe('infrastructure code lives in infra');
+  });
+  it('DOP20 treats a compose-only service repo as having no infrastructure code', { timeout: 20000 }, () => {
+    const svc = repo('a', { iac: [compose] });
+    expect(PREDICATES.DOP20(svc, ctx, 1, [svc]).status).toBe('open');
+  });
+  it('DOP11 is n/a when the only Dockerfile is a dev one', { timeout: 20000 }, () => {
+    const dev = { path: 'docker/dev/Dockerfile', from: [], user: null, userLine: null, stages: 1, inherits: null, test: false };
+    expect(PREDICATES.DOP11(repo('a', { dockerfiles: [dev] }), ctx).status).toBe('n/a');
+  });
+});
+
 describe('parseChecklist validation', () => {
   const table = (head: string, row: string) => `## Area\n\n${head}\n|---|\n${row}\n`;
   it('throws naming a missing Tier column', { timeout: 20000 }, () => {
