@@ -39,7 +39,8 @@ form, and rewrites facts.json without the scanner results.
 When the form says the service replaces something that runs today, the plan includes the cutover
 ([PROC-ROADMAP](../cards/PROC-ROADMAP.md#replacing-a-live-system)).
 
-Make a run folder outside any repo (for example in the flow-tower user folder), clone the repos into it, or use
+Make a run folder outside any repo (for example in the flow-tower user folder) named
+`devops-studio-<project>-<run date>`: the live view recognises the run's files and drafts by that name. Clone the repos into it, or use
 existing local checkouts as they are, read-only either way, and save the filled context form there as
 `context.md`. A repo received as a folder or an archive with its `.git` inside is cloned fresh first (`git
 clone <folder> <run>/<name>`): git and gitleaks obey the `.git/config` of the folder they run in, and a

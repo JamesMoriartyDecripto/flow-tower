@@ -91,16 +91,16 @@ Keep run folders of private repos out of this repository, for example in your fl
 Wire your harness once (`node bin/flow-tower.js hooks install`, see [docs/realtime.md](../../docs/realtime.md)),
 open the tower, then start the review in that harness. The tower's `match:` rules light:
 
-- the scripts, the linters on the drafts, `gh api`, the run's branch and its draft PR, from the commands the
-  lead runs;
+- the scripts, the linters on the drafts, the run's branch and its draft PR, from the commands the lead runs;
 - each expert, the synthesizer and the fact checker, from the description the lead launches them with
   (`DevOps release`): Claude Code passes it to every event of that subagent as its role;
 - the cards, the reference pipeline, the facts and the scorecard when an expert reads them, a vendor skill or a
   read-only MCP server when an expert uses one, and the report when the synthesizer writes it.
 
-The request, the repos, the context form, the consent, the choice of a second round and your review happen in
-the chat, with no event of their own, so they stay unlit. Work on this repository lights nothing: the rules need
-the run's scripts, its `DevOps` subagents or its `devops-studio/` branch, and the dev squad's own `security`
+The rules recognise a run by its scripts, its `DevOps` subagents, its run folder (`devops-studio-<project>-<run
+date>`) and its `devops-studio/` branch. The request, the repos, the context form, the consent, the choice of a
+second round and your review happen in the chat, with no event of their own, and a `gh api` call carries no
+mark of the run, so those nodes stay unlit. Work on this repository lights nothing, and the dev squad's own `security`
 or `release` runs no longer light the experts of the same name.
 
 ### Install the scanners
