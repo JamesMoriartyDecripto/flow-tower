@@ -3,7 +3,7 @@ import { claudeCode } from '../src/core/claudeCode';
 import { FlowEventSchema, eventMatches } from '../src/core/events';
 import { loadWorkspace } from '../src/core/loader';
 
-const RUN = '/home/u/runs/acme';
+const RUN = '/home/u/runs/devops-studio-acme-2026-12-05';
 const DS = '/home/u/flow-tower/examples/devops-studio';
 
 const { workspace } = await loadWorkspace('examples/devops-studio/devops-studio.tower.yaml');
@@ -50,7 +50,6 @@ describe('DevOps Studio lights up live in Claude Code', () => {
     ['node examples/devops-studio/scripts/stale-cards.mjs --today 2026-12-05', ['checks.cards', 'checks.freshness', 'panel.lead']],
     [`node examples/devops-studio/scripts/check-grounded.mjs ${RUN}/report.md ${RUN}/facts.json`, ['panel.lead', 'synthesis.grounded']],
     [`actionlint ${RUN}/drafts/api/.github/workflows/ci.yml`, ['kit.clis', 'panel.lead', 'synthesis.lint']],
-    ['gh api repos/acme/api/branches/main/protection', ['kit.gh', 'panel.lead']],
     ['git -C /home/u/api switch -c devops-studio/2026-12-05', ['delivery.branch', 'panel.lead']],
     ['gh pr create --draft --head devops-studio/2026-12-05 --title t', ['delivery.pr', 'panel.lead']],
   ])('Bash %s', { timeout: 20000 }, (command, keys) => {
@@ -91,6 +90,8 @@ describe('DevOps Studio lights up live in Claude Code', () => {
     ['git checkout -- examples/devops-studio/devops-studio.tower.yaml'],
     ['gh pr create --title "DevOps Studio: live view" --body-file b.md'],
     ['gh pr create --draft --head feat/12-x --title t'],
+    ['gh api repos/acme/api/branches/main/protection'],
+    ['actionlint /home/u/other/drafts/ci.yml'],
   ])('Bash %s lights nothing', { timeout: 20000 }, (command) => {
     expect(lit(bash(command))).toEqual([]);
   });
@@ -101,5 +102,14 @@ describe('DevOps Studio lights up live in Claude Code', () => {
     const s = launch('Security review of the hub');
     expect(lit(tool(s.session, 'Read', { file_path: '/x/y.ts' }, s.id))).toEqual([]);
     expect(lit({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt: 'review my service' })).toEqual([]);
+  });
+
+  it('the Agent call alone lights the expert', { timeout: 20000 }, () => {
+    expect(lit({ hook_event_name: 'PreToolUse', session_id: next(), tool_name: 'Agent', tool_use_id: `u${++counter}`, tool_input: { description: 'DevOps observability', subagent_type: 'general-purpose', prompt: 'x' } })).toEqual(['panel.observability']);
+  });
+
+  it('a DevOps subagent reading a file outside the run lights only itself', { timeout: 20000 }, () => {
+    const s = launch('DevOps release');
+    expect(lit(tool(s.session, 'Read', { file_path: '/home/u/other/facts.json' }, s.id))).toEqual(['panel.release']);
   });
 });
