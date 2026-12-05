@@ -106,6 +106,7 @@ describe('container facts', () => {
     const r = RUNTIME_PREDICATES.DOP11(withPod as never, () => []);
     expect(r.evidence.some((e: { note: string }) => e.note === 'container runs as root')).toBe(false);
     expect(r.evidence.some((e: { note: string }) => e.note === 'image has no USER; manifests enforce non-root')).toBe(true);
+    expect(r.status).toBe('open');
     const bare = RUNTIME_PREDICATES.DOP11(tmp({ Dockerfile: docker }) as never, () => []);
     expect(bare.evidence).toContainEqual({ path: 'Dockerfile', line: 2, note: 'container runs as root' });
   });

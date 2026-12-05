@@ -34,6 +34,8 @@ export const RUNTIME_PREDICATES = {
         // The same manifest line proves every image; cite it once per repo.
         if (!podNoted) notes.push({ ...pod[0], note: 'image has no USER; manifests enforce non-root' });
         podNoted = true;
+        // No manifest is tied to this image, so the expert confirms it.
+        inherited = true;
       } else if (!d.user && d.inherits) {
         notes.push({ path: d.path, line: d.from.at(-1)?.line, note: `inherits USER from ${d.inherits}: to verify` });
         inherited = true;
