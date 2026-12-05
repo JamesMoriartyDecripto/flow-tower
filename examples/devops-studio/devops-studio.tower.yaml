@@ -381,10 +381,10 @@ layers:
         label: Grounded?
         match: ["tool:bash&message:*devops*studio*scripts*check*grounded*"]
         description: >-
-          A script flags every citation whose path or line does not exist at the reviewed commit, every
-          finding without one, and a workflow diagram that is missing, has a node of no known kind or still
-          has a missing step in the target; the lead fixes or drops them and lists the dropped ones. A model never checks
-          its own citations.
+          A script flags every citation whose path or line does not exist at the reviewed commit, a quote
+          that is not on the cited lines, every finding without a verified quote, and a workflow diagram that
+          is missing, has a node of no known kind or still has a missing step in the target; the lead fixes or
+          drops them and lists the dropped ones. A model never checks its own citations.
         runtime: laptop
       - id: lint
         type: guard
