@@ -4,4 +4,5 @@ export function podSecurity(relPaths: string[], read: (p: string) => string | nu
 export function shellEntrypoints(
   dockerfiles: { path: string }[],
   read: (p: string) => string | null,
-): { path: string; line: number; script: string | null; exec: boolean | null }[];
+): { path: string; line: number; script: string | null; exec: boolean | null; migrates?: boolean }[];
+export function isDevDockerfile(path: string): boolean;

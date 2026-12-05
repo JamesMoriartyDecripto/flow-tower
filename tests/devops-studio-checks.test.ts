@@ -1,4 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { scanSource } from '../examples/devops-studio/scripts/detect-code.mjs';
+import { inventoryRepo } from '../examples/devops-studio/scripts/inventory.mjs';
 import { spawnSync } from 'node:child_process';
 import { describe, it, expect } from 'vitest';
 import { parseChecklist, score } from '../examples/devops-studio/scripts/checks.mjs';
@@ -322,6 +326,36 @@ describe('second-round evidence rules', () => {
     const c = parseGithubWorkflow('ci.yml', 'on: push\njobs:\n  deploy:\n    steps:\n      - run: docker compose up -d\n  test:\n    services:\n      db:\n        image: postgres:18\n    steps:\n      - run: pytest\n');
     const r = PREDICATES.DOP08(repo('a', { ci: [c] }), {});
     expect(r.evidence[0]).toMatchObject({ path: 'ci.yml', line: 9 });
+  });
+});
+
+describe('third-round evidence rules', () => {
+  const uri = (sslmode: string) => repo('a', { mongo: { drivers: [], uris: [{ path: 'a.ts', line: 1, credentials: false, tls: false, srv: false, sslmode }], indexes: [], transactions: [], writeConcern: [], schemas: [] } });
+  it('DOP21 judges the sslmode value', { timeout: 20000 }, () => {
+    const bad = PREDICATES.DOP21(uri('prefer'), {});
+    expect(bad.status).toBe('fail');
+    expect(bad.evidence[0].note).toContain('prefer');
+    expect(PREDICATES.DOP21(uri('verify-full'), {}).status).toBe('pass');
+  });
+  it('DOP24 sees a session commit as a transaction', { timeout: 20000 }, () => {
+    expect(scanSource('a.py', 'session.commit()', { isTest: false }).transactions).toHaveLength(1);
+  });
+  it('DOP12 cites another commit and notes a committed dev env file', { timeout: 20000 }, () => {
+    const gl = { ran: true, findings: [{ path: 'a.ts', line: 3, rule: 'k', commit: 'deadbeefcafe' }] };
+    expect(PREDICATES.DOP12(repo('x', { scanners: { gitleaks: gl } }), {}).evidence[0].note).toContain('a.ts:3@deadbee');
+    const env = repo('x', { env_files: [{ path: 'config/.env.dev', ignored: false, example: false }], scanners: { gitleaks: { ran: true, findings: [] } } });
+    const r = PREDICATES.DOP12(env, {});
+    expect(r.status).toBe('open');
+    expect(r.evidence[0].note).toBe('config/.env.dev committed: dev or test values only? to verify');
+  });
+  it('DOP16 names a committed compose password without its value', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dop16-'));
+    writeFileSync(join(dir, 'docker-compose.yml'), 'services:\n  db:\n    environment:\n      POSTGRES_PASSWORD: postgres\n');
+    const r = PREDICATES.DOP16(inventoryRepo(dir) as never, {});
+    expect(r.status).toBe('fail');
+    expect(JSON.stringify(r)).not.toContain('postgres\"');
+    writeFileSync(join(dir, 'docker-compose.yml'), 'services:\n  db:\n    environment:\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n');
+    expect(PREDICATES.DOP16(inventoryRepo(dir) as never, {}).status).toBe('pass');
   });
 });
 

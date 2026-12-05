@@ -16,6 +16,10 @@ export function podSecurity(relPaths, read) {
 }
 
 const SHELLS = new Set(['sh', 'bash']);
+const MIGRATE = /\bmigrate (?:deploy|up)\b|\balembic upgrade\b|\bdb:migrate\b|\becto\.migrate\b|\bflyway migrate\b|\bknex migrate:latest\b/;
+
+// Dev and test images are never the deployed process; DOP11 and DOP38 both skip them.
+export const isDevDockerfile = (path) => /\.(dev|development|local|test)$/i.test(basename(path)) || dirname(path).split('/').some((s) => /^(dev|development|test)$/.test(s));
 
 // The last non-comment line decides whether the script's final command replaces the shell.
 function scriptExecs(text) {
@@ -34,7 +38,10 @@ export function shellEntrypoints(dockerfiles, read) {
     let words;
     if (body.startsWith('[')) {
       try { words = JSON.parse(body).map(String); } catch { continue; }
-      if (!SHELLS.has(basename(words[0] ?? ''))) continue;
+      if (!SHELLS.has(basename(words[0] ?? ''))) {
+        if (MIGRATE.test(words.join(' '))) out.push({ path: d.path, line: at + 1, script: null, exec: null, migrates: true });
+        continue;
+      }
     } else words = body.split(/\s+/);
     const viaShell = SHELLS.has(basename(words[0] ?? ''));
     if (viaShell) words = words.slice(1);
@@ -43,7 +50,8 @@ export function shellEntrypoints(dockerfiles, read) {
     const rel = name ? [posix.normalize(posix.join(dirname(d.path), name)), posix.normalize(name)].find((p) => read(p) != null) ?? null : null;
     // A named script that cannot be found is unknown; everything else is judged by its own command text.
     const exec = rel ? scriptExecs(read(rel)) : name ? null : /^exec\s/.test(c >= 0 ? words.slice(c + 1).join(' ') : words.join(' '));
-    out.push({ path: d.path, line: at + 1, script: rel, exec });
+    const migrates = MIGRATE.test(words.join(' ')) || (rel != null && MIGRATE.test(read(rel)));
+    out.push({ path: d.path, line: at + 1, script: rel, exec, ...(migrates && { migrates }) });
   }
   return out;
 }

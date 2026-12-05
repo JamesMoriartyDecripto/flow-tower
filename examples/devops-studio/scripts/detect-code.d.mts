@@ -12,7 +12,7 @@ export interface SourceScan {
   bootCheck: Loc[];
   requestId: Loc[];
   redaction: Loc[];
-  rateLimits: Loc[];
+  rateLimits: (Loc & { gated?: boolean })[];
   credentialLookups: Loc[];
   shutdown: Loc[];
   mcpDefaultScopes: { path: string; line: number; write: boolean }[];

@@ -16,6 +16,12 @@ describe('isTestPath review fixes', () => {
   });
 });
 
+describe('isTestPath test- prefix', () => {
+  it('treats scripts/test-api.ts as a test file', { timeout: 20000 }, () => {
+    expect(isTestPath('scripts/test-api.ts')).toBe(true);
+  });
+});
+
 describe('devops-studio ecosystems', () => {
   it('recognises test paths by folder and file name', { timeout: 20000 }, () => {
     for (const p of ['src/lib/url.test.ts', 'packages/app-tests/e2e/a.spec.ts', 'svc/handler_test.go', 'tests/x.py', 'docker-compose.test.yml']) expect(isTestPath(p)).toBe(true);

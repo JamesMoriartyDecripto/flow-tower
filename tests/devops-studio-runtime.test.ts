@@ -107,4 +107,26 @@ describe('container facts', () => {
     const yes = tmp({ Dockerfile: cmd, 'start.sh': '#!/bin/sh\nexec node server.js\n' });
     expect(yes.shellEntrypoints[0].exec).toBe(true);
   });
+
+  it('leaves an inherited image user to verify, but fails a bare official base', { timeout: 20000 }, () => {
+    const notes = (f: Record<string, string>) => RUNTIME_PREDICATES.DOP11(tmp(f) as never, () => []).evidence.map((e: { note: string }) => e.note);
+    const inh = notes({ Dockerfile: 'FROM documenso/documenso:1.0\nCMD ["x"]\n' });
+    expect(inh).toContain('inherits USER from documenso/documenso:1.0: to verify');
+    expect(inh).not.toContain('container runs as root');
+    expect(notes({ Dockerfile: 'FROM node:22\nCMD ["x"]\n' })).toContain('container runs as root');
+  });
+
+  it('skips a development Dockerfile in DOP11 and DOP38', { timeout: 20000 }, () => {
+    const r = tmp({ 'docker/development/Dockerfile.gotenberg': 'FROM node:22\nCMD node x.js\n' });
+    expect(RUNTIME_PREDICATES.DOP11(r as never, () => []).evidence.map((e: { note: string }) => e.note)).not.toContain('container runs as root');
+    expect(RUNTIME_PREDICATES.DOP38({ ...r, shutdown: [{ path: 'a.js', line: 1 }], supervisor: [] } as never, () => []).status).not.toBe('fail');
+  });
+
+  it('records a migration run at start and a k8s stop timeout', { timeout: 20000 }, () => {
+    const m = tmp({ Dockerfile: 'FROM node:20@sha256:abc\nCMD ["sh", "start.sh"]\n', 'start.sh': 'npx prisma migrate deploy && exec node server.js\n' });
+    expect(m.shellEntrypoints[0].migrates).toBe(true);
+    const k = tmp({ 'k8s/d.yaml': 'apiVersion: apps/v1\nkind: Deployment\nspec:\n  terminationGracePeriodSeconds: 30\n' });
+    const r = RUNTIME_PREDICATES.DOP38({ ...k, shutdown: [{ path: 'a.js', line: 1 }] } as never, () => []);
+    expect(r.evidence[0].note).toContain('stop timeout');
+  });
 });

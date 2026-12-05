@@ -122,7 +122,7 @@ const TEST_DIR = /^(tests?|__tests__|fixtures|__mocks__|testdata)$|[-_]tests$/;
 // These names also hold product code (a spec folder of API docs, a playwright package), so source folders veto them.
 const WEAK_TEST_DIR = /^(spec|e2e|cypress|playwright)$/;
 const SOURCE_DIR = /^(src|lib|app|pkg|internal)$/;
-const TEST_FILE = /\.(test|spec)\.|_test\.go$|^test_.*\.py$|_test\.py$|[a-z0-9]Test\.java$|[a-z0-9]Tests\.cs$|_spec\.rb$/;
+const TEST_FILE = /\.(test|spec)\.|_test\.go$|^test_.*\.py$|_test\.py$|[a-z0-9]Test\.java$|[a-z0-9]Tests\.cs$|_spec\.rb$|^test[-_]/;
 
 // Colocated test files are tests too: a folder name alone missed them.
 export function isTestPath(path) {

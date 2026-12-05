@@ -13,10 +13,10 @@ export interface Context {
 export interface ManifestFact { path: string; kind: string; dependencies: number; lockfile: string | null; lockNote?: string }
 
 export interface DockerFrom { image: string; line: number; pinned: 'digest' | 'tag' | 'none' }
-export interface DockerfileFact { path: string; from: DockerFrom[]; user: string | null; userLine: number | null; stages: number; test: boolean }
+export interface DockerfileFact { path: string; from: DockerFrom[]; user: string | null; userLine: number | null; stages: number; inherits: string | null; test: boolean }
 
 export interface IacBackend { line: number; locking: boolean; encryption: boolean }
-export interface IacFact { path: string; kind: 'terraform' | 'helm' | 'k8s' | 'compose'; lockfile: string | null; providers?: boolean; backend: IacBackend | null }
+export interface IacFact { path: string; kind: 'terraform' | 'helm' | 'k8s' | 'compose'; lockfile: string | null; providers?: boolean; backend: IacBackend | null; secrets?: (Loc & { name: string })[]; terminationGrace?: number }
 
 export interface CiUse { action: string; ref: string; pinned: boolean; reusable: boolean; line: number }
 export interface CiFact {
@@ -58,7 +58,7 @@ export interface TestsFact {
 
 export interface MongoFact {
   drivers: string[];
-  uris: { path: string; line: number; credentials: boolean; tls: boolean; srv: boolean }[];
+  uris: { path: string; line: number; credentials: boolean; tls: boolean; srv: boolean; sslmode?: string }[];
   indexes: Loc[];
   transactions: Loc[];
   writeConcern: Loc[];
@@ -85,7 +85,7 @@ export interface RepoFacts {
   manifests: ManifestFact[];
   dockerfiles: DockerfileFact[];
   podSecurity: Loc[];
-  shellEntrypoints: (Loc & { script: string | null; exec: boolean | null })[];
+  shellEntrypoints: (Loc & { script: string | null; exec: boolean | null; migrates?: boolean })[];
   history: { commits: number; shallow: boolean } | null;
   iac: IacFact[];
   ci: CiFact[];
@@ -114,7 +114,7 @@ export interface RepoFacts {
     bootCheck: Loc | null;
   };
   logging: { libs: string[]; requestId: Loc | null; redaction: Loc | null };
-  security: { rateLimits: Loc[]; credentialLookups: Loc[] };
+  security: { rateLimits: (Loc & { gated?: boolean })[]; credentialLookups: Loc[] };
   shutdown: (Loc & { via?: 'handler' | 'server' })[];
   mcp: McpFact | null;
   protection: null;

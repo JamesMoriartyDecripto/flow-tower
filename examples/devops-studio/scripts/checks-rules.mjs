@@ -36,6 +36,8 @@ const decideRun = (repo, cands, none) => {
   if (hosted.length) return open(`${system(hosted[0])} file present: verify the project is connected`);
   return fail({ note: none.fail });
 };
+// Per-environment env files, loaded on purpose: .env.development, .env.dev, .env.test, .env.ci (also under config/).
+const devOnly = (e) => /^(?:config\/)?\.env\.(development|dev|test|ci)$/.test(e.path);
 const CLOUD_KEY = /AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|GOOGLE_CREDENTIALS|GCP_SA_KEY|GCP_CREDENTIALS|AZURE_CREDENTIALS|^credentials_json$/;
 
 export const PREDICATES = {
@@ -124,13 +126,17 @@ export const PREDICATES = {
       seen.set(key, { f, commits: new Set([...(seen.get(key)?.commits ?? []), f.commit ?? key]) });
     }
     const bad = [
-      ...[...seen.values()].map(({ f, commits }) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}${f.atHead === false ? ' (history only)' : ''}${commits.size > 1 ? ` (in ${commits.size} commits)` : ''}`, history: f.atHead === false })),
-      ...repo.env_files.filter((e) => !e.ignored && !e.example).map((e) => ({ path: e.path, note: '.env file not git-ignored' })),
+      // The line belongs to the finding's own commit: cite that commit when it is not the reviewed one.
+      ...[...seen.values()].map(({ f, commits }) => ({ path: f.path, line: f.line, note: `secret finding: ${f.rule}${f.atHead === false ? ' (history only)' : ''}${commits.size > 1 ? ` (in ${commits.size} commits)` : ''}${commits.size === 1 && f.commit && f.commit !== repo.commit ? ` (cite ${f.path}:${f.line}@${f.commit.slice(0, 7)})` : ''}`, history: f.atHead === false })),
+      ...repo.env_files.filter((e) => !e.ignored && !e.example && !devOnly(e)).map((e) => ({ path: e.path, note: '.env file not git-ignored' })),
     ].sort((a, b) => (a.history ?? false) - (b.history ?? false) || minor(a) - minor(b))
       .map(({ history, ...e }) => e);
     const h = repo.history;
     const depth = h?.shallow ? [{ note: `history scan covered ${h.commits} commits (shallow clone)` }] : [];
-    if (bad.length) return fail(...bad, ...depth);
+    const devNotes = repo.env_files.filter((e) => !e.ignored && devOnly(e) && !(g.findings ?? []).some((f) => f.path === e.path))
+      .map((e) => ({ path: e.path, note: `${e.path} committed: dev or test values only? to verify` }));
+    if (bad.length) return fail(...bad, ...devNotes, ...depth);
+    if (devNotes.length) return { status: 'open', evidence: [...devNotes, ...depth] };
     const ok = pass('gitleaks clean and .env files ignored');
     return { ...ok, evidence: [...ok.evidence, ...depth] };
   },
@@ -165,7 +171,9 @@ export const PREDICATES = {
     return repo.scanners?.semgrep?.ran ? withNote(res, `semgrep: ${kept.length} findings`) : res;
   },
   DOP16: (repo) => {
-    const bad = [...repo.config.hardcoded.map((h) => ({ path: h.path, line: h.line, note: `hardcoded ${h.kind}` })), ...repo.supervisor.flatMap((s) => s.homePaths.map((h) => ({ ...h, note: 'absolute home path' })))];
+    const bad = [...repo.config.hardcoded.map((h) => ({ path: h.path, line: h.line, note: `hardcoded ${h.kind}` })),
+      ...repo.iac.flatMap((i) => (i.secrets ?? []).map((s) => ({ path: s.path, line: s.line, note: `compose commits a literal value for ${s.name}` }))),
+      ...repo.supervisor.flatMap((s) => s.homePaths.map((h) => ({ ...h, note: 'absolute home path' })))];
     return bad.length ? fail(...bad) : pass('no hardcoded config found');
   },
   DOP18: (repo, ctx) => {
@@ -184,6 +192,8 @@ export const PREDICATES = {
   DOP19: (repo) => {
     const m = repo.migrations;
     if (m.ignored) return fail({ path: m.folder ?? undefined, note: 'change scripts are git-ignored' });
+    const boot = (repo.shellEntrypoints ?? []).filter((e) => e.migrates);
+    if (boot.length) return fail(...boot.map((e) => ({ path: e.path, line: e.line, note: 'migrations run at every start' })));
     if (m.tool || m.record) return pass('migrations versioned', m.record?.path, m.record?.line);
     return open('no migration evidence');
   },
@@ -199,12 +209,18 @@ export const PREDICATES = {
     return withCounts(bad.length ? fail(...bad) : pass('IaC validated, locked and encrypted'), repo, ['checkov']);
   },
   DOP21: (repo) => {
-    const bad = repo.mongo.uris.filter((u) => u.credentials);
-    if (bad.length) return fail(...bad.map((u) => ({ path: u.path, line: u.line, note: 'credentials in a literal URI' })));
-    return repo.mongo.uris.length && repo.mongo.uris.every((u) => u.tls || u.srv) ? pass('no evidence of failure; cluster settings stay open') : open('no TLS evidence');
+    const bad = [
+      ...repo.mongo.uris.filter((u) => u.credentials).map((u) => ({ path: u.path, line: u.line, note: 'credentials in a literal URI' })),
+      ...repo.mongo.uris.filter((u) => ['disable', 'allow', 'prefer'].includes(u.sslmode)).map((u) => ({ path: u.path, line: u.line, note: `sslmode=${u.sslmode} does not enforce TLS` })),
+    ];
+    if (bad.length) return fail(...bad);
+    const enforced = (u) => u.tls || u.srv || ['verify-full', 'verify-ca', 'require'].includes(u.sslmode);
+    if (!repo.mongo.uris.length || !repo.mongo.uris.every(enforced)) return open('no TLS evidence');
+    const req = repo.mongo.uris.filter((u) => u.sslmode === 'require').map((u) => ({ path: u.path, line: u.line, note: 'sslmode=require encrypts without verifying the server' }));
+    return withNotes(pass('no evidence of failure; cluster settings stay open'), req);
   },
   DOP23: (repo) => (repo.mongo.indexes.length && firstKind(repo, 'index') ? found(repo.mongo.indexes[0], 'indexes declared and verified') : open(`no ${[repo.mongo.indexes.length ? '' : 'index declarations', firstKind(repo, 'index') ? '' : 'verify step'].filter(Boolean).join(' or ')} seen`)),
-  DOP24: (repo) => (!repo.mongo.drivers.length && repo.mongo.transactions.length ? withNote(found(repo.mongo.transactions[0], 'transactions used'), 'the durable-write setting is the expert\'s call') : repo.mongo.writeConcern.length || repo.mongo.transactions.length ? found(repo.mongo.writeConcern[0] ?? repo.mongo.transactions[0], 'write concern or transactions used') : open('no write concern or transaction use')),
+  DOP24: (repo) => (!repo.mongo.drivers.length && repo.mongo.transactions.length ? withNote(found(repo.mongo.transactions[0], 'transactions used'), 'the durable-write setting is the expert\'s call') : repo.mongo.writeConcern.length || repo.mongo.transactions.length ? found(repo.mongo.writeConcern[0] ?? repo.mongo.transactions[0], 'write concern or transactions used') : open(repo.mongo.drivers.length ? 'no write concern or transaction seen' : 'no transaction seen')),
   DOP27: (repo) => {
     const z = firstUse(repo, /zap/i) ?? firstKind(repo, 'zap');
     return z ? found(z, 'ZAP step') : fail({ note: 'no ZAP step' });
@@ -225,7 +241,9 @@ export const PREDICATES = {
   DOP33: (repo) => {
     const s = repo.security;
     if (s.credentialLookups.length) return fail(...s.credentialLookups.map((l) => ({ ...l, note: 'credential lookup scans rows with a slow compare' })));
-    return s.rateLimits.length ? found(s.rateLimits[0], 'rate limiter mounted') : open('no rate limiter seen');
+    const gated = s.rateLimits.filter((r) => r.gated);
+    if (gated.length && gated.length === s.rateLimits.length) return fail(...gated.map((r) => ({ path: r.path, line: r.line, note: 'mounted only in some environments' })));
+    return s.rateLimits.length ? found(s.rateLimits.find((r) => !r.gated), 'rate limiter mounted') : open('no rate limiter seen');
   },
   DOP34: (repo) => {
     const ex = repo.env_files.filter((e) => e.example);

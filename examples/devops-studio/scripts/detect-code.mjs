@@ -16,7 +16,11 @@ const CLIENT_CALL = /\b(?:api|axios|fetch|http|https|client)\.get\(|\bfetch\(/;
 const ROUTE_LINE = /\.get\(|\.route\(|router\.|app\.|^\s*(?:get|match|forward)\s+['"]|HandleFunc\(/;
 const ENV_DESTRUCTURE = /(?:const|let|var)\s*\{([^}]*)\}\s*=\s*process\.env\b/;
 const BOOT_SCHEMA = /\.validate\(process\.env\)|cleanEnv\(|\.parse\(process\.env\)|convict\(/;
-const RATE_CALL = /\b(\w*(?:[rR]ateLimit|[lL]imiter)|slowDown)\(/g;
+const RATE_CALL = /\b(\w*(?:[rR]ateLimit|[lL]imiter)|slowDown|RateLimit\.check\w*|check_rate|rate_limit)\(/g;
+// A limiter whose line, or the one before it, tests the environment runs in some environments only.
+const ENV_GATE = /\bNODE_ENV\b|app\.get\(\s*['"]env['"]\s*\)|Rails\.env/;
+const SSL_MODE = /\bsslmode\b['"]?\s*[=:]\s*['"]?([a-z-]+)/i;
+const VALIDATES_ENV = /\b(?:validate|parse|safeParse)\(\s*process\.env\b/;
 const RATE_MOUNT = /(?:app|router)\.use\(\s*(?:['"][^'"]*['"]\s*,\s*)?\w*Limiter\b|@limiter\.limit\(|Hammer\.check_rate\(|PlugAttack|Rack::Attack/;
 const RATE_DECLARATION = /\bfunction\b|\bdef\s|\bconst\s+\w+\s*=\s*(?:async\s*)?\(/;
 export const FAIL_STATUS = /\bstatus(?:_code|Code)?\b[^\n]{0,40}?\b5\d\d\b|HTTP_50\d|SERVICE_UNAVAILABLE|:service_unavailable|abort\(\s*50\d|http\.Status(?:ServiceUnavailable|InternalServerError)/;
@@ -25,7 +29,7 @@ const DELEGATED = /^\s*(?:get|match)\s+['"][^'"]*['"]\s*,\s*[A-Z][\w.]*\s*,\s*:\
 const ROUTER_FILE = /(?:^|\/)(?:router|routes|urls)\.\w+$/;
 const ENV_READ = /process\.env\.([A-Za-z_]\w*)|process\.env\[['"]([^'"]+)['"]\]|os\.environ\[['"]([^'"]+)['"]\]|os\.getenv\(['"]([^'"]+)['"]|os\.Getenv\("([^"]+)"\)|ENV(?:\[|\.fetch\()\s*["']([^"']+)["']|System\.getenv\("([^"]+)"\)|\b(?:env|getenv)\('([^']+)'|Environment\.GetEnvironmentVariable\("([^"]+)"\)|os\.environ\.get\(['"]([^'"]+)['"]/g;
 const INDEX = /createIndex\(|\.index\(|unique:\s*true|@unique|@@index|@@unique|CREATE (?:UNIQUE )?INDEX|create (?:unique )?index|op\.create_index\(|index=True|\bIndex\(|db_index=True|indexes = \[|add_index|create (?:unique_)?index\(|unique=True/;
-const TRANSACTION = /startSession\(|withTransaction\(|\$transaction\(|session\.begin\(\)|transaction\.atomic|@Transactional|\.transaction do|Repo\.transaction\(|BeginTx\(|DB::transaction\(|BEGIN;/;
+const TRANSACTION = /startSession\(|withTransaction\(|\$transaction\(|session\.begin\(\)|transaction\.atomic|@Transactional|\.transaction do|Repo\.transaction\(|BeginTx\(|DB::transaction\(|\bBEGIN(?:;|\s+(?:TRANSACTION|WORK|ISOLATION)\b)|session\.commit\(\)|with\s+\w*\.?session\.begin\(|\.transaction\(|[rR]unTransaction\(/;
 const SIGTERM = /process\.(?:on|once)\(\s*['"]SIGTERM['"]|signal\.signal\(signal\.SIGTERM|add_signal_handler\(signal\.SIGTERM|addShutdownHook\(|ApplicationStopping|trap\(?\s*['"]TERM['"]/;
 
 // A degraded state answered with 200 is not a failure status, whatever else the file sets.
@@ -33,6 +37,29 @@ export const healthTraits = (text) => ({
   failStatus: FAIL_STATUS.test(text) && !(/['"]degraded['"]/.test(text) && !/503/.test(text)),
   revision: /GIT_SHA|APP_VERSION|COMMIT|version/.test(text),
 });
+
+// Env reads a line regex cannot see: pydantic settings fields, and the keys of a Joi/zod schema that validates process.env.
+function schemaEnvReads(lines, text, relPath) {
+  const out = [];
+  lines.forEach((l, i) => {
+    if (/^class\s+\w+\([^)]*\bBaseSettings\b[^)]*\):/.test(l)) {
+      let indent = null;
+      for (let j = i + 1; j < lines.length && (!lines[j].trim() || /^\s/.test(lines[j])); j++) {
+        const f = /^(\s+)([A-Za-z]\w*)\s*:\s*[^\s=]/.exec(lines[j]);
+        if (!f || f[2] === 'model_config') continue;
+        indent ??= f[1].length;
+        if (f[1].length === indent) out.push({ name: f[2].toUpperCase(), path: relPath, line: j + 1 });
+      }
+    }
+    if (!VALIDATES_ENV.test(text) || !/\b(?:Joi|z)\.object\(\s*\{/.test(l)) return;
+    for (let j = i; j < Math.min(lines.length, i + 60); j++) {
+      const row = j === i ? l.slice(l.indexOf('{') + 1) : lines[j];
+      for (const m of row.matchAll(/(?:^|[{,])\s*([A-Z][A-Z0-9_]*)\s*:/g)) out.push({ name: m[1], path: relPath, line: j + 1 });
+      if (/\}\s*\)/.test(row) && (j === i || /^\s*\}/.test(row))) break;
+    }
+  });
+  return out;
+}
 
 export function scanSource(relPath, rawText, { isTest }) {
   // Blank comment lines (keeping numbering) so commented-out code is not a fact.
@@ -92,14 +119,20 @@ export function scanSource(relPath, rawText, { isTest }) {
       if (name && !name.startsWith('...')) out.envReads.push({ name, ...at });
     }
     const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
-    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || BOOT_SCHEMA.test(l) || /requireEnv\(|requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)
+    if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || BOOT_SCHEMA.test(l) || /^(?=\S)[^\n]*?\b(?:requireEnv|required_env)\(/.test(l) || /requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)
       || (/if\s*\(\s*!process\.env\./.test(l) && /\bthrow\b/.test(lines.slice(i, i + 4).join('\n')))
       || /class\s+\w+\(BaseSettings\)/.test(l) || /ENV\.fetch\(\s*["'][^"']+["']\s*\)/.test(l)
       || (/@ConfigurationProperties/.test(l) && /@Validated/.test(text)) || (/required:"true"/.test(l) && /envconfig/.test(text))) out.bootCheck.push(at);
     if (/x-request-id|correlationId|requestId/i.test(l)) out.requestId.push(at);
     if (/redact|sanitize/i.test(l) && /log|logger/i.test(near)) out.redaction.push(at);
     // Calls and mounts only: enums, strings, declarations and reset/clear helpers are not limiters.
-    if (RATE_MOUNT.test(l) || (!RATE_DECLARATION.test(l) && [...l.matchAll(RATE_CALL)].some((m) => !/reset|clear/i.test(m[1])))) out.rateLimits.push(at);
+    if (RATE_MOUNT.test(l) || (!RATE_DECLARATION.test(l) && [...l.matchAll(RATE_CALL)].some((m) => !/reset|clear/i.test(m[1])))) {
+      out.rateLimits.push({ ...at, ...(ENV_GATE.test(l) || ENV_GATE.test(lines[i - 1] ?? '') ? { gated: true } : {}) });
+    }
+    const ssl = SSL_MODE.exec(l);
+    // Rides on `uris` (the only connection-string fact that reaches facts.json); DOP21 reads `sslmode`.
+    if (ssl) out.uris.push({ ...at, credentials: false, tls: false, srv: false, sslmode: ssl[1].toLowerCase() });
+    else if (/\bsslaccept=strict\b/.test(l)) out.uris.push({ ...at, credentials: false, tls: false, srv: false, sslmode: 'verify-full' });
     if (/findMany\(/.test(l)) {
       const win = lines.slice(i, i + 26).join('\n');
       // The slow call must come after the loop starts; names like verifyRefreshToken or bcrypt.compare count.
@@ -112,5 +145,6 @@ export function scanSource(relPath, rawText, { isTest }) {
     if (isMcp && /Authorization|Bearer/.test(l)) out.mcpTransportAuth.push(at);
     if (isMcp && /audit\w*\(/i.test(l)) out.mcpAudit.push(at);
   });
+  out.envReads.push(...schemaEnvReads(lines, text, relPath));
   return out;
 }

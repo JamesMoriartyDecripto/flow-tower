@@ -1,5 +1,6 @@
 // Predicates for process supervision and runtime versions, split from checks-rules.mjs for size.
 import { isTestPath } from './ecosystems.mjs';
+import { isDevDockerfile } from './detect-container.mjs';
 const fail = (...evidence) => ({ status: 'fail', evidence });
 const open = (note) => ({ status: 'open', evidence: [{ note }] });
 const found = (hit, note) => ({ status: 'pass', evidence: [{ path: hit.path, line: hit.line, note }] });
@@ -14,6 +15,7 @@ export const RUNTIME_PREDICATES = {
   DOP11: (repo, found_) => {
     const bad = [];
     const notes = [];
+    let inherited = false;
     const pod = repo.podSecurity ?? [];
     for (const s of repo.supervisor) {
       const at = { path: s.path, line: s.line };
@@ -24,27 +26,37 @@ export const RUNTIME_PREDICATES = {
       else if (pm2) notes.push({ ...at, note: 'pm2 stops after 16 quick crashes by default: alert on errored' });
       for (const h of s.homePaths) bad.push({ ...h, note: 'path into another home' });
     }
-    for (const d of repo.dockerfiles.filter((x) => !x.test)) {
-      if (!d.user && pod.length) notes.push({ ...pod[0], note: 'image has no USER; manifests enforce non-root' });
-      else if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? d.from.at(-1)?.line, note: 'container runs as root' });
+    let podNoted = false;
+    for (const d of repo.dockerfiles.filter((x) => !x.test && !isDevDockerfile(x.path))) {
+      if (!d.user && pod.length) {
+        // The same manifest line proves every image; cite it once per repo.
+        if (!podNoted) notes.push({ ...pod[0], note: 'image has no USER; manifests enforce non-root' });
+        podNoted = true;
+      } else if (!d.user && d.inherits) {
+        notes.push({ path: d.path, line: d.from.at(-1)?.line, note: `inherits USER from ${d.inherits}: to verify` });
+        inherited = true;
+      } else if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? d.from.at(-1)?.line, note: 'container runs as root' });
       for (const f of d.from) if (f.pinned === 'none') bad.push({ path: d.path, line: f.line, note: 'base image not pinned' });
       if (d.stages < 2) bad.push({ path: d.path, line: d.from[0]?.line, note: 'single-stage build' });
     }
     for (const f of found_(repo, 'hadolint')) if (f.level === 'error') bad.push({ path: f.path, line: f.line, note: `hadolint ${f.rule}` });
     if (bad.length) return fail(...bad, ...notes);
+    if (inherited) return { status: 'open', evidence: notes };
     return repo.supervisor.length || repo.dockerfiles.length ? { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }, ...notes] } : open('no supervisor or Dockerfile found');
   },
   DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open(`no ${[repo.logging.libs.length ? '' : 'structured logger', repo.supervisor.some((s) => s.logRotation) ? '' : 'rotation'].filter(Boolean).join(' or ')} seen`)),
   DOP38: (repo) => {
     // Dev and test images are never the deployed process, so their entrypoints say nothing (as in DOP11).
-    const skipped = new Set(repo.dockerfiles.filter((d) => d.test || /\.(dev|development|local|test)$/i.test(d.path) || isTestPath(d.path)).map((d) => d.path));
+    const skipped = new Set(repo.dockerfiles.filter((d) => d.test || isDevDockerfile(d.path) || isTestPath(d.path)).map((d) => d.path));
     const noFwd = (repo.shellEntrypoints ?? []).filter((e) => e.exec === false && !skipped.has(e.path))
       .map((e) => ({ path: e.path, line: e.line, note: 'the shell is PID 1 and does not forward SIGTERM: `exec` the app' }));
-    if (noFwd.length) return fail(...noFwd);
-    if (!repo.shutdown.length) return fail({ note: 'no SIGTERM handler' });
+    const bad = [...noFwd, ...(repo.shutdown.length ? [] : [{ note: 'no SIGTERM handler' }])];
+    if (bad.length) return fail(...bad);
+    const k8s = repo.iac.find((i) => i.terminationGrace);
+    const timeout = repo.supervisor.some((s) => s.stopTimeout) || !!k8s;
     const via = repo.shutdown[0].via ?? 'handler';
-    const r = found(repo.shutdown[0], repo.supervisor.some((s) => s.stopTimeout) ? `SIGTERM handled by ${via} and stop timeout` : `SIGTERM handled by ${via}`);
-    if (!repo.supervisor.some((s) => s.stopTimeout)) r.evidence.push({ note: 'no stop timeout set' });
+    const r = found(repo.shutdown[0], timeout ? `SIGTERM handled by ${via} and stop timeout` : `SIGTERM handled by ${via}`);
+    if (!timeout) r.evidence.push({ note: 'no stop timeout set' });
     return r;
   },
   DOP39: (repo) => {

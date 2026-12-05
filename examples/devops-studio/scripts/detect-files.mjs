@@ -85,6 +85,9 @@ export function dockerfiles(relPaths, read) {
     const lines = (read(p) ?? '').split('\n');
     const from = [];
     const names = new Set();
+    // Stage name -> the external image it ends up on, so a later FROM of a stage follows it.
+    const stageBase = new Map();
+    let base = null;
     let user = null;
     let userLine = null;
     let stages = 0;
@@ -94,6 +97,8 @@ export function dockerfiles(relPaths, read) {
         stages++;
         if (f[2]) names.add(f[2]);
         const image = f[1];
+        base = stageBase.get(image) ?? image;
+        if (f[2]) stageBase.set(f[2], base);
         if (names.has(image)) return; // a stage reference, not an image
         const tag = image.split('@')[0].split('/').pop().split(':')[1];
         const pinned = image.includes('@sha256:') ? 'digest' : tag && tag !== 'latest' ? 'tag' : 'none';
@@ -104,7 +109,9 @@ export function dockerfiles(relPaths, read) {
     });
     // A test or dev image is not what ships, so runtime rules skip it.
     const test = /^(?:Dockerfile\.(.+)|(.+)\.Dockerfile)$/.exec(basename(p));
-    return { path: p, from, user, userLine, stages, test: /^(test|e2e|playwright|cypress|ci|dev)$/.test(test?.[1] ?? test?.[2] ?? '') };
+    // A FROM line cannot show the user: a non-official base may set its own USER.
+    const official = (i) => !i.includes('/') || /^(library\/|docker\.io\/library\/|mcr\.microsoft\.com\/|gcr\.io\/distroless\/|cgr\.dev\/chainguard\/)/.test(i);
+    return { path: p, from, user, userLine, stages, inherits: base && !official(base) ? base : null, test: /^(test|e2e|playwright|cypress|ci|dev)$/.test(test?.[1] ?? test?.[2] ?? '') };
   });
 }
 
@@ -138,10 +145,21 @@ export function iac(relPaths, read) {
   for (const p of relPaths) {
     const b = basename(p);
     if (b === 'Chart.yaml') out.push({ path: p, kind: 'helm', lockfile: null, backend: null });
-    else if (/^(docker-compose.*|compose)\.ya?ml$/.test(b)) out.push({ path: p, kind: 'compose', lockfile: null, backend: null });
-    else if (/\.ya?ml$/.test(b)) {
+    else if (/^(docker-compose.*|compose)\.ya?ml$/.test(b)) {
+      // Name and line only: the value is a secret.
+      const secrets = [];
+      (read(p) ?? '').split('\n').forEach((l, i) => {
+        const m = /^\s*-?\s*([A-Z0-9_]*(?:PASSWORD|SECRET|_KEY))\s*[:=]\s*(.*?)\s*(?:#.*)?$/.exec(l);
+        const v = m?.[2].replace(/^["']|["']$/g, '');
+        if (m && v && !v.includes('${')) secrets.push({ path: p, line: i + 1, name: m[1] });
+      });
+      out.push({ path: p, kind: 'compose', lockfile: null, backend: null, secrets });
+    } else if (/\.ya?ml$/.test(b)) {
       const t = read(p) ?? '';
-      if (/^apiVersion:/m.test(t) && /^kind:/m.test(t)) out.push({ path: p, kind: 'k8s', lockfile: null, backend: null });
+      if (/^apiVersion:/m.test(t) && /^kind:/m.test(t)) {
+        const grace = lineOf(t, /^\s*terminationGracePeriodSeconds:\s*\d/);
+        out.push({ path: p, kind: 'k8s', lockfile: null, backend: null, ...(grace && { terminationGrace: grace }) });
+      }
     }
   }
   return out;

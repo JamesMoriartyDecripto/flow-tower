@@ -19,6 +19,23 @@ describe('scanSource review fixes', () => {
   });
 });
 
+describe('scanSource schemas and limiters', () => {
+  const names = (r: { envReads: { name: string }[] }) => r.envReads.map((e) => e.name);
+  it('reads pydantic settings fields and Joi keys as env reads', { timeout: 20000 }, () => {
+    expect(names(scanSource('a.py', 'class Settings(BaseSettings):\n    secret_key: str\n', { isTest: false }))).toContain('SECRET_KEY');
+    expect(names(scan('const s = Joi.object({ JWT_SECRET: Joi.string() });\ns.validate(process.env);'))).toContain('JWT_SECRET');
+  });
+  it('counts requireEnv only at top level', { timeout: 20000 }, () => {
+    expect(scan("  requireEnv('X');").bootCheck).toHaveLength(0);
+    expect(scan("requireEnv('X');").bootCheck).toHaveLength(1);
+  });
+  it('marks an environment-gated limiter and knows Elixir calls', { timeout: 20000 }, () => {
+    const r = scan("if (process.env.NODE_ENV === 'production') {\n  app.use('/v1/auth', authLimiter);\n}");
+    expect(r.rateLimits[0]).toMatchObject({ gated: true });
+    expect(scanSource('a.ex', 'RateLimit.check_burst_and_hourly(k)', { isTest: false }).rateLimits).toHaveLength(1);
+  });
+});
+
 describe('scanSource', () => {
   it('flags credentialed srv uri without leaking it', { timeout: 20000 }, () => {
     const r = scan("const u = 'mongodb+srv://user:s3cret@cluster0.example.net/app';");
