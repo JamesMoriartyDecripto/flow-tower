@@ -48,7 +48,7 @@ prompts:
 agents:
   lead:
     name: Lead
-    match: ["agent:main&tool:bash&message:*devops*studio*scripts*", "agent:main&tool:bash&message:*git*switch*c*devops*studio*", "agent:main&tool:bash&message:*gh*pr*create*draft*&message:*head*devops*studio*", "agent:main&tool:bash&message:*gh*api*branches*protection*", "agent:main&tool:bash&message:*gh*api*rulesets*", "agent:main&tool:bash&message:*gh*api*environments*", "agent:main&tool:bash&message:*drafts*"]
+    match: ["agent:main&tool:bash&message:*devops*studio*scripts*", "agent:main&tool:bash&message:*git*switch*c*devops*studio*", "agent:main&tool:bash&message:*gh*pr*create*draft*&message:*head*devops*studio*", "agent:main&tool:bash&message:*devops*studio*drafts*"]
     description: >-
       The user's own session. Runs the scripts, reads the scorecard, picks the experts the goal needs, sends
       each one every check it owns with the facts, grounds their findings, and decides whether a second round
@@ -225,7 +225,7 @@ layers:
       - id: facts
         type: memory
         label: facts.json
-        match: ["tool:bash&message:*devops*studio*scripts*inventory*", "tool:bash&message:*devops*studio*scripts*scanners*", "tool:bash&message:*devops*studio*scripts*checks*", "role:devops*&message:*facts*json*"]
+        match: ["tool:bash&message:*devops*studio*scripts*inventory*", "tool:bash&message:*devops*studio*scripts*scanners*", "tool:bash&message:*devops*studio*scripts*checks*", "role:devops*&message:*devops*studio*facts*json*"]
         description: "One JSON per run: every fact with repo, path and line. The only input the checks read."
         data: { sensitivity: confidential, retention: 30d, description: "Paths and code excerpts; no secret values." }
     edges:
@@ -296,7 +296,7 @@ layers:
       - id: scorecard
         type: memory
         label: Scorecard
-        match: ["tool:bash&message:*devops*studio*scripts*checks*", "role:devops*&message:*scorecard*json*"]
+        match: ["tool:bash&message:*devops*studio*scripts*checks*", "role:devops*&message:*devops*studio*scorecard*json*"]
         description: "Every check with status, evidence and owner: the 'already good' list is its passes, never a model's opinion."
     edges:
       - "checklist -> evaluate [data]"
@@ -388,7 +388,7 @@ layers:
       - id: lint
         type: guard
         label: Files lint?
-        match: ["tool:bash&message:*actionlint*drafts*", "tool:bash&message:*zizmor*drafts*", "tool:bash&message:*shellcheck*drafts*", "tool:bash&message:*hadolint*drafts*", "tool:bash&message:*drafts*gitleaks*"]
+        match: ["tool:bash&message:*actionlint*devops*studio*drafts*", "tool:bash&message:*zizmor*devops*studio*drafts*", "tool:bash&message:*shellcheck*devops*studio*drafts*", "tool:bash&message:*hadolint*devops*studio*drafts*", "tool:bash&message:*devops*studio*drafts*gitleaks*"]
         description: >-
           Each drafted file passes its linter before a person sees it: actionlint for workflows, hadolint for
           Dockerfiles, kubeconform or helm lint for manifests, terraform validate for IaC.
@@ -415,7 +415,7 @@ layers:
       - id: report
         type: output
         label: Going-live report
-        match: ["role:devops*synth*&tool:write&message:*report*md*", "role:devops*fact*&tool:write&message:*report*checked*"]
+        match: ["role:devops*synth*&tool:write&message:*devops*studio*report*md*", "role:devops*fact*&tool:write&message:*devops*studio*report*checked*"]
         description: >-
           Markdown, optionally a PDF with `flow-tower report`: a verdict; where it runs and the monthly bill;
           the service promise in minutes and who responds; how to run it and what to do when it breaks; what
@@ -424,7 +424,7 @@ layers:
       - id: roadmap
         type: output
         label: Launch plan
-        match: ["role:devops*synth*&tool:write&message:*report*md*"]
+        match: ["role:devops*synth*&tool:write&message:*devops*studio*report*md*"]
         description: "Ordered steps with an owner from the team, effort in days and dependencies: a short launch gate, then the first month, then not now with the signal to revisit."
       - id: branch
         type: process
@@ -465,7 +465,7 @@ layers:
       - id: clis
         type: tool
         label: Scanner CLIs
-        match: ["tool:bash&message:*devops*studio*scripts*scanners*", "tool:bash&message:*actionlint*drafts*", "tool:bash&message:*zizmor*drafts*", "tool:bash&message:*shellcheck*drafts*", "tool:bash&message:*hadolint*drafts*", "tool:bash&message:*drafts*gitleaks*"]
+        match: ["tool:bash&message:*devops*studio*scripts*scanners*", "tool:bash&message:*actionlint*devops*studio*drafts*", "tool:bash&message:*zizmor*devops*studio*drafts*", "tool:bash&message:*shellcheck*devops*studio*drafts*", "tool:bash&message:*hadolint*devops*studio*drafts*", "tool:bash&message:*devops*studio*drafts*gitleaks*"]
         description: >-
           gitleaks, osv-scanner, hadolint, actionlint, zizmor, checkov, semgrep; kubeconform and terraform
           validate for drafted files. Open source, offline by default.
@@ -474,7 +474,6 @@ layers:
       - id: gh
         type: tool
         label: gh api (GET)
-        match: ["tool:bash&message:*gh*api*branches*protection*", "tool:bash&message:*gh*api*rulesets*", "tool:bash&message:*gh*api*environments*", "tool:bash&message:*gh*api*commits*sha*"]
         description: >-
           The lead checks branch protection and environment reviewers (DOP06, DOP18) by hand: the scripts do not
           call the code host. GET requests only; the GitHub MCP
