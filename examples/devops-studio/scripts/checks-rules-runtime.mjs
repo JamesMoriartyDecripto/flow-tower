@@ -18,7 +18,7 @@ export const RUNTIME_PREDICATES = {
       if (!s.restartLimit) bad.push({ ...at, note: 'no restart limit' });
       for (const h of s.homePaths) bad.push({ ...h, note: 'path into another home' });
     }
-    for (const d of repo.dockerfiles) {
+    for (const d of repo.dockerfiles.filter((x) => !x.test)) {
       if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? 1, note: 'container runs as root' });
       for (const f of d.from) if (f.pinned === 'none') bad.push({ path: d.path, line: f.line, note: 'base image not pinned' });
       if (d.stages < 2) bad.push({ path: d.path, note: 'single-stage build' });
@@ -30,7 +30,8 @@ export const RUNTIME_PREDICATES = {
   DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open('no structured logger or rotation seen')),
   DOP38: (repo) => {
     if (!repo.shutdown.length) return fail({ note: 'no SIGTERM handler' });
-    const r = found(repo.shutdown[0], repo.supervisor.some((s) => s.stopTimeout) ? 'SIGTERM handler and stop timeout' : 'SIGTERM handler');
+    const via = repo.shutdown[0].via ?? 'handler';
+    const r = found(repo.shutdown[0], repo.supervisor.some((s) => s.stopTimeout) ? `SIGTERM handled by ${via} and stop timeout` : `SIGTERM handled by ${via}`);
     if (!repo.supervisor.some((s) => s.stopTimeout)) r.evidence.push({ note: 'no stop timeout set' });
     return r;
   },

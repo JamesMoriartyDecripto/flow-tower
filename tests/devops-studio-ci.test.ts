@@ -83,4 +83,12 @@ describe('detect-ci github', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it('classifies a called script, compose up and uv run pytest', { timeout: 20000 }, () => {
+    const wf = (cmd: string) => `on: [pull_request]\njobs:\n  t:\n    steps:\n      - run: ${cmd}\n`;
+    const read = (p: string) => (p === 'scripts/tests-start.sh' ? 'pytest -q\n' : null);
+    expect(parseGithubWorkflow('w.yml', wf('bash scripts/tests-start.sh'), read).runs[0].kinds).toContain('test');
+    expect(parseGithubWorkflow('w.yml', wf('bash scripts/tests-start.sh')).runs[0].kinds).not.toContain('test');
+    expect(parseGithubWorkflow('w.yml', wf('docker compose up -d --wait db')).services).toEqual([{ image: 'compose', line: 5 }]);
+    expect(parseGithubWorkflow('w.yml', wf('uv run pytest')).runs[0].kinds).toContain('test');
+  });
 });

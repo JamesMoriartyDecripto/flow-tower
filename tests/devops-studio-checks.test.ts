@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { describe, it, expect } from 'vitest';
 import { parseChecklist, score } from '../examples/devops-studio/scripts/checks.mjs';
+import { parseContext } from '../examples/devops-studio/scripts/inventory.mjs';
 import { parseGithubWorkflow } from '../examples/devops-studio/scripts/detect-ci.mjs';
 import { PREDICATES } from '../examples/devops-studio/scripts/checks-rules.mjs';
 
@@ -218,5 +219,16 @@ describe('parseChecklist validation', () => {
   });
   it('still parses the real checklist to 42 checks', { timeout: 20000 }, () => {
     expect(parseChecklist(md)).toHaveLength(42);
+  });
+  it('names what DOP13 lacks, passes DOP24 on transactions and DOP40 on one repo', { timeout: 20000 }, () => {
+    const ctx = facts([]).context;
+    const bot = PREDICATES.DOP13(repo('a', { update_bots: ['.github/dependabot.yml'] }), ctx);
+    expect(bot.evidence[0].note).toBe('no dependency audit step');
+    const tx = repo('a', { mongo: { drivers: [], uris: [], indexes: [], transactions: [{ path: 'a.py', line: 1 }], writeConcern: [], schemas: [] } });
+    expect(PREDICATES.DOP24(tx, ctx).status).toBe('pass');
+    expect(PREDICATES.DOP40(repo('a'), ctx, 1).status).toBe('pass');
+  });
+  it('reads an enterprise plan as every feature', { timeout: 20000 }, () => {
+    expect(parseContext('- **Code host plan**: GitHub Enterprise Cloud').plan.environments).toBe(true);
   });
 });

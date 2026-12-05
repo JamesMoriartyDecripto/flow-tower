@@ -45,7 +45,7 @@ function permissions(lines) {
 
 // Command text can hold credentials, so each command is classified where it is parsed and only the kinds are kept.
 export const RUN_KINDS = [
-  { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b/ },
+  { kind: 'test', re: /\bnpm\s+(?:test\b|run\s+(?:test|check)\S*)|\b(?:pnpm|yarn)\s+test\b|\bnode\s+--test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo|mvn|gradle)\s+test\b|\bbun test\b|\b(?:npx|bunx|pnpm exec|yarn) playwright test\b|\brspec\b|\brails test\b|\bbundle exec rake(?: test)?\b|\bmix test\b|\bdotnet test\b|\bphpunit\b|\bartisan test\b|\bgradlew (?:test|check|build)\b|\bmvn (?:verify|test|package)\b/ },
   { kind: 'coverage', re: /coverage|--cov|\bc8\b|\bnyc\b/ },
   { kind: 'audit', re: /npm audit|pnpm audit|yarn audit|osv-scanner|trivy/ },
   { kind: 'sbom', re: /sbom|syft/i },
@@ -56,9 +56,17 @@ export const RUN_KINDS = [
   { kind: 'zap', re: /zap/i },
   { kind: 'load', re: /k6|gatling|locust/i },
 ];
-const run = (text, line) => ({ line, kinds: RUN_KINDS.filter((k) => k.re.test(text)).map((k) => k.kind) });
+// A command that calls a repo script is classified with that script's text (one level): wrappers hide the real command.
+const SCRIPT_CALL = /(?:\b(?:bash|sh)\s+|(?:^|\s)\.\/)([\w./-]+)|(?:^|\s)([\w./-]+\.sh)\b/;
+const makeRun = (read) => (text, line) => {
+  const call = SCRIPT_CALL.exec(text);
+  const script = call && read ? read((call[1] ?? call[2]).replace(/^\.\//, '')) : null;
+  const all = script ? `${text}\n${script}` : text;
+  return { line, kinds: RUN_KINDS.filter((k) => k.re.test(all)).map((k) => k.kind) };
+};
 
-function runs(lines, gitlab) {
+function runs(lines, gitlab, read) {
+  const run = makeRun(read);
   const out = [];
   lines.forEach((l, i) => {
     if (gitlab) return;
@@ -97,6 +105,8 @@ function environments(lines) {
 function services(lines, gitlab) {
   const out = [];
   lines.forEach((l, i) => {
+    // `docker compose up` starts the database in CI; only the word compose is kept, never the command.
+    if (!blank(l) && /docker[ -]compose\b.*\bup\b/.test(l)) out.push({ image: 'compose', line: i + 1 });
     const m = /^(\s*)services:\s*$/.exec(l);
     if (!m) return;
     for (const j of block(lines, i, m[1].length)) {
@@ -122,20 +132,20 @@ function uses(lines) {
 
 const secretsOf = (text) => [...new Set([...text.matchAll(/secrets\.([A-Za-z_]\w*)/g)].map((m) => m[1]))];
 
-export function parseGithubWorkflow(relPath, text) {
+export function parseGithubWorkflow(relPath, text, read) {
   const lines = text.split('\n');
   return {
     path: relPath, system: 'github', triggers: triggers(lines), uses: uses(lines), permissions: permissions(lines),
-    idToken: /^\s*id-token:\s*write\b/m.test(text), environments: environments(lines), runs: runs(lines, false),
+    idToken: /^\s*id-token:\s*write\b/m.test(text), environments: environments(lines), runs: runs(lines, false, read),
     secrets: secretsOf(text), services: services(lines, false),
   };
 }
 
-export function parseGitlabCi(relPath, text) {
+export function parseGitlabCi(relPath, text, read) {
   const lines = text.split('\n');
   return {
     path: relPath, system: 'gitlab', triggers: text.includes('merge_request_event') ? ['merge_request_event'] : [],
-    uses: [], permissions: null, idToken: false, environments: environments(lines), runs: runs(lines, true),
+    uses: [], permissions: null, idToken: false, environments: environments(lines), runs: runs(lines, true, read),
     secrets: [], services: services(lines, true),
   };
 }

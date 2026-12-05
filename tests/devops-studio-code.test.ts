@@ -67,4 +67,11 @@ describe('scanSource', () => {
     expect(scan('requireEnv("A");').bootCheck).toHaveLength(1);
     expect(scan('if (!process.env.A) {\n  throw new Error("x");\n}').bootCheck).toHaveLength(1);
   });
+  it('reads facts from other languages', { timeout: 20000 }, () => {
+    expect(scan('signal.signal(signal.SIGTERM, h)').shutdown[0]).toMatchObject({ via: 'handler' });
+    expect(scan('class Settings(BaseSettings):').bootCheck).toHaveLength(1);
+    expect(scan('op.create_index("ix", "t", ["c"])').indexes).toHaveLength(1);
+    expect(scan('with transaction.atomic():').transactions).toHaveLength(1);
+    expect(scan('p := os.Getenv("PORT")').envReads[0].name).toBe('PORT');
+  });
 });

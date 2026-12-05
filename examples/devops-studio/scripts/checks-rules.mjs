@@ -9,6 +9,7 @@ const uses = (repo) => repo.ci.flatMap((c) => c.uses.map((u) => ({ ...u, path: c
 const firstKind = (repo, kind) => runs(repo).find((r) => r.kinds.includes(kind));
 const firstUse = (repo, re) => uses(repo).find((u) => re.test(u.action));
 const found = (hit, note) => pass(note, hit.path, hit.line);
+const withNote = (r, note) => ({ ...r, evidence: [...r.evidence, { note }] });
 const found_ = (repo, name) => repo.scanners?.[name]?.findings ?? [];
 // A count note for scanners whose findings do not change the status.
 const withCounts = (r, repo, names) => ({ ...r, evidence: [...r.evidence, ...names.filter((n) => repo.scanners?.[n]?.ran).map((n) => ({ note: `${n}: ${found_(repo, n).length} findings` }))] });
@@ -92,7 +93,8 @@ export const PREDICATES = {
   },
   DOP13: (repo) => {
     const a = firstKind(repo, 'audit');
-    const r = a && repo.update_bots.length ? found(a, 'dependency audit and update bot') : fail({ note: 'missing dependency audit step or update bot' });
+    const missing = [...(a ? [] : ['no dependency audit step']), ...(repo.update_bots.length ? [] : ['no update bot'])];
+    const r = missing.length ? fail({ note: missing.join(' and ') }) : found(a, 'dependency audit and update bot');
     return withCounts(r, repo, ['osv']);
   },
   DOP14: (repo, ctx) => {
@@ -107,7 +109,11 @@ export const PREDICATES = {
     const u = firstUse(repo, /codeql|semgrep/i);
     const r = firstKind(repo, 'semgrep');
     const hit = u ?? r;
-    return withCounts(hit ? found(hit, 'static analysis in CI') : fail({ note: 'no CodeQL or Semgrep in CI' }), repo, ['semgrep']);
+    const res = hit ? found(hit, 'static analysis in CI') : fail({ note: 'no CodeQL or Semgrep in CI' });
+    if (!repo.ci_lockfile) return withCounts(res, repo, ['semgrep']);
+    // The lockfile pins these actions; DOP03 covers them.
+    const kept = found_(repo, 'semgrep').filter((f) => !/mutable-action-tag|third-party-action-not-pinned/.test(f.rule ?? ''));
+    return repo.scanners?.semgrep?.ran ? withNote(res, `semgrep: ${kept.length} findings`) : res;
   },
   DOP16: (repo) => {
     const bad = [...repo.config.hardcoded.map((h) => ({ path: h.path, line: h.line, note: `hardcoded ${h.kind}` })), ...repo.supervisor.flatMap((s) => s.homePaths.map((h) => ({ ...h, note: 'absolute home path' })))];
@@ -144,7 +150,7 @@ export const PREDICATES = {
     return repo.mongo.uris.length && repo.mongo.uris.every((u) => u.tls || u.srv) ? pass('no evidence of failure; cluster settings stay open') : open('no TLS evidence');
   },
   DOP23: (repo) => (repo.mongo.indexes.length && firstKind(repo, 'index') ? found(repo.mongo.indexes[0], 'indexes declared and verified') : open('no index declarations or verify step')),
-  DOP24: (repo) => (repo.mongo.writeConcern.length || repo.mongo.transactions.length ? found(repo.mongo.writeConcern[0] ?? repo.mongo.transactions[0], 'write concern or transactions used') : open('no write concern or transaction use')),
+  DOP24: (repo) => (!repo.mongo.drivers.length && repo.mongo.transactions.length ? withNote(found(repo.mongo.transactions[0], 'transactions used'), 'the durable-write setting is the expert\'s call') : repo.mongo.writeConcern.length || repo.mongo.transactions.length ? found(repo.mongo.writeConcern[0] ?? repo.mongo.transactions[0], 'write concern or transactions used') : open('no write concern or transaction use')),
   DOP27: (repo) => {
     const z = firstUse(repo, /zap/i) ?? firstKind(repo, 'zap');
     return z ? found(z, 'ZAP step') : fail({ note: 'no ZAP step' });
@@ -170,7 +176,7 @@ export const PREDICATES = {
   DOP35: RUNTIME_PREDICATES.DOP35,
   DOP38: RUNTIME_PREDICATES.DOP38,
   DOP39: RUNTIME_PREDICATES.DOP39,
-  DOP40: (repo) => (repo.mongo.schemas.length ? open('schema files present; drift check is the expert\'s call') : pass('no schema files')),
+  DOP40: (repo, ctx, repoCount) => (repoCount === 1 ? pass('one repo') : repo.mongo.schemas.length ? open('schema files present; drift check is the expert\'s call') : pass('no schema files')),
   DOP41: (repo) => {
     const m = repo.mcp;
     if (!m) return open('no MCP facts');

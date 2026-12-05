@@ -13,7 +13,7 @@ export interface Context {
 export interface ManifestFact { path: string; kind: string; dependencies: number; lockfile: string | null }
 
 export interface DockerFrom { image: string; line: number; pinned: 'digest' | 'tag' | 'none' }
-export interface DockerfileFact { path: string; from: DockerFrom[]; user: string | null; userLine: number | null; stages: number }
+export interface DockerfileFact { path: string; from: DockerFrom[]; user: string | null; userLine: number | null; stages: number; test: boolean }
 
 export interface IacBackend { line: number; locking: boolean; encryption: boolean }
 export interface IacFact { path: string; kind: 'terraform' | 'helm' | 'k8s' | 'compose'; lockfile: string | null; providers?: boolean; backend: IacBackend | null }
@@ -103,7 +103,7 @@ export interface RepoFacts {
   };
   logging: { libs: string[]; requestId: Loc | null; redaction: Loc | null };
   security: { rateLimits: Loc[]; credentialLookups: Loc[] };
-  shutdown: Loc[];
+  shutdown: (Loc & { via?: 'handler' | 'server' })[];
   mcp: McpFact | null;
   protection: null;
   scanners: Record<string, unknown>;

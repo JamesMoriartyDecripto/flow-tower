@@ -42,7 +42,7 @@ export function score(facts, checks) {
       const applies = c.appliesTo.includes('all') || repo.roles.some((x) => c.appliesTo.includes(x));
       if (!applies) r = { status: 'n/a', evidence: [] };
       else if (c.decidedBy === 'expert' || !PREDICATES[c.id]) r = { status: 'open', evidence: [{ note: 'expert' }] };
-      else r = PREDICATES[c.id](repo, facts.context);
+      else r = PREDICATES[c.id](repo, facts.context, facts.repos.length);
       perRepo[repo.name] = r.status;
       for (const e of r.evidence) evidence.push({ repo: repo.name, ...e });
     }

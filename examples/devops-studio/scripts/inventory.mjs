@@ -30,10 +30,12 @@ export function parseContext(md) {
     else if (key === 'Deploy model') ctx.deploy = firstWord(text, ['manual', 'pipeline']);
     else if (key === 'Artifact') ctx.artifact = firstWord(text, ['commit', 'image', 'package']);
     else if (key === 'Code host plan') {
+      // An enterprise plan has every feature unless the text names one it lacks.
+      const flag = (feature) => (/enterprise/i.test(text) ? !new RegExp(`no ${feature}`, 'i').test(text) : planFlag(text, feature));
       ctx.plan = {
-        protection: planFlag(text, 'branch protection'),
-        environments: planFlag(text, 'environment reviewers'),
-        codeScanning: planFlag(text, 'code scanning'),
+        protection: flag('branch protection'),
+        environments: flag('environment reviewers'),
+        codeScanning: flag('code scanning'),
       };
     } else if (key === 'Repos and roles') {
       for (const r of text.matchAll(/`([^`]+)`\s*\(([^)]*)\)/g)) ctx.roles[r[1]] = r[2].split(',').map((s) => s.trim()).filter(Boolean);
@@ -70,6 +72,28 @@ function headCommit(dir) {
   } catch {
     return null;
   }
+}
+
+// Servers that drain on SIGTERM by default: dependency name (or csproj SDK) and the manifest or Dockerfile that names it.
+const DRAINING_SERVERS = [
+  { re: /(^|[^\w-])(uvicorn|gunicorn|hypercorn|granian|puma)($|[^\w-])/, file: /(^|\/)(pyproject\.toml|requirements[^/]*\.txt|Pipfile|Gemfile|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
+  { re: /spring-boot/, file: /(^|\/)(pom\.xml|build\.gradle(\.kts)?|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
+  { re: /Microsoft\.NET\.Sdk\.Web/, file: /\.csproj$/ },
+];
+
+function serverShutdown(relPaths, read) {
+  const out = [];
+  for (const p of relPaths) {
+    const isDocker = /(^|\/)(Dockerfile[^/]*|[^/]*\.Dockerfile)$/.test(p);
+    for (const s of DRAINING_SERVERS) {
+      if (!s.file.test(p)) continue;
+      const lines = (read(p) ?? '').split('\n');
+      // In a Dockerfile only the command that starts the server counts, not a pip install line.
+      const i = lines.findIndex((l) => s.re.test(l) && (!isDocker || /^\s*(CMD|ENTRYPOINT)\b/i.test(l)));
+      if (i >= 0) { out.push({ path: p, line: i + 1, via: 'server' }); break; }
+    }
+  }
+  return out;
 }
 
 const sha = (text) => createHash('sha256').update(text).digest('hex');
@@ -114,8 +138,8 @@ export function inventoryRepo(dir) {
   const all = (key) => scans.flatMap((s) => s[key]);
 
   const ci = relPaths.flatMap((p) => {
-    if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)) return [parseGithubWorkflow(p, read(p) ?? '')];
-    if (p === '.gitlab-ci.yml') return [parseGitlabCi(p, read(p) ?? '')];
+    if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)) return [parseGithubWorkflow(p, read(p) ?? '', read)];
+    if (p === '.gitlab-ci.yml') return [parseGitlabCi(p, read(p) ?? '', read)];
     return [];
   });
   const supervisor = relPaths.flatMap((p) => {
@@ -164,7 +188,7 @@ export function inventoryRepo(dir) {
     config: { hardcoded: all('hardcoded'), envReads: all('envReads'), bootCheck: first(all('bootCheck')) },
     logging: { libs: files.loggingLibs(relPaths, read), requestId: first(all('requestId')), redaction: first(all('redaction')) },
     security: { rateLimits: all('rateLimits'), credentialLookups: all('credentialLookups') },
-    shutdown: all('shutdown'),
+    shutdown: [...all('shutdown'), ...serverShutdown(relPaths, read)],
     mcp: { defaultScopes: mcpScopes, transportAuth: first(all('mcpTransportAuth')), audit: first(all('mcpAudit')) },
     protection: null,
     scanners: {},

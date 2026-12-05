@@ -3,7 +3,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { parseContext, inventory } from '../examples/devops-studio/scripts/inventory.mjs';
+import { parseContext, inventory, inventoryRepo } from '../examples/devops-studio/scripts/inventory.mjs';
+import { RUNTIME_PREDICATES as PREDICATES } from '../examples/devops-studio/scripts/checks-rules-runtime.mjs';
 
 const SCRIPT = 'examples/devops-studio/scripts/inventory.mjs';
 const PRISMA = 'model User {\n  id Int @id\n}\n';
@@ -108,5 +109,14 @@ describe('devops-studio inventory', () => {
     const ctx = parseContext(readFileSync('examples/devops-studio/context-example.md', 'utf8'));
     expect(ctx.tier).toBe(3);
     expect(ctx.profile.org).toBe('startup');
+  });
+  it('finds a server-managed shutdown and skips test Dockerfiles', { timeout: 20000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'inv-py-'));
+    put(dir, 'pyproject.toml', '[project]\ndependencies = [\n  "uvicorn",\n]\n');
+    put(dir, 'Dockerfile.playwright', 'FROM node:20\n');
+    const r = inventoryRepo(dir);
+    expect(r.shutdown).toEqual([{ path: 'pyproject.toml', line: 3, via: 'server' }]);
+    expect(r.dockerfiles[0].test).toBe(true);
+    expect(PREDICATES.DOP11(r, () => []).evidence.map((e: { path?: string }) => e.path)).not.toContain('Dockerfile.playwright');
   });
 });

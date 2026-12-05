@@ -87,7 +87,9 @@ export function dockerfiles(relPaths, read) {
       const u = /^\s*USER\s+(\S+)/i.exec(l);
       if (u) { user = u[1]; userLine = i + 1; }
     });
-    return { path: p, from, user, userLine, stages };
+    // A test or dev image is not what ships, so runtime rules skip it.
+    const test = /^(?:Dockerfile\.(.+)|(.+)\.Dockerfile)$/.exec(basename(p));
+    return { path: p, from, user, userLine, stages, test: /^(test|e2e|playwright|cypress|ci|dev)$/.test(test?.[1] ?? test?.[2] ?? '') };
   });
 }
 

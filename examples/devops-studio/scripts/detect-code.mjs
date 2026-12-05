@@ -8,7 +8,10 @@ const isHardcodedHost = (host, port) => !LOOPBACK.test(host) && (!!port || IPV4.
 const RESERVED_HOST = /^(localhost|.*\.(invalid|test|example|localhost|local))$/i;
 const HEALTH = /['"`]\/(healthz|health|readyz|ready|livez)\b/;
 const FAIL_STATUS = /\.status\(503\)|status\(500\)|statusCode\s*=\s*503/;
-const ENV_READ = /process\.env\.([A-Za-z_]\w*)|process\.env\[['"]([^'"]+)['"]\]|os\.environ\[['"]([^'"]+)['"]\]|os\.getenv\(['"]([^'"]+)['"]/g;
+const ENV_READ = /process\.env\.([A-Za-z_]\w*)|process\.env\[['"]([^'"]+)['"]\]|os\.environ\[['"]([^'"]+)['"]\]|os\.getenv\(['"]([^'"]+)['"]|os\.Getenv\("([^"]+)"\)|ENV(?:\[|\.fetch\()\s*["']([^"']+)["']|System\.getenv\("([^"]+)"\)|\b(?:env|getenv)\('([^']+)'|Environment\.GetEnvironmentVariable\("([^"]+)"\)|os\.environ\.get\(['"]([^'"]+)['"]/g;
+const INDEX = /createIndex\(|\.index\(|index:\s*true|@unique|@@index|@@unique|CREATE (?:UNIQUE )?INDEX|create (?:unique )?index|op\.create_index\(|index=True|\bIndex\(|db_index=True|indexes = \[|add_index|create (?:unique_)?index\(|unique=True/;
+const TRANSACTION = /startSession\(|withTransaction\(|\$transaction\(|session\.begin\(\)|transaction\.atomic|@Transactional|\.transaction do|Repo\.transaction\(|BeginTx\(|DB::transaction\(|BEGIN;/;
+const SIGTERM = /process\.(?:on|once)\(\s*['"]SIGTERM['"]|signal\.signal\(signal\.SIGTERM|add_signal_handler\(signal\.SIGTERM|addShutdownHook\(|ApplicationStopping|trap\(?\s*['"]TERM['"]/;
 
 export function scanSource(relPath, text, { isTest }) {
   const lines = text.split('\n');
@@ -31,8 +34,8 @@ export function scanSource(relPath, text, { isTest }) {
       out.uris.push({ ...at, credentials, tls: /(tls|ssl)=true/.test(uri[2]), srv: !!uri[1] });
       if (credentials && !isTest) out.hardcoded.push({ ...at, kind: 'mongo-uri' });
     }
-    if (/createIndex\(|\.index\(|index:\s*true|@unique|@@index|@@unique/.test(l)) out.indexes.push(at);
-    if (/startSession\(|withTransaction\(|\$transaction\(/.test(l)) out.transactions.push(at);
+    if (INDEX.test(l)) out.indexes.push(at);
+    if (TRANSACTION.test(l)) out.transactions.push(at);
     if (/writeConcern|w:\s*['"]majority['"]|w=majority/.test(l)) out.writeConcern.push(at);
     const route = HEALTH.exec(l);
     // Only a route definition is a health fact; a skip-list that names the path is not.
@@ -42,10 +45,12 @@ export function scanSource(relPath, text, { isTest }) {
       out.hosts.push(m[1]);
       if (isHardcodedHost(m[1], m[2]) && !isTest) out.hardcoded.push({ ...at, kind: 'host' });
     }
-    for (const m of l.matchAll(ENV_READ)) out.envReads.push({ name: m[1] ?? m[2] ?? m[3] ?? m[4], ...at });
+    for (const m of l.matchAll(ENV_READ)) out.envReads.push({ name: m.slice(1).find(Boolean), ...at });
     const near = lines.slice(Math.max(0, i - 3), i + 4).join('\n');
     if ((/z\.object\(/.test(l) && /process\.env/.test(near)) || /requireEnv\(|requiredEnv|REQUIRED_ENV|assertEnv\(|getRequiredEnv\(/.test(l)
-      || (/if\s*\(\s*!process\.env\./.test(l) && /\bthrow\b/.test(lines.slice(i, i + 4).join('\n')))) out.bootCheck.push(at);
+      || (/if\s*\(\s*!process\.env\./.test(l) && /\bthrow\b/.test(lines.slice(i, i + 4).join('\n')))
+      || /class\s+\w+\(BaseSettings\)/.test(l) || /ENV\.fetch\(\s*["'][^"']+["']\s*\)/.test(l)
+      || (/@ConfigurationProperties/.test(l) && /@Validated/.test(text)) || (/required:"true"/.test(l) && /envconfig/.test(text))) out.bootCheck.push(at);
     if (/x-request-id|correlationId|requestId/i.test(l)) out.requestId.push(at);
     if (/redact|sanitize/i.test(l) && /log|logger/i.test(near)) out.redaction.push(at);
     // Calls only: the word alone also appears in enums and strings.
@@ -56,7 +61,8 @@ export function scanSource(relPath, text, { isTest }) {
       const loop = win.search(/\bfor\b|\.some\(|\.find\(|\.forEach\(/);
       if (loop >= 0 && /\w*(compare|verify)\w*\(/i.test(win.slice(loop))) out.credentialLookups.push(at);
     }
-    if (/process\.(on|once)\(\s*['"]SIGTERM['"]/.test(l)) out.shutdown.push(at);
+    // Go drains through a Notify channel only when the same file also shuts a server down.
+    if (SIGTERM.test(l) || (/signal\.Notify(?:Context)?\(/.test(l) && /\.Shutdown\(/.test(text))) out.shutdown.push({ ...at, via: 'handler' });
     if (/DEFAULT_SCOPES\s*=/.test(l)) out.mcpDefaultScopes.push({ ...at, write: /write/.test(l.split('=').slice(1).join('=')) });
     if (isMcp && /Authorization|Bearer/.test(l)) out.mcpTransportAuth.push(at);
     if (isMcp && /audit\w*\(/i.test(l)) out.mcpAudit.push(at);
