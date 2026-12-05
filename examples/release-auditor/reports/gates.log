@@ -1,9 +1,8 @@
-# gates.sh on 76716a4 (2026-11-23T00:42Z)
-ok  tsc --noEmit  (3s)
-ok  vitest  (102s)
+# gates.sh on c40db0b (2026-12-05T17:54Z)
+ok  tsc --noEmit  (2s)
+ok  vitest  (55s)
 ok  validate examples (0 errors, 0 warnings)  (2s)
-error  semgrep p/javascript p/typescript p/react p/nodejs p/secrets  (17s)
+ok  semgrep p/javascript p/typescript p/react p/nodejs p/secrets  (21s)
 ok  npm audit (high and critical)  (1s)
 ok  gitleaks over the whole git history  (2s)
-1 gate(s) failed
-ok  semgrep 1.182.0, same configs and arguments, rerun by hand (no Intel macOS binary after 1.183.0): 0 results, 0 errors, 1864 files
+0 gate(s) failed
