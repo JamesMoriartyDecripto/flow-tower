@@ -4,3 +4,10 @@
 # Fake values in the scrub() redaction tests of the unattended runner (#320), never real credentials.
 67d4337490db80ad8727983f3de69be7fdf27667:tests/squad-runner-core.test.ts:generic-api-key:60
 67d4337490db80ad8727983f3de69be7fdf27667:tests/squad-runner-core.test.ts:generic-api-key:61
+# Fake values in the DevOps Studio CI tests and two squad task files of #476 (curl -u user:pw, Bearer abcdef123456,
+# Bearer s3cretTok, Bearer token): they test that the scanner never stores command text (#489), never real credentials.
+35a04fed938028da34483e6adf2f7ed2e42ef2c2:tests/devops-studio-ci.test.ts:curl-auth-user:57
+4ca15c60ae4261d9501966bedcacde9d02cde22a:tests/devops-studio-ci.test.ts:curl-auth-header:52
+4ca15c60ae4261d9501966bedcacde9d02cde22a:tests/devops-studio-ci.test.ts:curl-auth-header:60
+c09c42ddbabafec462d9c8aa6fecb0db92df7d34:tools/squad/tasks/476/23-run-kinds.md:curl-auth-user:9
+6add5eb37ced89171958200c3d782612af594aa1:tools/squad/tasks/476/19-third-review.md:curl-auth-header:15
