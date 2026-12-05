@@ -52,6 +52,14 @@ describe('checkWorkflow', () => {
     expect(checkWorkflow(report(today, today))).toContain('Target: missing step c');
   });
 
+  it('checks nodes whose id starts with a keyword', { timeout: 20000 }, () => {
+    const t = 'flowchart LR\n  endpoint["API"] --> styleguide["Lint"]:::auto\n  end2["x"]:::manual';
+    const problems = checkWorkflow(report(t, t));
+    expect(problems).toContain('Today: node endpoint has no kind');
+    expect(problems.join('\n')).not.toMatch(/styleguide|end2/);
+    expect(checkWorkflow(report(t + '\n  end', t))).toEqual(problems);
+  });
+
   it('skips findings files', { timeout: 20000 }, () => {
     const r = checkGrounded('# CI/CD findings\n\nno section', { repos: [] });
     expect(r.workflow).toEqual([]);

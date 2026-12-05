@@ -62,7 +62,7 @@ function pathProblem(repo, path, lines) {
   return null;
 }
 
-const NOT_NODE = /^(?:subgraph|end|classDef|class |style|linkStyle|%%|direction|flowchart)/;
+const NOT_NODE = /^(?:(?:subgraph|end|classDef|class|style|linkStyle|direction|flowchart)\b|%%)/;
 const NODE = /(?<![\w-])([A-Za-z_][\w-]*)\s*(?:\[\[|\[\(|\(\(|\(\[|\{\{|[[({])\s*(?:"[^"]*"|[^[\](){}"]*?)\s*[\])}]+(?::::([\w-]+))?/g;
 
 /** Problems of the DevOps workflow section of a report: both diagrams must be flowcharts with a kind on every node. */
