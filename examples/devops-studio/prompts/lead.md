@@ -96,7 +96,7 @@ Pick experts by goal, at most 7 per round:
 | test | testing, cicd, data (+ security if DOP26 or DOP33 is not passed) |
 | ship | release, runtime, security, observability, + data if a data check is not passed, + cicd and testing if one of their `blocker` checks is not `pass` (`open`, `fail` and `unavailable` all count) |
 
-Brief each expert with: the run date, the goal, the profile and tier, the stage and deploy model, the environments, the
+Brief each expert with: the run date and the stale cards you could not re-read, the goal, the profile and tier, the stage and deploy model, the environments, the
 paths it may read, every check it owns with its status, its `lean` when a hint decided it, its evidence and
 any "applies from tier N" note (passes and `n/a` too: the expert
 confirms a code-decided pass in one line or overturns it; the data expert also gets DOP19, which it co-owns

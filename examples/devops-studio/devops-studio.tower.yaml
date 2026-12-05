@@ -488,7 +488,7 @@ links:
   - "intake.context -> panel.lead [data]"
   - "checks.pipeline -> panel.lead [data]: compare against"
   - "checks.cards -> panel.lead [data]: cards per expert"
-  - "checks.freshness -> panel.lead [data]: run date, stale cards"
+  - "checks.freshness -> panel.lead [data]: stale cards"
   - "checks.architectures -> synthesis.synthesize [data]: target platform"
   - "intake.context -> checks.evaluate [data]: tier"
   - "panel.coverage -> synthesis.synthesize: synthesize"
