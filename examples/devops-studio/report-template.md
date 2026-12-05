@@ -179,7 +179,8 @@ something only in the history (a secret since removed); `repo/path (new)` for a 
 under `drafts/`); a file the fix deletes is cited `repo/path` with "delete" written outside the span. Every
 path in a code span counts, in prose too. The same forms hold in every section, the
 Drafted files table included. Each
-entry needs at least one citation that resolves. Nothing else in this section starts with a bold check id.
+entry needs at least one citation that resolves and carries a quote of the cited line
+(`repo/path:12` quote `the exact text`), which the check compares with the file. Nothing else in this section starts with a bold check id.
 
 ## Target pipeline
 

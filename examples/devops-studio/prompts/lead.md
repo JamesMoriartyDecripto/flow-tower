@@ -122,9 +122,10 @@ finding carries one of the launch gate's five risks joins the gate at its own le
 ## 4. Rounds
 
 As each findings file arrives, run check-grounded on it (`check-grounded.mjs <run>/findings/<expert>.md
-<run>/facts.json`), whether or not a second round follows. Fix a citation's format yourself (a missing repo
+<run>/facts.json --quotes`), whether or not a second round follows. Fix a citation's format yourself (a missing repo
 prefix, a line on a `(new)` mark) and note it for Dropped; a line past the end of a file, a path that does not
-exist or a finding with no citation goes back to its expert now, not after synthesis.
+exist, a quote that is not on its lines or a finding with no quoted citation goes back to its expert now, not
+after synthesis. Never fix a quote yourself: the expert reads the line again.
 
 Start a second round only for an open check that came back without a finding, for two experts who contradict
 each other, for a pass one expert overturned in a check whose owner is not on the panel, or for a fact one
@@ -153,7 +154,7 @@ price, legal and guarantee claim against the cards and the vendors' own pages, w
 once, otherwise move
 `report.checked.md` to `report.md`. Then run, from this repo's root:
 
-    node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts
+    node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts --quotes
     actionlint <run>/drafts/*/.github/workflows/*.y*ml
     zizmor --offline <run>/drafts/*/.github/workflows/
     shellcheck <drafted shell scripts>

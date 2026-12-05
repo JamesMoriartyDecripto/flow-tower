@@ -11,6 +11,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 - `examples/devops-studio` draws the DevOps workflow (#497). The report opens with two Mermaid diagrams of the whole path a change takes, from a commit to production and back (rollback, restore, incident): as it runs today, with every step marked as run by a tool, by a person or missing, and as it should run in production at the project's tier, each step tied to its launch-plan row or draft. `check-grounded.mjs` checks both diagrams are there, every node has a known kind and the target has no missing step.
 
+- `examples/devops-studio` checks that a cited line says what the finding claims (#499). Every finding quotes the line it cites (`` `repo/path:12` quote `const ok = await db.ping()` ``), and `check-grounded.mjs` compares the quote with the cited lines at the reviewed commit, ignoring whitespace; a quote under 12 characters proves nothing. With `--quotes`, which the lead and the synthesizer now pass, a finding without a verified quote is reported. A guessed line inside the right file no longer passes.
+
 ### Changed
 
 - Service tests and a changelog example use placeholder account and machine names (#495).

@@ -43,8 +43,9 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   write both positions and what would. Never pick silently.
 - A scorecard result the experts overturned goes in "Scorecard results changed after reading the code", not in
   Findings.
-- Every finding keeps a citation that resolves (`repo/path:line`); a fact id or a check id alone is not
-  enough. A finding about a setting outside the repo cites the file the setting governs, or goes to Open
+- Every finding keeps a citation that resolves (`repo/path:line`) and at least one quoted citation
+  (`repo/path:12` quote `the exact text of the line`), carried over from the findings or quoted from your own read of
+  the line; a fact id or a check id alone is not enough. A finding about a setting outside the repo cites the file the setting governs, or goes to Open
   questions. New files are cited as `repo/path (new)`, an existing file a draft rewrites as
   `repo/path (changed)`, with the repo folder name first, in every section including the Drafted files table.
 - A product fact (option name, default, plan feature, price, failover behaviour, who a regulation binds)
@@ -68,7 +69,7 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
 - A setting the repo does not show may still be set on the platform (a managed default, a console setting):
   write "to verify" and where to look, not "missing".
 - Do not add anything the scorecard, the findings and the cards do not support.
-- Before you return, run `node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts` from the flow-tower root and fix what it lists: your own count of citations is not the check. Never install a tool.
+- Before you return, run `node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts --quotes` from the flow-tower root and fix what it lists: your own count of citations is not the check. Never install a tool.
 - The run date is in the lead's brief. What you remember about a version, an edition of a standard, a practice, a price or whether a tool, action or service is still maintained may be out of date by then: it comes from a card (not one the brief lists as stale), from a page you read in this run, or it is written "to verify". Never cite a year-old figure, edition or practice as current without a source that says it still is.
 - The report's header gives the run date, and says prices, plans and editions are as of that date.
 - Write the report section by section into the file, so a stall leaves the finished sections on disk.
