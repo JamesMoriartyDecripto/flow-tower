@@ -1,5 +1,6 @@
 // Facts from file names and manifests. Pure: callers pass the repo's relative paths and a reader.
 import { dirname, basename, posix } from 'node:path';
+import { ECOSYSTEMS } from './ecosystems.mjs';
 
 const join = (dir, name) => (dir === '.' ? name : posix.join(dir, name));
 const dirOf = (p) => dirname(p);
@@ -11,37 +12,55 @@ const lineOf = (text, re) => {
   return i < 0 ? 0 : i + 1;
 };
 
-const MANIFESTS = {
-  'package.json': 'npm', 'requirements.txt': 'pip', 'pyproject.toml': 'poetry', 'go.mod': 'go',
-  'Cargo.toml': 'cargo', 'composer.json': 'composer', Gemfile: 'bundler', 'pom.xml': 'maven', 'build.gradle': 'gradle',
-};
-const LOCKS = {
-  poetry: ['poetry.lock'], go: ['go.sum'], cargo: ['Cargo.lock'], composer: ['composer.lock'], bundler: ['Gemfile.lock'],
-  npm: ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb'],
-};
+// `*.csproj` matches by extension; every other manifest by basename.
+const ecosystemOf = (p) => ECOSYSTEMS.find((e) => e.manifests.some((m) => (m.startsWith('*') ? p.endsWith(m.slice(1)) : m === basename(p))));
 
-function countDeps(kind, text) {
-  if (kind === 'npm' || kind === 'composer') {
+const codeLines = (text) => text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
+
+function countDeps(path, kind, text) {
+  const base = basename(path);
+  if (base === 'package.json' || base === 'composer.json') {
     const j = json(text) ?? {};
-    const keys = kind === 'npm' ? ['dependencies', 'devDependencies'] : ['require', 'require-dev'];
+    const keys = base === 'package.json' ? ['dependencies', 'devDependencies'] : ['require', 'require-dev'];
     return keys.reduce((n, k) => n + Object.keys(j[k] ?? {}).length, 0);
   }
-  if (kind === 'pip') return text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length;
+  if (base === 'requirements.txt') return codeLines(text).length;
+  if (base === 'pyproject.toml') {
+    const pep = /^dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(text)?.[1] ?? '';
+    const poetry = /^\[tool\.poetry\.dependencies\]\s*\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m.exec(text)?.[1] ?? '';
+    const keys = poetry.split('\n').filter((l) => /^\s*[\w.-]+\s*=/.test(l) && !/^\s*python\s*=/.test(l));
+    return (pep.match(/["'][^"']+["']/g) ?? []).length + keys.length;
+  }
   return 0;
+}
+
+// Maven has no lockfile: a pom whose versions are all fixed counts as locked, like pinned requirements.txt.
+function pinnedOnly(path, text) {
+  if (basename(path) === 'requirements.txt') {
+    const lines = codeLines(text);
+    return lines.length > 0 && lines.every((l) => l.includes('=='));
+  }
+  if (basename(path) === 'pom.xml') {
+    const versions = [...text.matchAll(/<version>([^<]*)<\/version>/g)].map((m) => m[1]);
+    return versions.length > 0 && versions.every((v) => !/[[(,$]/.test(v));
+  }
+  return false;
 }
 
 export function manifests(relPaths, read) {
   const set = new Set(relPaths);
-  return relPaths.filter((p) => MANIFESTS[basename(p)]).map((p) => {
-    const kind = MANIFESTS[basename(p)];
+  return relPaths.filter((p) => ecosystemOf(p)).map((p) => {
+    const eco = ecosystemOf(p);
     const text = read(p) ?? '';
-    const dir = dirOf(p);
-    let lockfile = (LOCKS[kind] ?? []).map((l) => join(dir, l)).find((l) => set.has(l)) ?? null;
-    if (kind === 'pip') {
-      const lines = text.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
-      lockfile = lines.length && lines.every((l) => l.includes('==')) ? p : null;
+    // Workspaces keep one lockfile at the root, so walk up through every parent folder.
+    const dirs = [];
+    for (let d = dirOf(p); ; d = dirOf(d)) {
+      dirs.push(d);
+      if (d === '.') break;
     }
-    return { path: p, kind, dependencies: countDeps(kind, text), lockfile };
+    let lockfile = dirs.flatMap((d) => eco.locks.map((l) => join(d, l))).find((l) => set.has(l)) ?? null;
+    if (!lockfile && pinnedOnly(p, text)) lockfile = p;
+    return { path: p, kind: eco.id, dependencies: countDeps(p, eco.id, text), lockfile };
   });
 }
 
@@ -167,7 +186,7 @@ export function testSuites(relPaths, read) {
 // Dependency names of one manifest as searchable text (package.json keys, raw text elsewhere).
 function depText(m, read) {
   const text = read(m.path) ?? '';
-  if (m.kind !== 'npm') return text;
+  if (basename(m.path) !== 'package.json') return text;
   const j = json(text) ?? {};
   return Object.keys({ ...j.dependencies, ...j.devDependencies }).join('\n');
 }
@@ -175,10 +194,22 @@ const hasDep = (text, name) => new RegExp(`(^|[^\\w@/-])${name}($|[^\\w-])`, 'm'
 
 export function migrationsInfo(relPaths, gitignoreText, read) {
   const mans = manifests(relPaths, read);
-  let tool = relPaths.some((p) => basename(p) === 'migrate-mongo-config.js') ? 'migrate-mongo' : null;
-  if (!tool && mans.some((m) => hasDep(depText(m, read), 'mongock'))) tool = 'mongock';
+  const deps = mans.map((m) => depText(m, read)).join('\n');
+  let tool = null;
+  let hit = null;
+  for (const m of ECOSYSTEMS.flatMap((e) => e.migrations)) {
+    const files = m.path ? relPaths.filter((p) => m.path.test(p)) : [];
+    if (m.path ? !files.length || (m.dep && !hasDep(deps, m.dep)) : !hasDep(deps, m.dep)) continue;
+    tool = m.tool;
+    // A config file (alembic.ini) is not the folder of the migrations themselves.
+    hit = files.find((p) => !/\.(ini|hcl)$|config\.js$/.test(p)) ?? files[0] ?? null;
+    break;
+  }
+  if (!tool && hasDep(deps, 'mongock')) tool = 'mongock';
   const inMig = relPaths.filter((p) => p.split('/').includes('migrations'));
-  const folder = inMig.length ? inMig[0].split('/').slice(0, inMig[0].split('/').indexOf('migrations') + 1).join('/') : null;
+  const segs = hit ? dirOf(hit).split('/') : [];
+  const cut = segs.indexOf('migrations');
+  const folder = hit ? (cut < 0 ? dirOf(hit) : segs.slice(0, cut + 1).join('/')) : inMig.length ? inMig[0].split('/').slice(0, inMig[0].split('/').indexOf('migrations') + 1).join('/') : null;
   const ignored = /(^|\/)migrations\/?\s*$/m.test(gitignoreText) || inMig.some((p) => gitignored(p, gitignoreText));
   let record = null;
   for (const p of inMig) {
@@ -208,7 +239,7 @@ export function guessRoles({ relPaths, read, manifests: mans, iac: iacFacts }) {
   if (!server && ['index.html', 'public/index.html'].some((p) => relPaths.includes(p))) roles.push('static-site');
   if (server) roles.push('service');
   if (text.includes('@modelcontextprotocol/') || hasDep(text, 'mcp')) roles.push('mcp-server');
-  const lib = mans.some((m) => m.kind === 'npm' && (() => { const j = json(read(m.path)) ?? {}; return j.main || j.exports; })());
+  const lib = mans.some((m) => m.kind === 'node' && (() => { const j = json(read(m.path)) ?? {}; return j.main || j.exports; })());
   if (lib && !server) roles.push('library');
   return roles.length ? withImplied(roles) : ['ops'];
 }

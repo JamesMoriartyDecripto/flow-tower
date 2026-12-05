@@ -7,6 +7,8 @@ const major = (v) => {
   return m ? Number(m[1]) : null;
 };
 
+const MAJOR_ONLY = new Set(['node', 'jvm', 'dotnet']);
+
 export const RUNTIME_PREDICATES = {
   DOP11: (repo, found_) => {
     const bad = [];
@@ -46,7 +48,17 @@ export const RUNTIME_PREDICATES = {
         if (s.nodeVersion && !ci.some((v) => major(v) === major(s.nodeVersion))) bad.push({ path: s.path, line: s.line, note: `supervisor node ${s.nodeVersion} differs from CI ${ci.join(', ')}` });
       }
     }
+    // Two stated versions of one runtime must agree on major.minor (major only where minors are not pinned).
+    const all = [...(r.pins ?? []), ...(r.ciPins ?? [])];
+    for (const eco of new Set(all.map((s) => s.ecosystem))) {
+      const key = (v) => (MAJOR_ONLY.has(eco) ? String(major(v)) : /^\D*(\d+(?:\.\d+)?)/.exec(v)?.[1] ?? null);
+      const vs = all.filter((s) => s.ecosystem === eco && key(s.version) !== null);
+      const first = vs[0];
+      const other = first && vs.find((s) => key(s.version) !== key(first.version));
+      if (other) bad.push({ path: first.path, line: first.line, note: `${eco} ${first.version} differs from ${other.version}` }, { path: other.path, line: other.line, note: `${eco} ${other.version}` });
+    }
     if (bad.length) return fail(...bad);
+    if (all.length) return open('a version is stated; agreement with the hosts is the expert\'s call');
     return r.nvmrc || r.engines || r.ciVersions.length ? open('a version is stated; agreement with the hosts is the expert\'s call') : open('no runtime version stated');
   },
 };

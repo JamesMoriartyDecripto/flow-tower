@@ -1,5 +1,6 @@
 // Facts about process supervisors, runtime versions and deploy files. Pure: text in, facts out.
 import { basename } from 'node:path';
+import { ECOSYSTEMS } from './ecosystems.mjs';
 
 const HOME = /\/(?:root|home)\//;
 const NODE_VERSION = /\bv(\d+\.\d+\.\d+)\b/;
@@ -64,19 +65,58 @@ export function runtimeVersions(read, relPaths = []) {
   let engines = null;
   try { engines = JSON.parse(read('package.json') ?? '').engines?.node ?? null; } catch { /* no manifest */ }
   const ci = relPaths.filter((p) => /^\.github\/workflows\/.+\.ya?ml$/.test(p) || p === '.gitlab-ci.yml');
-  const ciVersions = ci.flatMap((p) => (read(p) ?? '').split('\n').flatMap((l, i, all) => {
-    const m = /\bnode-version:\s*(.*?)\s*(?:#.*)?$/.exec(l);
+  // Every version of one setup-action key in one file, with its line.
+  const ciHits = (p, key) => (read(p) ?? '').split('\n').flatMap((l, i, all) => {
+    const m = new RegExp(`${key.source}\\s*(.*?)\\s*(?:#.*)?$`).exec(l);
     if (!m) return [];
+    const clean = (vs) => vs.map((v) => v.trim().replace(/^["']|["']$/g, '')).filter((v) => v && !v.includes('${{'));
     // A matrix list yields each version; expressions resolve only at run time.
+    let vs;
     if (!m[1]) {
       const items = [];
       for (let j = i + 1; j < all.length && /^\s*-\s/.test(all[j]); j++) items.push(all[j].replace(/^\s*-\s+/, '').replace(/\s*#.*/, ''));
-      return items.map((v) => v.trim().replace(/^["']|["']$/g, '')).filter((v) => v && !v.includes('${{'));
+      vs = clean(items);
+    } else vs = clean(m[1].replace(/^\[|\]$/g, '').split(','));
+    return vs.map((version) => ({ version, path: p, line: i + 1 }));
+  });
+  const ciVersions = ci.flatMap((p) => ciHits(p, ECOSYSTEMS[0].ci[0]).map((h) => h.version));
+  const ciPins = ECOSYSTEMS.flatMap((e) => e.ci.flatMap((key) => ci.flatMap((p) => ciHits(p, key)
+    .map((h) => ({ ecosystem: e.id, ...h })))));
+  return { nvmrc, engines, ciVersions, pins: pins(read, relPaths), ciPins };
+}
+
+const IMAGES = {
+  node: 'node', python: 'python', golang: 'go', ruby: 'ruby', 'eclipse-temurin': 'jvm', openjdk: 'jvm',
+  elixir: 'elixir', php: 'php', 'mcr.microsoft.com/dotnet/aspnet': 'dotnet', rust: 'rust',
+};
+
+// Pins from the table's files, .tool-versions / mise.toml, and official Dockerfile base images.
+function pins(read, relPaths) {
+  const out = [];
+  const at = (ecosystem, version, path, line) => { if (version) out.push({ ecosystem, version, path, line }); };
+  for (const p of relPaths) {
+    const base = basename(p);
+    for (const e of ECOSYSTEMS) {
+      for (const pin of e.pins) {
+        if (pin.file !== base) continue;
+        const lines = (read(p) ?? '').split('\n');
+        if (pin.re) lines.forEach((l, i) => at(e.id, pin.re.exec(l)?.[1], p, i + 1));
+        else at(e.id, lines[0].trim(), p, 1);
+      }
+      if (base !== '.tool-versions' && base !== 'mise.toml') continue;
+      (read(p) ?? '').split('\n').forEach((l, i) => {
+        const m = /^\s*["']?([\w-]+)["']?\s*(?:=\s*)?["']?\s*([\d][\w.]*)/.exec(l);
+        if (m && e.tools.includes(m[1])) at(e.id, m[2], p, i + 1);
+      });
     }
-    return m[1].replace(/^\[|\]$/g, '').split(',').map((v) => v.trim().replace(/^["']|["']$/g, ''))
-      .filter((v) => v && !v.includes('${{'));
-  }));
-  return { nvmrc, engines, ciVersions };
+    if (/^Dockerfile|\.Dockerfile$/.test(base)) {
+      (read(p) ?? '').split('\n').forEach((l, i) => {
+        const m = /^\s*FROM\s+(?:--\S+\s+)?([^\s:@]+)(?::v?(\d+(?:\.\d+)*))?/i.exec(l);
+        if (m && IMAGES[m[1]] && m[2]) at(IMAGES[m[1]], m[2], p, i + 1);
+      });
+    }
+  }
+  return out;
 }
 
 export function deployFiles(relPaths, read) {

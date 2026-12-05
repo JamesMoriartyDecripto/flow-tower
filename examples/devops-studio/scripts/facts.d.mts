@@ -81,7 +81,11 @@ export interface RepoFacts {
   ci: CiFact[];
   ci_lockfile: boolean;
   supervisor: SupervisorFact[];
-  runtime: { nvmrc: string | null; engines: string | null; ciVersions: string[] };
+  runtime: {
+    nvmrc: string | null; engines: string | null; ciVersions: string[];
+    pins: { ecosystem: string; version: string; path: string; line: number }[];
+    ciPins: { ecosystem: string; version: string; path: string; line: number }[];
+  };
   tests: TestsFact;
   openapi: string[];
   env_files: { path: string; ignored: boolean; example: boolean }[];

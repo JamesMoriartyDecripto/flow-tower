@@ -24,7 +24,7 @@ describe('detect-runtime', () => {
       '.github/workflows/ci.yml': 'steps:\n  - uses: actions/setup-node@v4\n    with:\n      node-version-file: .nvmrc\n',
     };
     const r = runtimeVersions((p) => files[p] ?? null, Object.keys(files));
-    expect(r).toEqual({ nvmrc: '24', engines: '>=20', ciVersions: [] });
+    expect(r).toEqual({ nvmrc: '24', engines: '>=20', ciVersions: [], pins: [{ ecosystem: 'node', version: '24', path: '.nvmrc', line: 1 }], ciPins: [] });
   });
 
   it('reads a node-version matrix and skips expressions', { timeout: 20000 }, () => {
