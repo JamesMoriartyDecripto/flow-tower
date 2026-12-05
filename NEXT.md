@@ -17,9 +17,8 @@ What is in flight and what comes next. Where code lives: [docs/architecture.md](
   - #454: `.claude/skills/verify-flow-tower` owns only `launch`, `doctor` and `stop`; the agent writes the drive. The comparison was repeated: with the skill 12 of 12 graders, proof 26 and 29 of 30; without it 9 of 12, 20 and 20 (one run each, Claude judge, not fully blind; details on #448).
 - **This machine:** `diff.mnemonicprefix=true` needs no override since #487 (#478): the squad's diffs use fixed prefixes, and `npm run check` on `main` passes 3012 of 3012.
 - **Next, in order:**
-  1. Release v0.20.0 (NEXT.md § Releasing).
-  2. #477: empty turns of the squad loop are retried silently until the step cap ($0.55 lost on one step).
-  3. #450 and #451, which need a new measurement.
+  1. #477: empty turns of the squad loop are retried silently until the step cap ($0.55 lost on one step).
+  2. #450 and #451, which need a new measurement.
 
 ## Squad fixes merged — 2026-12-02
 
