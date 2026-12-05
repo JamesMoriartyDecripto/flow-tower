@@ -113,6 +113,12 @@ describe('devops-studio scanners', () => {
     expect(a[a.indexOf('--config') + 1]).toBe(join(tmp, 'g.toml'));
   });
 
+  it('reruns actionlint without shellcheck after exit 3', { timeout: 20000 }, () => {
+    const { bin, facts } = setup();
+    writeFileSync(join(bin, 'actionlint'), '#!/usr/bin/env node\nif(!process.argv.includes("-shellcheck=")){process.exit(3);}process.stdout.write("[]");\n');
+    expect(JSON.parse(run(bin, facts).text).repos[0].scanners.actionlint).toEqual({ ran: true, findings: [], note: 'shellcheck did not run' });
+  });
+
   it('records a missing GITLEAKS_CONFIG as not run', { timeout: 20000 }, () => {
     const { tmp, bin, facts } = setup();
     const r = runEnv(bin, facts, tmp, { GITLEAKS_CONFIG: 'nope.toml' });

@@ -1,10 +1,80 @@
-# Production readiness: <service>
+# Going to production: <service>
 
-Repos, roles and commits reviewed · goal · stage and deploy model · date · experts consulted · checks per status.
+Repos, roles and commits reviewed · goal · profile and tier (and the field that selected it) · stage and deploy
+model · date · experts consulted · checks per status, as the scorecard gave them and as settled after reading
+the code.
 
 ## Summary
 
-Three to five sentences: can this go to production, what blocks it, what is already solid.
+The verdict in one line: **ready**, **ready after the launch gate**, or **not ready** (and what would change
+it). Then three to five sentences: what blocks the launch, the days of work to get through the launch gate,
+the monthly cost, and what is already solid.
+
+## Where it runs and what it costs
+
+The tier and why. Then, per piece (runtime and hosts, edge, data and backups, user files, email, infrastructure
+code, deploy, observability, incidents and on-call, security operations): the step it is on now, the step for
+this tier, the card, and the signal to move up. One choice per piece: an alternative only as a named fallback
+with the condition that triggers it.
+
+**Monthly bill** for that choice, one row per line: compute, load balancer and network (NAT gateway, traffic
+out), edge and WAF, database (the biggest data store first: an analytics or search store is often most of
+the bill), backups and their copies, user files, keys and secrets, image registry, email, domain and DNS, CI
+minutes beyond the plan, monitoring and error tracking, staging while it runs, paging. Leave out the lines
+the setup does not use. Each
+row: provider and plan, region, the price and its source with the date, or "to verify". The total, and whether
+it fits the budget; taxes not included unless said. Free tiers used for a business: say whether their terms
+allow it, or "to verify".
+
+## The service promise
+
+What the team can honestly promise and how it will keep it:
+
+- the availability target as minutes of downtime per 30-day month (99% is 7 h 12 min, 99.9% 43 min,
+  99.95% 22 min), and how it is measured (the outside probe, over a calendar month). With `best-effort`
+  there is no target to convert: write the hours someone responds and how long a restore may take
+  instead, and invent no percentage;
+- the hours someone responds, and what happens outside them (self-healing, best effort, a provider);
+- who is told when it is down, by whom and how, and what the customer does meanwhile (a manual fallback);
+- whether the promise and the team agree; if not, what changes: the promise, the setup or the staffing.
+
+## Launch plan
+
+Ordered steps. Owners are people or roles in the team (the form's team: "the developer", "developer A",
+"the ops person"), never an expert of this review. Effort: S up to a day, M two to five days, L more than five days.
+
+| # | Step | Checks | Owner | Effort | After | Files |
+|---|---|---|---|---|---|---|
+
+Group the rows:
+
+- **Launch gate**: PROC-ROADMAP step 1, plus any finding that carries one of its five risks (data lost or
+  leaked, an account or the service taken over, an outage unnoticed or unrecoverable, a bill with no
+  ceiling). Each row names its risk. A small team gets a short gate.
+- **Before launch for this tier**: at tier 2 and 3, the further steps PROC-ROADMAP's profile table puts
+  before launch. Empty at tier 0 and 1.
+- **First 30 days**, then **First quarter**: the rest of the tier's checks, in the order of PROC-ROADMAP.
+- **Not now**: each with the signal to revisit it.
+
+End with the total effort of the gate and of the tier's before-launch group, in days, the longest chain of
+dependent rows, and whether it fits the deadline. For a service already in production (`stage` production)
+read "launch gate" as "close first" and the deadline as the team's next quarter.
+
+## Running it
+
+How the team operates the target platform, each item pointing to its runbook (drafted or to write):
+
+- **Deploy and roll back**: the commands or the workflow; rollback deploys the previous artifact and never
+  runs migrations or seeds (schema changes are backward compatible, see CD-DBMIGRATIONS).
+- **Backups and restore**: what is backed up, where, how often, the measured restore time, the next drill.
+- **Alerts and first response**: each alert, who gets it, and the first three things to do.
+- **Routine**: patching, dependency updates, certificate and secret rotation, access review, cost review, with
+  a cadence.
+
+## When it breaks
+
+The four to six failures most likely for this setup (from the cards' "Operate it" sections and the findings):
+how each shows up, the first response, and how long recovery takes.
 
 ## Already good
 
@@ -19,21 +89,29 @@ security, observability and operations). One entry per finding:
 - What is wrong, and why it matters for this service. Evidence.
 - Fix, with the tool and where it runs in the pipeline.
 
-Citations, which `check-grounded.mjs` verifies: one path per code span, `repo/path:line` or `repo/path:a-b` at
-the reviewed commit; `repo/path:line@<commit>` for something only in the history (a secret since removed);
-`repo/path (new)` for a file the fix creates. Each entry needs at least one citation that resolves.
+A finding with no check id starts with `**new · <title>**`. Citations, which `check-grounded.mjs` verifies: one
+path per code span, `repo/path:line` or `repo/path:a-b` at the reviewed commit; `repo/path:line@<commit>` for
+something only in the history (a secret since removed); `repo/path (new)` for a file the fix creates;
+`repo/path (changed)` for an existing file a draft rewrites (both without a line, and only with a draft
+under `drafts/`); a file the fix deletes is cited `repo/path` with "delete" written outside the span. Every
+path in a code span counts, in prose too. The same forms hold in every section, the
+Drafted files table included. Each
+entry needs at least one citation that resolves. Nothing else in this section starts with a bold check id.
 
 ## Target pipeline
 
-The reference pipeline adapted to these repos: which stages exist, which are added, which tool runs each.
+The reference pipeline adapted to these repos and this tier: which stages exist, which are added, which tool
+runs each, and which stages the tier does not need yet.
 
-## Roadmap
+## Scorecard results changed after reading the code
 
-| Phase | Item | Check | Tool | Effort | Files |
-|---|---|---|---|---|---|
-| Before production | | | | | |
-| First 30 days | | | | | |
-| Later | | | | | |
+| Check | Scorecard | Settled | Why (evidence) |
+|---|---|---|---|
+
+## Drafted files
+
+One line per file in `drafts/`: its target path in the repo, the launch-plan step it serves, how it was
+checked (linters, or "not linted: <reason>"), and what the team must fill in (`TODO(verify)`).
 
 ## Open questions
 
@@ -41,4 +119,5 @@ What no one could decide from the code (a restore drill, an SLO, a contract with
 
 ## Dropped
 
-Findings the lead removed after the grounding check flagged them, with the reason.
+Findings the lead removed after the grounding check flagged them, with the reason; citation formats the lead
+fixed without changing content.

@@ -1,17 +1,21 @@
 // Walks the target repos (read only) and writes facts.json. Never installs, builds or runs anything from them.
-import { readdirSync, lstatSync, readFileSync, existsSync, writeFileSync, realpathSync } from 'node:fs';
+import { readdirSync, lstatSync, statSync, readFileSync, existsSync, writeFileSync, realpathSync } from 'node:fs';
 import { join, basename, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseGithubWorkflow, parseGitlabCi } from './detect-ci.mjs';
+import { parseOtherCi } from './detect-ci-other.mjs';
 import { scanSource } from './detect-code.mjs';
+import { podSecurity, shellEntrypoints } from './detect-container.mjs';
+import { detectHealth } from './detect-health.mjs';
+import { ECOSYSTEMS, isTestPath } from './ecosystems.mjs';
+import { detectPlatform } from './detect-platform.mjs';
 import * as files from './detect-files.mjs';
 import { parsePm2, parseSystemdUnit, runtimeVersions, deployFiles } from './detect-runtime.mjs';
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', '.venv', 'target', '.terraform']);
-const SOURCE_EXT = new Set(['js', 'ts', 'mjs', 'cjs', 'jsx', 'tsx', 'py', 'go', 'java', 'kt', 'rb', 'php', 'cs', 'rs']);
-const TEST_DIRS = new Set(['test', 'tests', '__tests__', 'spec', 'fixtures']);
+const SOURCE_EXT = new Set(ECOSYSTEMS.flatMap((e) => e.sources));
 const SCHEMA_RE = /(^|\/)(prisma\/schema\.prisma|[^/]+\.schema\.json|models\/[^/]+)$/;
 
 const firstWord = (text, words) => words.find((w) => text.toLowerCase().includes(w)) ?? null;
@@ -29,14 +33,40 @@ export function parseContext(md) {
     else if (key === 'Deploy model') ctx.deploy = firstWord(text, ['manual', 'pipeline']);
     else if (key === 'Artifact') ctx.artifact = firstWord(text, ['commit', 'image', 'package']);
     else if (key === 'Code host plan') {
+      // An enterprise plan has every feature unless the text names one it lacks.
+      const flag = (feature) => (/enterprise/i.test(text) ? !new RegExp(`no ${feature}`, 'i').test(text) : planFlag(text, feature));
+      // The plan is the word right after "GitHub"; "a team of three" is not a plan.
+      const tier = /enterprise/i.test(text) ? 'enterprise' : /\bgithub\s+(team|pro|free)\b/i.exec(text)?.[1].toLowerCase() ?? null;
       ctx.plan = {
-        protection: planFlag(text, 'branch protection'),
-        environments: planFlag(text, 'environment reviewers'),
-        codeScanning: planFlag(text, 'code scanning'),
+        protection: flag('branch protection'),
+        environments: flag('environment reviewers'),
+        codeScanning: flag('code scanning'),
       };
+      // A named GitHub plan sets the flags from CD-PIPELINE's table; an explicit "no <feature>" still wins.
+      if (tier && /github/i.test(text) && (/\bprivate\b/i.test(text) || /enterprise/i.test(text) || /\bpublic\b/i.test(text))) {
+        const pub = /\bpublic\b/i.test(text) && !/\bprivate\b/i.test(text);
+        const scan = /code security|advanced security/i.test(text) ? true : null;
+        const table = pub ? { protection: true, environments: true, codeScanning: true } : {
+          free: { protection: false, environments: false, codeScanning: false },
+          pro: { protection: true, environments: false, codeScanning: false },
+          team: { protection: true, environments: false, codeScanning: scan },
+          enterprise: { protection: true, environments: true, codeScanning: scan },
+        }[tier];
+        const named = { protection: 'branch protection', environments: 'environment reviewers', codeScanning: 'code scanning' };
+        for (const k of Object.keys(table)) ctx.plan[k] = new RegExp(`no ${named[k]}`, 'i').test(text) ? false : table[k];
+      }
     } else if (key === 'Repos and roles') {
       for (const r of text.matchAll(/`([^`]+)`\s*\(([^)]*)\)/g)) ctx.roles[r[1]] = r[2].split(',').map((s) => s.trim()).filter(Boolean);
     }
+  }
+  // The Tier label carries a parenthesised note before the colon, so the generic bullet regex misses it.
+  const tier = /^\s*- \*\*Tier\*\*[^:\n]*:\s*(\d)/m.exec(md ?? '');
+  ctx.tier = tier && Number(tier[1]) <= 3 ? Number(tier[1]) : null;
+  const profile = /^\s*- \*\*Profile\*\*:(.*(?:\n\s+- .*)*)/m.exec(md ?? '');
+  ctx.profile = {};
+  for (const part of (profile?.[1] ?? '').replace(/\n\s+- /g, ' · ').split(' · ')) {
+    const i = part.indexOf(':');
+    if (i > 0) ctx.profile[part.slice(0, i).trim().toLowerCase()] = part.slice(i + 1).trim();
   }
   return ctx;
 }
@@ -49,7 +79,7 @@ function walk(root, rel = '') {
     if (st.isSymbolicLink()) continue;
     if (st.isDirectory()) {
       if (!SKIP_DIRS.has(name)) out.push(...walk(root, relPath));
-    } else if (st.isFile() && st.size <= 1024 * 1024) out.push(relPath);
+    } else if (st.isFile()) out.push(relPath);
   }
   return out;
 }
@@ -60,6 +90,42 @@ function headCommit(dir) {
   } catch {
     return null;
   }
+}
+
+// A shallow clone hides older commits, so a clean secret scan of it proves less.
+function historyDepth(dir) {
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    return { commits: Number(git('rev-list', '--count', 'HEAD')), shallow: git('rev-parse', '--is-shallow-repository') === 'true' };
+  } catch {
+    return null;
+  }
+}
+
+// Servers that drain on SIGTERM by default: dependency name (or csproj SDK) and the manifest or Dockerfile that names it.
+const DRAINING_SERVERS = [
+  { re: /(^|[^\w-])(uvicorn|gunicorn|hypercorn|granian|puma)($|[^\w-])/, file: /(^|\/)(pyproject\.toml|requirements[^/]*\.txt|Pipfile|Gemfile|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
+  // fastapi[standard] serves with uvicorn; a Dockerfile counts only through `fastapi run` in CMD/ENTRYPOINT.
+  { re: /fastapi(\[standard\]|\s+run\b)/, file: /(^|\/)(pyproject\.toml|requirements[^/]*\.txt|Pipfile|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
+  // Phoenix drains requests on shutdown (Cowboy drainer or Bandit).
+  { re: /:phoenix\b/, file: /(^|\/)mix\.exs$/ },
+  { re: /spring-boot/, file: /(^|\/)(pom\.xml|build\.gradle(\.kts)?|Dockerfile[^/]*|[^/]*\.Dockerfile)$/ },
+  { re: /Microsoft\.NET\.Sdk\.Web/, file: /\.csproj$/ },
+];
+
+function serverShutdown(relPaths, read) {
+  const out = [];
+  for (const p of relPaths) {
+    const isDocker = /(^|\/)(Dockerfile[^/]*|[^/]*\.Dockerfile)$/.test(p);
+    for (const s of DRAINING_SERVERS) {
+      if (!s.file.test(p)) continue;
+      const lines = (read(p) ?? '').split('\n');
+      // In a Dockerfile only the command that starts the server counts, not a pip install line.
+      const i = lines.findIndex((l) => s.re.test(l) && (!isDocker || /^\s*(CMD|ENTRYPOINT)\b/i.test(l)));
+      if (i >= 0) { out.push({ path: p, line: i + 1, via: 'server' }); break; }
+    }
+  }
+  return out;
 }
 
 const sha = (text) => createHash('sha256').update(text).digest('hex');
@@ -76,7 +142,8 @@ export function inventoryRepo(dir) {
     if (!cache.has(p)) {
       let text = null;
       try {
-        if (walked.has(p) && realpathSync(join(root, p)).startsWith(realRoot + sep)) text = readFileSync(join(root, p), 'utf8');
+        // Large files (lockfiles) are listed for their existence only; their content is never needed.
+        if (walked.has(p) && statSync(join(root, p)).size <= 1024 * 1024 && realpathSync(join(root, p)).startsWith(realRoot + sep)) text = readFileSync(join(root, p), 'utf8');
       } catch { /* absent */ }
       cache.set(p, text);
     }
@@ -85,6 +152,7 @@ export function inventoryRepo(dir) {
   const gitignore = read('.gitignore') ?? '';
   const manifests = files.manifests(relPaths, read);
   const iac = files.iac(relPaths, read);
+  const dockerfiles = files.dockerfiles(relPaths, read);
 
   const languages = {};
   const scans = [];
@@ -97,25 +165,29 @@ export function inventoryRepo(dir) {
     }
     if (!SOURCE_EXT.has(ext)) continue;
     languages[ext] = (languages[ext] ?? 0) + 1;
-    const isTest = p.split('/').slice(0, -1).some((s) => TEST_DIRS.has(s));
+    const isTest = isTestPath(p);
     // Test files must not decide checks: only production sources are scanned.
     if (!isTest) scans.push(scanSource(p, read(p) ?? '', { isTest }));
   }
   const all = (key) => scans.flatMap((s) => s[key]);
 
   const ci = relPaths.flatMap((p) => {
-    if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)) return [parseGithubWorkflow(p, read(p) ?? '')];
-    if (p === '.gitlab-ci.yml') return [parseGitlabCi(p, read(p) ?? '')];
-    return [];
+    if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)) return [parseGithubWorkflow(p, read(p) ?? '', read)];
+    if (p === '.gitlab-ci.yml') return [parseGitlabCi(p, read(p) ?? '', read)];
+    return parseOtherCi(p, read(p) ?? '', read) ?? [];
   });
   const supervisor = relPaths.flatMap((p) => {
     if (/(^|\/)ecosystem\.config\.(c?js|json)$/.test(p)) return parsePm2(p, read(p) ?? '');
     if (p.endsWith('.service')) return [parseSystemdUnit(p, read(p) ?? '')];
     return [];
   });
+  const bots = files.updateBots(relPaths, read);
   const roles = files.guessRoles({ relPaths, read, manifests, iac });
   const mongoUris = all('uris');
+  const extraHealth = detectHealth(relPaths, read);
   const mcpScopes = first(all('mcpDefaultScopes'));
+  // A compose stack built for tests (docker-compose.test.yml) with a database is an integration setup.
+  const testCompose = relPaths.filter((p) => /(^|\/)(docker-compose.*|compose)\.ya?ml$/.test(p) && (isTestPath(p) || /test/i.test(basename(p))) && /image:\s*['"]?(?:[\w./-]*\/)?(postgres|mysql|mariadb|mongo|redis)\b/.test(read(p) ?? ''));
 
   const facts = {
     name: basename(root),
@@ -124,21 +196,28 @@ export function inventoryRepo(dir) {
     roles,
     languages,
     manifests,
-    dockerfiles: files.dockerfiles(relPaths, read),
+    dockerfiles,
+    podSecurity: podSecurity(relPaths, read),
+    shellEntrypoints: shellEntrypoints(dockerfiles, read),
+    history: historyDepth(root),
     iac,
     ci,
+    // walk() skips symlinks, so a symlinked lockfile is not in the set.
+    ci_lockfile: walked.has('.github/workflows/actions.lock'),
     supervisor,
     runtime: runtimeVersions(read, relPaths),
     tests: {
       suites: files.testSuites(relPaths, read),
-      integration: { testcontainers: false, services: ci.some((c) => c.services.length > 0), evidence: [] },
+      integration: { testcontainers: false, services: ci.some((c) => c.services.length > 0) || testCompose.length > 0, evidence: testCompose },
     },
     openapi: files.openapi(relPaths, read),
     env_files: files.envFiles(relPaths, gitignore),
-    update_bots: files.updateBots(relPaths),
+    update_bots: bots.active,
+    update_bots_disabled: bots.disabled,
     load_tests: files.loadTests(relPaths, read),
     migrations: files.migrationsInfo(relPaths, gitignore, read),
     deploy: deployFiles(relPaths, read),
+    platform: detectPlatform(relPaths.map((path) => ({ path, read: () => read(path) }))),
     mongo: {
       drivers: manifests.length ? ['mongodb', 'mongoose'].filter((d) => read('package.json')?.includes(`"${d}"`)) : [],
       uris: mongoUris,
@@ -147,11 +226,12 @@ export function inventoryRepo(dir) {
       writeConcern: all('writeConcern'),
       schemas: relPaths.filter((p) => SCHEMA_RE.test(p)).map((p) => ({ path: p, sha256: sha(read(p) ?? '') })),
     },
-    health: all('health'),
+    health: [...all('health'), ...extraHealth.health],
+    platformChecks: extraHealth.platformChecks,
     config: { hardcoded: all('hardcoded'), envReads: all('envReads'), bootCheck: first(all('bootCheck')) },
     logging: { libs: files.loggingLibs(relPaths, read), requestId: first(all('requestId')), redaction: first(all('redaction')) },
     security: { rateLimits: all('rateLimits'), credentialLookups: all('credentialLookups') },
-    shutdown: all('shutdown'),
+    shutdown: [...all('shutdown'), ...serverShutdown(relPaths, read)],
     mcp: { defaultScopes: mcpScopes, transportAuth: first(all('mcpTransportAuth')), audit: first(all('mcpAudit')) },
     protection: null,
     scanners: {},
@@ -164,8 +244,10 @@ export function inventoryRepo(dir) {
 export function inventory(dirs, context) {
   const repos = dirs.map(inventoryRepo);
   for (const r of repos) {
+    // The form must not erase a guessed MCP server: DOP41 applies to what the code is.
+    r.guessedRoles = r.roles;
     if (context.roles[r.name]) r.roles = files.withImplied(context.roles[r.name]);
-    if (!r.roles.includes('mcp-server')) r.mcp = null;
+    if (!r.roles.includes('mcp-server') && !r.guessedRoles.includes('mcp-server')) r.mcp = null;
   }
   const links = [];
   for (const from of repos) {

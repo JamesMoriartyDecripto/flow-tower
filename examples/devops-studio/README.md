@@ -11,9 +11,14 @@ Scripts read the repos and check a written checklist ([DOP01-DOP42](checklist.md
 experts, run as subagents of your own harness session, judges only what the scripts leave open. Every
 finding cites a file and line, and a script checks those citations before you read the report. You get:
 
-- a readiness report: what is good, with evidence; what to improve, with the tool and how;
-- a roadmap in three phases: before production, first 30 days, later;
-- draft pipeline files for each repo, opened as a draft PR once you accept them.
+- a verdict, where to run the service and its monthly bill, and what availability the team can honestly
+  promise, in minutes of downtime and who responds;
+- an ordered launch plan with owners from your team and effort in days: a short launch gate, the first
+  month, and what to skip for now with the signal to revisit it;
+- how to run it (deploy and roll back, backups and restore, alerts, routine) and what to do when it breaks;
+- what is already good and each finding, with evidence and the fix;
+- draft files for each repo (workflows, deploy and rollback scripts, runbooks), opened as a draft PR once
+  you accept them.
 
 Nothing is deployed. The worked case is an HTTP API for financial institutions with a MongoDB data layer,
 where a missed control is costly: the checklist and the [reference pipeline](towers/reference-pipeline.tower.yaml)
@@ -41,6 +46,19 @@ offers. A team that deploys by hand with pm2 or systemd gets advice for that, no
   already use. The scripts never install or run the target repos' code. Scanners report secrets by path and
   rule, never by value.
 
+## Advice fitted to the team
+
+The context form carries a **profile** (organisation, team, budget, load, promised uptime, regulation, data,
+deadline, skills, cloud) and the **maturity tier** it gives, from 0 (prototype) to 3 (enterprise or regulated).
+Each check applies from its own tier; below it the check is `later`, with the tier it starts at.
+
+The experts answer from **[decision cards](cards/README.md)**, one per question a DevOps engineer gets asked
+(where to run it, how many servers, Kubernetes or not, IaC, releases, logs and alerts, backups, secrets, email,
+files, cost, who is on call). Each card is a ladder from the smallest setup to the heaviest, with the default
+per tier, measurable signals to move up, when not to adopt, a minimum good configuration, where to look and
+dated sources. `inventory.mjs` reports which step of each card a repo is on. [architectures.md](architectures.md)
+puts the defaults together per tier, and shows one API under a startup profile and under a bank vendor's.
+
 ## Run it
 
 View the tower:
@@ -61,9 +79,10 @@ Run a review from your harness (Claude Code, Codex, Pi) in a checkout of this re
    `scanners.mjs` runs each scanner that is installed. A missing one makes its checks `not-run`, never a
    pass: install them first (see below).
 4. The lead shows you the repo roles it guessed, then runs the panel. The synthesizer returns the report,
-   the lead writes `run/report.md`, and `check-grounded.mjs run/report.md run/facts.json` checks every
-   citation against the reviewed commit.
-5. You accept, edit or drop each roadmap item. Accepted files go to a draft PR per repo.
+   the lead writes `run/report.md`, a fact checker settles each product, price, legal and guarantee claim
+   against the cards and the vendors' pages (`run/claims.md`), and `check-grounded.mjs run/report.md
+   run/facts.json` checks every citation against the reviewed commit.
+5. You accept, edit or drop each launch-plan step. Accepted files go to a draft PR per repo.
 
 Keep run folders of private repos out of this repository, for example in your flow-tower user folder.
 
@@ -87,7 +106,7 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   table and a predicate in `scripts/checks-rules.mjs`. The test fails when the two disagree.
 - **Models.** Experts default to `claude-sonnet-5-5`. Security and the synthesizer default to
   `claude-opus-5-5`: a missed finding costs most there, and the synthesizer settles the experts' conflicts by
-  reading the code. Change them in `agents:`.
+  reading the code. The fact checker defaults to `claude-sonnet-5-5` with web access. Change them in `agents:`.
 - **Budget.** The $15 per run in the tower is *illustrative*: 3 to 5 repos with 4 to 6 experts. The
   scripts cost nothing.
 
@@ -129,6 +148,9 @@ Checked on 2026-12-04. The checklist's Source column names these.
 - **GitHub Actions secure use reference**, [docs.github.com](https://docs.github.com/en/actions/reference/security/secure-use):
   "Pin references to actions to a commit SHA in your workflow files." Also least-privilege `GITHUB_TOKEN`
   and OIDC instead of long-lived secrets (DOP03, DOP04, DOP05).
+- **GitHub workflow dependency lockfiles**, [docs.github.com](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles):
+  "For repositories that adopt a lockfile, SHA pinning within workflow files is no longer necessary"; calls to
+  reusable workflows are not covered and still need a full SHA (DOP03).
 - **MongoDB security checklist**, [mongodb.com](https://www.mongodb.com/docs/manual/administration/security-checklist/):
   "Enable access control and specify an authentication mechanism." and "Configure MongoDB to use TLS/SSL for
   all incoming and outgoing connections" (DOP21, DOP25).

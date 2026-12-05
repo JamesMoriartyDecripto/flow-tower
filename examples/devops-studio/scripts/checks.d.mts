@@ -4,6 +4,7 @@ export interface ChecklistRow {
   id: string;
   title: string;
   level: string;
+  tier: number;
   decidedBy: 'code' | 'hint' | 'expert';
   appliesTo: string[];
   owner: string;
@@ -16,10 +17,14 @@ export interface CheckResult {
   title: string;
   area: string;
   level: string;
+  tier: number;
+  note?: string;
   owner: string;
   decidedBy: string;
   status: Status;
+  lean?: 'pass' | 'fail';
   perRepo: Record<string, Status>;
+  leanPerRepo: Record<string, 'pass' | 'fail'>;
   evidence: (Evidence & { repo: string })[];
 }
 
@@ -29,7 +34,7 @@ export interface Scorecard {
   context: any;
   commits: Record<string, string | null>;
   checks: CheckResult[];
-  summary: { pass: number; fail: number; open: number; na: number; unavailable: number; notRun: number; scanners: Record<string, { ran: number; notRun: { repo: string; reason?: string }[] }> };
+  summary: { pass: number; fail: number; open: number; na: number; unavailable: number; checksNotRun: number; later: number; scanners: Record<string, { ran: number; notRun: { repo: string; reason?: string }[] }> };
 }
 
 export function parseChecklist(md: string): ChecklistRow[];

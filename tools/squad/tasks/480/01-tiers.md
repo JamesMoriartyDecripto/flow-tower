@@ -1,0 +1,16 @@
+# 480-01: checks apply from a maturity tier
+
+Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file, append cases. Write the minimum. Plain Node 22 ESM, no dependencies (node:fs, node:path, node:child_process, node:crypto only). Comments explain why. Size: each file under 200 lines; write a file in parts of at most 80 lines (first part with write_file, each next part appended with edit_file, old = the file's current last line): a longer single call gets cut and is lost. Types: every .mjs a test imports has a sibling .d.mts declaring its exports (see examples/tower-optimizer/scripts/check-quotes.d.mts); `npm run typecheck` covers tests: no implicit any, and narrow possibly-null values before use. Tests: each `it` with { timeout: 20000 }; build inputs with strings or temp dirs (mkdtempSync under os.tmpdir()), never read files outside the temp dir except the example's own checklist.md. Verify: run test on the step's test file; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#480): the DevOps Studio (examples/devops-studio) decides every check code can decide from facts, never from a model. The scripts only READ the target repos: never install, build or run anything from them. Never store a secret value: a credential is recorded as path, line and kind.
+
+Read examples/devops-studio/checklist.md (the new "Tier" column and "Profile and tier"), examples/devops-studio/context-example.md ("Profile", "Tier"), examples/devops-studio/scripts/checks.mjs, inventory.mjs (parseContext), facts.d.mts, checks.d.mts and tests/devops-studio-checks.test.ts, tests/devops-studio-inventory.test.ts.
+
+The checklist has a new column, Tier (0-3), after Level: the maturity tier from which a check applies. The context form gives the project's tier.
+1. checks.mjs parseChecklist: read columns by the header names of each table (Id, Check, Level, Tier, Decided by, Applies to, Owner, Source), not by position; `tier` is a number.
+2. inventory.mjs parseContext: `- **Tier**: <digit>...` sets `context.tier` (number 0-3, else null); the `- **Profile**:` bullet and its sub-bullets are copied as `context.profile` (an object of the `key: value` pairs split on ` · `, keys lowercase, values trimmed strings).
+3. checks.mjs score: each check carries `tier`. When context.tier is a number and the check's tier is above it, the check's `level` in the scorecard becomes 'later' and `note: 'applies from tier N'` is added; its status is still computed. With no tier, levels are unchanged.
+4. facts.d.mts and checks.d.mts: declare `tier`, `profile`, and the check `tier`/`note`.
+Tests (append): parseChecklist on the real checklist gives 42 checks, each with a tier 0-3 and the same ids as before; DOP12 has tier 0 and DOP27 tier 3; parseContext on the real context-example.md gives tier 3 and profile.org 'startup'; score with tier 1 turns DOP27 into level 'later' with the note, and with no tier leaves it 'later' as written (its own level).
+
+Files: examples/devops-studio/scripts/checks.mjs, examples/devops-studio/scripts/checks.d.mts, examples/devops-studio/scripts/inventory.mjs, examples/devops-studio/scripts/facts.d.mts, tests/devops-studio-checks.test.ts, tests/devops-studio-inventory.test.ts

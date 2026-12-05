@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Verifies every citation in a report against the facts: code decides, never a model.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { resolve, sep, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseChecklist } from './checks.mjs';
@@ -38,6 +38,7 @@ function readCited(repo, path, withLines = false) {
     const root = realpathSync(repo.root);
     const real = realpathSync(resolve(root, rel));
     if (!real.startsWith(root + sep)) return { error: 'outside the repo' };
+    if (!withLines && statSync(real).isDirectory()) return { text: '' };
     return { text: readFileSync(real, 'utf8') };
   } catch {
     return { error: 'file not found' };
@@ -61,7 +62,7 @@ function pathProblem(repo, path, lines) {
   return null;
 }
 
-export function checkGrounded(reportText, facts, scorecard) {
+export function checkGrounded(reportText, facts, scorecard, drafts) {
   const repos = new Map(facts.repos.map((r) => [r.name, r]));
   const known = scorecard
     ? new Set(scorecard.checks.map((c) => c.id))
@@ -82,11 +83,25 @@ export function checkGrounded(reportText, facts, scorecard) {
         // A range "a-b" must run forward; line numbers start at 1.
         const badLine = !!m[3] && m[3].split(',').some((part) => { const [a, b = a] = part.split('-').map(Number); return a < 1 || b < 1 || a > b; });
         if (/[{*]/.test(m[2])) reason = 'one path per citation';
-        else if (badLine) reason = 'bad line';
+        else if (badLine || (m[2].endsWith('/') && m[3])) reason = 'bad line';
         else if (m[4] && !hasCommit(repo.root, m[4])) reason = 'unknown commit';
         else {
           const at = m[4] ? { ...repo, commit: m[4] } : repo;
           reason = pathProblem(at, m[2], (m[3] ?? '').split(/[-,]/).filter(Boolean).map(Number));
+        }
+      } else {
+        // An unprefixed path that is a file in exactly one repo is a citation missing its prefix;
+        // anything else may be a command or a generic name, so it stays ignored.
+        const p = /^([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?$/.exec(cite);
+        if (p && /[/.]/.test(p[1])) {
+          // A drafted file wins over the repo file of the same name: the span most likely means the draft.
+          const drafted = drafts ? facts.repos.find((r) => {
+            const f = resolve(drafts, r.name, p[1]);
+            return f.startsWith(resolve(drafts) + sep) && existsSync(f) && statSync(f).isFile();
+          }) : undefined;
+          const hits = facts.repos.filter((r) => !readCited(r, p[1], true).error);
+          if (drafted) reason = `missing repo prefix: ${drafted.name}/${p[1]} (${hits.includes(drafted) ? 'changed' : 'new'})`;
+          else if (hits.length === 1) reason = `missing repo prefix: ${hits[0].name}/${p[1]}`;
         }
       }
     }
@@ -96,26 +111,48 @@ export function checkGrounded(reportText, facts, scorecard) {
   };
 
   // The marker may sit inside the span or right after it; both mean a file the fix creates.
-  const scan = (text) => [...text.matchAll(/`([^`\n]+)`( \(new\))?/g)].map((m) => {
-    const inside = /^(.*\S) \(new\)$/.exec(m[1]);
-    return { cite: inside ? inside[1] : m[1], isNew: !!(inside || m[2]) };
+  // "(changed)" marks a draft that rewrites an existing file.
+  const scan = (text) => [...text.matchAll(/`([^`\n]+)`( \((?:new|changed)\))?/g)].map((m) => {
+    const inside = /^(.*\S) \((new|changed)\)$/.exec(m[1]);
+    const kind = inside ? inside[2] : m[2]?.slice(2, -1);
+    return { cite: inside ? inside[1] : m[1], isNew: kind === 'new', isChanged: kind === 'changed' };
   });
+  // The lead records fixed citations under Dropped; they are not claims of the report.
+  const body = reportText.replace(/^## Dropped\s*$[\s\S]*?(?=^## |(?![\s\S]))/m, '');
   const proposed = [];
-  for (const cite of new Set(scan(reportText).filter((s) => s.isNew).map((s) => s.cite))) {
+  const okMarked = new Set(); // new/changed cites that resolve, so they can ground a finding
+  // A draft is a file: a folder of that name is not one.
+  const hasDraft = (cite) => resolve(drafts, cite).startsWith(resolve(drafts) + sep) && existsSync(resolve(drafts, cite)) && statSync(resolve(drafts, cite)).isFile();
+  const hasLine = (cite) => /:\d+(?:-\d+)?$/.test(cite);
+  for (const cite of new Set(scan(body).filter((s) => s.isNew).map((s) => s.cite))) {
     const repo = repos.get(cite.split('/')[0]);
-    if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
+    if (hasLine(cite)) missing.push({ cite, reason: 'no line in a (new) or (changed) mark' });
+    else if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
     else if (!readCited(repo, cite.slice(cite.indexOf('/') + 1)).error) missing.push({ cite, reason: 'exists, not new' });
-    else proposed.push(cite);
+    else if (drafts && !hasDraft(cite)) missing.push({ cite, reason: 'no draft' });
+    else { proposed.push(cite); if (drafts) okMarked.add(cite); }
   }
-  const spans = (text) => scan(text).filter((s) => !s.isNew).map((s) => s.cite);
-  const citations = [...new Set(spans(reportText).filter((c) => judge(c) !== undefined))];
+  for (const cite of new Set(scan(body).filter((s) => s.isChanged).map((s) => s.cite))) {
+    const repo = repos.get(cite.split('/')[0]);
+    if (hasLine(cite)) missing.push({ cite, reason: 'no line in a (new) or (changed) mark' });
+    else if (!repo || !cite.includes('/')) missing.push({ cite, reason: 'unknown repo' });
+    else if (readCited(repo, cite.slice(cite.indexOf('/') + 1), true).error) missing.push({ cite, reason: 'file not found' });
+    else if (drafts && !hasDraft(cite)) missing.push({ cite, reason: 'no draft' });
+    else if (drafts) okMarked.add(cite);
+  }
+  const spans = (text) => scan(text).filter((s) => !s.isNew && !s.isChanged).map((s) => s.cite);
+  const citations = [...new Set(spans(body).filter((c) => judge(c) !== undefined))];
 
   const uncited = [];
-  const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(reportText);
+  const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(body);
   // Entries start at a bold check id; sub-bullets such as "- **Fix:**" stay inside the entry.
-  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*DOP|#{1,6} )/m).filter((e) => /^(?:- )?\*\*DOP/.test(e));
+  // A finding with no check id opens with a bold "new".
+  // A heading of level 3-6 with a check id or "new" opens an entry too (findings files); other headings are groups.
+  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*(?:DOP|new)|#{1,6} )/m)
+    .filter((e) => /^(?:- )?\*\*(?:DOP|new)/.test(e) || /^#{3,6} .*(?:DOP\d\d|\bnew\b)/.test(e.split('\n')[0]));
   for (const entry of entries) {
-    const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null);
+    const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null)
+      || scan(entry).some((s) => (s.isNew || s.isChanged) && okMarked.has(s.cite));
     if (!ok) uncited.push(entry.split('\n')[0]);
   }
   return { ok: !missing.length && !uncited.length, citations, missing, uncited, proposed };
@@ -125,16 +162,18 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const args = process.argv.slice(2);
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
   const scoreFile = flag('--scorecard');
+  const draftsDir = flag('--drafts');
   const json = args.includes('--json');
   const [reportFile, factsFile] = args.filter((a) => a !== '--json');
   if (!reportFile || !factsFile) {
-    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--json]');
+    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--drafts dir] [--json]');
     process.exit(2);
   }
   const result = checkGrounded(
     readFileSync(reportFile, 'utf8'),
     JSON.parse(readFileSync(factsFile, 'utf8')),
     scoreFile ? JSON.parse(readFileSync(scoreFile, 'utf8')) : undefined,
+    draftsDir ?? undefined,
   );
   if (json) console.log(JSON.stringify(result, null, 2));
   else {

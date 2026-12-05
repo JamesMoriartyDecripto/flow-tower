@@ -1,0 +1,17 @@
+# 480-13: a hint never decides a check
+
+Rules: English only; edit only Files; preserve existing work; never rewrite or empty an existing test file: append cases, and change an existing assertion only where this task says so. Write the minimum. Plain Node 22 ESM, no dependencies (node:fs, node:path, node:child_process, node:crypto only). Comments explain why. Size: each file under 300 lines (new logic goes in its own detect-*.mjs file, not in inventory.mjs); write a file in parts of at most 80 lines (first part with write_file, each next part appended with edit_file, old = the file's current last line). Types: every .mjs a test imports has a sibling .d.mts declaring its exports; `npm run typecheck` covers tests: no implicit any, and narrow possibly-null values before use. Tests: each `it` with { timeout: 20000 }; build inputs with strings or temp dirs (mkdtempSync under os.tmpdir()), never read files outside the temp dir except the example's own checklist.md. Verify: run the step's test files; finish with real checks and Known gaps. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#480): five evaluation runs on public repos found the same root problem: checks decided by `hint` came out `pass` or `fail` on evidence that does not prove them (a rate limiter defined but mounted only in production, a SIGTERM handler in a test script, a `$transaction(` wrapper, a README counted as a deploy runbook). checklist.md now says: a check decided by `hint` is always `open`, with `lean` (`pass` or `fail`) saying what the evidence suggests. Fix it in one place, not per rule. The scripts only READ the target repos.
+
+Read examples/devops-studio/checklist.md (Statuses), scripts/checks.mjs (score), scripts/checks-rules.mjs, scripts/checks-rules-runtime.mjs, and tests/devops-studio-checks.test.ts.
+
+1. checks.mjs `score`: for a check with `decidedBy === 'hint'`, a repo result `pass` or `fail` becomes `open` with `lean` set to the original status; evidence is kept as is. `n/a`, `unavailable`, `not-run` and `open` stay. Per check, `lean` is `fail` if any repo leans fail, else `pass` if any leans pass; absent otherwise. Add `lean` to perRepo entries only through a parallel `leanPerRepo` map (keep `perRepo` values as plain statuses, since other code reads them).
+2. checks-rules.mjs DOP18 with `ctx.deploy === 'manual'`: a runbook file proves only that a file exists; return `open` with the runbook path as evidence and the note "runbook found; whether it records the go is the expert's call" (DOP18 is decided by code for the pipeline case).
+3. DOP40: with one repo return `n/a` ("one repo"), not pass.
+4. Notes that name what is missing: DOP29 says which of request id and redaction was not seen; DOP35 which of structured logger and rotation; DOP23 which of index declarations and a verify step.
+5. Existing assertions in tests/devops-studio-checks.test.ts that expect `pass` or `fail` from `score()` for a hint check change to `open` plus the matching `lean`. Assertions on PREDICATES called directly stay.
+
+Tests (append): a hint check whose predicate passes is `open` with `lean: 'pass'` in the scorecard; one that fails is `open` with `lean: 'fail'` and keeps its evidence; a code check (DOP02) still fails; DOP18 manual with a runbook is `open`; DOP40 with one repo is `n/a`.
+
+Files: examples/devops-studio/scripts/checks.mjs, examples/devops-studio/scripts/checks.d.mts, examples/devops-studio/scripts/checks-rules.mjs, tests/devops-studio-checks.test.ts

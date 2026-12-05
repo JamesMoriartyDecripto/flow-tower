@@ -1,13 +1,15 @@
 # yaml-language-server: $schema=../../schema/flow-tower.schema.json
 version: 1
 name: DevOps Studio
-tags: [method, devops, ci-cd, production-readiness, security, regulated, mongodb]
+tags: [method, devops, ci-cd, production-readiness, platform, security, regulated]
 description: >-
-  A production-readiness review of a service, from its repositories. Scripts read one or more repos and
-  check a written checklist (DOP01-DOP42); a lead in the user's own harness sends the open questions to a
-  panel of DevOps experts; every finding names a file or a fact, and the result is a report (what is
-  already good, what to improve, with which tool and how), a phased roadmap and draft pipeline files a
-  person approves. Nothing is deployed.
+  A DevOps advisor for a web app or an API, from its repositories and the team's situation. Scripts read
+  one or more repos and check a written checklist (DOP01-DOP42); the project's profile (team, budget, load,
+  promised uptime, regulation, data) places it on a maturity tier, which decides what applies now. A lead in
+  the user's own harness sends the open questions to a panel of DevOps experts, who answer from researched
+  decision cards: the smallest setup that works, when to move up and when not to. Every finding names a
+  file or a fact; the result is a report (what is already good, the target platform, what to improve, with
+  which tool and how), a phased roadmap and draft files a person approves. Nothing is deployed.
 
 budget: { usd: 15, per: run, on_exceed: pause, description: "Illustrative: a review of 3-5 repos with 4-6 experts. Scripts cost nothing." }
 limits: { timeout: 90m, max_iterations: 2, description: "At most two expert rounds: the second only for gaps the lead names." }
@@ -41,13 +43,15 @@ prompts:
   security: { file: prompts/expert-security.md, description: "API security and software supply chain." }
   observability: { file: prompts/expert-observability.md, description: "Logs, metrics, traces, SLOs, alerting, incidents." }
   synthesizer: { file: prompts/synthesizer.md, description: "One report and one roadmap from the scorecard and the expert notes." }
+  fact-checker: { file: prompts/fact-checker.md, description: "Settles each product, price, legal and guarantee claim of the report at its source." }
 
 agents:
   lead:
     name: Lead
     description: >-
       The user's own session. Runs the scripts, reads the scorecard, picks the experts the goal needs, sends
-      each one its open checks and the facts, and decides whether a second round is needed.
+      each one every check it owns with the facts, grounds their findings, and decides whether a second round
+      is needed.
     prompt: lead
     model: claude-opus-5-5
     runtime: harness
@@ -121,6 +125,15 @@ agents:
     files: [report-template.md]
     evals:
       - { name: grounded findings, target: 100, unit: "%", description: "Share of findings whose cited file, line or fact exists; checked by script before a person reads them." }
+  factchecker:
+    name: Fact checker
+    prompt: fact-checker
+    model: claude-sonnet-5-5
+    runtime: harness
+    tools: [Read, WebFetch, WebSearch]
+    effect: read
+    evals:
+      - { name: wrong claims left, target: 0, unit: claims, description: "Claims a second fact check still finds wrong in the checked report." }
 
 layers:
   # 1 ───────────────────────────────────────────────────────────────
@@ -145,9 +158,10 @@ layers:
         type: memory
         label: Context
         description: >-
-          What the code cannot say: the stage (prototype, pre-production, production), the deploy model
-          (manual or pipeline), the artifact (commit, image, package), the code host plan's features, the
-          platform and the team. A level means "before launch" or "now" depending on the stage.
+          What the code cannot say: the profile (organisation, team, budget, load, availability, regulation,
+          data, deadline, skills, cloud) and the maturity tier it gives (0 prototype to 3 enterprise or
+          regulated), the stage, the deploy model, the artifact and the code host plan's features. A level
+          means "before launch" or "now" depending on the stage.
         files: [context-example.md]
       - id: consent
         type: human
@@ -171,9 +185,10 @@ layers:
         type: process
         label: inventory.mjs
         description: >-
-          Per repo: a guessed role (service, mcp-server, iac, ops, static-site, library), manifests and
-          lockfiles, CI workflows, process supervisors (pm2, systemd) or Dockerfiles, IaC, tests, env files and
-          the variables the code reads, MongoDB use, health routes, deploy scripts and runbooks.
+          Per repo, read through one ecosystem table (Node, Python, Go, Ruby, JVM, Elixir, PHP, .NET, Rust):
+          manifests and lockfiles, runtime pins, migrations, CI and its scripts, supervisors or Dockerfiles,
+          IaC, tests, config, database use, shutdown, health routes; the profile and tier; and the step of each
+          decision card the repo is on (hints, never a check).
         runtime: laptop
         effect: read
       - id: tools
@@ -182,7 +197,8 @@ layers:
         description: >-
           Runs the ones installed, skips the rest and says so: gitleaks, osv-scanner, hadolint, actionlint,
           zizmor, checkov, semgrep. Their JSON goes into the facts as findings with path and rule; experts read
-          the findings, they never run a scanner.
+          the findings, they never run a scanner. A secret hit keeps path, line and rule only; the lead reads
+          its line through a mask, never the value.
         runtime: laptop
         effect: read
       - id: map
@@ -212,8 +228,8 @@ layers:
         type: memory
         label: Checklist
         description: >-
-          DOP01-DOP42 in eight areas, each with a level read against the stage, the repo roles it applies
-          to, the facts it reads, the expert who owns it and a source.
+          DOP01-DOP42 in eight areas, each with a level read against the stage, the tier from which it
+          applies, the repo roles it applies to, the facts it reads, the expert who owns it and a source.
         files: [checklist.md]
       - id: pipeline
         type: memory
@@ -226,46 +242,68 @@ layers:
         type: process
         label: checks.mjs
         description: >-
-          Reads facts.json and the context; returns each check per repo as pass, fail, open, n/a, unavailable
+          Reads facts.json and the context; a check above the project's tier becomes `later`, with the tier
+          it starts at. Returns each check per repo as pass, fail, open, n/a, unavailable
           (the plan lacks the feature) or not-run (gitleaks did not run), with the facts it used, and lists
           every scanner that did not run.
         runtime: laptop
         effect: read
+      - id: cards
+        type: memory
+        label: Decision cards
+        description: >-
+          One researched card per question a DevOps engineer gets asked (where to run it, how many servers,
+          Kubernetes or not, IaC, release, logs and alerts, backups, secrets, cost, who is on call): a ladder
+          from the smallest setup to the heaviest, the default per tier, signals to move up, when not to
+          adopt, the minimum good configuration, where to look and dated sources.
+        files: [cards/README.md]
+      - id: architectures
+        type: memory
+        label: Ref. architectures
+        description: >-
+          Target platforms per tier (prototype; first customers on a PaaS or on one VPS; growth; enterprise or
+          regulated) assembled from the cards' defaults, and the same API placed under two opposite profiles.
+        files: [architectures.md]
       - id: scorecard
         type: memory
         label: Scorecard
         description: "Every check with status, evidence and owner: the 'already good' list is its passes, never a model's opinion."
     edges:
       - "checklist -> evaluate [data]"
+      - "cards -> architectures [data]: defaults per tier"
       - "evaluate -> scorecard [data]: write"
 
   # 4 ───────────────────────────────────────────────────────────────
   - id: panel
     title: 4 · Expert panel
     description: >-
-      The lead sends each expert only its open and failed checks plus the facts; experts read the repos
-      read-only and return findings that cite a file and line.
+      The lead sends each expert every check it owns (a code-decided pass to confirm in a line, the rest to
+      judge) plus the facts; experts read the repos read-only and return findings that cite a file and line,
+      and a product fact only with a source or as "to verify".
     nodes:
       - id: lead
         agent: lead
         label: Lead
         description: >-
-          Confirms the repo roles with the user, picks the experts the goal needs (review: every owner with an
-          open or failed check; test: testing, cicd, data; ship: release, runtime, security, observability), at
-          most 7 per round, and briefs each one.
+          States the tier from the profile and why (the code decides when it contradicts the form's data or
+          regulation claims), confirms it and the repo roles with the user, picks the experts the goal needs
+          (review: owners of blockers not passed, at most 5; test: testing, cicd, data; ship: release, runtime,
+          security, observability, plus the owners of open blockers), at most 7 per round, and briefs each one.
       - { id: cicd, agent: cicd, label: CI/CD }
       - { id: testing, agent: testing, label: Tests }
       - { id: release, agent: release, label: Release & envs }
       - { id: runtime, agent: runtime, label: Runtime & IaC }
-      - { id: data, agent: data, label: MongoDB }
+      - { id: data, agent: data, label: Data }
       - { id: security, agent: security, label: Security }
       - { id: observability, agent: observability, label: Observability }
       - id: coverage
         type: decision
         label: Gaps left?
         description: >-
-          The lead reads the returns: an open check with no finding, or two experts who disagree, starts one
-          more round for those experts only. Otherwise, or after round 2, on to synthesis with the gaps listed.
+          The lead grounds each findings file first (a citation that does not resolve goes back now), then: an
+          open check with no finding, two experts who disagree, or a pass overturned for an owner not on the
+          panel starts one more round for those experts only. Otherwise, or after round 2, on to synthesis
+          with the gaps listed.
         decision: { output: binary, candidates: [synthesize, another round], fail: open }
         limits: { max_iterations: 2 }
     edges:
@@ -294,9 +332,18 @@ layers:
         agent: synthesizer
         label: Synthesize
         description: >-
-          Merges the scorecard and the findings, settles conflicts by reading the cited code, and returns the
-          report and a three-phase roadmap as text, with the pipeline files the first phase needs. The lead
-          writes them to the run folder: harnesses refuse report files from subagents.
+          Merges the scorecard and the findings, settles conflicts by reading the cited code, writes the drafts
+          and the report section by section (a launch gate, the tier's before-launch steps, the first month and
+          quarter), and returns the report between markers: some harnesses refuse report files from subagents,
+          and the lead then saves it.
+      - id: factcheck
+        agent: factchecker
+        label: Fact check
+        description: >-
+          Lists every claim about a product, a price, a law or a guarantee, settles each against the cards and
+          the vendors' own pages, rewrites rules of thumb as such and absolutes as what a source supports, and
+          writes the checked report and a claims table. Evaluation runs showed product facts from memory as the
+          main source of wrong advice.
       - id: grounded
         type: guard
         label: Grounded?
@@ -315,10 +362,12 @@ layers:
       - id: review
         type: human
         label: Review
-        description: "The user reads the report and accepts, edits or drops each roadmap item and each drafted file."
-        approval: { by: user, actions: [approve, edit, reject], per: roadmap item }
+        description: "The user reads the report and accepts, edits or drops each launch-plan step and each drafted file."
+        approval: { by: user, actions: [approve, edit, reject], per: launch-plan step }
     edges:
-      - synthesize -> grounded
+      - synthesize -> factcheck
+      - factcheck -> grounded
+      - "factcheck -> synthesize [return]: corrections that change a step, max 1"
       - grounded -> lint
       - "lint -> synthesize [return]: lint errors, max 2"
       - lint -> review
@@ -331,15 +380,16 @@ layers:
     nodes:
       - id: report
         type: output
-        label: Readiness report
+        label: Going-live report
         description: >-
-          Markdown, optionally a PDF with `flow-tower report`: per area what is already good (with evidence),
-          what to improve, with which tool and how, and the gaps no one could close from the code.
+          Markdown, optionally a PDF with `flow-tower report`: a verdict; where it runs and the monthly bill;
+          the service promise in minutes and who responds; how to run it and what to do when it breaks; what
+          is already good and each finding with evidence; the gaps no one could close from the code.
         files: [report-template.md]
       - id: roadmap
         type: output
-        label: Roadmap
-        description: "The accepted items in three phases, each with the check it closes, the tool and the expert who proposed it."
+        label: Launch plan
+        description: "Ordered steps with an owner from the team, effort in days and dependencies: a short launch gate, then the first month, then not now with the signal to revisit."
       - id: branch
         type: process
         label: Draft PR
@@ -426,6 +476,9 @@ links:
   - "checks.scorecard -> panel.lead [data]: open and failed checks"
   - "intake.context -> panel.lead [data]"
   - "checks.pipeline -> panel.lead [data]: compare against"
+  - "checks.cards -> panel.lead [data]: cards per expert"
+  - "checks.architectures -> synthesis.synthesize [data]: target platform"
+  - "intake.context -> checks.evaluate [data]: tier"
   - "panel.coverage -> synthesis.synthesize: synthesize"
   - "checks.scorecard -> synthesis.synthesize [data]: passes"
   - "synthesis.review -> delivery.report: accepted"

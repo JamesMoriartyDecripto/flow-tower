@@ -1,4 +1,6 @@
 // Predicates for process supervision and runtime versions, split from checks-rules.mjs for size.
+import { isTestPath } from './ecosystems.mjs';
+import { isDevDockerfile } from './detect-container.mjs';
 const fail = (...evidence) => ({ status: 'fail', evidence });
 const open = (note) => ({ status: 'open', evidence: [{ note }] });
 const found = (hit, note) => ({ status: 'pass', evidence: [{ path: hit.path, line: hit.line, note }] });
@@ -7,29 +9,58 @@ const major = (v) => {
   return m ? Number(m[1]) : null;
 };
 
+const MAJOR_ONLY = new Set(['node', 'jvm', 'dotnet']);
+
 export const RUNTIME_PREDICATES = {
   DOP11: (repo, found_) => {
     const bad = [];
+    const notes = [];
+    let inherited = false;
+    const pod = repo.podSecurity ?? [];
     for (const s of repo.supervisor) {
       const at = { path: s.path, line: s.line };
-      if ((!s.user && !s.userUnit) || s.user === 'root') bad.push({ ...at, note: 'runs as root' });
-      if (!s.restartLimit) bad.push({ ...at, note: 'no restart limit' });
+      const pm2 = s.kind === 'pm2';
+      if ((!s.user && !s.userUnit && !pm2) || s.user === 'root') bad.push({ ...at, note: 'runs as root' });
+      else if (pm2 && !s.user) notes.push({ ...at, note: 'pm2 runs as the user who starts it: check it is not root' });
+      if (!s.restartLimit) bad.push({ ...at, note: s.autorestartOff ? 'autorestart disabled' : 'no restart limit' });
+      else if (pm2) notes.push({ ...at, note: 'pm2 stops after 16 quick crashes by default: alert on errored' });
       for (const h of s.homePaths) bad.push({ ...h, note: 'path into another home' });
     }
-    for (const d of repo.dockerfiles) {
-      if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? 1, note: 'container runs as root' });
+    let podNoted = false;
+    const judgedFiles = repo.dockerfiles.filter((x) => !x.test && !isDevDockerfile(x.path));
+    const judged = judgedFiles.length > 0;
+    for (const d of judgedFiles) {
+      if (!d.user && pod.length) {
+        // The same manifest line proves every image; cite it once per repo.
+        if (!podNoted) notes.push({ ...pod[0], note: 'image has no USER; manifests enforce non-root' });
+        podNoted = true;
+      } else if (!d.user && d.inherits) {
+        notes.push({ path: d.path, line: d.from.at(-1)?.line, note: `inherits USER from ${d.inherits}: to verify` });
+        inherited = true;
+      } else if (!d.user || d.user === 'root') bad.push({ path: d.path, line: d.userLine ?? d.from.at(-1)?.line, note: 'container runs as root' });
       for (const f of d.from) if (f.pinned === 'none') bad.push({ path: d.path, line: f.line, note: 'base image not pinned' });
-      if (d.stages < 2) bad.push({ path: d.path, note: 'single-stage build' });
+      // Single-stage is neither unprivileged nor supervised: a note, not a failure.
+      if (d.stages < 2 && !d.inherits) notes.push({ path: d.path, line: d.from[0]?.line, note: 'single-stage build' });
     }
     for (const f of found_(repo, 'hadolint')) if (f.level === 'error') bad.push({ path: f.path, line: f.line, note: `hadolint ${f.rule}` });
-    if (bad.length) return fail(...bad);
-    return repo.supervisor.length || repo.dockerfiles.length ? { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }] } : open('no supervisor or Dockerfile found');
+    if (bad.length) return fail(...bad, ...notes);
+    if (inherited) return { status: 'open', evidence: notes };
+    if (repo.supervisor.length || judged) return { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }, ...notes] };
+    return repo.dockerfiles.length ? { status: 'n/a', evidence: [{ note: 'only dev images' }] } : open('no supervisor or Dockerfile found');
   },
-  DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open('no structured logger or rotation seen')),
+  DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open(`no ${[repo.logging.libs.length ? '' : 'structured logger', repo.supervisor.some((s) => s.logRotation) ? '' : 'rotation'].filter(Boolean).join(' or ')} seen`)),
   DOP38: (repo) => {
-    if (!repo.shutdown.length) return fail({ note: 'no SIGTERM handler' });
-    const r = found(repo.shutdown[0], repo.supervisor.some((s) => s.stopTimeout) ? 'SIGTERM handler and stop timeout' : 'SIGTERM handler');
-    if (!repo.supervisor.some((s) => s.stopTimeout)) r.evidence.push({ note: 'no stop timeout set' });
+    // Dev and test images are never the deployed process, so their entrypoints say nothing (as in DOP11).
+    const skipped = new Set(repo.dockerfiles.filter((d) => d.test || isDevDockerfile(d.path) || isTestPath(d.path)).map((d) => d.path));
+    const noFwd = (repo.shellEntrypoints ?? []).filter((e) => e.exec === false && !skipped.has(e.path))
+      .map((e) => ({ path: e.path, line: e.line, note: 'the shell is PID 1 and does not forward SIGTERM: `exec` the app' }));
+    const bad = [...noFwd, ...(repo.shutdown.length ? [] : [{ note: 'no SIGTERM handler' }])];
+    if (bad.length) return fail(...bad);
+    const k8s = repo.iac.find((i) => i.terminationGrace);
+    const timeout = repo.supervisor.some((s) => s.stopTimeout) || !!k8s;
+    const via = repo.shutdown[0].via ?? 'handler';
+    const r = found(repo.shutdown[0], timeout ? `SIGTERM handled by ${via} and stop timeout` : `SIGTERM handled by ${via}`);
+    if (!timeout) r.evidence.push({ note: 'no stop timeout set' });
     return r;
   },
   DOP39: (repo) => {
@@ -46,7 +77,24 @@ export const RUNTIME_PREDICATES = {
         if (s.nodeVersion && !ci.some((v) => major(v) === major(s.nodeVersion))) bad.push({ path: s.path, line: s.line, note: `supervisor node ${s.nodeVersion} differs from CI ${ci.join(', ')}` });
       }
     }
+    // Two stated versions of one runtime must agree on major.minor (major only where minors are not pinned).
+    const all = [...(r.pins ?? []), ...(r.ciPins ?? [])];
+    for (const eco of new Set(all.map((s) => s.ecosystem))) {
+      const key = (v) => (MAJOR_ONLY.has(eco) ? String(major(v)) : /^\D*(\d+(?:\.\d+)?)/.exec(v)?.[1] ?? null);
+      const vs = all.filter((s) => s.ecosystem === eco && !s.floor && key(s.version) !== null);
+      const first = vs[0];
+      const other = first && vs.find((s) => key(s.version) !== key(first.version));
+      if (other) bad.push({ path: first.path, line: first.line, note: `${eco} ${first.version} differs from ${other.version}` }, { path: other.path, line: other.line, note: `${eco} ${other.version}` });
+      // A floor is a minimum: it fails only when a version that runs is below it.
+      const num = (v) => (key(v) ?? '0').split('.').map(Number);
+      const below = (a, b) => a[0] < b[0] || (a[0] === b[0] && (a[1] ?? 0) < (b[1] ?? 0));
+      for (const f of all.filter((s) => s.ecosystem === eco && s.floor && key(s.version) !== null)) {
+        const run = vs.find((s) => below(num(s.version), num(f.version)));
+        if (run) bad.push({ path: f.path, line: f.line, note: `${eco} ${f.version} is above ${run.version}` }, { path: run.path, line: run.line, note: `${eco} ${run.version}` });
+      }
+    }
     if (bad.length) return fail(...bad);
+    if (all.length) return open('a version is stated; agreement with the hosts is the expert\'s call');
     return r.nvmrc || r.engines || r.ciVersions.length ? open('a version is stated; agreement with the hosts is the expert\'s call') : open('no runtime version stated');
   },
 };

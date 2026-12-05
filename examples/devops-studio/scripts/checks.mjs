@@ -7,16 +7,23 @@ import { PREDICATES } from './checks-rules.mjs';
 export function parseChecklist(md) {
   const rows = [];
   let area = '';
-  let hasLevel = false;
+  let header = null;
   for (const line of md.split('\n')) {
     if (line.startsWith('## ')) area = line.slice(3).trim();
     if (!line.startsWith('|')) continue;
     const cells = line.split('|').slice(1, -1).map((c) => c.trim());
-    if (cells[0] === 'Id') hasLevel = cells.includes('Level');
-    if (!hasLevel || !/^DOP\d\d$/.test(cells[0])) continue;
-    const [id, title, level, decided, applies, owner, source] = cells;
-    const appliesTo = applies.split(', ');
-    rows.push({ id, title, level, decidedBy: decided.split(' ')[0], appliesTo, owner, source, area });
+    if (cells[0] === 'Id' && cells.includes('Level')) {
+      header = cells;
+      // A missing column would read undefined and silently turn the tier into NaN.
+      for (const name of ['Id', 'Check', 'Level', 'Tier', 'Owner']) {
+        if (!header.includes(name)) throw new Error(`checklist table is missing the ${name} column`);
+      }
+    } else if (cells[0] === 'Id') header = null;
+    if (!header || !/^DOP\d\d$/.test(cells[0])) continue;
+    const col = (name) => cells[header.indexOf(name)];
+    if (!/^[0-3]$/.test(col('Tier'))) throw new Error(`${cells[0]}: Tier must be 0-3, got "${col('Tier')}"`);
+    const appliesTo = col('Applies to').split(', ');
+    rows.push({ id: col('Id'), title: col('Check'), level: col('Level'), tier: Number(col('Tier')), decidedBy: col('Decided by').split(' ')[0], appliesTo, owner: col('Owner'), source: col('Source'), area });
   }
   return rows;
 }
@@ -29,20 +36,33 @@ function combine(statuses) {
 export function score(facts, checks) {
   const results = checks.map((c) => {
     const perRepo = {};
+    const leanPerRepo = {};
     const evidence = [];
     for (const repo of facts.repos) {
       let r;
-      const applies = c.appliesTo.includes('all') || repo.roles.some((x) => c.appliesTo.includes(x));
+      // The form must not erase a guessed MCP server: DOP41 applies to what the code is.
+      const roles = c.appliesTo.includes('mcp-server') ? [...repo.roles, ...(repo.guessedRoles ?? [])] : repo.roles;
+      const applies = c.appliesTo.includes('all') || roles.some((x) => c.appliesTo.includes(x));
       if (!applies) r = { status: 'n/a', evidence: [] };
       else if (c.decidedBy === 'expert' || !PREDICATES[c.id]) r = { status: 'open', evidence: [{ note: 'expert' }] };
-      else r = PREDICATES[c.id](repo, facts.context);
+      else r = PREDICATES[c.id](repo, facts.context, facts.repos.length, facts.repos);
+      // A hint is not proof: it only leans, the expert decides.
+      if (c.decidedBy === 'hint' && (r.status === 'pass' || r.status === 'fail')) {
+        leanPerRepo[repo.name] = r.status;
+        r = { ...r, status: 'open' };
+      }
       perRepo[repo.name] = r.status;
       for (const e of r.evidence) evidence.push({ repo: repo.name, ...e });
     }
-    const { id, title, area, level, owner, decidedBy } = c;
-    return { id, title, area, level, owner, decidedBy, status: combine(Object.values(perRepo)), perRepo, evidence };
+    const { id, title, area, owner, decidedBy, tier } = c;
+    const later = typeof facts.context?.tier === 'number' && tier > facts.context.tier;
+    const level = later ? 'later' : c.level;
+    const leans = Object.values(leanPerRepo);
+    const lean = leans.includes('fail') ? 'fail' : leans.includes('pass') ? 'pass' : undefined;
+    return { id, title, area, level, tier, ...(later && { note: `applies from tier ${tier}` }), owner, decidedBy, status: combine(Object.values(perRepo)), ...(lean && { lean }), perRepo, leanPerRepo, evidence };
   });
-  const n = (s) => results.filter((c) => c.status === s).length;
+  // Checks above the project's tier are counted apart, not as its pass or fail.
+  const n = (s) => results.filter((c) => c.level !== 'later' && c.status === s).length;
   const scanners = {};
   for (const repo of facts.repos) {
     for (const [name, s] of Object.entries(repo.scanners ?? {})) {
@@ -57,7 +77,7 @@ export function score(facts, checks) {
     context: facts.context,
     commits: Object.fromEntries(facts.repos.map((r) => [r.name, r.commit ?? null])),
     checks: results,
-    summary: { pass: n('pass'), fail: n('fail'), open: n('open'), na: n('n/a'), unavailable: n('unavailable'), notRun: n('not-run'), scanners },
+    summary: { pass: n('pass'), fail: n('fail'), open: n('open'), na: n('n/a'), unavailable: n('unavailable'), checksNotRun: n('not-run'), later: results.filter((c) => c.level === 'later').length, scanners },
   };
 }
 

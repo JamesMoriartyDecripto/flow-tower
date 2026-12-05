@@ -12,7 +12,7 @@ export interface SourceScan {
   bootCheck: Loc[];
   requestId: Loc[];
   redaction: Loc[];
-  rateLimits: Loc[];
+  rateLimits: (Loc & { gated?: boolean; definition?: boolean })[];
   credentialLookups: Loc[];
   shutdown: Loc[];
   mcpDefaultScopes: { path: string; line: number; write: boolean }[];
@@ -20,4 +20,5 @@ export interface SourceScan {
   mcpAudit: Loc[];
 }
 
+export function healthTraits(text: string): { failStatus: boolean; revision: boolean };
 export function scanSource(relPath: string, text: string, opts: { isTest: boolean }): SourceScan;

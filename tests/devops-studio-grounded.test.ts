@@ -23,6 +23,30 @@ beforeAll(() => {
 
 const missingOf = (text: string) => checkGrounded(text, facts).missing.map((m) => m.cite);
 
+describe('check-grounded draft rules', () => {
+  it('rejects a draft that is a folder', { timeout: 20000 }, () => {
+    const drafts = join(dir, 'drafts');
+    // The folder must not exist in the repo, or the report is "exists, not new" first.
+    mkdirSync(join(drafts, 'api/newdir'), { recursive: true });
+    const r = checkGrounded('`api/newdir/ (new)`', facts, undefined, drafts);
+    expect(r.missing).toContainEqual({ cite: 'api/newdir/', reason: 'no draft' });
+  });
+  it('does not ground a finding on a new citation without drafts', { timeout: 20000 }, () => {
+    const r = checkGrounded('## Findings\n\n- **DOP01 · x** `api/x.ts (new)`\n', facts);
+    expect(r.uncited).toHaveLength(1);
+  });
+});
+
+describe('check-grounded findings headings and marks', () => {
+  it('counts a heading entry with a check id and skips a group heading', { timeout: 20000 }, () => {
+    expect(checkGrounded('## Findings\n\n### F1 · DOP24 · x\n- no citation here\n', facts).uncited).toHaveLength(1);
+    expect(checkGrounded('## Findings\n\n### CI/CD\n\n- **DOP01 · y** `api/src/a.js:1`\n', facts).uncited).toHaveLength(0);
+  });
+  it('rejects a line in a changed mark', { timeout: 20000 }, () => {
+    expect(checkGrounded('`api/src/a.js:2 (changed)`', facts).missing).toContainEqual({ cite: 'api/src/a.js:2', reason: 'no line in a (new) or (changed) mark' });
+  });
+});
+
 describe('check-grounded', () => {
   it('accepts a real line', { timeout: 20000 }, () => {
     const r = checkGrounded('See `api/src/a.js:2`.', facts);
@@ -131,5 +155,62 @@ describe('check-grounded', () => {
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'backup');
     const c = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
     expect(checkGrounded(`\`api/backup/@${c}\``, facts).missing).toEqual([]);
+  });
+
+  it('names the repo for an unprefixed path and ignores non-paths', { timeout: 20000 }, () => {
+    const r = checkGrounded('`src/a.js:3`', facts);
+    expect(r.missing).toEqual([{ cite: 'src/a.js:3', reason: 'missing repo prefix: api/src/a.js' }]);
+    expect(missingOf('`npm test` `README`')).toEqual([]);
+  });
+
+  it('resolves a directory citation', { timeout: 20000 }, () => {
+    expect(missingOf('`api/src/`')).toEqual([]);
+    expect(missingOf('`api/nope/`')).toEqual(['api/nope/']);
+    expect(checkGrounded('`api/src/:1`', facts).missing[0].reason).toBe('bad line');
+  });
+
+  it('requires a draft for a (new) file when drafts is given', { timeout: 20000 }, () => {
+    const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
+    mkdirSync(join(drafts, 'api/.github/workflows'), { recursive: true });
+    writeFileSync(join(drafts, 'api/.github/workflows/ci.yml'), 'x\n');
+    const r = checkGrounded('`api/.github/workflows/ci.yml (new)` `api/deploy.sh (new)`', facts, undefined, drafts);
+    expect(r.proposed).toEqual(['api/.github/workflows/ci.yml']);
+    expect(r.missing).toEqual([{ cite: 'api/deploy.sh', reason: 'no draft' }]);
+  });
+
+  it('rejects a draft citation that climbs out of the drafts folder', { timeout: 20000 }, () => {
+    const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
+    const r = checkGrounded('`api/../../etc/passwd (new)`', facts, undefined, drafts);
+    expect(r.proposed).toEqual([]);
+    expect(r.missing).toHaveLength(1);
+  });
+
+  it('checks a finding that opens with a bold new', { timeout: 20000 }, () => {
+    const r = checkGrounded('## Findings\n\n- **new · something** bad, see `repo/missing.md:3`\n', facts);
+    expect(r.ok).toBe(false);
+    expect(r.uncited).toEqual(['- **new · something** bad, see `repo/missing.md:3`']);
+  });
+
+  it('resolves a (changed) citation against the commit and the draft', { timeout: 20000 }, () => {
+    const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
+    mkdirSync(join(drafts, 'api/src'), { recursive: true });
+    writeFileSync(join(drafts, 'api/src/a.js'), 'y\n');
+    expect(checkGrounded('`api/src/a.js (changed)`', facts, undefined, drafts).missing).toEqual([]);
+    const none = mkdtempSync(join(tmpdir(), 'drafts-'));
+    expect(checkGrounded('`api/src/a.js (changed)`', facts, undefined, none).missing).toEqual([{ cite: 'api/src/a.js', reason: 'no draft' }]);
+  });
+
+  it('ignores the Dropped section', { timeout: 20000 }, () => {
+    expect(missingOf('## Dropped\n\n- `api/src/none.js`\n\n## Next\n')).toEqual([]);
+  });
+
+  it('counts a drafted new file as a citation and hints a draft behind a bare name', { timeout: 20000 }, () => {
+    const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
+    mkdirSync(join(drafts, 'api'), { recursive: true });
+    writeFileSync(join(drafts, 'api/livez.ts'), 'x\n');
+    const r = checkGrounded('## Findings\n\n- **DOP01 · x** see `api/livez.ts (new)`\n', facts, undefined, drafts);
+    expect(r.uncited).toEqual([]);
+    const hint = checkGrounded('`livez.ts`', facts, undefined, drafts);
+    expect(hint.missing).toEqual([{ cite: 'livez.ts', reason: 'missing repo prefix: api/livez.ts (new)' }]);
   });
 });
