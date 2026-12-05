@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { cleanEnv } from './fixtures/clean-env';
@@ -52,6 +52,30 @@ const rules = (dir: string): { ok: boolean; rules: string[]; findings: { text: s
   const out = JSON.parse(r.stdout) as { ok: boolean; findings: { rule: string; text: string }[] };
   return { ok: out.ok, rules: out.findings.map((f) => f.rule), findings: out.findings };
 };
+
+/** Like `check`, with the child's CI variable set to `ci`, or removed when undefined. */
+const checkCi = (dir: string, ci: string | undefined) => {
+  const env = cleanEnv();
+  if (ci === undefined) delete env.CI;
+  else env.CI = ci;
+  return spawnSync(process.execPath, [CLI, 'check-example', dir, '--json'], { encoding: 'utf8', timeout: 20_000, env });
+};
+
+describe('cli check-example machine names (#482)', () => {
+  const found = (ci: string | undefined) => {
+    const dir = make(`user-${ci ?? 'unset'}`, { 'prompts/main.md': `Ask ${userInfo().username} first.\n` });
+    const res = JSON.parse(checkCi(dir, ci).stdout) as { findings: { rule: string }[] };
+    return res.findings.some((f) => f.rule === 'username');
+  };
+
+  it.skipIf(userInfo().username.length <= 3)('reports the username without CI', { timeout: 20000 }, () => {
+    expect(found(undefined)).toBe(true);
+  });
+
+  it.skipIf(userInfo().username.length <= 3)('ignores the username on CI', { timeout: 20000 }, () => {
+    expect(found('true')).toBe(false);
+  });
+});
 
 describe('cli check-example (#116)', () => {
   it('passes a clean minimal example with exit 0', { timeout: 20_000 }, () => {

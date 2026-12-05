@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Fixed
 
+- `flow-tower check-example` no longer reports the machine's username and hostname when `CI` is set (#482). On a GitHub-hosted runner the user is `runner`, so an example that talks about CI runners failed the CI step that checks new example folders.
 - The autopilot's time limit (`runner.minutes`) now cuts a running stage (#464, #471). Role runs, `steps.sh` and review passes run as async children in their own process group; at the deadline the whole group is killed and the issue stops with `timeout after N min`. Before, every stage ran through `spawnSync`, so a stalled coder held a run for 50 minutes and the limit was checked only between stages.
 - Ctrl-C or SIGTERM on the autopilot stops the running stage at once, reports the issue as failed (`runner stopped (signal)`) and exits 130 or 143 (#464). Before, the handler ran only after the stage returned, when no issue was current, and a one-shot run exited 0.
 - A `run` command in the squad's tool loop is killed with SIGKILL at its 10 minute limit (#471): a check that ignores SIGTERM held `execFileSync` past its timeout.
