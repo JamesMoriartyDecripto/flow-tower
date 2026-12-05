@@ -29,6 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Security
 
+- `cross-spawn` 7.1.2 (lockfile only, through `@react-three/drei` and `cross-env`): 7.0.6 had a critical and two high advisories, command and argument injection on Windows (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) (#489). `.gitleaksignore` lists the fake credentials of the DevOps Studio CI tests, checked by hand, so the full-history secret scan is clean again.
 - Autopilot failure comments, which are public, no longer carry local paths: the home and temp folders print as `~` and `<tmp>` (#464). A red step's output named the role log and the check folder, so it posted the machine's user name.
 - `pack.mjs` reads a `--files` entry at the real path its guard checked, so a symlink swapped in after the check cannot redirect the read, and the merge gate verifies a finding's quote only against a file git tracks: a quote from an untracked file was never reviewed and stays unverified (#303).
 
