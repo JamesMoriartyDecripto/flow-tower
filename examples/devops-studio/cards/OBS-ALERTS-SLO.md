@@ -60,6 +60,10 @@ redundancy that heals without a human; it says so in the `availability` it promi
 - **Liveness checks that test dependencies** (Kubernetes): a database outage restarts every pod at once;
   the Kubernetes docs warn that wrong liveness probes cause cascading failures. Dependencies belong in
   readiness and in the external health check.
+- **The load balancer's check on `/readyz` where the platform replaces what fails it**: ECS replaces tasks
+  that fail the target group's check, so a database outage turns into every task restarting; and an ALB
+  whose targets are all unhealthy routes to all of them anyway ("fails open"). Point the platform's check at
+  `/livez` and the outside probe at `/readyz`.
 - **SLO tooling at tier 0-1**: a probe and two thresholds cover it; an SLO without traffic and without a
   budget policy is a number nobody uses.
 - **100% as a target**: it leaves no room for change (SRE workbook).
@@ -159,6 +163,8 @@ Prometheus sends to all of them.
 - The real cost is people's sleep: every page removed that needed no action is the cheapest reliability gain.
 
 ## Sources
+- [Target group health checks](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html) · AWS · all targets unhealthy: the ALB fails open (read 2026-12-05)
+- [ECS services](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html) · AWS · the scheduler replaces tasks that fail the load balancer health check (read 2026-12-05)
 - [Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) · Google SRE book · symptoms vs causes, actionable pages, probe frequency (read 2026-12-04)
 - [Being On-Call](https://sre.google/sre-book/being-on-call/) · Google SRE book · 8 on one site or 6 per site on two, 2 incidents per 12 h shift (read 2026-12-04)
 - [Implementing SLOs](https://sre.google/workbook/implementing-slos/) · Google SRE workbook · SLI types, where to measure, 4-week window, error budget policy (read 2026-12-04)

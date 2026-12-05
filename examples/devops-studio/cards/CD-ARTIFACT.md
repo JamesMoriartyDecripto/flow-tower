@@ -92,8 +92,9 @@ Deploy jobs (staging, then production) take `needs.image.outputs.digest`; they n
 `cosign verify <image>@<digest> --certificate-identity=<workflow identity> --certificate-oidc-issuer=<issuer>`
 (the identity is the workflow path and ref; verify both, not only the issuer).
 
-Private repositories use GitHub's own Sigstore instance (no public transparency log); plan availability of
-attestations for private repos differs between GitHub pages: to verify for the user's plan.
+Private repositories use GitHub's own Sigstore instance (no public transparency log). Attestations on a
+private repo need GitHub Enterprise Cloud; on Free, Pro and Team they work on public repos only. Below
+Enterprise, sign the image with Cosign keyless from the workflow instead.
 
 Dangerous defaults: `docker build` with secrets in `ARG` (they stay in image history; use `--secret`);
 base images by mutable tag (pin by digest or exact tag, DOP11); registries that allow overwriting a tag
@@ -133,6 +134,7 @@ base images by mutable tag (pin by digest or exact tag, DOP11); registries that 
 - Attestations and SBOMs on hosted CI cost seconds; the real cost of step 5 is running and maintaining policy.
 
 ## Sources
+- [Using artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) · GitHub · private and internal repos need Enterprise Cloud (read 2026-12-05)
 - [Deployment automation](https://dora.dev/capabilities/deployment-automation/) · DORA · same packages for every environment, configuration separate (read 2026-12-04)
 - [Build, release, run](https://12factor.net/build-release-run) · The Twelve-Factor App · immutable releases with unique ids (read 2026-12-04)
 - [SLSA security levels v1.1](https://slsa.dev/spec/v1.1/levels) · SLSA (OpenSSF) · Build L0-L3 and the threats each covers (read 2026-12-04)

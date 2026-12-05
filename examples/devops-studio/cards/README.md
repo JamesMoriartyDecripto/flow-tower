@@ -104,6 +104,11 @@ over the tier row, and a regulation row over both for the controls the regulatio
 winning row leaves out goes to "not now" with the tier row's reason as its signal to revisit. Say which row
 you used.
 
+When two specific rows match (`solo` and a plan row, `ops 0` and a lock-in row), take the lighter of the
+two for what to build and the stricter of the two for any control a regulation or the launch gate names,
+and say so. A card's short answer is its default for the common case; a "Default by profile" row that
+matches the project wins over it.
+
 ## Card format
 
 Every card is a markdown file `cards/<AREA>-<NAME>.md` with these sections, in this order. Keep each card

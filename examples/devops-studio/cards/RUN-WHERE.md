@@ -96,7 +96,8 @@ For any step:
 - **Health routes** `/livez` (the process runs) and `/readyz` (non-2xx when a dependency it needs is down),
   or `/healthz` where the platform takes one combined probe (DOP28), wired to the platform's health check;
   an outside uptime probe as well.
-- **Graceful shutdown** on SIGTERM within the platform's stop timeout (DOP38).
+- **Graceful shutdown** on SIGTERM within the platform's stop timeout (DOP38): ECS and Fargate wait 30 s by
+  default (`stopTimeout`, up to 120 s on Fargate) before killing the container.
 - **At least two instances** once `availability` is `99.9%` or higher, so a deploy or a crash is not an outage.
 - **Staging on the same platform** from the same artifact (DOP17); on a PaaS a preview environment is enough.
 - **Region next to the database**: cross-region DB calls add latency to every request.
@@ -157,6 +158,7 @@ scales the bill); free tiers for real users.
   the bill ([RUN-K8S](RUN-K8S.md)).
 
 ## Sources
+- [Task definition parameters](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html) · AWS · `stopTimeout` default 30 s, max 120 s on Fargate (read 2026-12-05)
 - [Render pricing](https://render.com/pricing) · Render · instance and workspace prices (read 2026-12-04)
 - [Render free instances](https://render.com/docs/free) · Render · spin-down after 15 minutes, 750 hours, Postgres expiry (read 2026-12-04)
 - [Fly.io pricing](https://docs.fly.io/about/pricing) · Fly.io · Machine and volume prices (read 2026-12-04)

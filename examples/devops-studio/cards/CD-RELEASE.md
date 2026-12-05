@@ -67,7 +67,10 @@ Runbook (`docs/runbooks/deploy.md`, or the `ops` repo), at step 1 and kept at ev
    `./deploy.sh v2026.12.04-1`: tags, deploys that exact tag, waits for health, prints the running revision.
    Migrations and seeds are their own step, never part of starting the app or of `deploy.sh`.
 3. Verify: the health route reports the new revision (DOP14); error rate and latency for 15 minutes.
-4. Rollback: `./deploy.sh <previous tag>`. It runs no migration and no seed: the previous code works on the
+4. Rollback: on a platform that keeps past deploys (most PaaS, ECS task definitions, Kubernetes
+   ReplicaSets), roll back to the previous deploy itself, which reuses its exact bytes; otherwise
+   `./deploy.sh <previous tag>`, which rebuilds unless the artifact is an image or tarball kept by tag
+   (CD-ARTIFACT). Either way it runs no migration and no seed: the previous code works on the
    new schema because migrations are backward compatible. A migration that broke data is a restore, a
    separate decision ([CD-DBMIGRATIONS](CD-DBMIGRATIONS.md)).
 

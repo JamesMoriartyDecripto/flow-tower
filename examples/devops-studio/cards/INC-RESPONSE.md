@@ -38,9 +38,9 @@ on it; Grafana Cloud IRM is its managed successor.
 | Tier 1 · first customers | 2 | a named owner and a written severity table remove the 3 a.m. "is this bad?" debate; free tools cover it |
 | Tier 2 · growth | 3, roles from 4 for SEV-1/2 | escalation and acknowledgement matter once several people share the pager; ICs keep big incidents coordinated |
 | Tier 3 · enterprise or regulated | 4 + 5 | audited records, reporting clocks, tested plans |
-| `ops` = 0, team < 4 | 2, business-hours | a 24/7 rotation of 2-3 people burns them out; promise `best-effort` out of hours, or buy managed services that page their own staff |
+| `ops` = 0, team < 4 | 2, business-hours (a solo developer: step 1 plus step 2's written process and status page, with a named backup person for holidays) | a 24/7 rotation of 2-3 people burns them out; promise `best-effort` out of hours, or buy managed services that page their own staff |
 | `regulated` (DORA, NIS2) | 5 | reporting deadlines start at detection or classification: the clock needs a process, not a hero |
-| `data` = `sensitive` | at least 2, with a security-incident path | a breach of personal data has a 72-hour notification clock (GDPR Art. 33) |
+| `data` = `personal` or `sensitive` | at least 2, with a security-incident path | a personal-data breach starts the controller's 72-hour clock to the authority (GDPR Art. 33(1)); a processor tells its customer, the controller, "without undue delay" (Art. 33(2)) |
 
 ## Move up when
 - More than two people take pages, or someone missed a page: step 3 (escalation to a secondary after 5-15 minutes, illustrative).

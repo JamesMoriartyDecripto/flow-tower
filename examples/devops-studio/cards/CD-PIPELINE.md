@@ -44,7 +44,7 @@ someone other than the author. Change this only when: the plan has no branch pro
 ## Do not adopt when
 - **Self-hosted runners for a public repo**: GitHub says they "should almost never be used for public repositories". Use hosted.
 - **Persistent (non-ephemeral) self-hosted runners** for any repo where people outside the core team can open PRs: one job can leave something for the next.
-- **`pull_request_target` to get secrets into PR builds**: it runs privileged; never check out the PR head in it. Split with `workflow_run` instead.
+- **`pull_request_target` to get secrets into PR builds**: it runs privileged; never check out the PR head in it. Split with `workflow_run` instead, and treat what the first run produced as data: a `workflow_run` job "is able to access secrets and write tokens, even if the previous workflow was not" (GitHub), so it never checks out, builds or runs the PR's code or its artifacts.
 - **A coverage percentage gate**: it rewards trivial tests (DOP09 is `later` and has no gate).
 - **A monorepo to share code between two small services** when a package registry would do; and **polyrepo per microservice** for a team of three: the cost is in cross-repo changes and version skew. Default: one repo per deployable that has its own release cycle; a monorepo when changes routinely span services and the team will invest in affected-only builds.
 - **Many required checks that are flaky**: a flaky required check trains people to re-run until green. Quarantine the test, fix it, then re-require.
@@ -101,6 +101,8 @@ What GitHub offers on **private** repositories, by plan (public repositories get
 | Environment required reviewers, wait timers | no | no | no | yes |
 | Environment deployment branch rules, environment secrets | no | yes | yes | yes |
 | Code scanning (CodeQL) | no | no | with GitHub Code Security, paid | with GitHub Code Security, paid |
+| Merge queue | no | no | no | yes |
+| Artifact attestations | no | no | no | yes |
 
 Below the plan that enforces it, the control becomes a written rule plus evidence: a recorded go in the PR or
 an issue, CODEOWNERS on deploy config, and a check that fails red rather than a gate that blocks.
@@ -179,6 +181,10 @@ can open a PR can read a base-branch cache).
 - Self-hosted only pays back with sustained usage and an owner; count the person-hours, not only the VM.
 
 ## Sources
+- [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) · GitHub · private repos need organizations on GitHub Enterprise Cloud (read 2026-12-05)
+- [Using artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) · GitHub · Free, Pro and Team: public repos only; private repos need Enterprise Cloud (read 2026-12-05)
+- [Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) · GitHub · `workflow_run` has secrets and a write token whatever triggered it (read 2026-12-05)
+- [Preventing pwn requests](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/) · GitHub Security Lab · artifacts from untrusted PRs are untrusted in `workflow_run` (read 2026-12-05)
 - [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) · GitHub · pinning, lockfile, token permissions, `pull_request_target`, self-hosted runners on public repos, OIDC (read 2026-12-04)
 - [Workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) · GitHub · `actions.lock`, `gh actions-lock`, limits (read 2026-12-04)
 - [OpenID Connect](https://docs.github.com/en/actions/concepts/security/openid-connect) · GitHub · short-lived cloud tokens, `sub` claim, immutable subject after 2026-07-15 (read 2026-12-04)

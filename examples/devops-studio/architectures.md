@@ -122,7 +122,7 @@ step 3 items for the parts that broke.
 | Email | Provider API from a queue; port 25 not used | [TOPO-EMAIL](cards/TOPO-EMAIL.md) 1 + 2 |
 | Infrastructure code | cloud-init user-data in the repo, provider image, unattended security updates | [IAC-TOOLS](cards/IAC-TOOLS.md) 2 · [IAC-HOSTS](cards/IAC-HOSTS.md) 2 |
 | CI | Required checks and review; a CI-built tarball for systemd (an image for Compose) | [CD-PIPELINE](cards/CD-PIPELINE.md) 3 · [CD-ARTIFACT](cards/CD-ARTIFACT.md) 2 (3) · [RUN-CONTAINERS](cards/RUN-CONTAINERS.md) 1 + 2 if Compose |
-| Release and rollback | As 1a: push from CI, recorded go, tagged deploys, migrations in the deploy | [CD-RELEASE](cards/CD-RELEASE.md) 2 / 1-2 · [IAC-GITOPS](cards/IAC-GITOPS.md) 2 · [CD-DBMIGRATIONS](cards/CD-DBMIGRATIONS.md) 2 + 3's CI |
+| Release and rollback | As 1a: push from CI, recorded go, tagged deploys, migrations as their own step before the code | [CD-RELEASE](cards/CD-RELEASE.md) 2 / 1-2 · [IAC-GITOPS](cards/IAC-GITOPS.md) 2 · [CD-DBMIGRATIONS](cards/CD-DBMIGRATIONS.md) 2 + 3's CI |
 | Environments | Staging on demand from the same scripts | [TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 2 |
 | Secrets and access | `LoadCredential=` or an `EnvironmentFile=` mode 0600; MFA; firewall 80/443, SSH only through a tunnel, VPN or session manager | [SEC-SECRETS](cards/SEC-SECRETS.md) 1 · [SEC-ACCESS](cards/SEC-ACCESS.md) 1 · [SEC-NETWORK](cards/SEC-NETWORK.md) 1 + 2 |
 | Observability and alerts | journald with rotation; provider metrics plus a route histogram; probe from another provider, error and latency alerts | [OBS-LOGS](cards/OBS-LOGS.md) 1 · [OBS-METRICS](cards/OBS-METRICS.md) 1 (+2) · [OBS-ALERTS-SLO](cards/OBS-ALERTS-SLO.md) 1 + 2 |
@@ -180,7 +180,11 @@ and tunnel, cloud-init in the repo, the hardened unit, and one rebuild of the ho
 ([RUN-WHERE](cards/RUN-WHERE.md) step 5), two VMs behind a load balancer 50-500 (step 4); permanent staging
 20-60% of production ([TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) step 3). People: developers on call, then a
 first ops hire ([PROC-TEAM](cards/PROC-TEAM.md) steps 2-3); 99.9% around the clock needs self-healing redundancy
-plus a business-hours promise, or a staffed rotation of at least 6 per site, never one part-time person.
+plus a business-hours promise, or a staffed rotation (8 people on one site, or 6 per site across two), never one
+part-time person. When the biggest store is an analytics or search engine (ClickHouse, OpenSearch), price it
+first ([COST-TCO](cards/COST-TCO.md)): its managed and self-run prices differ the most. Keep it self-run only
+while two people can restore it; the data row's backups, separate-account copy and drill apply to it as to
+the main database.
 
 **Skipped on purpose**:
 - Kubernetes: 10+ services or a team that knows it, and two people to operate it on call ([RUN-K8S](cards/RUN-K8S.md)).

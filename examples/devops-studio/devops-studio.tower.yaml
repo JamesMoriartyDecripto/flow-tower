@@ -49,7 +49,8 @@ agents:
     name: Lead
     description: >-
       The user's own session. Runs the scripts, reads the scorecard, picks the experts the goal needs, sends
-      each one its open checks and the facts, and decides whether a second round is needed.
+      each one every check it owns with the facts, grounds their findings, and decides whether a second round
+      is needed.
     prompt: lead
     model: claude-opus-5-5
     runtime: harness
@@ -265,17 +266,18 @@ layers:
   - id: panel
     title: 4 · Expert panel
     description: >-
-      The lead sends each expert only its open and failed checks plus the facts; experts read the repos
-      read-only and return findings that cite a file and line.
+      The lead sends each expert every check it owns (a code-decided pass to confirm in a line, the rest to
+      judge) plus the facts; experts read the repos read-only and return findings that cite a file and line,
+      and a product fact only with a source or as "to verify".
     nodes:
       - id: lead
         agent: lead
         label: Lead
         description: >-
-          States the tier from the profile and why, confirms it and the repo roles with the user, picks the
-          experts the goal needs (review: every owner with an
-          open or failed check; test: testing, cicd, data; ship: release, runtime, security, observability), at
-          most 7 per round, and briefs each one.
+          States the tier from the profile and why (the code decides when it contradicts the form's data or
+          regulation claims), confirms it and the repo roles with the user, picks the experts the goal needs
+          (review: owners of blockers not passed, at most 5; test: testing, cicd, data; ship: release, runtime,
+          security, observability, plus the owners of open blockers), at most 7 per round, and briefs each one.
       - { id: cicd, agent: cicd, label: CI/CD }
       - { id: testing, agent: testing, label: Tests }
       - { id: release, agent: release, label: Release & envs }
@@ -287,8 +289,10 @@ layers:
         type: decision
         label: Gaps left?
         description: >-
-          The lead reads the returns: an open check with no finding, or two experts who disagree, starts one
-          more round for those experts only. Otherwise, or after round 2, on to synthesis with the gaps listed.
+          The lead grounds each findings file first (a citation that does not resolve goes back now), then: an
+          open check with no finding, two experts who disagree, or a pass overturned for an owner not on the
+          panel starts one more round for those experts only. Otherwise, or after round 2, on to synthesis
+          with the gaps listed.
         decision: { output: binary, candidates: [synthesize, another round], fail: open }
         limits: { max_iterations: 2 }
     edges:
@@ -317,9 +321,10 @@ layers:
         agent: synthesizer
         label: Synthesize
         description: >-
-          Merges the scorecard and the findings, settles conflicts by reading the cited code, and returns the
-          report and a three-phase roadmap as text, with the pipeline files the first phase needs. The lead
-          writes them to the run folder: harnesses refuse report files from subagents.
+          Merges the scorecard and the findings, settles conflicts by reading the cited code, writes the drafts
+          and the report section by section (a launch gate, the tier's before-launch steps, the first month and
+          quarter), and returns the report between markers: some harnesses refuse report files from subagents,
+          and the lead then saves it.
       - id: grounded
         type: guard
         label: Grounded?

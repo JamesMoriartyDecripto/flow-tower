@@ -24,6 +24,11 @@ the higher one unless the form says why (a payment page hosted by the provider k
 scope, for example). A regulated frame keeps the checks it names at their level even when their tier is above
 the project's.
 
+The form's claims about data and regulation are checked against the code before they set the tier: when
+the code contradicts them (card fields in the service's own form under a "hosted payment page" claim,
+personal data under `data: none`), the code decides the tier, the report says which line showed it, and the
+form's claim becomes an open question for the team.
+
 When the form says the service replaces something that runs today, the plan includes the cutover
 ([PROC-ROADMAP](../cards/PROC-ROADMAP.md#replacing-a-live-system)).
 

@@ -17,7 +17,7 @@ Treat the provider as a dependency that can go down: queue and retry, and never 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
 |---|---|---|---|---|---|
-| 1 · provider API, shared IPs | One provider's HTTP API from the app (SDK or `fetch`), domain authenticated with SPF/DKIM/DMARC, webhook for bounces and complaints | every tier; all transactional mail | 0-20 (Postmark Free 100/month; Resend Free 3,000/month, 100/day; Mailgun Free 100/day; SES $0.10 per 1,000; see Sources) | a developer and DNS access | a day |
+| 1 · provider API, shared IPs | One provider's HTTP API from the app (SDK or `fetch`), domain authenticated with SPF/DKIM/DMARC, webhook for bounces and complaints | every tier; all transactional mail | 0-20 (Postmark Free 100/month, US-hosted only; Resend Free 3,000/month, 100/day; Mailgun Free 100/day; SES $0.10 per 1,000; see Sources) | a developer and DNS access | a day |
 | 2 · send from a queue | Email is a job: the request writes an outbox row or enqueues, a worker sends with retries and idempotency keys | a lost email costs money or support time (receipts, invites, password reset at volume) | 0 extra (reuses the job queue of [TOPO-SCALING](TOPO-SCALING.md)) | developer | days |
 | 3 · separate streams | Transactional and marketing split by subdomain and provider stream or configuration set; marketing gets one-click unsubscribe | you also send newsletters or product updates | 15-100 (provider plan tiers) | developer plus whoever owns marketing | days |
 | 4 · dedicated IPs or second provider | Dedicated IPs (SES $24.95/IP/month, needs steady volume to warm up), or a second provider behind a small interface for failover | >100k emails/month steady, a contract on delivery, or one provider outage hurt | 25-500+ | someone who watches deliverability | weeks |
@@ -143,6 +143,7 @@ down; the queue grows and an alert fires instead. `/livez` checks only the proce
 - Suppressing bad addresses is free and protects the account; sending to them costs money and reputation.
 
 ## Sources
+- [Postmark GDPR FAQ](https://postmarkapp.com/support/article/1218-gdpr-faq) · Postmark · data stored in the US, no EU hosting (read 2026-12-05)
 - [Email sender guidelines](https://support.google.com/a/answer/81126) · Google · all-sender and 5,000+/day requirements, 0.1%/0.3% spam rate, one-click unsubscribe, DKIM key size (read 2026-12-04)
 - [Sender best practices](https://senders.yahooinc.com/best-practices/) · Yahoo · SPF/DKIM, DMARC p=none minimum, unsubscribe within 2 days (read 2026-12-04)
 - [Outlook's new requirements for high-volume senders](https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem-outlook%E2%80%99s-new-requirements-for-high%E2%80%90volume-senders/4399730) · Microsoft · 5,000+/day, SPF/DKIM/DMARC, junk from 2025-05-05, 550 5.7.515 (read 2026-12-04)

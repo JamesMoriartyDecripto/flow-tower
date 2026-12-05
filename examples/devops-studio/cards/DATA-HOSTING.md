@@ -69,7 +69,10 @@ For any managed database:
 - Same provider and region as the app; private networking or an IP allow-list, never open to `0.0.0.0/0`
   (OWASP Database Security Cheat Sheet).
 - TLS required and verified by the client: PostgreSQL `sslmode=verify-full` (libpq's default `prefer` "makes
-  no sense from a security point of view"), MySQL `require_secure_transport=ON` on the server and
+  no sense from a security point of view"; `disable`, `allow` and `prefer` do not enforce TLS, `require`
+  encrypts without checking the server). Drivers differ: Prisma 6's engine knows only `disable`, `prefer`
+  and `require` and accepts any certificate unless `sslaccept=strict` is set (the CA in `sslcert`); Prisma 7
+  goes through node-postgres, which takes `sslmode=verify-full` with the CA in `sslrootcert`; MySQL `require_secure_transport=ON` on the server and
   `--ssl-mode=VERIFY_IDENTITY` on clients, MongoDB `tls=true` or `mongodb+srv` (DOP21).
 - One database user per service with least privilege; the admin user is never in the app's environment
   (MongoDB security checklist; OWASP).
@@ -155,6 +158,8 @@ in the database: see [DATA-FILES](DATA-FILES.md).
 - Data transfer: keep app and database in one region and zone group; cross-region replicas bill traffic.
 
 ## Sources
+- [Prisma 6 PostgreSQL connector](https://www.prisma.io/docs/orm/v6/overview/databases/postgresql) · Prisma · `sslmode` disable/prefer/require, `sslaccept` default `accept_invalid_certs` (read 2026-12-05)
+- [pg-connection-string](https://github.com/brianc/node-postgres/blob/master/packages/pg-connection-string/README.md) · node-postgres · `sslmode=verify-full`, `sslrootcert` (read 2026-12-05)
 - [Amazon RDS Multi-AZ DB instance failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html) · AWS · failovers typically 60-120 s, DNS TTL advice (read 2026-12-04)
 - [Multi-AZ DB instance deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html) · AWS · standby does not serve reads, extra write latency (read 2026-12-04)
 - [RDS backup retention period](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html) · AWS · 0-35 days, console default 7, API default 1 (read 2026-12-04)
