@@ -179,6 +179,11 @@ describe('detect-ci github', () => {
     expect(parseGithubWorkflow('w.yml', wf('pull_request')).untrustedCheckout).toBeNull();
   });
 
+  it('flags a PR ref checked out by number', { timeout: 20000 }, () => {
+    const wf = 'on: pull_request_target\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: refs/pull/${{ github.event.pull_request.number }}/merge\n';
+    expect(parseGithubWorkflow('w.yml', wf).untrustedCheckout).not.toBeNull();
+  });
+
   it('reads a repository gate', { timeout: 20000 }, () => {
     const t = "on: push\njobs:\n  a:\n    if: github.repository == 'acme/app'\n    steps: []\n";
     expect(parseGithubWorkflow('w.yml', t).gatedTo).toBe('acme/app');

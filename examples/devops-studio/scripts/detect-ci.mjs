@@ -232,7 +232,7 @@ function gatedTo(lines) {
 // A privileged trigger that checks out the PR head runs a fork's code with the repo's secrets.
 function untrustedCheckout(lines, trig) {
   if (!trig.some((t) => t === 'pull_request_target' || t === 'workflow_run')) return null;
-  const HEAD = /head_sha|head\.sha|head_ref|head\.ref|head_repository|pull_request\.head/;
+  const HEAD = /head_sha|head\.sha|head_ref|head\.ref|head_repository|pull_request\.head|refs\/pull\/|event\.pull_request\.number|event\.number/;
   const i = lines.findIndex((l, n) => {
     // gh pr checkout of a PR number fetches the fork's head without naming a head ref; the line may sit in a `run: |` block.
     if (/gh pr checkout/.test(l)) return true;

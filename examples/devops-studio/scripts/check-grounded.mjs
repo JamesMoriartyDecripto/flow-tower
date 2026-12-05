@@ -102,6 +102,8 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
           const hits = facts.repos.filter((r) => !readCited(r, p[1], true).error);
           if (drafted) reason = `missing repo prefix: ${drafted.name}/${p[1]} (${hits.includes(drafted) ? 'changed' : 'new'})`;
           else if (hits.length === 1) reason = `missing repo prefix: ${hits[0].name}/${p[1]}`;
+          // A line makes the span certainly a citation, so a typo or an ambiguous path must not escape.
+          else if (p[2]) reason = hits.length ? `in several repos: add the prefix (${hits.map((r) => r.name).join(', ')})` : 'no repo has this file';
         }
       }
     }

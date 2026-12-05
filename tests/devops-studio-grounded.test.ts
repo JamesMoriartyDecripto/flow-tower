@@ -216,6 +216,18 @@ describe('check-grounded', () => {
     const hint = checkGrounded('`livez.ts`', facts, undefined, drafts);
     expect(hint.missing).toEqual([{ cite: 'livez.ts', reason: 'missing repo prefix: api/livez.ts (new)' }]);
   });
+  it('flags an unprefixed span with a line that resolves in no repo or in several', { timeout: 20000 }, () => {
+    const none = checkGrounded('## Findings\n\n- **DOP01 · x** see `nope/src/x.js:3`\n', facts);
+    expect(none.missing).toContainEqual({ cite: 'nope/src/x.js:3', reason: 'no repo has this file' });
+    const mk = (n: string) => {
+      const r = mkdtempSync(join(tmpdir(), `grounded-${n}-`));
+      mkdirSync(join(r, 'src'));
+      writeFileSync(join(r, 'src/a.js'), 'a\n');
+      return { name: n, root: r, commit: null };
+    };
+    const two = checkGrounded('`src/a.js:1`', { repos: [mk('r1'), mk('r2')] });
+    expect(two.missing[0].reason).toContain('in several repos');
+  });
   it('checks an entry with no bullet and no check id', { timeout: 20000 }, () => {
     expect(checkGrounded('## Findings\n\n**Missing MFA** · must · S · security\n- no citation\n', facts).uncited).toHaveLength(1);
   });
