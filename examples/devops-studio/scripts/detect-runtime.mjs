@@ -15,13 +15,16 @@ export function parsePm2(relPath, text) {
     const block = lines.slice(start, starts[n + 1] ?? lines.length);
     const joined = block.join('\n');
     const field = (re) => re.exec(joined)?.[1] ?? null;
+    const autorestartOff = /["']?autorestart["']?\s*:\s*false/.test(joined);
     return {
       kind: 'pm2',
       path: relPath,
       line: start + 1,
       name: /name["']?\s*:\s*["'`]([^"'`]+)/.exec(lines[start])?.[1] ?? null,
       user: field(/["']?\b(?:user|uid)["']?\s*:\s*["'`]([^"'`]+)/),
-      restartLimit: /\b(?:max_restarts|min_uptime)\b/.test(joined),
+      // pm2 caps restarts by default (max_restarts 16 within min_uptime), so only autorestart:false removes the limit.
+      restartLimit: !autorestartOff,
+      autorestartOff,
       stopTimeout: field(/\bkill_timeout["']?\s*:\s*["'`]?([\w.]+)/),
       // pm2 rotates logs only through the pm2-logrotate module, which the repo cannot show.
       logRotation: false,

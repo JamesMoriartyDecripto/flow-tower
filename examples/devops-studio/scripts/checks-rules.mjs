@@ -199,7 +199,7 @@ export const PREDICATES = {
   DOP34: (repo) => {
     const ex = repo.env_files.filter((e) => e.example);
     if (!repo.config.envReads.length) return open('no env reads');
-    return ex.length && repo.config.bootCheck ? found(repo.config.bootCheck, 'boot check and example file') : fail({ note: 'no example file or boot check for env reads' });
+    return ex.length && repo.config.bootCheck ? found(repo.config.bootCheck, 'boot check and example file') : fail({ note: `${[ex.length ? '' : 'no example file', repo.config.bootCheck ? '' : 'no boot check'].filter(Boolean).join(' and ')} for env reads` });
   },
   DOP35: RUNTIME_PREDICATES.DOP35,
   DOP38: RUNTIME_PREDICATES.DOP38,

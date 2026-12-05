@@ -42,6 +42,7 @@ export interface SupervisorFact {
   user: string | null;
   userUnit: boolean;
   restartLimit: boolean;
+  autorestartOff?: boolean;
   stopTimeout: string | null;
   logRotation: boolean;
   hardening: string[];

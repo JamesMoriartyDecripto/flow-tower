@@ -11,7 +11,7 @@ describe('detect-runtime', () => {
     const [app] = parsePm2('ecosystem.config.cjs', "module.exports = { apps: [{\n  name: 'api',\n  cwd: '/root/app',\n}] };");
     expect(app.name).toBe('api');
     expect(app.user).toBeNull();
-    expect(app.restartLimit).toBe(false);
+    expect(app.restartLimit).toBe(true);
     expect(app.homePaths).toEqual([{ path: 'ecosystem.config.cjs', line: 3 }]);
   });
 
@@ -82,6 +82,15 @@ describe('container facts', () => {
     expect(r.evidence.some((e: { note: string }) => e.note === 'image has no USER; manifests enforce non-root')).toBe(true);
     const bare = RUNTIME_PREDICATES.DOP11(tmp({ Dockerfile: docker }) as never, () => []);
     expect(bare.evidence).toContainEqual({ path: 'Dockerfile', line: 2, note: 'container runs as root' });
+  });
+
+  it('does not call a pm2 app without uid root or unlimited', { timeout: 20000 }, () => {
+    const notes = (json: string) => RUNTIME_PREDICATES.DOP11(tmp({ 'ecosystem.config.json': json }) as never, () => []).evidence.map((e: { note: string }) => e.note);
+    const plain = notes('{ "apps": [\n{ "name": "api", "script": "x.js" }\n] }');
+    expect(plain).not.toContain('runs as root');
+    expect(plain).not.toContain('no restart limit');
+    expect(plain).toContain('pm2 runs as the user who starts it: check it is not root');
+    expect(notes('{ "apps": [\n{ "name": "api", "script": "x.js", "autorestart": false }\n] }')).toContain('autorestart disabled');
   });
 
   it('checks that a shell entrypoint execs the app', { timeout: 20000 }, () => {

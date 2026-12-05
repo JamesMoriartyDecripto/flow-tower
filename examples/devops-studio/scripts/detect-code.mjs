@@ -16,7 +16,10 @@ const BOOT_SCHEMA = /\.validate\(process\.env\)|cleanEnv\(|\.parse\(process\.env
 const RATE_CALL = /\b(\w*(?:[rR]ateLimit|[lL]imiter)|slowDown)\(/g;
 const RATE_MOUNT = /(?:app|router)\.use\(\s*(?:['"][^'"]*['"]\s*,\s*)?\w*Limiter\b|@limiter\.limit\(|Hammer\.check_rate\(|PlugAttack|Rack::Attack/;
 const RATE_DECLARATION = /\bfunction\b|\bdef\s|\bconst\s+\w+\s*=\s*(?:async\s*)?\(/;
-const FAIL_STATUS = /\.status\(503\)|status\(500\)|statusCode\s*=\s*503/;
+const FAIL_STATUS = /\bstatus(?:_code|Code)?\b[^\n]{0,40}?\b5\d\d\b|HTTP_50\d|SERVICE_UNAVAILABLE|:service_unavailable|abort\(\s*50\d|http\.Status(?:ServiceUnavailable|InternalServerError)/;
+// A route line that names a handler defined elsewhere says nothing about its status.
+const DELEGATED = /^\s*(?:get|match)\s+['"][^'"]*['"]\s*,\s*[A-Z][\w.]*\s*,\s*:\w+|\bto:\s*['"]\w+#\w+|\bpath\(\s*['"][^'"]*['"]\s*,\s*[\w.]+\s*[,)]/;
+const ROUTER_FILE = /(?:^|\/)(?:router|routes|urls)\.\w+$/;
 const ENV_READ = /process\.env\.([A-Za-z_]\w*)|process\.env\[['"]([^'"]+)['"]\]|os\.environ\[['"]([^'"]+)['"]\]|os\.getenv\(['"]([^'"]+)['"]|os\.Getenv\("([^"]+)"\)|ENV(?:\[|\.fetch\()\s*["']([^"']+)["']|System\.getenv\("([^"]+)"\)|\b(?:env|getenv)\('([^']+)'|Environment\.GetEnvironmentVariable\("([^"]+)"\)|os\.environ\.get\(['"]([^'"]+)['"]/g;
 const INDEX = /createIndex\(|\.index\(|unique:\s*true|@unique|@@index|@@unique|CREATE (?:UNIQUE )?INDEX|create (?:unique )?index|op\.create_index\(|index=True|\bIndex\(|db_index=True|indexes = \[|add_index|create (?:unique_)?index\(|unique=True/;
 const TRANSACTION = /startSession\(|withTransaction\(|\$transaction\(|session\.begin\(\)|transaction\.atomic|@Transactional|\.transaction do|Repo\.transaction\(|BeginTx\(|DB::transaction\(|BEGIN;/;
@@ -56,7 +59,10 @@ export function scanSource(relPath, rawText, { isTest }) {
     if (/writeConcern|w:\s*['"]majority['"]|w=majority/.test(l)) out.writeConcern.push(at);
     const route = HEALTH_DJANGO.exec(l) ?? (ROUTE_LINE.test(l) ? HEALTH.exec(l) : null);
     // Only a route definition is a health fact; a skip-list that names the path is not.
-    if (route) out.health.push({ ...at, route: '/' + route[1], ...traits });
+    if (route) {
+      const elsewhere = DELEGATED.test(l) || ROUTER_FILE.test(relPath);
+      out.health.push({ ...at, route: '/' + route[1], ...traits, failStatus: elsewhere ? null : traits.failStatus });
+    }
     for (const m of l.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)(?::(\d+))?/gi)) {
       if (RESERVED_HOST.test(m[1])) continue; // RFC 2606 / 6761 names are never real hosts
       out.hosts.push(m[1]);

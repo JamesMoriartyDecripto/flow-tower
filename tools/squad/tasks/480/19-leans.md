@@ -16,4 +16,4 @@ Tests (append):
 - runtime: an ecosystem.config.json without `uid` and without `max_restarts`: DOP11 has no "runs as root" and no "no restart limit" fail item, and has the open note; with `"autorestart": false` it has "autorestart disabled".
 - checks: DOP34 with a boot check and no example file says "no example file" only.
 
-Files: examples/devops-studio/scripts/detect-code.mjs, examples/devops-studio/scripts/detect-health.mjs, examples/devops-studio/scripts/detect-runtime.mjs, examples/devops-studio/scripts/checks-rules-runtime.mjs, examples/devops-studio/scripts/checks-rules.mjs, tests/devops-studio-code.test.ts, tests/devops-studio-runtime.test.ts, tests/devops-studio-checks.test.ts
+Files: examples/devops-studio/scripts/detect-code.mjs, examples/devops-studio/scripts/facts.d.mts, examples/devops-studio/scripts/detect-runtime.mjs, examples/devops-studio/scripts/checks-rules-runtime.mjs, examples/devops-studio/scripts/checks-rules.mjs, tests/devops-studio-code.test.ts, tests/devops-studio-runtime.test.ts, tests/devops-studio-checks.test.ts

@@ -90,4 +90,11 @@ describe('scanSource', () => {
     expect(scan('export function clearJourneyRateLimit(').rateLimits).toHaveLength(0);
     expect(scan("app.use('/v1/auth', authLimiter)").rateLimits).toHaveLength(1);
   });
+
+  it('reads a 5xx status in a conditional and leaves a delegated route unknown', { timeout: 20000 }, () => {
+    const src = "app.get('/health', (req, res) => {\n  return Response.json(body, { status: overallStatus === 'error' ? 500 : 200 });\n});";
+    expect(scan(src).health[0].failStatus).toBe(true);
+    const ex = scanSource('lib/app_web/router.ex', 'get "/health", Api.SystemController, :readiness', { isTest: false });
+    expect(ex.health[0].failStatus).toBeNull();
+  });
 });

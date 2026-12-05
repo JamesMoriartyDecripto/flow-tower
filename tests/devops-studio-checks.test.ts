@@ -113,6 +113,12 @@ describe('devops-studio checks', () => {
     const r = run('DOP34', { env_files: [{ path: '.env.example', ignored: false, example: true }], config: { hardcoded: [], envReads: [{ name: 'A', path: 'a.ts', line: 1 }], bootCheck: { path: 'a.ts', line: 1 } } });
     expect(r.status).toBe('pass');
   });
+  it('DOP34 names only the missing piece', { timeout: 20000 }, () => {
+    const r = run('DOP34', { config: { hardcoded: [], envReads: [{ name: 'A', path: 'a.ts', line: 1 }], bootCheck: { path: 'a.ts', line: 1 } } });
+    expect(r.status).toBe('fail');
+    expect(r.evidence[0].note).toContain('no example file');
+    expect(r.evidence[0].note).not.toContain('no boot check');
+  });
   it('DOP38 passes with a handler but no stop timeout', { timeout: 20000 }, () => {
     const r = run('DOP38', { shutdown: [{ path: 'a.ts', line: 3 }], supervisor: [sup()] });
     expect(r.status).toBe('pass');
