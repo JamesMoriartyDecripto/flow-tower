@@ -48,6 +48,7 @@ prompts:
 agents:
   lead:
     name: Lead
+    match: ["agent:main&tool:bash&message:*devops*studio*scripts*", "agent:main&tool:bash&message:*git*switch*c*devops*studio*", "agent:main&tool:bash&message:*gh*pr*create*draft*&message:*head*devops*studio*", "agent:main&tool:bash&message:*devops*studio*drafts*"]
     description: >-
       The user's own session. Runs the scripts, reads the scorecard, picks the experts the goal needs, sends
       each one every check it owns with the facts, grounds their findings, and decides whether a second round
@@ -64,6 +65,7 @@ agents:
     limits: { max_iterations: 2 }
   cicd:
     name: CI/CD expert
+    match: ["role:devops*cicd*"]
     prompt: cicd
     model: claude-sonnet-5-5
     runtime: harness
@@ -71,6 +73,7 @@ agents:
     effect: read
   testing:
     name: Test strategy expert
+    match: ["role:devops*test*"]
     prompt: testing
     model: claude-sonnet-5-5
     runtime: harness
@@ -79,6 +82,7 @@ agents:
     effect: read
   release:
     name: Release expert
+    match: ["role:devops*release*"]
     prompt: release
     model: claude-sonnet-5-5
     runtime: harness
@@ -86,6 +90,7 @@ agents:
     effect: read
   runtime:
     name: Runtime & IaC expert
+    match: ["role:devops*runtime*"]
     prompt: runtime
     model: claude-sonnet-5-5
     runtime: harness
@@ -94,6 +99,7 @@ agents:
     effect: read
   data:
     name: MongoDB expert
+    match: ["role:devops*data*"]
     prompt: data
     model: claude-sonnet-5-5
     runtime: harness
@@ -102,6 +108,7 @@ agents:
     effect: read
   security:
     name: Security expert
+    match: ["role:devops*security*"]
     prompt: security
     model: claude-opus-5-5
     runtime: harness
@@ -110,6 +117,7 @@ agents:
     effect: read
   observability:
     name: Observability expert
+    match: ["role:devops*observability*"]
     prompt: observability
     model: claude-sonnet-5-5
     runtime: harness
@@ -117,6 +125,7 @@ agents:
     effect: read
   synthesizer:
     name: Synthesizer
+    match: ["role:devops*synth*"]
     prompt: synthesizer
     model: claude-opus-5-5
     runtime: harness
@@ -127,6 +136,7 @@ agents:
       - { name: grounded findings, target: 100, unit: "%", description: "Share of findings whose cited file, line or fact exists; checked by script before a person reads them." }
   factchecker:
     name: Fact checker
+    match: ["role:devops*fact*"]
     prompt: fact-checker
     model: claude-sonnet-5-5
     runtime: harness
@@ -184,6 +194,7 @@ layers:
       - id: scan
         type: process
         label: inventory.mjs
+        match: ["tool:bash&message:*devops*studio*scripts*inventory*"]
         description: >-
           Per repo, read through one ecosystem table (Node, Python, Go, Ruby, JVM, Elixir, PHP, .NET, Rust):
           manifests and lockfiles, runtime pins, migrations, CI and its scripts, supervisors or Dockerfiles,
@@ -194,6 +205,7 @@ layers:
       - id: tools
         type: process
         label: Scanners
+        match: ["tool:bash&message:*devops*studio*scripts*scanners*"]
         description: >-
           Runs the ones installed, skips the rest and says so: gitleaks, osv-scanner, hadolint, actionlint,
           zizmor, checkov, semgrep. Their JSON goes into the facts as findings with path and rule; experts read
@@ -204,6 +216,7 @@ layers:
       - id: map
         type: process
         label: System map
+        match: ["tool:bash&message:*devops*studio*scripts*inventory*"]
         description: >-
           Across repos: HTTP links (a URL whose host names another repo) and schema files that two repos
           share by name, identical or not. The lead adds what the context says about the rest.
@@ -212,6 +225,7 @@ layers:
       - id: facts
         type: memory
         label: facts.json
+        match: ["tool:bash&message:*devops*studio*scripts*inventory*", "tool:bash&message:*devops*studio*scripts*scanners*", "tool:bash&message:*devops*studio*scripts*checks*", "role:devops*&message:*devops*studio*facts*json*"]
         description: "One JSON per run: every fact with repo, path and line. The only input the checks read."
         data: { sensitivity: confidential, retention: 30d, description: "Paths and code excerpts; no secret values." }
     edges:
@@ -227,6 +241,7 @@ layers:
       - id: checklist
         type: memory
         label: Checklist
+        match: ["tool:bash&message:*devops*studio*scripts*checks*"]
         description: >-
           DOP01-DOP42 in eight areas, each with a level read against the stage, the tier from which it
           applies, the repo roles it applies to, the facts it reads, the expert who owns it and a source.
@@ -234,6 +249,7 @@ layers:
       - id: pipeline
         type: memory
         label: Ref. pipeline
+        match: ["role:devops*&tool:read&message:*devops*studio*reference*pipeline*"]
         description: >-
           The pipeline the panel compares the repos against: PR checks, build once with SBOM and signature,
           integration tests on a real database, staging, DAST and load tests, approval, canary, rollback.
@@ -241,6 +257,7 @@ layers:
       - id: evaluate
         type: process
         label: checks.mjs
+        match: ["tool:bash&message:*devops*studio*scripts*checks*"]
         description: >-
           Reads facts.json and the context; a check above the project's tier becomes `later`, with the tier
           it starts at. Returns each check per repo as pass, fail, open, n/a, unavailable
@@ -251,6 +268,7 @@ layers:
       - id: cards
         type: memory
         label: Decision cards
+        match: ["tool:bash&message:*devops*studio*scripts*stale*cards*", "role:devops*&tool:read&message:*devops*studio*cards*"]
         description: >-
           One researched card per question a DevOps engineer gets asked (where to run it, how many servers,
           Kubernetes or not, IaC, release, logs and alerts, backups, secrets, cost, who is on call): a ladder
@@ -260,6 +278,7 @@ layers:
       - id: architectures
         type: memory
         label: Ref. architectures
+        match: ["role:devops*&tool:read&message:*devops*studio*architectures*"]
         description: >-
           Target platforms per tier (prototype; first customers on a PaaS or on one VPS; growth; enterprise or
           regulated) assembled from the cards' defaults, and the same API placed under two opposite profiles.
@@ -267,6 +286,7 @@ layers:
       - id: freshness
         type: process
         label: stale-cards.mjs
+        match: ["tool:bash&message:*devops*studio*scripts*stale*cards*"]
         description: >-
           Takes the run date and lists each card whose oldest source was read more than 90 days before it.
           The lead re-reads those sources before an expert relies on the card, or the fact is written "to
@@ -276,6 +296,7 @@ layers:
       - id: scorecard
         type: memory
         label: Scorecard
+        match: ["tool:bash&message:*devops*studio*scripts*checks*", "role:devops*&message:*devops*studio*scorecard*json*"]
         description: "Every check with status, evidence and owner: the 'already good' list is its passes, never a model's opinion."
     edges:
       - "checklist -> evaluate [data]"
@@ -358,6 +379,7 @@ layers:
       - id: grounded
         type: guard
         label: Grounded?
+        match: ["tool:bash&message:*devops*studio*scripts*check*grounded*"]
         description: >-
           A script flags every citation whose path or line does not exist at the reviewed commit, and every
           finding without one; the lead fixes or drops them and lists the dropped ones. A model never checks
@@ -366,6 +388,7 @@ layers:
       - id: lint
         type: guard
         label: Files lint?
+        match: ["tool:bash&message:*actionlint*devops*studio*drafts*", "tool:bash&message:*zizmor*devops*studio*drafts*", "tool:bash&message:*shellcheck*devops*studio*drafts*", "tool:bash&message:*hadolint*devops*studio*drafts*", "tool:bash&message:*devops*studio*drafts*gitleaks*"]
         description: >-
           Each drafted file passes its linter before a person sees it: actionlint for workflows, hadolint for
           Dockerfiles, kubeconform or helm lint for manifests, terraform validate for IaC.
@@ -392,6 +415,7 @@ layers:
       - id: report
         type: output
         label: Going-live report
+        match: ["role:devops*synth*&tool:write&message:*devops*studio*report*md*", "role:devops*fact*&tool:write&message:*devops*studio*report*checked*"]
         description: >-
           Markdown, optionally a PDF with `flow-tower report`: a verdict; where it runs and the monthly bill;
           the service promise in minutes and who responds; how to run it and what to do when it breaks; what
@@ -400,10 +424,12 @@ layers:
       - id: roadmap
         type: output
         label: Launch plan
+        match: ["role:devops*synth*&tool:write&message:*devops*studio*report*md*"]
         description: "Ordered steps with an owner from the team, effort in days and dependencies: a short launch gate, then the first month, then not now with the signal to revisit."
       - id: branch
         type: process
         label: Draft PR
+        match: ["tool:bash&message:*git*switch*c*devops*studio*"]
         description: >-
           Writes the accepted pipeline files on a new branch of the target repo and opens a draft PR. A branch
           and a draft are undone by closing them; merging and deploying stay the team's own steps.
@@ -413,6 +439,7 @@ layers:
       - id: pr
         type: output
         label: Pipeline PR
+        match: ["tool:bash&message:*gh*pr*create*draft*&message:*head*devops*studio*"]
         description: "A draft PR per repo with the workflows, Dockerfile changes and config, linked to the report."
     edges:
       - report -> roadmap
@@ -429,6 +456,7 @@ layers:
       - id: skills
         type: memory
         label: Vendor skills
+        match: ["role:devops*&tool:skill"]
         description: >-
           Agent Skills from MongoDB, Docker, HashiCorp, Grafana, Sentry and Trail of Bits, installed at a pinned
           release into the user's harness, never copied into this repo. The list, licenses and install lines are
@@ -437,6 +465,7 @@ layers:
       - id: clis
         type: tool
         label: Scanner CLIs
+        match: ["tool:bash&message:*devops*studio*scripts*scanners*", "tool:bash&message:*actionlint*devops*studio*drafts*", "tool:bash&message:*zizmor*devops*studio*drafts*", "tool:bash&message:*shellcheck*devops*studio*drafts*", "tool:bash&message:*hadolint*devops*studio*drafts*", "tool:bash&message:*devops*studio*drafts*gitleaks*"]
         description: >-
           gitleaks, osv-scanner, hadolint, actionlint, zizmor, checkov, semgrep; kubeconform and terraform
           validate for drafted files. Open source, offline by default.
@@ -454,6 +483,7 @@ layers:
       - id: mongo_mcp
         type: tool
         label: MongoDB MCP
+        match: ["role:devops*&tool:mcp*mongo*"]
         status: experimental
         description: >-
           Optional, only when the user gives a staging connection: indexes, collection stats, explain plans.
@@ -463,6 +493,7 @@ layers:
       - id: grafana_mcp
         type: tool
         label: Grafana MCP
+        match: ["role:devops*&tool:mcp*grafana*"]
         status: experimental
         description: "Optional, only when the team runs Grafana: existing dashboards, alert rules and SLOs. Always `--disable-write` with a Viewer token."
         effect: read
@@ -470,6 +501,7 @@ layers:
       - id: tf_mcp
         type: tool
         label: Terraform MCP
+        match: ["role:devops*&tool:mcp*terraform*"]
         status: experimental
         description: "Optional: checks that pinned providers and modules are current. Registry toolset only, no Terraform operations."
         effect: read

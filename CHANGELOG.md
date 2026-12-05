@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+
+- `examples/devops-studio` lights up live while a review runs (#493). The tower's `match:` rules light the scripts, the linters on the drafts, the run's branch and draft PR from the lead's commands (the run folder is now named `devops-studio-<project>-<run date>` so the rules can tell it apart), each expert, the synthesizer and the fact checker from the `DevOps <expert>` description the lead now launches them with, and the cards, facts, scorecard, skills and MCP servers when an expert uses them. Work on the repository lights nothing, and the dev squad's own `security` and `release` runs no longer light the experts of the same name. A test feeds Claude Code hook payloads through the adapter and checks which nodes each one lights.
+
 ### Changed
 
 - Service tests and a changelog example use placeholder account and machine names (#495).
