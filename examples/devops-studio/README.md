@@ -158,7 +158,7 @@ one at that date. The checklist's Source column names these.
   - Art. 12, backups and restoration (DOP22).
   - Art. 17-19, incident management, classification and reporting (DOP31).
 - **NIST SP 800-218 SSDF v1.1**, [csrc.nist.gov](https://csrc.nist.gov/pubs/sp/800/218/final) (final, Feb 2022;
-  the v1.2 draft, SP 800-218 Rev. 1 of December 2025, is not final at 2026-12). Practices PO.3, PO.5, PS.1, PW.7, PW.8, RV.1.
+  the v1.2 draft, [SP 800-218 Rev. 1](https://csrc.nist.gov/pubs/sp/800/218/r1/ipd), was published on 17 December 2025 and its comments closed on 30 January 2026; check whether it is final before citing v1.2). Practices PO.3, PO.5, PS.1, PW.7, PW.8, RV.1.
 - **OWASP API Security Top 10 2023** (no newer API edition; the web app list is the
   [OWASP Top 10:2025](https://top10.owasp.org/2025/)), [api-security.owasp.org](https://api-security.owasp.org/editions/2023/en/0x11-t10/):
   "APIs tend to expose endpoints that handle object identifiers, creating a wide attack surface of Object
@@ -184,7 +184,7 @@ one at that date. The checklist's Source column names these.
 - **DORA software delivery metrics**, [dora.dev](https://dora.dev/guides/dora-metrics/), five metrics as of
   January 2026.
 - **PCI DSS v4.0.1**, [PCI SSC document library](https://www.pcisecuritystandards.org/document_library/): the
-  version in force at 2026-12; PCI SSC consulted on a revision from June to July 2026.
+  published version at 2026-12; PCI SSC began the next iteration with a request for comments, June to July 2026, and has named no new version.
   Requirement 6.2 applies to bespoke and custom software, per the
   [v4.0 SAQ D](https://listings.pcisecuritystandards.org/documents/PCI-DSS-v4-0-SAQ-D-Merchant.pdf). The
   v4.0.1 text is behind a license and was not read.
