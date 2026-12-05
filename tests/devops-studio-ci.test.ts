@@ -225,4 +225,21 @@ describe('detect-ci gitlab script forms', () => {
     expect(k).toContain('audit');
     expect(k).toContain('test');
   });
+
+  const svc = (t: string) => parseGitlabCi('.gitlab-ci.yml', t).services;
+  it('ignores services in a job that runs no tests', { timeout: 20000 }, () => {
+    expect(svc('deploy:\n  services:\n    - postgres:16\n  script:\n    - ./deploy.sh\n')).toEqual([]);
+  });
+
+  it('counts a services entry in a test job', { timeout: 20000 }, () => {
+    const s = svc('test:\n  services:\n    - postgres:16\n  script:\n    - npm test\n');
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ image: 'postgres:16', job: 'test' });
+  });
+
+  it('applies default services to a test job', { timeout: 20000 }, () => {
+    const s = svc('default:\n  services:\n    - mongo:7\ntest:\n  script:\n    - npm test\n');
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ image: 'mongo:7' });
+  });
 });

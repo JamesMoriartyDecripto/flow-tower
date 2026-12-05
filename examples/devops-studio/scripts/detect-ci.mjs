@@ -161,11 +161,15 @@ function declared(lines, gitlab, from, to) {
   return out;
 }
 
-// GitLab jobs are not parsed here: any compose up or services key counts.
-function services(lines) {
-  // `docker compose up` starts the database in CI; only the word compose is kept, never the command.
-  const compose = lines.flatMap((l, i) => (!blank(l) && COMPOSE_UP.test(l) ? [{ image: 'compose', line: i + 1 }] : []));
-  return [...compose, ...declared(lines, true, 0, lines.length)].sort((a, b) => a.line - b.line);
+// Top-level keys that are settings, not jobs.
+const GITLAB_KEYS = ['stages', 'variables', 'default', 'include', 'workflow', 'image', 'services', 'cache', 'before_script', 'after_script'];
+
+// Each indent-0 `key:` line opens a section ending at the next indent-0 line; the non-job ones hold the shared services.
+function gitlabSections(lines) {
+  const starts = lines.flatMap((l, i) => (!blank(l) && indentOf(l) === 0 && /^[^\s#-][^:]*:/.test(l) ? [i] : []));
+  const all = starts.map((s, n) => ({ start: s, end: starts[n + 1] ?? lines.length, key: lines[s].split(':')[0].trim() }));
+  const isJob = (k) => !GITLAB_KEYS.includes(k) && !k.startsWith('.');
+  return { js: all.filter((s) => isJob(s.key)), shared: all.filter((s) => !isJob(s.key) && GITLAB_KEYS.includes(s.key)) };
 }
 
 // A command starts compose directly, or through a package.json script or a repo script it calls (one level).
@@ -181,7 +185,7 @@ function startsCompose(text, read) {
 }
 
 // A service counts only in a job that runs tests: a deploy job's compose is not the test database.
-function jobServices(lines, js, jobRuns, read) {
+function jobServices(lines, js, jobRuns, read, gitlab = false, shared = []) {
   return js.flatMap((j) => {
     const mine = jobRuns.filter((r) => r.line - 1 > j.start && r.line - 1 < j.end);
     const test = mine.find((r) => r.kinds.includes('test'));
@@ -190,7 +194,7 @@ function jobServices(lines, js, jobRuns, read) {
     // `up -d db && npm test` on one line starts the service before the test, so the test's own line counts.
     const compose = mine.filter((r) => r.line <= test.line && startsCompose(lines[r.line - 1], read))
       .map((r) => ({ image: 'compose', line: r.line }));
-    return [...compose, ...declared(lines, false, j.start, Math.min(j.end, lines.length))].map((s) => ({ ...s, job }));
+    return [...compose, ...shared, ...declared(lines, gitlab, j.start, Math.min(j.end, lines.length))].map((s) => ({ ...s, job }));
   });
 }
 
@@ -305,9 +309,13 @@ export function parseGithubWorkflow(relPath, text, read) {
 
 export function parseGitlabCi(relPath, text, read) {
   const lines = text.split('\n');
+  const { js, shared } = gitlabSections(lines);
+  const jobRuns = runs(lines, true, read);
+  // The key line itself (`services:` at top level, or under `default:`) is found by declared's own match.
+  const everyJob = shared.flatMap((s) => declared(lines, true, s.start, s.end));
   return {
     path: relPath, system: 'gitlab', triggers: text.includes('merge_request_event') ? ['merge_request_event'] : [],
-    uses: [], permissions: null, idToken: false, environments: environments(lines), runs: runs(lines, true, read),
-    secrets: [], services: services(lines), gatedTo: null, untrustedCheckout: null,
+    uses: [], permissions: null, idToken: false, environments: environments(lines), runs: jobRuns,
+    secrets: [], services: jobServices(lines, js, jobRuns, read, true, everyJob), gatedTo: null, untrustedCheckout: null,
   };
 }
