@@ -58,7 +58,7 @@ export const RUN_KINDS = [
 ];
 // A command that calls a repo script is classified with that script's text (one level): wrappers hide the real command.
 const SCRIPT_CALL = /(?:\b(?:bash|sh)\s+|(?:^|\s)\.\/)([\w./-]+)|(?:^|\s)([\w./-]+\.sh)\b/;
-const makeRun = (read) => (text, line) => {
+export const makeRun = (read) => (text, line) => {
   const call = SCRIPT_CALL.exec(text);
   const script = call && read ? read((call[1] ?? call[2]).replace(/^\.\//, '')) : null;
   const all = script ? `${text}\n${script}` : text;
@@ -132,12 +132,36 @@ function uses(lines) {
 
 const secretsOf = (text) => [...new Set([...text.matchAll(/secrets\.([A-Za-z_]\w*)/g)].map((m) => m[1]))];
 
+// A job-level `if: github.repository == 'o/r'` makes the workflow a no-op in a copy of the repo.
+function gatedTo(lines) {
+  const i = lines.findIndex((l) => /^jobs\s*:/.test(l));
+  const body = i < 0 ? [] : block(lines, i, 0);
+  if (!body.length) return null;
+  const jobIndent = indentOf(lines[body[0]]);
+  for (const j of body) {
+    if (indentOf(lines[j]) !== jobIndent + 2) continue;
+    const m = /^\s*if:\s*\S*?\s*github\.repository\s*(==|!=)\s*['"]([^'"]+)['"]/.exec(lines[j]);
+    if (m) return m[1] === '==' ? m[2] : null;
+  }
+  return null;
+}
+
+// A privileged trigger that checks out the PR head runs a fork's code with the repo's secrets.
+function untrustedCheckout(lines, trig) {
+  if (!trig.some((t) => t === 'pull_request_target' || t === 'workflow_run')) return null;
+  const i = lines.findIndex((l) => /^\s*(?:-\s*)?(?:ref|repository):.*(?:head_sha|head\.sha|head_ref|head\.ref|head_repository|pull_request\.head)/.test(l));
+  return i < 0 ? null : { line: i + 1 };
+}
+
 export function parseGithubWorkflow(relPath, text, read) {
   const lines = text.split('\n');
+  const trig = triggers(lines);
   return {
-    path: relPath, system: 'github', triggers: triggers(lines), uses: uses(lines), permissions: permissions(lines),
+    path: relPath, system: 'github', triggers: trig, uses: uses(lines), permissions: permissions(lines),
     idToken: /^\s*id-token:\s*write\b/m.test(text), environments: environments(lines), runs: runs(lines, false, read),
-    secrets: secretsOf(text), services: services(lines, false),
+    // `credentials_json:` is a stored cloud key whatever the secret is called; kept as a pseudo-name for DOP05.
+    secrets: [...secretsOf(text), ...(/^\s*credentials_json\s*:/m.test(text) ? ['credentials_json'] : [])], services: services(lines, false),
+    gatedTo: gatedTo(lines), untrustedCheckout: untrustedCheckout(lines, trig),
   };
 }
 
@@ -146,6 +170,6 @@ export function parseGitlabCi(relPath, text, read) {
   return {
     path: relPath, system: 'gitlab', triggers: text.includes('merge_request_event') ? ['merge_request_event'] : [],
     uses: [], permissions: null, idToken: false, environments: environments(lines), runs: runs(lines, true, read),
-    secrets: [], services: services(lines, true),
+    secrets: [], services: services(lines, true), gatedTo: null, untrustedCheckout: null,
   };
 }

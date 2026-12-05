@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseGithubWorkflow } from '../examples/devops-studio/scripts/detect-ci.mjs';
+import { parseOtherCi } from '../examples/devops-studio/scripts/detect-ci-other.mjs';
 import { inventoryRepo } from '../examples/devops-studio/scripts/inventory.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -96,5 +97,22 @@ describe('detect-ci github', () => {
     expect(parseGithubWorkflow('w.yml', wf('bash scripts/tests-start.sh')).runs[0].kinds).not.toContain('test');
     expect(parseGithubWorkflow('w.yml', wf('docker compose up -d --wait db')).services).toEqual([{ image: 'compose', line: 5 }]);
     expect(parseGithubWorkflow('w.yml', wf('uv run pytest')).runs[0].kinds).toContain('test');
+  });
+
+  it('reads Travis files', { timeout: 20000 }, () => {
+    const f = parseOtherCi('.travis.yml', 'language: node_js\nservices:\n  - mongodb\nscript: npm test\n');
+    expect(f).toMatchObject({ system: 'travis', triggers: ['pull_request'], services: [{ image: 'mongodb', line: 3 }] });
+    expect(f?.runs[0].kinds).toContain('test');
+  });
+
+  it('flags a privileged trigger that checks out the PR head', { timeout: 20000 }, () => {
+    const wf = (on: string) => `on: ${on}\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: \${{ github.event.workflow_run.head_sha }}\n`;
+    expect(parseGithubWorkflow('w.yml', wf('workflow_run')).untrustedCheckout).toEqual({ line: 7 });
+    expect(parseGithubWorkflow('w.yml', wf('pull_request')).untrustedCheckout).toBeNull();
+  });
+
+  it('reads a repository gate', { timeout: 20000 }, () => {
+    const t = "on: push\njobs:\n  a:\n    if: github.repository == 'acme/app'\n    steps: []\n";
+    expect(parseGithubWorkflow('w.yml', t).gatedTo).toBe('acme/app');
   });
 });

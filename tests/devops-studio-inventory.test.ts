@@ -151,4 +151,15 @@ describe('devops-studio inventory', () => {
     put(ex, 'mix.exs', 'defp deps do\n  [{:phoenix, "~> 1.7"}]\nend\n');
     expect(inventoryRepo(ex).shutdown).toEqual([{ path: 'mix.exs', line: 2, via: 'server' }]);
   });
+
+  it('reads plan names and disabled Dependabot', { timeout: 20000 }, () => {
+    const team = parseContext('- **Code host plan**: GitHub Team, private repos').plan;
+    expect(team).toMatchObject({ protection: true, environments: false });
+    expect(parseContext('- **Code host plan**: GitHub Enterprise Cloud').plan.environments).toBe(true);
+    const dir = mkdtempSync(join(tmpdir(), 'inv-bot-'));
+    put(dir, '.github/dependabot.yml', 'version: 2\nupdates:\n  - package-ecosystem: npm\n    directory: /\n    open-pull-requests-limit: 0\n');
+    const f = inventoryRepo(dir);
+    expect(f.update_bots).toEqual([]);
+    expect(f.update_bots_disabled).toEqual(['.github/dependabot.yml']);
+  });
 });

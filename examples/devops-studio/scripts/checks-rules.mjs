@@ -16,10 +16,19 @@ const found_ = (repo, name) => repo.scanners?.[name]?.findings ?? [];
 const withCounts = (r, repo, names) => ({ ...r, evidence: [...r.evidence, ...names.filter((n) => repo.scanners?.[n]?.ran).map((n) => ({ note: `${n}: ${found_(repo, n).length} findings` }))] });
 const zizmorBad = (repo, rule, what) => found_(repo, 'zizmor').filter((f) => f.rule === rule).map((f) => ({ path: f.path, line: f.line, note: `zizmor ${what}` }));
 
+// A run inside a workflow gated to one repository does nothing in a copy of the repo.
+const gatedOf = (repo, run) => {
+  const g = run && repo.ci.find((c) => c.path === run.path)?.gatedTo;
+  return g ? `runs only in ${g}` : null;
+};
+const CLOUD_KEY = /AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|GOOGLE_CREDENTIALS|GCP_SA_KEY|GCP_CREDENTIALS|AZURE_CREDENTIALS|^credentials_json$/;
+
 export const PREDICATES = {
   DOP01: (repo) => {
     const ci = repo.ci.filter((c) => c.triggers.some((t) => t === 'pull_request' || t === 'merge_request_event'));
     const run = ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c.path }))).find((r) => r.kinds.includes('test'));
+    const gate = gatedOf(repo, run);
+    if (gate) return open(gate);
     return run ? found(run, 'pull request runs the checks') : fail({ note: 'no workflow runs tests or checks on pull requests' });
   },
   DOP02: (repo) => {
@@ -45,10 +54,14 @@ export const PREDICATES = {
     const bad = [
       ...repo.ci.filter((c) => c.permissions === 'none' || c.permissions === 'partial').map((c) => ({ path: c.path, note: `permissions ${c.permissions}` })),
       ...zizmorBad(repo, 'excessive-permissions', 'excessive-permissions'),
+      ...repo.ci.filter((c) => c.untrustedCheckout).map((c) => ({ path: c.path, line: c.untrustedCheckout.line, note: "privileged trigger checks out the pull request's code" })),
+      ...zizmorBad(repo, 'dangerous-triggers', 'dangerous-triggers'),
     ];
     return bad.length ? fail(...bad) : pass('permissions declared');
   },
   DOP05: (repo) => {
+    const stored = repo.ci.flatMap((c) => c.secrets.filter((s) => CLOUD_KEY.test(s)).map((s) => ({ path: c.path, note: `stored cloud key ${s}` })));
+    if (stored.length) return fail(...stored);
     const login = firstUse(repo, /configure-aws-credentials|google-github-actions\/auth|azure\/login/);
     if (!login) return st('n/a', 'no cloud login action');
     if (repo.ci.some((c) => c.idToken && c.path === login.path)) return found(login, 'cloud login with id-token');
@@ -65,6 +78,8 @@ export const PREDICATES = {
   DOP07: (repo) => {
     if (!repo.tests.suites.length) return fail({ note: 'no test command found' });
     const run = firstKind(repo, 'test');
+    const gate = gatedOf(repo, run);
+    if (gate) return open(gate);
     return run ? found(run, 'a workflow runs the tests') : fail({ note: 'tests exist but no workflow runs them' });
   },
   DOP08: (repo) => {
@@ -94,7 +109,8 @@ export const PREDICATES = {
   },
   DOP13: (repo) => {
     const a = firstKind(repo, 'audit');
-    const missing = [...(a ? [] : ['no dependency audit step']), ...(repo.update_bots.length ? [] : ['no update bot'])];
+    const noBot = repo.update_bots_disabled?.length ? 'Dependabot present but disabled' : 'no update bot';
+    const missing = [...(a ? [] : ['no dependency audit step']), ...(repo.update_bots.length ? [] : [noBot])];
     const r = missing.length ? fail({ note: missing.join(' and ') }) : found(a, 'dependency audit and update bot');
     return withCounts(r, repo, ['osv']);
   },
@@ -107,7 +123,7 @@ export const PREDICATES = {
     return firstKind(repo, 'sbom') && firstKind(repo, 'sign') ? pass('SBOM and signature steps') : fail({ note: 'no SBOM or signature/provenance step' });
   },
   DOP15: (repo) => {
-    const u = firstUse(repo, /codeql|semgrep/i);
+    const u = firstUse(repo, /codeql-action\/(init|analyze)|semgrep/i);
     const r = firstKind(repo, 'semgrep');
     const hit = u ?? r;
     const res = hit ? found(hit, 'static analysis in CI') : fail({ note: 'no CodeQL or Semgrep in CI' });

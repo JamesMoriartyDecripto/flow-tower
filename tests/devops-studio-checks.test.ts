@@ -264,4 +264,21 @@ describe('parseChecklist validation', () => {
   it('reads an enterprise plan as every feature', { timeout: 20000 }, () => {
     expect(parseContext('- **Code host plan**: GitHub Enterprise Cloud').plan.environments).toBe(true);
   });
+  it('DOP01 is open when the workflow is gated to one repository', { timeout: 20000 }, () => {
+    const r = repo('a', { ci: [ci({ gatedTo: 'acme/app', runs: [{ line: 3, kinds: ['test'] }] })] });
+    const res = PREDICATES.DOP01(r, {});
+    expect(res.status).toBe('open');
+    expect(res.evidence[0].note).toBe('runs only in acme/app');
+  });
+  it('DOP05 fails on a stored key next to an OIDC login', { timeout: 20000 }, () => {
+    const login = { action: 'aws-actions/configure-aws-credentials', ref: 'v4', pinned: false, line: 5 };
+    const r = repo('a', { ci: [ci({ uses: [login], idToken: true }), ci({ path: '.github/workflows/b.yml', secrets: ['AWS_SECRET_ACCESS_KEY'] })] });
+    const res = PREDICATES.DOP05(r, {});
+    expect(res.status).toBe('fail');
+    expect(res.evidence[0].note).toContain('AWS_SECRET_ACCESS_KEY');
+  });
+  it('DOP15 does not count upload-sarif alone', { timeout: 20000 }, () => {
+    const up = { action: 'github/codeql-action/upload-sarif', ref: 'v3', pinned: false, line: 5 };
+    expect(PREDICATES.DOP15(repo('a', { ci: [ci({ uses: [up] })] }), {}).status).toBe('fail');
+  });
 });

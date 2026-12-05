@@ -21,7 +21,7 @@ export interface IacFact { path: string; kind: 'terraform' | 'helm' | 'k8s' | 'c
 export interface CiUse { action: string; ref: string; pinned: boolean; reusable: boolean; line: number }
 export interface CiFact {
   path: string;
-  system: 'github' | 'gitlab';
+  system: 'github' | 'gitlab' | 'travis' | 'circleci' | 'jenkins' | 'bitbucket' | 'azure';
   triggers: string[];
   uses: CiUse[];
   permissions: 'top' | 'jobs' | 'partial' | 'none' | null;
@@ -30,6 +30,8 @@ export interface CiFact {
   runs: { line: number; kinds: string[] }[];
   secrets: string[];
   services: { image: string; line: number }[];
+  gatedTo?: string | null;
+  untrustedCheckout?: { line: number } | null;
 }
 
 export interface SupervisorFact {
@@ -92,6 +94,7 @@ export interface RepoFacts {
   openapi: string[];
   env_files: { path: string; ignored: boolean; example: boolean }[];
   update_bots: string[];
+  update_bots_disabled: string[];
   load_tests: string[];
   migrations: { tool: string | null; folder: string | null; ignored: boolean; record: Loc | null };
   deploy: { runbooks: string[]; scripts: string[]; tags: boolean };

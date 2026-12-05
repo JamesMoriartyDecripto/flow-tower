@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseGithubWorkflow, parseGitlabCi } from './detect-ci.mjs';
+import { parseOtherCi } from './detect-ci-other.mjs';
 import { scanSource } from './detect-code.mjs';
 import { detectHealth } from './detect-health.mjs';
 import { ECOSYSTEMS, isTestPath } from './ecosystems.mjs';
@@ -33,11 +34,25 @@ export function parseContext(md) {
     else if (key === 'Code host plan') {
       // An enterprise plan has every feature unless the text names one it lacks.
       const flag = (feature) => (/enterprise/i.test(text) ? !new RegExp(`no ${feature}`, 'i').test(text) : planFlag(text, feature));
+      const tier = /enterprise/i.test(text) ? 'enterprise' : /\bteam\b/i.test(text) ? 'team' : /\bpro\b/i.test(text) ? 'pro' : /\bfree\b/i.test(text) ? 'free' : null;
       ctx.plan = {
         protection: flag('branch protection'),
         environments: flag('environment reviewers'),
         codeScanning: flag('code scanning'),
       };
+      // A named GitHub plan sets the flags from CD-PIPELINE's table; an explicit "no <feature>" still wins.
+      if (tier && /github/i.test(text) && (/\bprivate\b/i.test(text) || /enterprise/i.test(text) || /\bpublic\b/i.test(text))) {
+        const pub = /\bpublic\b/i.test(text) && !/\bprivate\b/i.test(text);
+        const scan = /code security|advanced security/i.test(text) ? true : null;
+        const table = pub ? { protection: true, environments: true, codeScanning: true } : {
+          free: { protection: false, environments: false, codeScanning: false },
+          pro: { protection: true, environments: false, codeScanning: false },
+          team: { protection: true, environments: false, codeScanning: scan },
+          enterprise: { protection: true, environments: true, codeScanning: scan },
+        }[tier];
+        const named = { protection: 'branch protection', environments: 'environment reviewers', codeScanning: 'code scanning' };
+        for (const k of Object.keys(table)) ctx.plan[k] = new RegExp(`no ${named[k]}`, 'i').test(text) ? false : table[k];
+      }
     } else if (key === 'Repos and roles') {
       for (const r of text.matchAll(/`([^`]+)`\s*\(([^)]*)\)/g)) ctx.roles[r[1]] = r[2].split(',').map((s) => s.trim()).filter(Boolean);
     }
@@ -146,13 +161,14 @@ export function inventoryRepo(dir) {
   const ci = relPaths.flatMap((p) => {
     if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)) return [parseGithubWorkflow(p, read(p) ?? '', read)];
     if (p === '.gitlab-ci.yml') return [parseGitlabCi(p, read(p) ?? '', read)];
-    return [];
+    return parseOtherCi(p, read(p) ?? '', read) ?? [];
   });
   const supervisor = relPaths.flatMap((p) => {
     if (/(^|\/)ecosystem\.config\.(c?js|json)$/.test(p)) return parsePm2(p, read(p) ?? '');
     if (p.endsWith('.service')) return [parseSystemdUnit(p, read(p) ?? '')];
     return [];
   });
+  const bots = files.updateBots(relPaths, read);
   const roles = files.guessRoles({ relPaths, read, manifests, iac });
   const mongoUris = all('uris');
   const extraHealth = detectHealth(relPaths, read);
@@ -178,7 +194,8 @@ export function inventoryRepo(dir) {
     },
     openapi: files.openapi(relPaths, read),
     env_files: files.envFiles(relPaths, gitignore),
-    update_bots: files.updateBots(relPaths),
+    update_bots: bots.active,
+    update_bots_disabled: bots.disabled,
     load_tests: files.loadTests(relPaths, read),
     migrations: files.migrationsInfo(relPaths, gitignore, read),
     deploy: deployFiles(relPaths, read),

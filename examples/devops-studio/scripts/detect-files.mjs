@@ -154,8 +154,16 @@ export function envFiles(relPaths, gitignoreText) {
   }));
 }
 
-export function updateBots(relPaths) {
-  return relPaths.filter((p) => /^(\.github\/dependabot\.ya?ml|renovate\.json5?|\.renovaterc(\.json)?|\.github\/renovate\.json5?)$/.test(p));
+// A Dependabot file where every update entry has `open-pull-requests-limit: 0` opens no pull requests.
+function dependabotDisabled(text) {
+  const entries = (text.match(/^\s*-\s*package-ecosystem:/gm) ?? []).length;
+  return entries > 0 && (text.match(/^\s*open-pull-requests-limit:\s*0\s*(#.*)?$/gm) ?? []).length >= entries;
+}
+
+export function updateBots(relPaths, read) {
+  const all = relPaths.filter((p) => /^(\.github\/dependabot\.ya?ml|renovate\.json5?|\.renovaterc(\.json)?|\.github\/renovate\.json5?)$/.test(p));
+  const disabled = all.filter((p) => /dependabot/.test(p) && dependabotDisabled(read(p) ?? ''));
+  return { active: all.filter((p) => !disabled.includes(p)), disabled };
 }
 
 export function openapi(relPaths, read) {
