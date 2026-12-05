@@ -104,6 +104,9 @@ with release and settles the level of), the links between repos that the facts f
 of the reference pipeline (`towers/reference-pipeline.tower.yaml`, a regulated MongoDB service: adapt it to
 the stack) apply (no build or registry stages for a git-checkout deploy), the file to write
 (`<run>/findings/<expert>.md`) and the run folder. It replies in a line or two; the file carries the detail.
+Launch each expert with the description `DevOps <expert>` (`DevOps release`, `DevOps data`), and the
+synthesizer and the fact checker as `DevOps synthesizer` and `DevOps fact checker`: the live view lights a
+node by that name, and another task's subagent lights none.
 Take every fact in a brief from facts.json, the scorecard or the form, with its path: a fact you remember
 wrongly sends the expert after the wrong file. When a repo ships two deploy paths, name the one the team
 will use; the experts judge that one, and the other goes to "Not now" or to removal. Experts write no
@@ -177,5 +180,7 @@ Then show the user the report and ask for a decision on each launch-plan step an
 
 ## 6. Delivery
 
-For accepted files only: a new branch in the target repo, one commit, a draft PR that links the report. Never
+For accepted files only: a new branch in the target repo, one commit, a draft PR that links the report. Name
+the branch `devops-studio/<run date>`, create it with `git switch -c` and open the PR with `gh pr create --draft
+--head devops-studio/<run date>`: the live view recognises the run's own branch and PR by that name. Never
 merge, never deploy, never change repository or cloud settings: tell the user which settings to change and where.
