@@ -36,6 +36,7 @@ function combine(statuses) {
 export function score(facts, checks) {
   const results = checks.map((c) => {
     const perRepo = {};
+    const leanPerRepo = {};
     const evidence = [];
     for (const repo of facts.repos) {
       let r;
@@ -43,13 +44,20 @@ export function score(facts, checks) {
       if (!applies) r = { status: 'n/a', evidence: [] };
       else if (c.decidedBy === 'expert' || !PREDICATES[c.id]) r = { status: 'open', evidence: [{ note: 'expert' }] };
       else r = PREDICATES[c.id](repo, facts.context, facts.repos.length);
+      // A hint is not proof: it only leans, the expert decides.
+      if (c.decidedBy === 'hint' && (r.status === 'pass' || r.status === 'fail')) {
+        leanPerRepo[repo.name] = r.status;
+        r = { ...r, status: 'open' };
+      }
       perRepo[repo.name] = r.status;
       for (const e of r.evidence) evidence.push({ repo: repo.name, ...e });
     }
     const { id, title, area, owner, decidedBy, tier } = c;
     const later = typeof facts.context?.tier === 'number' && tier > facts.context.tier;
     const level = later ? 'later' : c.level;
-    return { id, title, area, level, tier, ...(later && { note: `applies from tier ${tier}` }), owner, decidedBy, status: combine(Object.values(perRepo)), perRepo, evidence };
+    const leans = Object.values(leanPerRepo);
+    const lean = leans.includes('fail') ? 'fail' : leans.includes('pass') ? 'pass' : undefined;
+    return { id, title, area, level, tier, ...(later && { note: `applies from tier ${tier}` }), owner, decidedBy, status: combine(Object.values(perRepo)), ...(lean && { lean }), perRepo, leanPerRepo, evidence };
   });
   const n = (s) => results.filter((c) => c.status === s).length;
   const scanners = {};

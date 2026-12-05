@@ -27,7 +27,7 @@ export const RUNTIME_PREDICATES = {
     if (bad.length) return fail(...bad);
     return repo.supervisor.length || repo.dockerfiles.length ? { status: 'pass', evidence: [{ note: 'unprivileged and supervised' }] } : open('no supervisor or Dockerfile found');
   },
-  DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open('no structured logger or rotation seen')),
+  DOP35: (repo) => (repo.logging.libs.length && repo.supervisor.some((s) => s.logRotation) ? { status: 'pass', evidence: [{ note: 'structured logger and rotation' }] } : open(`no ${[repo.logging.libs.length ? '' : 'structured logger', repo.supervisor.some((s) => s.logRotation) ? '' : 'rotation'].filter(Boolean).join(' or ')} seen`)),
   DOP38: (repo) => {
     if (!repo.shutdown.length) return fail({ note: 'no SIGTERM handler' });
     const via = repo.shutdown[0].via ?? 'handler';

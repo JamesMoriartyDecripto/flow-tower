@@ -22,7 +22,9 @@ export interface CheckResult {
   owner: string;
   decidedBy: string;
   status: Status;
+  lean?: 'pass' | 'fail';
   perRepo: Record<string, Status>;
+  leanPerRepo: Record<string, 'pass' | 'fail'>;
   evidence: (Evidence & { repo: string })[];
 }
 

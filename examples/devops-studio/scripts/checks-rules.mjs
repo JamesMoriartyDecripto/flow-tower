@@ -125,7 +125,7 @@ export const PREDICATES = {
       const e = repo.ci.flatMap((c) => c.environments.map((x) => ({ ...x, path: c.path }))).find((x) => /prod/i.test(x.name));
       return e ? found(e, 'production environment') : fail({ note: 'no production environment in the pipeline' });
     }
-    if (ctx.deploy === 'manual') return repo.deploy.runbooks.length ? pass('deploy runbook', repo.deploy.runbooks[0]) : fail({ note: 'no deploy runbook' });
+    if (ctx.deploy === 'manual') return repo.deploy.runbooks.length ? { status: 'open', evidence: [{ path: repo.deploy.runbooks[0], note: 'runbook found; whether it records the go is the expert\'s call' }] } : fail({ note: 'no deploy runbook' });
     return open('deploy model not stated');
   },
   DOP19: (repo) => {
@@ -149,7 +149,7 @@ export const PREDICATES = {
     if (bad.length) return fail(...bad.map((u) => ({ path: u.path, line: u.line, note: 'credentials in a literal URI' })));
     return repo.mongo.uris.length && repo.mongo.uris.every((u) => u.tls || u.srv) ? pass('no evidence of failure; cluster settings stay open') : open('no TLS evidence');
   },
-  DOP23: (repo) => (repo.mongo.indexes.length && firstKind(repo, 'index') ? found(repo.mongo.indexes[0], 'indexes declared and verified') : open('no index declarations or verify step')),
+  DOP23: (repo) => (repo.mongo.indexes.length && firstKind(repo, 'index') ? found(repo.mongo.indexes[0], 'indexes declared and verified') : open(`no ${[repo.mongo.indexes.length ? '' : 'index declarations', firstKind(repo, 'index') ? '' : 'verify step'].filter(Boolean).join(' or ')} seen`)),
   DOP24: (repo) => (!repo.mongo.drivers.length && repo.mongo.transactions.length ? withNote(found(repo.mongo.transactions[0], 'transactions used'), 'the durable-write setting is the expert\'s call') : repo.mongo.writeConcern.length || repo.mongo.transactions.length ? found(repo.mongo.writeConcern[0] ?? repo.mongo.transactions[0], 'write concern or transactions used') : open('no write concern or transaction use')),
   DOP27: (repo) => {
     const z = firstUse(repo, /zap/i) ?? firstKind(repo, 'zap');
@@ -161,7 +161,7 @@ export const PREDICATES = {
     if (bad.length) return fail(...bad.map((h) => ({ path: h.path, line: h.line, note: `${h.route} never returns non-2xx` })));
     return repo.health.some((h) => h.failStatus) ? found(repo.health.find((h) => h.failStatus), 'health returns non-2xx on failure') : open('health failure status unknown');
   },
-  DOP29: (repo) => (repo.logging.requestId && repo.logging.redaction ? found(repo.logging.requestId, 'request id and redaction') : open('request id or redaction not seen')),
+  DOP29: (repo) => (repo.logging.requestId && repo.logging.redaction ? found(repo.logging.requestId, 'request id and redaction') : open(`${repo.logging.requestId ? '' : 'request id '}${!repo.logging.requestId && !repo.logging.redaction ? 'and ' : ''}${repo.logging.redaction ? '' : 'redaction '}not seen`)),
   DOP32: (repo) => (repo.load_tests.length && firstKind(repo, 'load') ? pass('load test runs', repo.load_tests[0]) : fail({ note: 'no load test run' })),
   DOP33: (repo) => {
     const s = repo.security;
@@ -176,7 +176,7 @@ export const PREDICATES = {
   DOP35: RUNTIME_PREDICATES.DOP35,
   DOP38: RUNTIME_PREDICATES.DOP38,
   DOP39: RUNTIME_PREDICATES.DOP39,
-  DOP40: (repo, ctx, repoCount) => (repoCount === 1 ? pass('one repo') : repo.mongo.schemas.length ? open('schema files present; drift check is the expert\'s call') : pass('no schema files')),
+  DOP40: (repo, ctx, repoCount) => (repoCount === 1 ? st('n/a', 'one repo') : repo.mongo.schemas.length ? open('schema files present; drift check is the expert\'s call') : pass('no schema files')),
   DOP41: (repo) => {
     const m = repo.mcp;
     if (!m) return open('no MCP facts');

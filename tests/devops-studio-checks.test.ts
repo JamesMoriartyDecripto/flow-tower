@@ -226,7 +226,40 @@ describe('parseChecklist validation', () => {
     expect(bot.evidence[0].note).toBe('no dependency audit step');
     const tx = repo('a', { mongo: { drivers: [], uris: [], indexes: [], transactions: [{ path: 'a.py', line: 1 }], writeConcern: [], schemas: [] } });
     expect(PREDICATES.DOP24(tx, ctx).status).toBe('pass');
-    expect(PREDICATES.DOP40(repo('a'), ctx, 1).status).toBe('pass');
+    expect(PREDICATES.DOP40(repo('a'), ctx, 1).status).toBe('n/a');
+  });
+  it('a hint check is open with a lean, a code check still decides', { timeout: 20000 }, () => {
+    const hintId = 'DOP40';
+    expect(checks.find((c) => c.id === hintId)!.decidedBy).toBe('hint');
+    const schema = { path: 's.json' };
+    const withSchemas = repo('a', { mongo: { drivers: [], uris: [], indexes: [], transactions: [], writeConcern: [], schemas: [schema] } });
+    const pass = get(score(facts([repo('a'), repo('b')]), checks), hintId);
+    expect(pass.status).toBe('open');
+    expect(pass.lean).toBe('pass');
+    const noLogging = get(score(facts([repo('a')]), checks), 'DOP29');
+    expect(noLogging.status).toBe('open');
+    expect(noLogging.lean).toBeUndefined();
+    const failing = checks.find((c) => c.decidedBy === 'hint' && c.id !== hintId);
+    expect(failing).toBeDefined();
+    const bad = score(facts([repo('bad', { manifests: [{ path: 'package.json', kind: 'npm', dependencies: 3, lockfile: null }] })]), checks);
+    expect(get(bad, 'DOP02').status).toBe('fail');
+    expect(withSchemas.mongo.schemas).toHaveLength(1);
+  });
+  it('a failing hint predicate is open with lean fail and keeps its evidence', { timeout: 20000 }, () => {
+    const hints = checks.filter((c) => c.decidedBy === 'hint');
+    const card = score(facts([repo('a')]), checks);
+    const failed = hints.map((h) => get(card, h.id)).find((c) => c.lean === 'fail');
+    expect(failed).toBeDefined();
+    expect(failed!.status).toBe('open');
+    expect(failed!.leanPerRepo.a).toBe('fail');
+    expect(failed!.evidence.length).toBeGreaterThan(0);
+  });
+  it('DOP18 manual with a runbook is open; DOP40 with one repo is n/a', { timeout: 20000 }, () => {
+    const ctx = { ...facts([]).context, deploy: 'manual' };
+    const r = PREDICATES.DOP18(repo('a', { deploy: { runbooks: ['docs/deploy.md'], scripts: [], tags: false } }), ctx);
+    expect(r.status).toBe('open');
+    expect(r.evidence[0].path).toBe('docs/deploy.md');
+    expect(get(score(facts([repo('a')]), checks), 'DOP40').status).toBe('n/a');
   });
   it('reads an enterprise plan as every feature', { timeout: 20000 }, () => {
     expect(parseContext('- **Code host plan**: GitHub Enterprise Cloud').plan.environments).toBe(true);
