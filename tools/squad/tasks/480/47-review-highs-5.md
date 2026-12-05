@@ -7,9 +7,9 @@ Why (#476, #480): the PR review of #479 found three results that claim more than
 - detect-code.mjs sets the health `revision` fact when the file holds the bare word `version` anywhere, so a health route that never reports a build id counts for DOP14 (decided by code).
 - DOP11 passes a repo that has only Dockerfiles with the evidence "unprivileged and supervised", though nothing supervises it.
 
-Read examples/devops-studio/scripts/checks-rules-runtime.mjs (DOP39 "Two stated versions", DOP11 end), detect-code.mjs (`revision`), and tests/devops-studio-checks.test.ts, tests/devops-studio-code.test.ts.
+Read examples/devops-studio/scripts/checks-rules-runtime.mjs (DOP39 "Two stated versions", DOP11 end), detect-code.mjs (`revision`), and tests/devops-studio-checks.test.ts, tests/devops-studio-code.test.ts, tests/devops-studio-ecosystems.test.ts.
 
-1. DOP39 per ecosystem: the non-floor `pins` must agree among themselves as today; CI pins need not agree with each other; when CI pins exist for the ecosystem, each non-floor pin must match the key of at least one CI pin, otherwise one finding `<eco> <pin> is not among the versions CI tests (<ci versions>)` on the pin. Floors keep today's rule, checked against both lists.
+1. DOP39 per ecosystem: the non-floor `pins` must agree among themselves as today; CI pins need not agree with each other; when CI pins exist for the ecosystem, each non-floor pin must match the key of at least one CI pin, otherwise a finding `<eco> <pin> is not among the versions CI tests (<ci versions>)` on the pin, plus one entry per CI pin of that ecosystem (its path and line, note `<eco> <version> in CI`), as today's mismatch cites both sides: tests/devops-studio-ecosystems.test.ts ("fails DOP39 when python pin and CI disagree") expects the CI file among the evidence and must keep passing. Floors keep today's rule, checked against both lists.
 2. detect-code `revision`: true for `GIT_SHA`, `GIT_COMMIT`, `COMMIT_SHA`, `SOURCE_VERSION`, `APP_VERSION`, `BUILD_ID`, `npm_package_version`, `RELEASE`, or a `version` key or variable assigned or returned (`version:`, `version =`, `"version":`); not for the bare word.
 3. DOP11 pass evidence: "unprivileged and supervised" only when a supervisor was judged; with only images, "unprivileged image".
 
