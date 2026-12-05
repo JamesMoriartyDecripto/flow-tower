@@ -45,7 +45,8 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   Findings.
 - Every finding keeps a citation that resolves (`repo/path:line`) and at least one quoted citation
   (`repo/path:12` quote `the exact text of the line`), carried over from the findings or quoted from your own read of
-  the line; a fact id or a check id alone is not enough. A finding about a setting outside the repo cites the file the setting governs, or goes to Open
+  the line; a fact id or a check id alone is not enough. Never quote a secret value, in the report or in a draft:
+  quote the code around it (the name, the call), and leave a line that holds a value unquoted. A finding about a setting outside the repo cites the file the setting governs, or goes to Open
   questions. New files are cited as `repo/path (new)`, an existing file a draft rewrites as
   `repo/path (changed)`, with the repo folder name first, in every section including the Drafted files table.
 - A product fact (option name, default, plan feature, price, failover behaviour, who a regulation binds)
