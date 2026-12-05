@@ -116,7 +116,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP26 | Every route authenticates, and authorizes per function and per object; authorization has tests | blocker | 0 | expert | service | security | OWASP API1, API2, API5:2023; ASVS |
 | DOP33 | Abuse resistance: a rate limit runs before credential checks, credential lookup is indexed (never a scan with a slow hash), request bodies are bounded | blocker | 1 | hint | service | security | OWASP API4:2023 |
 | DOP41 | An MCP server issues least-privilege tokens by default, authenticates its transport, and audits tool calls | blocker | 1 | hint | mcp-server | security | engineering judgement |
-| DOP27 | A dynamic scan (OWASP ZAP) runs against staging; needs DOP10 and DOP17 first | later | 3 | code | service | security | OWASP ZAP; DORA Art. 24 |
+| DOP27 | A dynamic scan (OWASP ZAP) runs against staging; needs DOP10 and DOP17 first | later | 2 | code | service | security | OWASP ZAP; DORA Art. 24 |
 
 ## Observability and operations
 

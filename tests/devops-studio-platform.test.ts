@@ -64,6 +64,18 @@ describe('platform signals', () => {
     for (const p of ['TOPO-EMAIL email-provider', 'DATA-FILES object-storage', 'DATA-FILES local-uploads', 'SEC-API rate-limit', 'SEC-API mcp-server', 'SEC-API api-spec']) expect(pairs).toContain(p);
   });
 
+  it('matches backup tools only as commands and db images only outside CI', { timeout: 20000 }, () => {
+    const steps = (rel: string, text: string) => {
+      const root = mkdtempSync(join(tmpdir(), 'plat-'));
+      put(root, rel, text);
+      return inventoryRepo(root).platform.map((h) => `${h.card} ${h.step}`);
+    };
+    expect(steps('bots.yml', "- regex: 'nuhk|borg|altavista'\n")).not.toContain('DATA-BACKUPS backup-job');
+    expect(steps('backup.sh', 'borg create ::{now} /srv\n')).toContain('DATA-BACKUPS backup-job');
+    expect(steps('.github/workflows/ci.yml', 'services:\n  db:\n    image: postgres:16\n').some((p) => p.startsWith('DATA-HOSTING'))).toBe(false);
+    expect(steps('compose.yml', 'services:\n  db:\n    image: postgres:16\n')).toContain('DATA-HOSTING db-container');
+  });
+
   it('finds an edge proxy configured by container labels', { timeout: 20000 }, () => {
     const root = mkdtempSync(join(tmpdir(), 'plat-'));
     put(root, 'compose.yml', 'services:\n  api:\n    image: x\n    labels:\n      - traefik.http.routers.api.rule=Host(`api.example.com`)\n');

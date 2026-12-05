@@ -132,4 +132,10 @@ describe('check-grounded', () => {
     const c = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
     expect(checkGrounded(`\`api/backup/@${c}\``, facts).missing).toEqual([]);
   });
+
+  it('checks a finding that opens with a bold new', { timeout: 20000 }, () => {
+    const r = checkGrounded('## Findings\n\n- **new · something** bad, see `repo/missing.md:3`\n', facts);
+    expect(r.ok).toBe(false);
+    expect(r.uncited).toEqual(['- **new · something** bad, see `repo/missing.md:3`']);
+  });
 });

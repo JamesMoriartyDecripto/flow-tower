@@ -113,7 +113,8 @@ export function checkGrounded(reportText, facts, scorecard) {
   const uncited = [];
   const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(reportText);
   // Entries start at a bold check id; sub-bullets such as "- **Fix:**" stay inside the entry.
-  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*DOP|#{1,6} )/m).filter((e) => /^(?:- )?\*\*DOP/.test(e));
+  // A finding with no check id opens with a bold "new".
+  const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*(?:DOP|new)|#{1,6} )/m).filter((e) => /^(?:- )?\*\*(?:DOP|new)/.test(e));
   for (const entry of entries) {
     const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null);
     if (!ok) uncited.push(entry.split('\n')[0]);

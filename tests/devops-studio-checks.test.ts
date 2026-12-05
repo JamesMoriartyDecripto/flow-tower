@@ -175,16 +175,16 @@ describe('devops-studio checks', () => {
     expect(checks).toHaveLength(42);
     for (const c of checks) expect([0, 1, 2, 3]).toContain(c.tier);
     expect(checks.find((c) => c.id === 'DOP12')!.tier).toBe(0);
-    expect(checks.find((c) => c.id === 'DOP27')!.tier).toBe(3);
+    expect(checks.find((c) => c.id === 'DOP25')!.tier).toBe(3);
   });
   it('moves a check above the project tier to later with a note', { timeout: 20000 }, () => {
     const f = facts([repo('a')]);
     const low = score({ ...f, context: { ...f.context, tier: 1 } }, checks);
-    expect(get(low, 'DOP27').level).toBe('later');
-    expect(get(low, 'DOP27').note).toBe('applies from tier 3');
+    expect(get(low, 'DOP25').level).toBe('later');
+    expect(get(low, 'DOP25').note).toBe('applies from tier 3');
     const none = score(f, checks);
-    expect(get(none, 'DOP27').level).toBe(checks.find((c) => c.id === 'DOP27')!.level);
-    expect(get(none, 'DOP27').note).toBeUndefined();
+    expect(get(none, 'DOP25').level).toBe(checks.find((c) => c.id === 'DOP25')!.level);
+    expect(get(none, 'DOP25').note).toBeUndefined();
   });
   it('DOP03 accepts step actions under an actions.lock but not reusable workflows', { timeout: 20000 }, () => {
     const w = (text: string) => ci({ uses: parseGithubWorkflow('w.yml', text).uses });
