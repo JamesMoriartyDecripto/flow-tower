@@ -103,12 +103,14 @@ export function iac(relPaths, read) {
     const all = texts.map((t) => t[1]).join('\n');
     let backend = null;
     for (const [, t] of texts) {
-      const line = lineOf(t, /^\s*backend\s+"/);
+      const line = lineOf(t, /^\s*(backend\s+"|cloud\s*\{)/);
       if (line) {
+        // HCP Terraform, `remote`, GCS and azurerm lock and encrypt state themselves.
+        const own = /^\s*cloud\s*\{|^\s*backend\s+"(remote|gcs|azurerm)"/m.test(t);
         backend = {
           line,
-          locking: /use_lockfile\s*=\s*true/.test(all) || /dynamodb_table/.test(all),
-          encryption: /encryption\s*\{/.test(all) || /encrypt\s*=\s*true/.test(all),
+          locking: own || /use_lockfile\s*=\s*true/.test(all) || /dynamodb_table/.test(all),
+          encryption: own || /encryption\s*\{/.test(all) || /encrypt\s*=\s*true/.test(all),
         };
         break;
       }

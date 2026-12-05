@@ -55,7 +55,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 |---|---|---|---|---|---|---|---|
 | DOP01 | CI runs the repo's checks on every pull request to the default branch | blocker | 1 | code | service, iac, ops, static-site, library | cicd | SSDF PO.3 |
 | DOP02 | Every manifest that declares dependencies has a committed lockfile; IaC commits its provider lock | blocker | 1 | code | all | cicd | Scorecard Pinned-Dependencies |
-| DOP03 | Third-party CI actions are locked to a commit (Actions lockfile or full SHA) | should | 2 | code | all | cicd | GitHub Actions secure use |
+| DOP03 | Third-party CI actions are locked to a commit (Actions lockfile or full SHA) | should | 1 | code | all | cicd | GitHub Actions secure use |
 | DOP04 | Workflows declare least-privilege `permissions` for the CI token, and never run a pull request's code with secrets or cloud credentials (`pull_request_target` or `workflow_run` that checks out the PR head) | should | 1 | code | all | cicd | GitHub Actions secure use; Scorecard Token-Permissions |
 | DOP05 | Cloud access from CI uses OIDC, not long-lived keys stored as secrets | should | 2 | hint | all | cicd | GitHub Actions secure use |
 | DOP06 | The default branch requires the checks to pass and a review by someone other than the author | blocker | 1 | code (needs `gh`) | all | cicd | Scorecard Branch-Protection; DORA Art. 9 |
@@ -68,7 +68,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP08 | Integration tests run in CI against a real database of the production version (a CI service container is enough), next to the fast hermetic tests | blocker | 1 | hint | service | testing | Testcontainers; engineering judgement |
 | DOP09 | Coverage of the critical files (money, auth) is visible on the pull request; no percentage gate | later | 2 | code | service, library | testing | engineering judgement |
 | DOP10 | The public API has a spec in the repo, and tests check the routes against it | should | 2 | hint | service | testing | OWASP API9:2023 |
-| DOP32 | The capacity of the service is stated, from a load test with thresholds | later | 2 | code | service | testing | k6 |
+| DOP32 | The capacity of one instance is stated, from a load test with thresholds (from a laptop at tier 1, in CI from tier 2) | should | 1 | code | service | testing | k6 |
 
 ## Build, artifact and supply chain
 
@@ -77,7 +77,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP11 | The service runs unprivileged and supervised: a non-root user, a restart policy that backs off or stops after a limit (systemd `StartLimit*`, pm2 `max_restarts`; Docker and Kubernetes back off on their own), no paths into another user's home. Containers: pinned base, non-root `USER`, multi-stage, hadolint clean | blocker | 1 | code | service | runtime | hadolint; systemd.exec; engineering judgement |
 | DOP12 | No secrets in the repo or its history (scanner, with custom rules for the project's key formats); `.env` files are git-ignored | blocker | 0 | code | all | security | gitleaks; SSDF PS.1 |
 | DOP13 | Dependencies are scanned for known vulnerabilities in CI, and updates are automated | blocker | 1 | code | service, library, static-site | security | osv-scanner; SSDF RV.1 |
-| DOP14 | The deployed artifact is identifiable: `commit`, a tag per deploy and the running revision reported (health or log); `image`/`package`, an SBOM and a signature or provenance | should | 2 | code | service | release | SLSA Build L2; Syft; Cosign |
+| DOP14 | The deployed artifact is identifiable: a tag per deploy and the running revision reported (health or log); from tier 2, for `image`/`package`, an SBOM and a signature or provenance | should | 1 | code | service | release | SLSA Build L2; Syft; Cosign |
 | DOP15 | Static analysis runs in CI (CodeQL where the plan offers it, Semgrep otherwise) | should | 2 | code | service, library | security | SSDF PW.7 |
 
 ## Environments and release
@@ -126,7 +126,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 |---|---|---|---|---|---|---|---|
 | DOP28 | Health reports a failed dependency with a non-2xx status, and something outside the process probes it | blocker | 1 | hint | service | observability | engineering judgement |
 | DOP29 | Every request has an id in the logs, and logs never contain secrets or personal data | blocker | 1 | hint | service | observability | OWASP API10:2023 |
-| DOP35 | Logs are structured and bounded (rotation, retention) | should | 2 | hint | service | observability | engineering judgement |
+| DOP35 | Logs are structured and bounded (rotation, retention) | should | 1 | hint | service | observability | engineering judgement |
 | DOP36 | Alerts have an owner and a channel; silent failures (a stopped unit, a stale backup) raise one | blocker | 1 | expert | service | observability | Google SRE workbook |
 | DOP30 | Service-level indicators are measured; SLOs and burn-rate alerts once there is real traffic | should | 2 | expert | service | observability | Google SRE workbook |
 | DOP31 | Runbooks exist for deploy, rollback, restore and the first response to an incident | blocker | 1 | expert | service | observability | DORA Art. 17 |
@@ -137,32 +137,32 @@ Written so the script and its tests share one table: `scripts/checks.mjs` reads 
 
 | Id | Facts | Pass when |
 |---|---|---|
-| DOP01 | `ci[].triggers`, `ci[].runs` | a workflow triggers on `pull_request` (or a GitLab `merge_request_event`) and runs the repo's test or check command (`pull_request_target` alone does not count) |
+| DOP01 | `ci[].triggers`, `ci[].runs` | a workflow triggers on `pull_request` (or a GitLab `merge_request_event`) and runs the repo's test or check command (`pull_request_target` alone does not count); `open` when the run is only on a non-hosted `runs-on` label, or in a non-GitHub/GitLab file next to a `.github/` folder |
 | DOP02 | `manifests[].dependencies`, `manifests[].lockfile`, `iac[].lockfile` | every manifest with dependencies has a lockfile; every IaC root has `.terraform.lock.hcl` |
-| DOP03 | `ci[].uses[]`, `ci_lockfile` | with `.github/workflows/actions.lock`, every reusable workflow (`.github/workflows/` in the path) has a 40-character SHA ref; without it, every action outside the repo has one |
+| DOP03 | `ci[].uses[]`, `ci_lockfile` | with `.github/workflows/actions.lock`, every reusable workflow (`.github/workflows/` in the path) has a 40-character SHA ref; without it, every action outside the repo has one; `n/a` without a GitHub workflow |
 | DOP04 | `ci[].permissions`, `ci[].untrustedCheckout` | every workflow sets `permissions` at the top or on every job; a privileged trigger that checks out the PR head fails |
 | DOP05 | `ci[].uses[]`, `ci[].secrets[]`, `ci[].idToken` | hint: a cloud login action with an access-key secret fails, with `id-token: write` passes; no cloud login is `n/a` |
 | DOP06 | `repo.protection`, `context.plan`, `context.profile.org` | `unavailable` when the context says the plan has no branch protection, or the profile's `org` is `solo` (no second person can review: required checks plus a recorded self-review compensate); otherwise `open`: the scripts do not call the code host, the lead checks the settings with `gh api` |
-| DOP07 | `tests.suites[]`, `ci[].runs` | a test command exists and a workflow runs it |
+| DOP07 | `tests.suites[]`, `ci[].runs` | a test command exists and a workflow runs it (same `open` cases as DOP01) |
 | DOP08 | `ci[].services[]` | hint: a database service container in a workflow; Testcontainers is not detected (`open`) |
 | DOP09 | `ci[].runs` | a coverage flag or report step |
 | DOP10 | `openapi[]` | hint: a spec exists; tests against it are an expert's call |
 | DOP11 | `supervisor[]`, `dockerfiles[]`, `scanners.hadolint` | each pm2 app or systemd unit sets a non-root user and a restart limit and has no `/root` or other-home path; each Dockerfile: `USER` not root, base by digest or exact tag, more than one `FROM`, no hadolint error |
 | DOP12 | `scanners.gitleaks`, `env_files[]` | gitleaks ran with no finding and every `.env*` file except examples is ignored; `not-run` without gitleaks |
-| DOP13 | `ci[].runs`, `ci[].uses[]`, `update_bots[]` | a dependency audit step (`npm audit`, osv-scanner, trivy) and a Dependabot or Renovate config |
-| DOP14 | `context.artifact`, `deploy.tags`, `health[].revision`, `ci[].runs` | `commit`: a deploy script that tags (runbooks are not read) and a health route file that mentions a revision; `image`/`package`: an SBOM step and a Cosign or attestation step |
-| DOP15 | `ci[].uses[]`, `ci[].runs` | CodeQL or Semgrep in a workflow |
+| DOP13 | `ci[].runs`, `ci[].uses[]`, `update_bots[]` | a dependency audit step that blocks (not `continue-on-error: true`; `npm audit`, osv-scanner, trivy) and a Dependabot or Renovate config; every bot found is listed |
+| DOP14 | `context.artifact`, `deploy.tags`, `health[].revision`, `ci[].runs` | a deploy script that tags (runbooks are not read) and a health route file that mentions a revision; from tier 2, for `image`/`package`, also an SBOM step and a Cosign or attestation step |
+| DOP15 | `ci[].uses[]`, `ci[].runs` | Semgrep in a workflow, or CodeQL when `context.plan.codeScanning` is true (`unavailable` when false, `open` when unknown) |
 | DOP16 | `config.hardcoded[]`, `supervisor[].homePaths` | hint: no literal credentials, non-loopback hosts or absolute home paths in code and runtime config; loopback binds pass |
 | DOP18 | `ci[].environments[]`, `deploy.runbooks[]`, `context.deploy` | `pipeline`: a production environment exists (`unavailable` if the plan lacks reviewers; whether it has them is the lead's `gh api` check); `manual`: a deploy, rollback or runbook file exists (its content is the expert's call) |
 | DOP19 | `migrations` | hint: a migration tool, or a scripts folder with an applied-changes record; `fail` when change scripts are git-ignored |
-| DOP20 | `iac[]`, `ci[].runs` | a workflow validates the IaC, the provider lock is committed, the backend sets locking and encryption |
+| DOP20 | `iac[]`, `ci[].runs` | a workflow validates the IaC, the provider lock is committed, the backend sets locking and encryption (a `cloud {}` block, `backend "remote"`, `"gcs"` and `"azurerm"` do it themselves); no IaC is `open` from tier 2, else `n/a` |
 | DOP21 | `mongo.uris[]` | hint: no credentials in a literal URI; `tls` or `mongodb+srv`; read as "no evidence of failure", the cluster settings stay open |
 | DOP23 | `mongo.indexes[]`, `ci[].runs` | hint: index declarations exist and a CI step mentions indexes |
 | DOP24 | `mongo.writeConcern[]`, `mongo.transactions[]` | hint: write concern and transaction use on the write paths |
 | DOP27 | `ci[].uses[]`, `ci[].runs` | a ZAP step |
 | DOP28 | `health[]` | hint: a health route exists and its code returns a non-2xx status on a failed dependency check; the probe is an expert's call |
 | DOP29 | `logging.requestId`, `logging.redaction` | hint: a request id middleware and a redaction step |
-| DOP32 | `ci[].runs`, `load_tests[]` | a k6, JMeter or Locust file and a CI step that runs k6, Gatling or Locust; thresholds are the expert's call |
+| DOP32 | `ci[].runs`, `load_tests[]` | a k6, JMeter or Locust file; from tier 2 also a CI step that runs k6, Gatling or Locust; thresholds are the expert's call |
 | DOP33 | `security.rateLimits[]`, `security.credentialLookups[]` | hint: fails on a lookup that loads many rows and compares each with a slow hash; otherwise a rate-limit call passes (its order and body limits are the expert's call) |
 | DOP34 | `env_files[]`, `config.bootCheck` | hint: an example env file and a boot check exist; whether they cover every variable is the expert's call |
 | DOP35 | `logging.libs[]`, `supervisor[].logRotation` | hint: a structured logger and log rotation |

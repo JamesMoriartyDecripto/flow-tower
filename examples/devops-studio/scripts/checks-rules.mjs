@@ -21,15 +21,27 @@ const gatedOf = (repo, run) => {
   const g = run && repo.ci.find((c) => c.path === run.path)?.gatedTo;
   return g ? `runs only in ${g}` : null;
 };
+// A run counts when a hosted runner serves it (an unknown label is not doubted) and its CI is certainly connected:
+// a Travis or CircleCI file next to a `.github/` folder may be a leftover.
+const HOSTED = /^(ubuntu|windows|macos)-/;
+const decideRun = (repo, cands, none) => {
+  const system = (r) => repo.ci.find((c) => c.path === r.path)?.system;
+  const hasGithub = repo.ci.some((c) => c.path.startsWith('.github/')) || repo.update_bots.some((p) => p.startsWith('.github/'));
+  const hosted = cands.filter((r) => !r.runsOn || HOSTED.test(r.runsOn));
+  const ok = hosted.find((r) => ['github', 'gitlab'].includes(system(r)) || !hasGithub);
+  if (ok) return gatedOf(repo, ok) ? open(gatedOf(repo, ok)) : found(ok, none.pass);
+  const off = cands.find((r) => r.runsOn && !HOSTED.test(r.runsOn));
+  if (off && !hosted.length) return open(`runs on ${off.runsOn}: a runner the repo must provide`);
+  if (hosted.length) return open(`${system(hosted[0])} file present: verify the project is connected`);
+  return fail({ note: none.fail });
+};
 const CLOUD_KEY = /AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|GOOGLE_CREDENTIALS|GCP_SA_KEY|GCP_CREDENTIALS|AZURE_CREDENTIALS|^credentials_json$/;
 
 export const PREDICATES = {
   DOP01: (repo) => {
     const ci = repo.ci.filter((c) => c.triggers.some((t) => t === 'pull_request' || t === 'merge_request_event'));
-    const run = ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c.path }))).find((r) => r.kinds.includes('test'));
-    const gate = gatedOf(repo, run);
-    if (gate) return open(gate);
-    return run ? found(run, 'pull request runs the checks') : fail({ note: 'no workflow runs tests or checks on pull requests' });
+    const cands = ci.flatMap((c) => c.runs.map((r) => ({ ...r, path: c.path }))).filter((r) => r.kinds.includes('test'));
+    return decideRun(repo, cands, { pass: 'pull request runs the checks', fail: 'no workflow runs tests or checks on pull requests' });
   },
   DOP02: (repo) => {
     const bad = [
@@ -39,7 +51,7 @@ export const PREDICATES = {
     return bad.length ? fail(...bad) : pass('every manifest with dependencies has a lockfile');
   },
   DOP03: (repo) => {
-    if (!repo.ci.length) return st('n/a', 'no workflow');
+    if (!repo.ci.some((c) => c.system === 'github')) return st('n/a', 'no GitHub workflow');
     // The lockfile covers step actions but not reusable workflow calls.
     const lock = repo.ci_lockfile;
     const bad = [
@@ -77,10 +89,7 @@ export const PREDICATES = {
   },
   DOP07: (repo) => {
     if (!repo.tests.suites.length) return fail({ note: 'no test command found' });
-    const run = firstKind(repo, 'test');
-    const gate = gatedOf(repo, run);
-    if (gate) return open(gate);
-    return run ? found(run, 'a workflow runs the tests') : fail({ note: 'tests exist but no workflow runs them' });
+    return decideRun(repo, runs(repo).filter((r) => r.kinds.includes('test')), { pass: 'a workflow runs the tests', fail: 'tests exist but no workflow runs them' });
   },
   DOP08: (repo) => {
     const i = repo.tests.integration;
@@ -118,25 +127,30 @@ export const PREDICATES = {
     return { ...ok, evidence: [...ok.evidence, ...depth] };
   },
   DOP13: (repo) => {
-    const a = firstKind(repo, 'audit');
+    const audits = runs(repo).filter((r) => r.kinds.includes('audit'));
+    const a = audits.find((r) => !r.continueOnError);
     const noBot = repo.update_bots_disabled?.length ? 'Dependabot present but disabled' : 'no update bot';
-    const missing = [...(a ? [] : ['no dependency audit step']), ...(repo.update_bots.length ? [] : [noBot])];
+    const noAudit = audits.length ? 'audit does not block' : 'no dependency audit step';
+    const missing = [...(a ? [] : [noAudit]), ...(repo.update_bots.length ? [] : [noBot])];
     const r = missing.length ? fail({ note: missing.join(' and ') }) : found(a, 'dependency audit and update bot');
-    return withCounts(r, repo, ['osv']);
+    const bots = repo.update_bots.map((p) => ({ path: p, note: 'update bot' }));
+    return withCounts({ ...r, evidence: [...r.evidence, ...bots] }, repo, ['osv']);
   },
   DOP14: (repo, ctx) => {
     if (!ctx.artifact) return open('artifact kind not stated');
-    if (ctx.artifact === 'commit') {
-      const rev = repo.health.find((h) => h.revision);
-      return repo.deploy.tags && rev ? found(rev, 'tag per deploy and revision reported') : fail({ note: 'commit artifact: no deploy tag or no reported revision' });
+    const rev = repo.health.find((h) => h.revision);
+    if (ctx.artifact === 'commit' || !(ctx.tier >= 2)) {
+      return repo.deploy.tags && rev ? found(rev, 'tag per deploy and revision reported') : fail({ note: 'no deploy tag or no reported revision' });
     }
     return firstKind(repo, 'sbom') && firstKind(repo, 'sign') ? pass('SBOM and signature steps') : fail({ note: 'no SBOM or signature/provenance step' });
   },
-  DOP15: (repo) => {
-    const u = firstUse(repo, /codeql-action\/(init|analyze)|semgrep/i);
-    const r = firstKind(repo, 'semgrep');
-    const hit = u ?? r;
-    const res = hit ? found(hit, 'static analysis in CI') : fail({ note: 'no CodeQL or Semgrep in CI' });
+  DOP15: (repo, ctx) => {
+    const sem = firstUse(repo, /semgrep/i) ?? firstKind(repo, 'semgrep');
+    const ql = firstUse(repo, /codeql-action\/(init|analyze)/i);
+    const scanning = ctx.plan?.codeScanning;
+    const hit = sem ?? (scanning ? ql : null);
+    const noScan = st(scanning === false ? 'unavailable' : 'open', 'CodeQL needs GitHub Code Security on a private repo');
+    const res = hit ? found(hit, 'static analysis in CI') : ql ? noScan : fail({ note: 'no CodeQL or Semgrep in CI' });
     if (!repo.ci_lockfile) return withCounts(res, repo, ['semgrep']);
     // The lockfile pins these actions; DOP03 covers them.
     const kept = found_(repo, 'semgrep').filter((f) => !/mutable-action-tag|third-party-action-not-pinned/.test(f.rule ?? ''));
@@ -161,7 +175,8 @@ export const PREDICATES = {
     if (m.tool || m.record) return pass('migrations versioned', m.record?.path, m.record?.line);
     return open('no migration evidence');
   },
-  DOP20: (repo) => {
+  DOP20: (repo, ctx) => {
+    if (!repo.iac.length) return ctx.tier >= 2 ? open(`no infrastructure code: at tier ${ctx.tier} the platform should be code`) : st('n/a', 'no infrastructure code');
     const roots = repo.iac.filter((i) => i.kind === 'terraform');
     if (!roots.length) return st('n/a', 'no terraform');
     const bad = roots.flatMap((i) => [
@@ -190,7 +205,11 @@ export const PREDICATES = {
     return repo.health.some((h) => h.failStatus) ? found(repo.health.find((h) => h.failStatus), 'health returns non-2xx on failure') : open('health failure status unknown');
   },
   DOP29: (repo) => (repo.logging.requestId && repo.logging.redaction ? found(repo.logging.requestId, 'request id and redaction') : open(`${repo.logging.requestId ? '' : 'request id '}${!repo.logging.requestId && !repo.logging.redaction ? 'and ' : ''}${repo.logging.redaction ? '' : 'redaction '}not seen`)),
-  DOP32: (repo) => (repo.load_tests.length && firstKind(repo, 'load') ? pass('load test runs', repo.load_tests[0]) : fail({ note: 'no load test run' })),
+  DOP32: (repo, ctx) => {
+    if (!repo.load_tests.length) return fail({ note: 'no load test file' });
+    if (!(ctx.tier >= 2)) return pass('load test file exists', repo.load_tests[0]);
+    return firstKind(repo, 'load') ? pass('load test runs', repo.load_tests[0]) : fail({ note: 'no load test run' });
+  },
   DOP33: (repo) => {
     const s = repo.security;
     if (s.credentialLookups.length) return fail(...s.credentialLookups.map((l) => ({ ...l, note: 'credential lookup scans rows with a slow compare' })));

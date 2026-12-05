@@ -296,3 +296,53 @@ describe('parseChecklist validation', () => {
     expect(PREDICATES.DOP15(repo('a', { ci: [ci({ uses: [up] })] }), {}).status).toBe('fail');
   });
 });
+
+describe('tiers that match the cards, runner and stage checks', () => {
+  const ctx = (over: object = {}, plan: object = {}) => ({ ...facts([]).context, plan: { ...facts([]).context.plan, ...plan }, ...over });
+  const test = (runsOn: string | null) => ({ line: 5, kinds: ['test'], runsOn });
+  const suites = { suites: [{ command: 'npm test', path: 'package.json' }], integration: { testcontainers: false, services: false, evidence: [] } };
+  it('moves four rows to tier 1', { timeout: 20000 }, () => {
+    const row = (id: string) => checks.find((c) => c.id === id)!;
+    expect([row('DOP03').tier, row('DOP14').tier, row('DOP35').tier]).toEqual([1, 1, 1]);
+    expect([row('DOP32').tier, row('DOP32').level]).toEqual([1, 'should']);
+  });
+  it('DOP14 and DOP32 ask less below tier 2', { timeout: 20000 }, () => {
+    const r = repo('a', { deploy: { runbooks: [], scripts: [], tags: true }, health: [{ path: 'h.ts', line: 1, route: '/h', failStatus: true, revision: true }], load_tests: ['load/k6.js'] });
+    expect(PREDICATES.DOP14(r, ctx({ artifact: 'image', tier: 1 })).status).toBe('pass');
+    expect(PREDICATES.DOP14(r, ctx({ artifact: 'image', tier: 2 })).status).toBe('fail');
+    expect(PREDICATES.DOP32(r, ctx({ tier: 1 })).status).toBe('pass');
+    expect(PREDICATES.DOP32(r, ctx({ tier: 2 })).status).toBe('fail');
+  });
+  it('DOP01 is open on a non-hosted runner or a leftover CI file', { timeout: 20000 }, () => {
+    const w = parseGithubWorkflow('.github/workflows/ci.yml', 'on: pull_request\njobs:\n  t:\n    runs-on: warp-ubuntu-2204-x64-8x\n    steps:\n      - run: npm test\n');
+    const r = PREDICATES.DOP01(repo('a', { ci: [ci({ runs: w.runs })], tests: suites }), ctx());
+    expect(r.status).toBe('open');
+    expect(r.evidence[0].note).toContain('runs on warp-ubuntu-2204-x64-8x');
+    const travis = ci({ path: '.travis.yml', system: 'travis', runs: [test(null)] });
+    const t = PREDICATES.DOP01(repo('a', { ci: [travis], update_bots: ['.github/dependabot.yml'] }), ctx());
+    expect(t.status).toBe('open');
+    expect(t.evidence[0].note).toBe('travis file present: verify the project is connected');
+  });
+  it('DOP03 is n/a without a GitHub workflow', { timeout: 20000 }, () => {
+    expect(PREDICATES.DOP03(repo('a', { ci: [] }), ctx()).status).toBe('n/a');
+  });
+  it('DOP15 needs Code Security for CodeQL', { timeout: 20000 }, () => {
+    const ql = repo('a', { ci: [ci({ uses: [{ action: 'github/codeql-action/analyze', ref: 'v3', pinned: false, line: 5 }] })] });
+    expect(PREDICATES.DOP15(ql, ctx({}, { codeScanning: false })).status).toBe('unavailable');
+    expect(PREDICATES.DOP15(ql, ctx({}, { codeScanning: null })).status).toBe('open');
+    expect(PREDICATES.DOP15(ql, ctx({}, { codeScanning: true })).status).toBe('pass');
+  });
+  it('DOP13 ignores an audit that continues on error', { timeout: 20000 }, () => {
+    const w = parseGithubWorkflow('w.yml', 'on: push\njobs:\n  a:\n    steps:\n      - run: mix hex.audit\n        continue-on-error: true\n');
+    const r = PREDICATES.DOP13(repo('a', { ci: [ci({ runs: w.runs })], update_bots: ['.github/dependabot.yml'] }), ctx());
+    expect(r.status).toBe('fail');
+    expect(r.evidence[0].note).toContain('audit does not block');
+  });
+  it('DOP20 knows self-locking backends and the no-IaC case', { timeout: 20000 }, () => {
+    const tf = { path: 'infra', kind: 'terraform', lockfile: null, providers: false, backend: { line: 2, locking: true, encryption: true } };
+    const r = PREDICATES.DOP20(repo('a', { iac: [tf], ci: [ci({ runs: [{ line: 1, kinds: ['iac-validate'] }] })] }), ctx());
+    expect(r.evidence.some((e: { note: string }) => /backend/.test(e.note))).toBe(false);
+    expect(PREDICATES.DOP20(repo('a'), ctx({ tier: 2 })).status).toBe('open');
+    expect(PREDICATES.DOP20(repo('a'), ctx({ tier: 1 })).status).toBe('n/a');
+  });
+});

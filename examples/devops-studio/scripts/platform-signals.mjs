@@ -39,7 +39,7 @@ export const PLATFORM_SIGNALS = [
   { card: 'IAC-HOSTS', step: 'cloud-init', text: /^#cloud-config/m, inPath: /\.(ya?ml|cfg|txt|sh|tpl)$|(^|\/)user-data[^/]*$/ },
   { card: 'IAC-HOSTS', step: 'packer', path: /\.pkr\.(hcl|json)$/ },
   { card: 'IAC-HOSTS', step: 'auto-patching', text: /unattended-upgrades/m, inPath: /\.(ya?ml|sh|cfg|tpl)$/ },
-  { card: 'IAC-STATE', step: 'remote-state', text: /backend\s+"(s3|gcs|azurerm|remote|http|pg|consul)"/m, inPath: /\.(tf|tofu)$/ },
+  { card: 'IAC-STATE', step: 'remote-state', text: /backend\s+"(s3|gcs|azurerm|remote|http|pg|consul)"|^\s*cloud\s*\{/m, inPath: /\.(tf|tofu)$/ },
   { card: 'IAC-STATE', step: 'state-committed', path: /\.tfstate(\.backup)?$/ },
   { card: 'IAC-STATE', step: 'policy-lint', path: /(^|\/)(\.tflint\.hcl|atlantis\.ya?ml|\.checkov\.ya?ml)$|\.rego$/ },
   { card: 'IAC-GITOPS', step: 'argo-cd', text: /^kind:\s*(Application|ApplicationSet|AppProject)\s*$/m, inPath: /\.ya?ml$/ },

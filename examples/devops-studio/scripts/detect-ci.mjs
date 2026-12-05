@@ -171,12 +171,46 @@ function untrustedCheckout(lines, trig) {
   return i < 0 ? null : { line: i + 1 };
 }
 
+// Each job's runner label: the string, or the first of a list. An expression (matrix) is unknown: null.
+function jobs(lines) {
+  const i = lines.findIndex((l) => /^jobs\s*:/.test(l));
+  const body = i < 0 ? [] : block(lines, i, 0);
+  if (!body.length) return [];
+  const jobIndent = indentOf(lines[body[0]]);
+  const starts = body.filter((j) => indentOf(lines[j]) === jobIndent);
+  return starts.map((s, n) => {
+    const end = n + 1 < starts.length ? starts[n + 1] : Infinity;
+    const at = body.find((j) => j > s && j < end && indentOf(lines[j]) === jobIndent + 2 && /^\s*runs-on\s*:/.test(lines[j]));
+    let v = at === undefined ? '' : lines[at].replace(/^\s*runs-on\s*:/, '').replace(/#.*/, '').trim();
+    if (at !== undefined && !v) v = (/^\s*-\s*(.+)$/.exec(lines[body.find((j) => j > at && !blank(lines[j]))] ?? '')?.[1] ?? '').trim();
+    if (v.startsWith('[')) v = v.slice(1).split(',')[0];
+    v = unquote(v);
+    return { start: s, end, runsOn: v && !v.includes('${{') && !v.startsWith('{') ? v : null };
+  });
+}
+
+// A step with `continue-on-error: true` never blocks the job, so a check that needs it to block must skip it.
+function softSteps(lines, run) {
+  let s = run - 1;
+  while (s > 0 && !(/^\s*-\s/.test(lines[s]) && indentOf(lines[s]) <= indentOf(lines[run - 1]))) s--;
+  const ind = indentOf(lines[s]);
+  for (let j = s; j < lines.length && (j === s || blank(lines[j]) || indentOf(lines[j]) > ind); j++) {
+    if (/^\s*(?:-\s*)?continue-on-error:\s*true\b/.test(lines[j])) return true;
+  }
+  return false;
+}
+
 export function parseGithubWorkflow(relPath, text, read) {
   const lines = text.split('\n');
   const trig = triggers(lines);
+  const js = jobs(lines);
+  const jobRuns = runs(lines, false, read).map((r) => ({
+    ...r, runsOn: js.find((j) => r.line - 1 > j.start && r.line - 1 < j.end)?.runsOn ?? null,
+    ...(softSteps(lines, r.line) && { continueOnError: true }),
+  }));
   return {
     path: relPath, system: 'github', triggers: trig, uses: uses(lines), permissions: permissions(lines),
-    idToken: /^\s*id-token:\s*write\b/m.test(text), environments: environments(lines), runs: runs(lines, false, read),
+    idToken: /^\s*id-token:\s*write\b/m.test(text), environments: environments(lines), runs: jobRuns,
     // `credentials_json:` is a stored cloud key whatever the secret is called; kept as a pseudo-name for DOP05.
     secrets: [...secretsOf(text), ...(/^\s*credentials_json\s*:/m.test(text) ? ['credentials_json'] : [])], services: services(lines, false),
     gatedTo: gatedTo(lines), untrustedCheckout: untrustedCheckout(lines, trig),

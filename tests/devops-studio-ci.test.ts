@@ -35,7 +35,7 @@ describe('detect-ci github', () => {
     expect(f.uses.map((u) => u.pinned)).toEqual([false, true]);
     expect(f.environments).toEqual([{ name: 'production', line: 7 }]);
     expect(f.secrets).toEqual(['DEPLOY_KEY']);
-    expect(f.runs).toEqual([{ kinds: [], line: 15 }, { kinds: ['test'], line: 16 }]);
+    expect(f.runs).toEqual([{ kinds: [], line: 15, runsOn: 'ubuntu-latest' }, { kinds: ['test'], line: 16, runsOn: 'ubuntu-latest' }]);
     expect(f.services).toEqual([{ image: 'mongo:7', line: 10 }]);
   });
 
