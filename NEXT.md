@@ -2,6 +2,20 @@
 
 What is in flight and what comes next. Where code lives: [docs/architecture.md](docs/architecture.md); source of truth: **[GitHub issues](https://github.com/JamesMoriartyDecripto/flow-tower/issues)**.
 
+## DevOps Studio, freshness, verification skill — 2026-12-05
+
+- **Merged:** #479 (#476, #480, #481), #483 (#482), #485 (#484), #454 (#448). Each was tower first, with the gate READY.
+  - `examples/devops-studio`: the scripts, a 42-check list, 40 decision cards, the experts, the synthesizer and a fact checker. The tower validates 0/0 and the audit has 0 warnings.
+  - #484: the lead takes the run date from the system and gives it to every agent. `stale-cards.mjs` lists the cards whose sources were read more than 90 days before the run. The fact checker flags editions that are no longer current and deprecated tools. **The cards were read on 2026-12-04/05, so from early March 2027 every run re-reads them: refresh the cards before then.**
+  - #454: `.claude/skills/verify-flow-tower` owns only `launch`, `doctor` and `stop`; the agent writes the drive. The comparison was repeated: with the skill 12 of 12 graders, proof 26 and 29 of 30; without it 9 of 12, 20 and 20 (one run each, Claude judge, not fully blind; details on #448).
+- **Not released:** 16 `[Unreleased]` entries since v0.19.0. The next release should go out before the work below.
+- **This machine:** `diff.mnemonicprefix=true` still needs the override on every `steps.sh` and check run (`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.mnemonicprefix GIT_CONFIG_VALUE_0=false`). #478 fixes the cause.
+- **Next, in order:**
+  1. #478: `pack.mjs` and the tests use the user's diff prefixes. This is small and bites every review on a machine with that setting.
+  2. Release v0.20.0 (NEXT.md § Releasing).
+  3. #477: empty turns of the squad loop are retried silently until the step cap ($0.55 lost on one step).
+  4. #450 and #451, which need a new measurement.
+
 ## Squad fixes merged — 2026-12-02
 
 - **Merged:** #472 (#464 items 1-8 and #471), #473 (#446), #474 (#470), #475 (#303), each tower first, gate READY.
