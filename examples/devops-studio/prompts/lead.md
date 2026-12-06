@@ -211,7 +211,9 @@ once, otherwise move
 Then launch the situation judge ([prompts/judge.md](judge.md)) as `DevOps judge`, on a model of another
 family than the synthesizer when the harness offers one, with the run date and the run folder. It writes
 `<run>/understood.md`. A `wrong` or a `missing` component, milestone or answered question goes back to the
-synthesizer, and the judge reads the new version: at most three returns, and stop earlier when a return
+synthesizer, and the judge reads the new version: at most three returns, each targeted (the synthesizer
+edits the lines the judge names and keeps the Decision, Capacity, the table and the gantt consistent; it does
+not rewrite the report: a rewrite cost twenty times a targeted return in a measured run), and stop earlier when a return
 fixes nothing new (a first pass scored 2 of 5 on three different models; the returns took it to 4). After the
 last return, a `wrong` line that is a factual one-line correction (the judge names
 the file and line that decide it) is fixed by you in the body where the mistake is, after reading that line
