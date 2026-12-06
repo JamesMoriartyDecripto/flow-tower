@@ -207,6 +207,10 @@ describe('check-grounded', () => {
     expect(missingOf('## Dropped\n\n- `api/src/none.js`\n\n## Next\n')).toEqual([]);
   });
 
+  it('ignores a level-3 Dropped section in the appendix', { timeout: 20000 }, () => {
+    expect(missingOf('## Appendix\n\n### Dropped\n\n- `api/src/none.js`\n\n### Next\n')).toEqual([]);
+  });
+
   it('counts a drafted new file as a citation and hints a draft behind a bare name', { timeout: 20000 }, () => {
     const drafts = mkdtempSync(join(tmpdir(), 'drafts-'));
     mkdirSync(join(drafts, 'api'), { recursive: true });

@@ -165,7 +165,7 @@ export function checkGrounded(reportText, facts, scorecard, drafts, options = { 
     return { cite: inside ? inside[1] : m[1], isNew: kind === 'new', isChanged: kind === 'changed', quote: m[3] };
   });
   // The lead records fixed citations under Dropped; they are not claims of the report.
-  const body = reportText.replace(/^## Dropped\s*$[\s\S]*?(?=^## |(?![\s\S]))/m, '');
+  const body = reportText.replace(/^#{2,3} Dropped\s*$[\s\S]*?(?=^#{2,3} |(?![\s\S]))/m, '');
   const proposed = [];
   const okMarked = new Set(); // new/changed cites that resolve, so they can ground a finding
   // A draft is a file: a folder of that name is not one.
