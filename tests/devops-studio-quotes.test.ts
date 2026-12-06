@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -7,6 +7,7 @@ import { checkGrounded } from '../examples/devops-studio/scripts/check-grounded.
 
 const script = 'examples/devops-studio/scripts/check-grounded.mjs';
 const dir = mkdtempSync(join(tmpdir(), 'quotes-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const root = join(dir, 'api');
 const git = (...a: string[]) => execFileSync('git', a, { cwd: root, stdio: 'ignore' });
 let facts: { repos: { name: string; root: string; commit: string | null }[] };

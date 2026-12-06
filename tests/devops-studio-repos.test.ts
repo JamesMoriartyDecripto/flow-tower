@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { describe, it, expect, afterAll } from 'vitest';
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { buildScope } from '../examples/devops-studio/scripts/repos.mjs';
+import { buildScope, repoStatus, safeName } from '../examples/devops-studio/scripts/repos.mjs';
 
 const SCRIPT = join(__dirname, '../examples/devops-studio/scripts/repos.mjs');
 
@@ -20,8 +20,14 @@ function commit(path: string): void {
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: path });
 }
 
+const made: string[] = [];
+afterAll(() => {
+  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+});
+
 function makeDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'repos-'));
+  made.push(dir);
   commit(join(dir, 'api'));
   commit(join(dir, 'client'));
   writeFileSync(join(dir, 'exclude.json'), JSON.stringify({ 'acme/old': 'archived, not deployed' }));
@@ -72,5 +78,17 @@ describe('repos.mjs', () => {
     const ok = run('check', '--run', dir);
     expect(ok.status).toBe(0);
     expect(ok.stdout).toContain('missing: 0');
+  });
+
+  it('safeName accepts one plain segment only', { timeout: 20000 }, () => {
+    expect(safeName('api')).toBe(true);
+    expect(safeName('..')).toBe(false);
+    expect(safeName('a/b')).toBe(false);
+    expect(safeName('.')).toBe(false);
+  });
+
+  it('repoStatus marks an unsafe name missing without touching disk', { timeout: 20000 }, () => {
+    const dir = makeDir();
+    expect(repoStatus({ name: '../x', fullName: 'acme/x' }, dir, {})).toEqual({ status: 'missing', commit: null, reason: 'unsafe name' });
   });
 });

@@ -16,8 +16,14 @@ function headOf(path) {
   }
 }
 
+/** True for one plain path segment: a name from a --from file must not climb out of the run folder. */
+export function safeName(name) {
+  return /^[A-Za-z0-9._-]+$/.test(name) && name !== '.' && name !== '..';
+}
+
 /** Status of one repo from disk: cloned wins over excluded, which wins over missing. */
 export function repoStatus(entry, runDir, excludes) {
+  if (!safeName(entry.name)) return { status: 'missing', commit: null, reason: 'unsafe name' };
   const commit = headOf(join(runDir, entry.name));
   if (commit) return { status: 'cloned', commit, reason: null };
   const reason = excludes[entry.fullName];
@@ -42,7 +48,8 @@ export function buildScope(apiRepos, runDir, { related = [], excludes = {}, date
   return { date, owners: [...new Set(apiRepos.map((r) => r.owner.login))].sort(), repos };
 }
 
-function gh(path) {
+/** GET one API path, all pages, parsed. Shared with plan.mjs. */
+export function gh(path) {
   const out = execFileSync('gh', ['api', '--paginate', path], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
   // --paginate concatenates the JSON arrays of the pages: `][` joins them.
   return JSON.parse(out.replace(/\]\s*\[/g, ','));

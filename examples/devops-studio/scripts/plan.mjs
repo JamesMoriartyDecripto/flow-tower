@@ -2,10 +2,10 @@
 // Reads the team's own plan (issues, milestones, open PRs, roadmap files) into facts.json so the
 // experts do not propose as new what is already tracked. GET only; titles and metadata, never
 // bodies or comments: private text stays out of the run.
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gh, safeName } from './repos.mjs';
 
 /** One repo's entry from the raw API arrays; whitelists fields so no body can leak in. */
 export function planFor(name, raw, roadmaps) {
@@ -22,12 +22,6 @@ export function planFor(name, raw, roadmaps) {
   };
 }
 
-function gh(path) {
-  const out = execFileSync('gh', ['api', '--paginate', path], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
-  // --paginate concatenates the JSON arrays of the pages: `][` joins them.
-  return JSON.parse(out.replace(/\]\s*\[/g, ','));
-}
-
 function fixture(dir, name, kind) {
   const file = join(dir, `${name}.${kind}.json`);
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
@@ -40,16 +34,24 @@ function roadmapsIn(root) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const val = (flag) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : undefined; };
+  const usage = () => { console.error('usage: plan.mjs --run <dir> [--from <fixtures dir>]'); process.exit(1); };
+  // A flag given without a value must not fall back to live gh calls.
+  const val = (flag) => {
+    const i = args.indexOf(flag);
+    if (i < 0) return undefined;
+    const v = args[i + 1];
+    if (v === undefined || v.startsWith('--')) usage();
+    return v;
+  };
   const runDir = val('--run');
   const from = val('--from');
-  if (!runDir) { console.error('usage: plan.mjs --run <dir> [--from <fixtures dir>]'); process.exit(1); }
+  if (!runDir) usage();
   const factsFile = join(runDir, 'facts.json');
   if (!existsSync(factsFile)) { console.error('run inventory.mjs first'); process.exit(2); }
   const facts = JSON.parse(readFileSync(factsFile, 'utf8'));
   const scope = JSON.parse(readFileSync(join(runDir, 'scope.json'), 'utf8'));
   const repos = {};
-  for (const r of scope.repos.filter((x) => x.status === 'cloned')) {
+  for (const r of scope.repos.filter((x) => x.status === 'cloned' && safeName(x.name))) {
     try {
       const raw = from
         ? { issues: fixture(from, r.name, 'issues'), milestones: fixture(from, r.name, 'milestones'), pulls: fixture(from, r.name, 'pulls') }

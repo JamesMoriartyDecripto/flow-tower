@@ -53,6 +53,23 @@ describe('plan.mjs', () => {
     expect(api.roadmaps.sort()).toEqual(['ROADMAP.md', 'docs/roadmap-2027.md']);
   });
 
+  it('exits 1 with usage when --from has no value', { timeout: 20000 }, () => {
+    const r = spawnSync('node', [script, '--run', dir, '--from'], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('usage: plan.mjs --run <dir>');
+  });
+
+  it('skips a repo whose name is unsafe', { timeout: 20000 }, () => {
+    const unsafe = mkdtempSync(join(tmpdir(), 'plan-unsafe-'));
+    writeFileSync(join(unsafe, 'facts.json'), JSON.stringify({ repos: [] }));
+    writeFileSync(join(unsafe, 'scope.json'), JSON.stringify({ repos: [{ name: '../x', fullName: 'o/x', status: 'cloned' }] }));
+    const r = spawnSync('node', [script, '--run', unsafe, '--from', fixtures], { encoding: 'utf8' });
+    const facts = JSON.parse(readFileSync(join(unsafe, 'facts.json'), 'utf8'));
+    rmSync(unsafe, { recursive: true, force: true });
+    expect(r.status).toBe(0);
+    expect(facts.plan.repos).not.toHaveProperty('../x');
+  });
+
   it('exits 2 without facts.json', { timeout: 20000 }, () => {
     const empty = mkdtempSync(join(tmpdir(), 'plan-empty-'));
     const r = spawnSync('node', [script, '--run', empty, '--from', fixtures], { encoding: 'utf8' });

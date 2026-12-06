@@ -34,6 +34,12 @@ export interface Scope {
 /** Status of a repo from disk: cloned, excluded with a reason, or missing. */
 export function repoStatus(entry: { name: string; fullName: string }, runDir: string, excludes: Record<string, string>): RepoState;
 
+/** True for one plain path segment (no separators, not . or ..). */
+export function safeName(name: string): boolean;
+
+/** GET one API path through gh, all pages, parsed. */
+export function gh(path: string): unknown;
+
 /** Scope of the owners' repos plus related ones (raw API objects), sorted by fullName. */
 export function buildScope(
   apiRepos: ApiRepo[],
