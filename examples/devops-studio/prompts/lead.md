@@ -87,6 +87,13 @@ Run them from the root of this repo.
   finding for the security expert, whatever the file name says. Anchor folder patterns to the repo root (`^docs/`), never `(^|/)docs/`, which
   also hides `src/docs/`. The config path must be absolute, because gitleaks runs inside each repo.
 - A shallow clone has a short history: say how many commits the secret scan covered.
+- A repo that keeps data the review must not read (case files, evidence, people) is cloned with
+  `--filter=blob:none --no-checkout` and a sparse checkout that leaves those folders out. Its history holds
+  that data, so gitleaks scans the checked-out tree only (`gitleaks dir`, not `git`): record the result in
+  its `scanners.gitleaks` with a note, and say in "About this review" that its history was not scanned.
+- Before any file reaches a model, replace each line a gitleaks hit points to with
+  `[line redacted for this review: it held a secret]` in the run's copy, then run gitleaks on the copy
+  again until it finds nothing: the history scan and the tree scan find different lines.
 - Roles in the context form override the guessed ones: show the user the final roles next to the guessed
   ones (`repos[].guessedRoles` in facts.json) and fix the form if one is wrong, since a wrong
   role puts checks on the wrong repos. A guessed `mcp-server` stays even when the form leaves it out (DOP41
