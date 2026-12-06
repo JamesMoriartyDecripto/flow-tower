@@ -27,6 +27,10 @@ with due dates, open PRs, roadmap files) and `<run>/context.md`.
    appears (file and line), what the code lets you infer (labelled "inferred"), and the question for the
    team. A term explained in a repo of another organization that is not in scope is a question too: ask
    for that repo or for a one-line answer.
+6. **One word, several meanings.** When the repos use a term in more than one sense (a "worker" that is an
+   MCP transport in one repo, a queue process in the roadmap and a timer script in an ops workspace), list
+   every sense with its evidence; never pick one. Check a component's status (exists, planned, retired)
+   against the code, not the roadmap's wording: a roadmap item may test something that already runs.
 
 Write `<run>/system.md` with these sections: `## Components` (the table), `## Diagram`, `## One piece of
 work, end to end`, `## Plan by component`, `## Questions`. Then reply in two lines: the number of

@@ -15,7 +15,7 @@ Check, and give each check a verdict (`right`, `missing`, `wrong`) with the file
    (services, workers, queues, scheduled jobs, external clients, bots) is in the report and described as
    it works. A component the report leaves out of the workflow, the hosting or the alerting is `missing`.
 2. **Scope.** Every repo in `scope.json` is used; the report says which ones it excluded and why.
-3. **The team's plan.** Each launch-plan step the team already tracks cites its issue or milestone; a step
+3. **The team's plan.** Each launch-plan step the team already tracks cites its issue, milestone or roadmap row; a step
    marked new is not already an open issue; the dates the report uses come from the milestones; a
    milestone that changes production (a server, a queue, a deploy, a restore test) is in the plan.
 4. **Known problems.** What the team already tracks as open (vulnerability issues, incidents, defects with

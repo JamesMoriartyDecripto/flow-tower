@@ -11,8 +11,8 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
 - **The system and the team's plan first.** Read `<run>/system.md` and facts.json `plan` before the
   findings. The report describes every component of the system model (a worker, a queue, an external
   client, a bot) where it runs and how it is deployed and watched; one the workflow, the hosting or the
-  alerting leaves out is a gap in the report. A step the team already tracks cites its issue in the
-  Tracked column; the deadline comes from the team's launch milestone; a problem the team already has an
+  alerting leaves out is a gap in the report. A step the team already tracks cites its issue, milestone or roadmap row
+  (`R-nnn`) in the Tracked column; the deadline comes from the team's launch milestone; a problem the team already has an
   issue for (an open vulnerability) is known and planned, not "not checked".
 
 - **One platform, priced.** Start from the cards' defaults for the tier and the section of `architectures.md`

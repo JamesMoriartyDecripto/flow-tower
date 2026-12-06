@@ -145,8 +145,9 @@ Ordered steps. Owners are people or roles in the team (the form's team: "the dev
 | # | Step | Checks | Tracked | Owner | Effort | After | Files |
 |---|---|---|---|---|---|---|---|
 
-Tracked: the team's issue (`repo#n`) or milestone that already covers the step, or `new`. A step marked
-`new` is not already an open issue of the team.
+Tracked: the team's issue (`repo#n`), milestone or roadmap row (`R-nnn` from a roadmap file the plan
+lists) that already covers the step, or `new`. A step marked `new` is not already an open issue, a
+milestone or a roadmap row of the team.
 
 Group the rows:
 
