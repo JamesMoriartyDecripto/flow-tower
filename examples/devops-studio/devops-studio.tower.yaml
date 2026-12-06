@@ -64,9 +64,11 @@ agents:
     name: Lead
     match: ["agent:main&tool:bash&message:*devops*studio*scripts*", "agent:main&tool:bash&message:*git*switch*c*devops*studio*", "agent:main&tool:bash&message:*gh*pr*create*draft*&message:*head*devops*studio*", "agent:main&tool:bash&message:*devops*studio*drafts*"]
     description: >-
-      The user's own session. Runs the scripts, reads the scorecard, picks the experts the goal needs, sends
-      each one every check it owns with the facts, grounds their findings, and decides whether a second round
-      is needed.
+      The user's own session. Runs the scripts from the studio's folder (`<studio>`: this folder, in a
+      flow-tower checkout or a copy), reads the scorecard, picks the experts the goal needs, sends each one
+      every check it owns with the facts, grounds their findings, and decides whether a second round is
+      needed. Each subagent runs on the model its agent names, through the dev squad's runner when the
+      harness cannot pick that model.
     prompt: lead
     model: openai/gpt-6.2-sol
     runtime: harness
