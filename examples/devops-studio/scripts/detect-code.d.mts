@@ -1,5 +1,8 @@
 import type { Loc, HealthFact, MongoFact } from './facts.d.mts';
 
+/** Matches a status line or call that reports a 5xx response (used by detect-health.mjs). */
+export const FAIL_STATUS: RegExp;
+
 export interface SourceScan {
   uris: MongoFact['uris'];
   indexes: Loc[];

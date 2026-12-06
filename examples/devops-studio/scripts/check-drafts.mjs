@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // The gate before a drafted runbook or deploy script reaches a reviewer: a reference to a file
-// no repo or draft has, and shell steps that fail when the same deploy runs a second time.
+// no repo or draft has, and shell steps that fail when the same deploy runs a second time. For each
+// repo a shell draft names, it also checks a devDependency tool run after an install that omits dev
+// dependencies, a git-ignored build output started without npm run build, and a Prisma schema whose
+// generators are not all generated.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
