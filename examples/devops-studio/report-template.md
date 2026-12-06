@@ -182,36 +182,44 @@ it, or the facts and "engineering judgement" when no card covers the category.
 ### Tools map
 
 The tools the table keeps (**already in place**, **now**, and **later** dashed), drawn as they work
-together for this service: one subgraph per stage of the work, in the order work flows (code and build,
-release and deploy, run, data, observe and respond), and inside each the tools by the service they serve;
-security and cost tools sit with the stage they guard. An edge is the hand-off between two tools (CI builds
-the artifact the deploy script installs; the probe pages the person on call). Each node: the tool, the
-service, and the launch-plan row that puts it in place. A tool "not for this service" is not drawn.
+together for this service: one subgraph per stage of the work, numbered in the order work flows (code and
+build, release and deploy, run, data, observe and respond), and inside each the tools by the service they
+serve; security and cost tools sit with the stage they guard. Each node: the tool, the service, and the
+launch-plan row that puts it in place. A tool "not for this service" is not drawn.
+
+Each stage is a row (`direction LR`), and the stages are chained to each other with the hand-off as the
+edge's label. Draw an edge between two tools only inside one stage: Mermaid ignores a subgraph's direction
+as soon as one of its nodes links outside it, and the map then spreads diagonally across the page. Under
+the diagram, one line of legend: green in place, yellow now, grey dashed later.
 
 ```mermaid
-flowchart LR
-  subgraph build["Code and build"]
-    gh["GitHub: rules, review"]:::inplace
-    ci["GitHub Actions: tests, scans (row 6)"]:::now
+flowchart TB
+  subgraph build["1 · Code and build"]
+    direction LR
+    gh["GitHub: rules, review"]:::inplace --> ci["GitHub Actions: tests, scans (row 6)"]:::now
   end
-  subgraph release["Release and deploy"]
-    art["Release archive per tag (row 9)"]:::now
-    deploy["deploy.sh with rollback (row 9)"]:::now
+  subgraph release["2 · Release and deploy"]
+    direction LR
+    art["Release archive per tag (row 9)"]:::now --> deploy["deploy.sh with rollback (row 9)"]:::now
   end
-  subgraph run["Run: API host"]
+  subgraph run["3 · Run: API host"]
+    direction LR
     systemd["systemd units"]:::inplace
   end
-  subgraph observe["Observe and respond"]
-    probe["Uptime probe and heartbeat (row 7)"]:::now
-    page["Phone alerts to on call (row 7)"]:::now
-    traces["Tracing"]:::later
+  subgraph observe["4 · Observe and respond"]
+    direction LR
+    probe["Uptime probe and heartbeat (row 7)"]:::now --> page["Phone alerts to on call (row 7)"]:::now
+    probe -.-> traces["Tracing"]:::later
   end
-  gh --> ci --> art --> deploy --> systemd --> probe --> page
-  systemd -.-> traces
+  build -- "CI passes, the tag is approved" --> release
+  release -- "the release is installed on the host" --> run
+  run -- "every service is watched" --> observe
   classDef inplace fill:#d7f0dd,stroke:#2e7d32
   classDef now fill:#fff1c2,stroke:#b8860b
   classDef later fill:#eeeeee,stroke:#777,stroke-dasharray:4 3
 ```
+
+Green: already in place · yellow: now, with its launch-plan row · grey, dashed: later.
 
 ## The service promise
 
