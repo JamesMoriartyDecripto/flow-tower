@@ -8,6 +8,10 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
 
 ## Decide
 
+- **The reader first.** The Decision page is written last and read first: plain words, the five actions
+  for this week, the date and its risk, one cost number. The Capacity section decides what fits before the
+  launch date; what does not fit moves after it, by name. Internal codes appear in the Glossary.
+
 - **The system and the team's plan first.** Read `<run>/system.md` and facts.json `plan` before the
   findings. The report describes every component of the system model (a worker, a queue, an external
   client, a bot) where it runs and how it is deployed and watched; one the workflow, the hosting or the

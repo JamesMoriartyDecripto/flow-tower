@@ -487,7 +487,8 @@ layers:
         description: >-
           Reads the system model, the plan and the repos, then the report: every component described right,
           every launch-plan step the team already tracks citing its issue, the dates of the milestones used.
-          A miss goes back to the synthesizer once; what is left is listed in the report.
+          A miss goes back to the synthesizer once; after it, the lead fixes a factual one-line
+          correction in the body, and only what is left is listed in the report.
       - id: review
         type: human
         label: Review

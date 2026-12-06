@@ -1,14 +1,29 @@
 # Going to production: <service>
 
-Repos, roles and commits reviewed (every repo of the organization, and those excluded with the reason, from `scope.json`) · goal · profile and tier (and the field that selected it) · stage and deploy
-model · run date (prices, plans and editions are as of this date) · experts consulted · checks per status, as the scorecard gave them and as settled after reading
-the code.
+Run date · goal · tier and the field that selected it. One line; the repos, commits, experts and check
+counts go to "About this review" at the end.
 
-## Summary
+## Decision
 
-The verdict in one line: **ready**, **ready after the launch gate**, or **not ready** (and what would change
-it). Then three to five sentences: what blocks the launch, the days of work to get through the launch gate,
-the monthly cost, and what is already solid.
+One page, for the person who decides, in plain words: no check id, roadmap code or file path without the
+words that say what it is. At most 40 lines.
+
+- **Verdict**: **ready**, **ready after the launch gate** or **not ready**, and what would change it, in one
+  sentence.
+- **The date**: the team's launch milestone, whether the launch gate fits the team's capacity before it
+  (see Capacity), and the one thing that would make it slip.
+- **This week**: the five most urgent actions, one line each, with the owner and the risk it removes. A
+  known problem with a deadline (an open vulnerability, an expiring token) comes first.
+- **Cost**: the monthly bill as one number or a range, and what is not priced yet.
+- **Already solid**: three items at most.
+- **Biggest risk if nothing changes**: one sentence.
+
+## Capacity
+
+The work against the people who do it. Available days until the launch milestone: people × working days ×
+the share of their time for operations (the form's value, otherwise 50%, stated). The launch gate and the
+tier's before-launch steps, in days, against that. When they do not fit, say what moves after the launch,
+by name, and what that costs in risk; never call a plan that does not fit "tight but real".
 
 ## How the system works
 
@@ -149,6 +164,10 @@ Tracked: the team's issue (`repo#n`), milestone or roadmap row (`R-nnn` from a r
 lists) that already covers the step, or `new`. A step marked `new` is not already an open issue, a
 milestone or a roadmap row of the team.
 
+Draw the plan as one Mermaid `gantt` chart under the table: the launch gate and the before-launch
+rows as tasks with their effort, the team's milestones as `milestone` entries on their dates, so a reader
+sees what lands before the launch date and what does not.
+
 Group the rows:
 
 - **Launch gate**: PROC-ROADMAP step 1, plus any finding that carries one of its five risks (data lost or
@@ -216,6 +235,17 @@ runs each, and which stages the tier does not need yet.
 
 One line per file in `drafts/`: its target path in the repo, the launch-plan step it serves, how it was
 checked (linters, or "not linted: <reason>"), and what the team must fill in (`TODO(verify)`).
+
+## Glossary
+
+Every internal code the report uses, one line each: the checklist ids (DOP..), the team's roadmap and
+milestone codes, the launch-plan row numbers, the team's own names for components.
+
+## About this review
+
+Repos, roles and commits reviewed (every repo of the organization, and those excluded with the reason, from
+`scope.json`) · profile · stage and deploy model · run date (prices, plans and editions are as of this date)
+· experts consulted · checks per status, as the scorecard gave them and as settled after reading the code.
 
 ## Open questions
 

@@ -211,7 +211,10 @@ once, otherwise move
 Then launch the situation judge ([prompts/judge.md](judge.md)) as `DevOps judge`, on a model of another
 family than the synthesizer when the harness offers one, with the run date and the run folder. It writes
 `<run>/understood.md`. A `wrong` or a `missing` component, milestone or answered question goes back to the
-synthesizer once; what is still open after that goes in the report's Open questions with the judge's line.
+synthesizer once. After that return, a `wrong` line that is a factual one-line correction (the judge names
+the file and line that decide it) is fixed by you in the body where the mistake is, after reading that line
+yourself: a false sentence never stays in the body with its correction only in an appendix. What is still
+open after that goes in the report's Open questions with the judge's line.
 
 Then show the user the report and ask for a decision on each launch-plan step and each drafted file.
 
