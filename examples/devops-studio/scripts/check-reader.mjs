@@ -106,8 +106,10 @@ export function readerGaps(report, template) {
   const defined = glossary.join('\n');
 
   const abbrs = new Set();
-  for (const m of text.matchAll(/\b([A-Z0-9]{2,})s?\b/g)) {
-    const abbr = m[1].replace(/\d+$/, '');
+  // A card code such as SEC-SECRETS is one term, so its hyphenated parts are matched with it, not alone.
+  for (const m of text.matchAll(/\b([A-Z0-9]{2,}(?:-[A-Z][A-Z0-9]*)*)s?\b/g)) {
+    // Digits after a hyphen belong to a code like R-126, so trailing digits go only from a plain token.
+    const abbr = m[1].includes('-') ? m[1] : m[1].replace(/\d+$/, '');
     if ((abbr.match(/[A-Z]/g) ?? []).length < 2 || COMMON.includes(abbr)) continue;
     abbrs.add(abbr);
   }

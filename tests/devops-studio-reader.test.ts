@@ -116,6 +116,26 @@ describe('check-reader.mjs', () => {
     expect(r.stdout).toContain('reader cto: no score line');
   });
 
+  it('passes a card code defined whole in the Glossary', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', 'Owned by SEC-SECRETS.\n\n### Today').replace('- **RPO**', '- **SEC-SECRETS**: secret handling.\n- **RPO**');
+    expect(readerGaps(report, template)).toEqual([]);
+  });
+
+  it('names an undefined card code as one term, not its parts', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', 'Owned by SEC-SECRETS.\n\n### Today');
+    expect(readerGaps(report, template)).toEqual(['glossary: SEC-SECRETS is not defined']);
+  });
+
+  it('reads a three-part card code as one term', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', 'Alerts in OBS-ALERTS-SLO.\n\n### Today');
+    expect(readerGaps(report, template)).toEqual(['glossary: OBS-ALERTS-SLO is not defined']);
+  });
+
+  it('gives no glossary gap for a code whose part starts with a digit', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', 'See R-126 first.\n\n### Today');
+    expect(readerGaps(report, template)).toEqual([]);
+  });
+
   describe('diagrams under a heading', () => {
     const flow = ['```mermaid', '%% the tools', 'flowchart LR', '  A --> B', '```'].join('\n');
     const gantt = ['```mermaid', 'gantt', '  title Plan', '```'].join('\n');
