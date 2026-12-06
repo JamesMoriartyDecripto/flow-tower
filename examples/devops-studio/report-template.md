@@ -143,18 +143,14 @@ allow it, or "to verify".
 ## Tools: needed or not
 
 The question every team asks ("do we need Docker? Kubernetes? Kafka? Grafana? Terraform?"), answered for
-this service at this tier. One row per category, in this order, none left out:
+this service at this tier: one row per category of [tools.md](tools.md), in its order, none left out (53 rows;
+group them under the catalogue's headings).
 
 | Category | Common tools | Verdict | Why, for this service | Signal to revisit | Card or evidence |
 |---|---|---|---|---|---|
 
-Categories: containers (Docker, Podman); orchestrator (Kubernetes, Nomad); infrastructure as code (OpenTofu,
-Terraform, Pulumi); host configuration (Ansible, cloud-init); CI/CD; secrets manager (Vault, SOPS, the
-provider's); metrics and dashboards (Prometheus, Grafana, a hosted one); logs (Loki, a hosted one); tracing
-(OpenTelemetry, Tempo, Jaeger); error tracking (Sentry, GlitchTip); uptime and paging; message broker or
-streaming (Kafka, RabbitMQ, NATS, a managed queue); cache (Redis, Valkey); edge, CDN and WAF; feature flags.
-Verdict is **now** (a launch-plan row), **later** (the signal that makes it worth it), or **not for this
-service** (why, from the facts: "one queue of six jobs runs on systemd units; a broker adds a cluster to run
+Verdict is **now** (a launch-plan row), **later** (the signal that makes it worth it), **already in place**
+(what the team runs, with evidence), or **not for this service** (why, from the facts: "one queue of six jobs runs on systemd units; a broker adds a cluster to run
 for no throughput need"). What the team already runs is named as such. A verdict cites the card that decides
 it, or the facts and "engineering judgement" when no card covers the category.
 

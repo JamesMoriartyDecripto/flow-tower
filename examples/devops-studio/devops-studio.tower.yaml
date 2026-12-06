@@ -522,7 +522,7 @@ layers:
           the system works and what the team already plans, the DevOps workflow today and for production, where
           it runs and what it costs, which tools it needs or not (Docker, Kubernetes, Kafka, Grafana...), the
           promise, the plan with a gantt, findings with evidence. Sections in report-template.md.
-        files: [report-template.md]
+        files: [report-template.md, tools.md]
       - id: roadmap
         type: output
         label: Launch plan
