@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Checks a report against the reader needs in report-template.md: its sections, the first page, and the
 // Glossary. Three readers scored a real report 4 to 6 of 10 on exactly these points.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// The three readers of reader.md; each writes <dir>/<reader>.md.
+export const READERS = ['founder', 'cto', 'developer'];
 
 // Abbreviations every reader of a DevOps report knows; a glossary line for each would be noise.
 export const COMMON = ['API', 'URL', 'HTTP', 'HTTPS', 'JSON', 'YAML', 'SQL', 'CPU', 'RAM', 'OS', 'UI', 'ID', 'EUR', 'USD', 'UTC', 'PDF', 'CSV', 'AI', 'PR', 'CLI', 'IP', 'OK', 'TODO', 'README', 'CHANGELOG', 'CTO', 'CEO'];
@@ -74,10 +77,66 @@ export function readerGaps(report, template) {
   for (const abbr of [...abbrs].sort()) {
     if (!new RegExp(`\\b${abbr}\\b`).test(defined)) gaps.push(`glossary: ${abbr} is not defined`);
   }
+
+  // A launch-plan row without a "Done when" cell leaves the developer no way to know the row is finished.
+  const plan = section(lines, '## Launch plan');
+  // A table is a run of consecutive "|" lines; any other line ends it.
+  const tables = [[]];
+  for (const line of plan) {
+    if (line.trimStart().startsWith('|')) tables.at(-1).push(line);
+    else if (tables.at(-1).length > 0) tables.push([]);
+  }
+  const found = tables.filter((rows) => rows.length > 0);
+  if (found.length === 0) gaps.push('launch plan: no table');
+  for (const rows of found) {
+    const [header, , ...body] = rows;
+    const col = cells(header).indexOf('Done when');
+    if (col === -1) {
+      gaps.push('launch plan: a table has no "Done when" column');
+      continue;
+    }
+    for (const row of body) {
+      const value = cells(row)[col] ?? '';
+      if (['', '-', '—'].includes(value)) gaps.push(`launch plan row ${cells(row)[0]}: no "Done when"`);
+    }
+  }
   return gaps;
 }
 
+// The cell texts of a Markdown table row, without the outer pipes.
+function cells(row) {
+  return row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+}
+
+// The score line closes each reader's file; a reader's pass bar is 8 of 10 with nothing wrong or unanswered.
+const SCORE = /^Score:\s*(\d+)\s*\/\s*10\s*·\s*unclear:\s*(\d+)\s*·\s*wrong:\s*(\d+)\s*·\s*not answered:\s*(\d+)$/;
+
+/** One object per reader in READERS order; the score is null when the text has no score line. */
+export function readerScores(texts) {
+  return READERS.map((reader) => {
+    const last = (texts[reader] ?? '').split('\n').map((line) => line.trim()).filter((line) => line !== '').at(-1) ?? '';
+    const m = last.match(SCORE);
+    if (!m) return { reader, score: null, unclear: null, wrong: null, notAnswered: null, pass: false };
+    const [score, unclear, wrong, notAnswered] = m.slice(1).map(Number);
+    return { reader, score, unclear, wrong, notAnswered, pass: score >= 8 && wrong === 0 && notAnswered === 0 };
+  });
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--readers' && process.argv.length === 4) {
+    const dir = process.argv[3];
+    const texts = Object.fromEntries(READERS.map((reader) => [reader, existsSync(join(dir, `${reader}.md`)) ? readFileSync(join(dir, `${reader}.md`), 'utf8') : '']));
+    const scores = readerScores(texts);
+    for (const s of scores) {
+      if (s.score === null) console.log(`reader ${s.reader}: no score line`);
+      else console.log(`reader ${s.reader}: ${s.score}/10, wrong ${s.wrong}, not answered ${s.notAnswered}: ${s.pass ? 'passes' : 'below the bar'}`);
+    }
+    if (scores.every((s) => s.pass)) {
+      console.log('readable');
+      process.exit(0);
+    }
+    process.exit(1);
+  }
   const [report, flag, template] = process.argv.slice(2);
   if (process.argv.length !== 5 || flag !== '--template') {
     console.error('usage: check-reader.mjs <report.md> --template <report-template.md>');

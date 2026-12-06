@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readerGaps } from '../examples/devops-studio/scripts/check-reader.mjs';
+import { readerGaps, readerScores } from '../examples/devops-studio/scripts/check-reader.mjs';
 
 const script = join(__dirname, '../examples/devops-studio/scripts/check-reader.mjs');
 const template = ['## In one page', '', '## Launch plan', '', '### Today', '', '## Glossary', ''].join('\n');
@@ -13,6 +13,10 @@ const passing = [
   'The launch is **yes if** the restore test passes.',
   '',
   '## Launch plan',
+  '',
+  '| # | Step | Done when |',
+  '| --- | --- | --- |',
+  '| 1 | Restore drill | restore timed and counts match |',
   '',
   '### Today',
   '',
@@ -68,5 +72,47 @@ describe('check-reader.mjs', () => {
     const r = spawnSync(process.execPath, [script, report, '--template', tpl], { encoding: 'utf8' });
     expect(r.status).toBe(0);
     expect(r.stdout.trim()).toBe('readable');
+  });
+
+  it('passes a launch-plan table with the Done when cell filled', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', '| # | Step | Done when |\n| --- | --- | --- |\n| 1 | Restore the backup | The restore test passes |\n\n### Today');
+    expect(readerGaps(report, template)).toEqual([]);
+  });
+
+  it('names a launch-plan table without the Done when column', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', '| # | Step |\n| --- | --- |\n| 1 | Restore the backup |\n\n### Today');
+    expect(readerGaps(report, template)).toEqual(['launch plan: a table has no "Done when" column']);
+  });
+
+  it('names a launch-plan row whose Done when cell is a dash', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', '| # | Step | Done when |\n| --- | --- | --- |\n| 1 | Restore | Test passes |\n| 2 | Alert | Page works |\n| 3 | Rotate keys | — |\n\n### Today');
+    expect(readerGaps(report, template)).toEqual(['launch plan row 3: no "Done when"']);
+  });
+
+  it('scores a reader from the last line and passes at 8 with nothing wrong', { timeout: 20000 }, () => {
+    const text = 'First reaction\n\nScore: 8/10 · unclear: 2 · wrong: 0 · not answered: 0';
+    const [founder] = readerScores({ founder: text });
+    expect(founder).toEqual({ reader: 'founder', score: 8, unclear: 2, wrong: 0, notAnswered: 0, pass: true });
+  });
+
+  it('does not pass a 9 out of 10 reader with a wrong statement', { timeout: 20000 }, () => {
+    const [, cto] = readerScores({ cto: 'Score: 9/10 · unclear: 0 · wrong: 1 · not answered: 0' });
+    expect(cto.pass).toBe(false);
+  });
+
+  it('gives a null score for a text with no score line', { timeout: 20000 }, () => {
+    const [founder] = readerScores({ founder: 'No line here.' });
+    expect(founder.score).toBeNull();
+    expect(founder.pass).toBe(false);
+  });
+
+  it('exits 1 and names the reader whose file is missing', { timeout: 20000 }, () => {
+    const readers = join(dir, 'readers');
+    mkdirSync(readers);
+    writeFileSync(join(readers, 'founder.md'), 'Score: 8/10 · unclear: 0 · wrong: 0 · not answered: 0');
+    writeFileSync(join(readers, 'developer.md'), 'Score: 8/10 · unclear: 0 · wrong: 0 · not answered: 0');
+    const r = spawnSync(process.execPath, [script, '--readers', readers], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('reader cto: no score line');
   });
 });
