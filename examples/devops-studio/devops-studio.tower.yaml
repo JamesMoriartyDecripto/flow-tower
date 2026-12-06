@@ -52,6 +52,10 @@ prompts:
   cartographer: { file: prompts/cartographer.md, description: "How the system works, from all the repos and the team's plan; the terms nobody explained, as questions." }
   judge: { file: prompts/judge.md, description: "Did the report understand the situation: components, the team's plan and dates, the questions answered." }
 
+# Models by quality per price on the Artificial Analysis Intelligence Index (read 2026-12-06), through
+# OpenRouter: GPT-6.2 Sol (57, $1.01 a task) for the lead, the cartographer and the experts; GPT-6.2 Astra
+# (62, $4.00) where a miss costs most; the judge and the fact checker on Google, another family than the
+# synthesizer they check (Neon 62, $6.44; Hydrogen 54, $3.16).
 agents:
   lead:
     name: Lead
@@ -61,7 +65,7 @@ agents:
       each one every check it owns with the facts, grounds their findings, and decides whether a second round
       is needed.
     prompt: lead
-    model: claude-opus-5-5
+    model: openai/gpt-6.2-sol
     runtime: harness
     tools: [Read, Grep, Glob, Bash, Task, Write]
     sandbox:
@@ -74,7 +78,7 @@ agents:
     name: CI/CD expert
     match: ["role:devops*cicd*"]
     prompt: cicd
-    model: claude-sonnet-5-5
+    model: openai/gpt-6.2-sol
     runtime: harness
     tools: [Read, Grep, Glob]
     effect: read
@@ -82,7 +86,7 @@ agents:
     name: Test strategy expert
     match: ["role:devops*test*"]
     prompt: testing
-    model: claude-sonnet-5-5
+    model: openai/gpt-6.2-sol
     runtime: harness
     tools: [Read, Grep, Glob]
     skills: [grafana/k6]
@@ -91,7 +95,7 @@ agents:
     name: Release expert
     match: ["role:devops*release*"]
     prompt: release
-    model: claude-sonnet-5-5
+    model: openai/gpt-6.2-sol
     runtime: harness
     tools: [Read, Grep, Glob]
     effect: read
@@ -99,7 +103,7 @@ agents:
     name: Runtime & IaC expert
     match: ["role:devops*runtime*"]
     prompt: runtime
-    model: claude-sonnet-5-5
+    model: openai/gpt-6.2-sol
     runtime: harness
     tools: [Read, Grep, Glob]
     skills: [docker/docker-build-strategies, hashicorp/terraform-style-guide]
@@ -108,7 +112,7 @@ agents:
     name: MongoDB expert
     match: ["role:devops*data*"]
     prompt: data
-    model: claude-sonnet-5-5
+    model: openai/gpt-6.2-sol
     runtime: harness
     tools: [Read, Grep, Glob]
     skills: [mongodb/mongodb-schema-design, mongodb/mongodb-query-optimizer, mongodb/mongodb-connection]
@@ -117,7 +121,7 @@ agents:
     name: Security expert
     match: ["role:devops*security*"]
     prompt: security
-    model: claude-opus-5-5
+    model: openai/gpt-6.2-astra
     runtime: harness
     tools: [Read, Grep, Glob]
     skills: [getsentry/security-review, trailofbits/sarif-parsing]
@@ -126,7 +130,7 @@ agents:
     name: Observability expert
     match: ["role:devops*observability*"]
     prompt: observability
-    model: claude-sonnet-5-5
+    model: openai/gpt-6.2-sol
     runtime: harness
     tools: [Read, Grep, Glob]
     effect: read
@@ -134,7 +138,7 @@ agents:
     name: Synthesizer
     match: ["role:devops*synth*"]
     prompt: synthesizer
-    model: claude-opus-5-5
+    model: openai/gpt-6.2-astra
     runtime: harness
     tools: [Read, Grep, Glob]
     skills: [grafana/k6, docker/docker-build-strategies]
@@ -145,7 +149,7 @@ agents:
     name: Fact checker
     match: ["role:devops*fact*"]
     prompt: fact-checker
-    model: claude-sonnet-5-5
+    model: google/gemini-4-hydrogen
     runtime: harness
     tools: [Read, WebFetch, WebSearch]
     effect: read
@@ -159,7 +163,7 @@ agents:
       writes to the database, which external systems and people use it. It explains each component from the
       code and the docs that name it, and never guesses a term: what the repos do not explain is a question.
     prompt: cartographer
-    model: claude-opus-5-5
+    model: openai/gpt-6.2-sol
     runtime: harness
     tools: [Read, Grep, Glob]
     effect: read
@@ -171,7 +175,7 @@ agents:
       and the repos, then the report, and says per component and per milestone whether the report got it
       right. It judges understanding, not best practice.
     prompt: judge
-    model: claude-fable-5-2
+    model: google/gemini-4-neon
     runtime: harness
     tools: [Read, Grep, Glob]
     effect: read

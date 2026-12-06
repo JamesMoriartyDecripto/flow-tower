@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Changed
 
+- `examples/devops-studio` picks its models by quality per price on the Artificial Analysis Intelligence Index, through OpenRouter: GPT-6.2 Sol for the lead, the cartographer and the experts, GPT-6.2 Astra for security and the synthesizer, Gemini 4 Neon for the judge and Gemini 4 Hydrogen for the fact checker, another family than the synthesizer they check (#499).
 - `examples/devops-studio` leaves law and compliance out of scope: sensitive data raises technical controls (encryption, logged access, erasure that includes backups, a leak runbook), and tier 3 is selected by availability, enterprise size or a contract, no longer by a regulation.
 - Service tests and a changelog example use placeholder account and machine names (#495).
 

@@ -125,9 +125,7 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   the goal table in `lead.md`.
 - **Checks.** Add a row to `checklist.md`. If code can decide it, add a line to the "Facts each check reads"
   table and a predicate in `scripts/checks-rules.mjs`. The test fails when the two disagree.
-- **Models.** Experts default to `claude-sonnet-5-5`. Security and the synthesizer default to
-  `claude-opus-5-5`: a missed finding costs most there, and the synthesizer settles the experts' conflicts by
-  reading the code. The fact checker defaults to `claude-sonnet-5-5` with web access. Change them in `agents:`.
+- **Models.** Chosen by quality per price on the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/) (read 2026-12-06; index, then cost per task in the index run), through OpenRouter. The lead, the cartographer and the six experts run `openai/gpt-6.2-sol` (57, $1.01): it beats models costing ten times more. Security and the synthesizer run `openai/gpt-6.2-astra` (62, $4.00): a missed finding costs most there, and the synthesizer settles the experts' conflicts by reading the code. The judge (`google/gemini-4-neon`, 62, $6.44) and the fact checker (`google/gemini-4-hydrogen`, 54, $3.16) are another family than the synthesizer they check, so they do not share its blind spots. Prices and scores move monthly: re-read them before a run, and change the models in `agents:`.
 - **Budget.** The $15 per run in the tower is *illustrative*: 3 to 5 repos with 4 to 6 experts. The
   scripts cost nothing.
 
