@@ -51,6 +51,7 @@ prompts:
   fact-checker: { file: prompts/fact-checker.md, description: "Settles each product, price and guarantee claim of the report at its source." }
   cartographer: { file: prompts/cartographer.md, description: "How the system works, from all the repos and the team's plan; the terms nobody explained, as questions." }
   judge: { file: prompts/judge.md, description: "Did the report understand the situation: components, the team's plan and dates, the questions answered." }
+  reader: { file: prompts/reader.md, description: "Reads the report as one of the people who receive it (the founder, the CTO, a developer new to operations) and scores it." }
 
 # Models by quality per price, measured on a real six-repo review (2026-12-06) on top of the Artificial
 # Analysis Intelligence Index: GPT-6.2 Sol (57, $1.01 a task) for the lead, the cartographer and the experts
@@ -183,6 +184,18 @@ agents:
     effect: read
     evals:
       - { name: components misread, target: 0, unit: components, description: "Components or milestones the report describes wrongly or leaves out." }
+  reader:
+    name: Readers
+    match: ["role:devops*reader*"]
+    description: >-
+      Three fresh sessions with no part of the run: each gets only the team's form, the repos, the report and
+      the drafts, reads as one person who receives it (the founder, the CTO, a developer new to operations),
+      checks what it can against the repos and scores the report.
+    prompt: reader
+    model: openai/gpt-6.2-sol
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
 
 layers:
   # 1 ───────────────────────────────────────────────────────────────
@@ -531,6 +544,17 @@ layers:
           Each drafted file passes its linter before a person sees it: actionlint for workflows, hadolint for
           Dockerfiles, kubeconform or helm lint for manifests, terraform validate for IaC.
         runtime: laptop
+      - id: drafts_run
+        type: guard
+        label: Drafts run?
+        match: ["tool:bash&message:*devops*studio*scripts*check*drafts*"]
+        description: >-
+          A script reads each drafted script and unit against the repo it deploys, without running the repo's
+          code: a devDependency called after an install that omits them, a build output git ignores and the
+          draft never builds, a code generator left half run, a file the draft points to that exists nowhere,
+          a step that fails when run twice. A deploy script that passed its linter once deployed nothing.
+        runtime: laptop
+        files: [scripts/check-drafts.mjs]
       - id: understood
         agent: judge
         label: Understood?
@@ -539,6 +563,25 @@ layers:
           every launch-plan step the team already tracks citing its issue, the dates of the milestones used.
           A miss goes back to the synthesizer, at most three times; after the last, the lead fixes a factual one-line
           correction in the body, and only what is left is listed in the report.
+      - id: readable
+        type: guard
+        label: Readable?
+        match: ["tool:bash&message:*devops*studio*scripts*check*reader*"]
+        description: >-
+          A script checks what the readers need: every section of the template, a first page with no internal
+          code, every abbreviation in the Glossary, a "Done when" for every launch-plan row, and the readers'
+          scores.
+        runtime: laptop
+        files: [scripts/check-reader.mjs]
+      - id: readers
+        agent: reader
+        label: Reader test
+        description: >-
+          Three readers, one per person who receives the report: does each understand it, find nothing wrong
+          in it against the repos, and get an answer to every question about running the system? Each needs 8
+          of 10 with no wrong fact and no question left unanswered (`check-reader.mjs --readers` reads the scores);
+          in one run the three gave 4, 5 and 6 to a report the judge had passed.
+        files: [prompts/reader.md, scripts/check-reader.mjs]
       - id: review
         type: human
         label: Review
@@ -550,9 +593,15 @@ layers:
       - "factcheck -> synthesize [return]: corrections that change a step, max 1"
       - grounded -> lint
       - "lint -> synthesize [return]: lint errors, max 2"
-      - lint -> understood
+      - lint -> drafts_run
+      - "drafts_run -> synthesize [return]: a draft would fail, max 2"
+      - drafts_run -> understood
       - "understood -> synthesize [return]: misread, max 3"
-      - understood -> review
+      - understood -> readable
+      - "readable -> synthesize [return]: a section, term or check missing, max 2"
+      - readable -> readers
+      - "readers -> synthesize [return]: a reader below 8, max 2"
+      - readers -> review
       - "review -> synthesize [return]: edits"
 
   # 6 ───────────────────────────────────────────────────────────────

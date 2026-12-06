@@ -3,13 +3,36 @@
 Run date · goal · tier and the field that selected it. One line; the repos, commits, experts and check
 counts go to "About this review" at the end.
 
+The report has three readers, and each one must be able to act on it: the founder who does not read code,
+the CTO who owns operations, and a developer of the team who has never run production. The first page is
+the founder's, the Decision is the CTO's, and every launch-plan row says when it is done. Every abbreviation
+and every code the report uses is in the Glossary, in plain words. How the report was made goes to the
+Appendix at the end. `check-reader.mjs` checks the sections, the first page, the Glossary and the "Done
+when" column; three readers then score the report (`prompts/reader.md`).
+
+## In one page
+
+For the founder, in plain words: no roadmap code, gate code, check id, row number, card name or file path.
+At most 30 lines.
+
+- **The launch**: whether the service can launch with the customer on the team's date: **yes**, **yes if**
+  (the one condition) or **no**, and the realistic range of dates, with what it rests on.
+- **What we recommend**: one option, why, and what it costs: the product work that waits, the money.
+- **Money**: one table in one currency (convert any other at the rate and date stated): what is paid each
+  month and what is paid once, the team's own estimates included, a line not priced yet marked "to verify",
+  and the total as a range.
+- **Decisions for the founders**: each with what it costs, who decides, and the date it is needed by.
+- **What to tell the customer**: the promise for the beta (support hours, how much data can be lost, how
+  long recovery takes), in a few sentences that can be sent as they are.
+- **The biggest risk**: one sentence.
+
 ## Decision
 
 One page, for the person who decides, in plain words: no check id, roadmap code or file path without the
 words that say what it is. At most 40 lines.
 
 - **Verdict**: **ready**, **ready after the launch gate** or **not ready**, and what would change it, in one
-  sentence.
+  sentence. When the work does not fit, list the options and **recommend one**, with the reason.
 - **The date**: the team's launch milestone, whether the launch gate fits the team's capacity before it
   (see Capacity), and the one thing that would make it slip.
 - **This week**: the five most urgent actions, one line each, with the owner and the risk it removes. A
@@ -21,7 +44,9 @@ words that say what it is. At most 40 lines.
 ## Capacity
 
 The work against the people who do it. Available days until the launch milestone: people × working days ×
-the share of their time for operations (the form's value, otherwise 50%, stated). The launch gate and the
+the share of their time for operations. That share comes from the form; when the form leaves it out, from
+the team's roadmap, decisions or contributing guide, cited; only when none of them states it, 50%, listed in
+Assumptions. The launch gate and the
 tier's before-launch steps, in days, against that. When they do not fit, say what moves after the launch,
 by name, and what that costs in risk; never call a plan that does not fit "tight but real".
 
@@ -169,10 +194,14 @@ What the team can honestly promise and how it will keep it:
 ## Launch plan
 
 Ordered steps. Owners are people or roles in the team (the form's team: "the developer", "developer A",
-"the ops person"), never an expert of this review. Effort: S up to a day, M two to five days, L more than five days.
+"the ops person"), never an expert of this review. Effort: S up to a day, M two to five days, L more than five
+days; the size and the days agree.
 
-| # | Step | Checks | Tracked | Owner | Effort | After | Files |
-|---|---|---|---|---|---|---|---|
+| # | Step | Checks | Tracked | Owner | Effort | After | Done when | Files |
+|---|---|---|---|---|---|---|---|---|
+
+Done when: what the owner sees when the step is finished, which another person can check (a restore timed
+and its count matched, a test alert received on both phones, a page answering 200), never "configured".
 
 Tracked: the team's issue (`repo#n`), milestone or roadmap row (`R-nnn` from a roadmap file the plan
 lists) that already covers the step, or `new`. A step marked `new` is not already an open issue, a
@@ -207,6 +236,16 @@ How the team operates the target platform, each item pointing to its runbook (dr
 - **Routine**: patching, dependency updates, certificate and secret rotation, access review, cost review, with
   a cadence.
 
+### The week in operations
+
+What each person does in a normal week, built on the routines the team already has (a weekly check, a
+handover, a review: cite them) rather than a new one beside them. Then nights and weekends for a team of
+this size: who is reached first, after how long the second person, what one person may do alone (roll back,
+stop writes, revoke a key, take the service offline) and what waits for the other, and what to do when the
+other does not answer. Give the rotation roles their own words ("on call", "backup"), never a word that is
+also someone's job title. End with the signal to hire or contract operations help, and for what.
+
+
 ## When it breaks
 
 The four to six failures most likely for this setup (from the cards' "Operate it" sections and the findings):
@@ -240,22 +279,33 @@ entry needs at least one citation that resolves and carries a quote of the cited
 The reference pipeline adapted to these repos and this tier: which stages exist, which are added, which tool
 runs each, and which stages the tier does not need yet.
 
-## Scorecard results changed after reading the code
-
-| Check | Scorecard | Settled | Why (evidence) |
-|---|---|---|---|
-
 ## Drafted files
 
 One line per file in `drafts/`: its target path in the repo, the launch-plan step it serves, how it was
-checked (linters, or "not linted: <reason>"), and what the team must fill in (`TODO(verify)`).
+checked (linters and `check-drafts.mjs`, or "not linted: <reason>"), and what the team must fill in
+(`TODO(verify)`). A runbook or a script a person runs opens with **Before you start**, the numbered
+**Steps** with their commands, **Done when** and **If it fails**. A file a draft points to (a runbook, a
+script) is drafted too, or named as a launch-plan row.
 
 ## Glossary
 
-Every internal code the report uses, one line each: the checklist ids (DOP..), the team's roadmap and
+In plain words, one line each, for a reader who has never run production: every abbreviation the report
+uses (RPO, RTO, MFA, PITR, SLO...), every technical term a developer new to operations would not know
+(staging, heartbeat, runbook, rollback, failure domain), the words of this review (tier, card, check id,
+the levels of a finding), and every internal code: the checklist ids (DOP..), the team's roadmap, gate and
 milestone codes, the launch-plan row numbers, the team's own names for components.
 
-## About this review
+## Open questions
+
+What no one could decide from the code (a restore drill, an SLO, a contract with a provider), and who should;
+the cartographer's questions the team left unanswered; what the judge and the readers still found wrong or
+missing.
+
+## Appendix: how this report was made
+
+What a reader does not need to act, kept for whoever checks the review. Its sections are level-3 headings.
+
+### About this review
 
 Repos, roles and commits reviewed (every repo of the organization, and those excluded with the reason, from
 `scope.json`) · profile · stage and deploy model · run date (prices, plans and editions are as of this date)
@@ -264,12 +314,17 @@ Repos, roles and commits reviewed (every repo of the organization, and those exc
 · the scanners that ran, and those that did not with the reason (a dependency scanner that did not run means
 the vulnerability verdicts rest on the team's issues alone: say so).
 
-## Open questions
+### Assumptions
 
-What no one could decide from the code (a restore drill, an SLO, a contract with a provider), and who should;
-the cartographer's questions the team left unanswered; the judge's remaining `wrong` or `missing` lines.
+Each value the report assumes, where it was looked for (the form, the roadmap, the decisions, the
+contributing guide), and the value used.
 
-## Dropped
+### Scorecard results changed after reading the code
+
+| Check | Scorecard | Settled | Why (evidence) |
+|---|---|---|---|
+
+### Dropped
 
 Findings the lead removed after the grounding check flagged them, with the reason; citation formats the lead
 fixed without changing content.

@@ -31,9 +31,15 @@ Check, and give each check a verdict (`right`, `missing`, `wrong`) with the file
    a "now" names a launch-plan row that does that work; "already in place" holds in the cited file; no
    verdict contradicts the body.
 6. **Questions.** Every question of `system.md` is answered in the report, or listed as open.
+7. **Assumptions.** Every value the report assumes (a share of time, a budget, a team size, a support
+   promise, an owner) was looked for first in the form, the roadmap, the decisions and the team's
+   contributing guide: when one of them states it, the report uses it and cites it, and a report that
+   changes it says so and why. A change to a gate's condition (a promise of working hours where a gate asks
+   for night coverage) is a revised decision and is said as one. In one run the report assumed half the
+   team's time while the roadmap said full time, and the whole capacity verdict rested on it.
 
 Write `<run>/understood.md`: a table | # | Check | Item | Verdict | Evidence | What the report should say |,
-then a score `Understood the situation: n / 5` (one point per check above with no `wrong` and at most one
+then a score `Understood the situation: n / 7` (one point per check above with no `wrong` and at most one
 `missing`), then the list of changes, most important first. Reply in two lines: the score and the count of
 `wrong` and `missing`.
 

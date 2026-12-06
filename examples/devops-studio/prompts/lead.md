@@ -221,6 +221,16 @@ once, otherwise move
 - You may fix a citation's format yourself (a missing repo prefix, a directory cited as a file) and record it
   under Dropped; anything that changes content goes back to the synthesizer, at most twice.
 
+Then check the drafts against the repos they deploy, without running the repos' code:
+
+    node scripts/check-drafts.mjs <run>/drafts <run>
+
+It flags a tool called after an install that omits the devDependencies it comes from, a build output git
+ignores that the draft never builds, a code generator run on part of its schemas, a file the draft points
+to that exists in no repo and no draft, and a step that fails when the script runs twice. Every line goes
+back to the synthesizer (at most twice): in one run a deploy script that passed shellcheck and actionlint
+could deploy neither service, and the team would have found out on the beta host.
+
 Then launch the situation judge ([prompts/judge.md](judge.md)) as `DevOps judge`, on a model of another
 family than the synthesizer when the harness offers one, with the run date and the run folder. It writes
 `<run>/understood.md`. A `wrong` or a `missing` component, milestone or answered question goes back to the
@@ -233,7 +243,32 @@ the file and line that decide it) is fixed by you in the body where the mistake 
 yourself: a false sentence never stays in the body with its correction only in an appendix. What is still
 open after that goes in the report's Open questions with the judge's line.
 
-Then show the user the report and ask for a decision on each launch-plan step and each drafted file.
+Then the report must work for the people who receive it. First the script:
+
+    node scripts/check-reader.mjs <run>/report.md --template <studio>/report-template.md
+
+It checks that every section of the template is there, that the first page has no internal code, that every
+abbreviation of the report is in the Glossary and that every launch-plan row has a "Done when". Its lines go
+back to the synthesizer as one targeted return; the Glossary and the "Done when" column you may fill
+yourself when the meaning is already in the report.
+
+Then the reader test ([prompts/reader.md](reader.md)): three fresh sessions as `DevOps reader <reader>`,
+one per reader (`founder`, `cto`, `developer`), each with only the run date, its reader, `context.md`, the
+repos, the report and the drafts, and its output file `<run>/readers/<reader>.md`. Never give them the
+system model, the findings or the judge's files, and never tell them what earlier readers said. Then:
+
+    node scripts/check-reader.mjs <run>/report.md --template <studio>/report-template.md --readers <run>/readers
+
+A reader passes at 8 of 10 with no wrong fact and no question unanswered. Read each `wrong` line in the
+code before acting on it. Every wrong fact and every unanswered question goes back to the synthesizer, at
+most twice, as one targeted return that names the readers' lines; then fresh readers read again (new
+sessions, the same three). What still fails after the second return goes in Open questions, with the
+reader and the line. In one run the three readers gave 4, 5 and 6 to a report the judge had passed: the
+founder had no date, no recommendation and no total; the developer could do none of their hardest rows
+alone; the CTO found the capacity verdict resting on an assumption the roadmap contradicted.
+
+Then show the user the report, the readers' scores and what is still open, and ask for a decision on each
+launch-plan step and each drafted file.
 
 ## 6. Delivery
 

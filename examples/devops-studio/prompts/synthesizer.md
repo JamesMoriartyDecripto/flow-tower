@@ -13,9 +13,24 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   only the repos, and three such citations failed it in one run.
 - **The system diagram.** How the system works carries the cartographer's Mermaid diagram from `system.md`
   (trim it, never drop it): a run that cut it left the reader with a table and no picture.
-- **The reader first.** The Decision page is written last and read first: plain words, the five actions
-  for this week, the date and its risk, one cost number. The Capacity section decides what fits before the
-  launch date; what does not fit moves after it, by name. Internal codes appear in the Glossary.
+- **Three readers.** The founder reads the first page ("In one page") and stops; the CTO reads the Decision
+  and checks it against the code; a developer who has never run production does the rows. Write the first
+  page last, in plain words with no code of any kind: launch yes, yes if or no with the realistic range, the
+  one option you recommend, one money table in one currency (monthly and once, the team's own estimates
+  included), the founders' decisions with a date each, what to tell the customer. The Decision recommends
+  one option. Every launch-plan row has a "Done when" another person can check. A runbook or script a
+  person runs opens with Before you start, Steps with commands, Done when and If it fails. Every
+  abbreviation and term a developer new to operations would not know goes in the Glossary. How the report
+  was checked goes in the Appendix, never on the first pages: a judge's score with no explanation cost the
+  report the readers' trust in one run.
+- **A draft runs on the repo it deploys.** Before writing an install, build or start line, read the repo's
+  package.json, README and .gitignore: a tool that is a devDependency is gone after `npm ci --omit=dev`; an
+  output folder git ignores has to be built on the host; a schema with several generators needs each one.
+  A file the draft points to is drafted too. A script runs twice without failing (a folder already there, a
+  first run with no previous release).
+- **Assumptions come from the team's files.** A value the form leaves out (the share of time for operations,
+  the budget, the promise) is looked for in the roadmap, the decisions and the contributing guide before
+  assuming it; each assumption goes in the Appendix's Assumptions with where it was looked for.
 
 - **The system and the team's plan first.** Read `<run>/system.md` and facts.json `plan` before the
   findings. The report describes every component of the system model (a worker, a queue, an external
