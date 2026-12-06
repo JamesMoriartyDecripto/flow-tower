@@ -197,6 +197,7 @@ layers:
           The user names the GitHub organization (or the repos) and a goal: `review` (what is good, what is
           missing), `test` (a test strategy and pipeline) or `ship` (the path to production).
         trigger: { kind: chat, source: user }
+        files: [README.md]
       - id: org
         type: process
         label: repos.mjs
@@ -206,6 +207,7 @@ layers:
           organizations the lead passes with `--related` (a client or a dependency the code or the docs name). Writes
           scope.json: each repo cloned at a commit, excluded with the reason the user gave, or missing; a
           name that is not one plain path segment is missing and never read from disk.
+        files: [scripts/repos.mjs]
       - id: allrepos
         type: guard
         label: All repos?
@@ -214,6 +216,7 @@ layers:
           The run stops while a repo of the organization is neither cloned at a pinned commit nor excluded
           with a reason. A repo created after the last run is the usual miss.
         runtime: laptop
+        files: [scripts/repos.mjs]
       - id: repos
         type: memory
         label: Repos
@@ -261,6 +264,7 @@ layers:
           decision card the repo is on (hints, never a check).
         runtime: laptop
         effect: read
+        files: [scripts/inventory.mjs, scripts/ecosystems.mjs, scripts/detect-files.mjs, scripts/detect-ci.mjs, scripts/detect-ci-other.mjs, scripts/detect-code.mjs, scripts/detect-container.mjs, scripts/detect-health.mjs, scripts/detect-platform.mjs, scripts/platform-signals.mjs, scripts/detect-runtime.mjs]
       - id: tools
         type: process
         label: Scanners
@@ -272,6 +276,7 @@ layers:
           its line through a mask, never the value.
         runtime: laptop
         effect: read
+        files: [scripts/scanners.mjs, scripts/sarif.mjs, gitleaks.toml]
       - id: map
         type: process
         label: System map
@@ -281,6 +286,7 @@ layers:
           share by name, identical or not. The lead adds what the context says about the rest.
         runtime: laptop
         effect: read
+        files: [scripts/inventory.mjs]
       - id: plan
         type: process
         label: plan.mjs
@@ -290,6 +296,7 @@ layers:
           and milestone, milestones with due date and progress, open PRs, and the roadmap files the repos
           keep. Titles and metadata only, never bodies or comments. A step the team already tracks cites its
           issue; a date comes from a milestone, not a guess.
+        files: [scripts/plan.mjs]
       - id: facts
         type: memory
         label: facts.json
@@ -348,6 +355,7 @@ layers:
           every scanner that did not run.
         runtime: laptop
         effect: read
+        files: [scripts/checks.mjs, scripts/checks-rules.mjs, scripts/checks-rules-runtime.mjs]
       - id: cards
         type: memory
         label: Decision cards
@@ -376,6 +384,7 @@ layers:
           verify". The models' own knowledge stops months before the run, so a card is the only fresh memory.
         runtime: laptop
         effect: read
+        files: [scripts/stale-cards.mjs]
       - id: scorecard
         type: memory
         label: Scorecard
@@ -404,6 +413,7 @@ layers:
           (at most 7 per round) and briefs each one with the run date: a version, edition, practice or tool
           status a model remembers may be stale, so it comes from a card, a page read in the run, or
           "to verify".
+        files: [cards/COST-FINOPS.md, cards/COST-TCO.md, cards/PROC-ROADMAP.md, cards/PROC-TEAM.md]
       - id: system
         agent: cartographer
         label: System model
@@ -421,13 +431,34 @@ layers:
           the repo that explains it. The answers go into system.md with their source. Experts start only from
           a system model with no open question, or with each one marked unanswered.
         approval: { by: user, actions: [approve, edit], per: question }
-      - { id: cicd, agent: cicd, label: CI/CD }
-      - { id: testing, agent: testing, label: Tests }
-      - { id: release, agent: release, label: Release & envs }
-      - { id: runtime, agent: runtime, label: Runtime & IaC }
-      - { id: data, agent: data, label: Data }
-      - { id: security, agent: security, label: Security }
-      - { id: observability, agent: observability, label: Observability }
+      - id: cicd
+        agent: cicd
+        label: CI/CD
+        files: [cards/CD-ARTIFACT.md, cards/CD-PIPELINE.md]
+      - id: testing
+        agent: testing
+        label: Tests
+        files: [cards/CD-DBMIGRATIONS.md, cards/CD-PIPELINE.md, cards/SEC-API.md, cards/TOPO-ENVIRONMENTS.md, cards/TOPO-SCALING.md]
+      - id: release
+        agent: release
+        label: Release & envs
+        files: [cards/CD-ARTIFACT.md, cards/CD-DBMIGRATIONS.md, cards/CD-RELEASE.md, cards/IAC-GITOPS.md, cards/INC-RUNBOOKS.md, cards/TOPO-ENVIRONMENTS.md]
+      - id: runtime
+        agent: runtime
+        label: Runtime & IaC
+        files: [cards/COST-FINOPS.md, cards/COST-TCO.md, cards/IAC-GITOPS.md, cards/IAC-HOSTS.md, cards/IAC-STATE.md, cards/IAC-TOOLS.md, cards/RUN-CONTAINERS.md, cards/RUN-K8S.md, cards/RUN-PROCESS.md, cards/RUN-WHERE.md, cards/TOPO-EDGE.md, cards/TOPO-EMAIL.md, cards/TOPO-SCALING.md, cards/TOPO-SERVERS.md]
+      - id: data
+        agent: data
+        label: Data
+        files: [cards/CD-DBMIGRATIONS.md, cards/DATA-BACKUPS.md, cards/DATA-FILES.md, cards/DATA-HOSTING.md, cards/DATA-LIFECYCLE.md, cards/DATA-SCALING.md, cards/INC-DR.md]
+      - id: security
+        agent: security
+        label: Security
+        files: [cards/CD-ARTIFACT.md, cards/CD-PIPELINE.md, cards/SEC-ACCESS.md, cards/SEC-API.md, cards/SEC-BASELINES.md, cards/SEC-NETWORK.md, cards/SEC-PATCHING.md, cards/SEC-SECRETS.md, cards/TOPO-EDGE.md]
+      - id: observability
+        agent: observability
+        label: Observability
+        files: [cards/INC-DR.md, cards/INC-POSTMORTEM.md, cards/INC-RESPONSE.md, cards/INC-RUNBOOKS.md, cards/OBS-ALERTS-SLO.md, cards/OBS-LOGS.md, cards/OBS-METRICS.md, cards/OBS-TRACING.md]
       - id: coverage
         type: decision
         label: Gaps left?
@@ -472,6 +503,7 @@ layers:
           workflow today and for production, writes the drafts and the report section by section (a launch
           gate, the tier's before-launch steps, the first month and quarter), and returns the report between markers: some harnesses refuse report files from subagents,
           and the lead then saves it.
+        files: [cards/COST-FINOPS.md, cards/COST-TCO.md, cards/PROC-ROADMAP.md, cards/PROC-TEAM.md]
       - id: factcheck
         agent: factchecker
         label: Fact check
@@ -490,6 +522,7 @@ layers:
           is missing, has a node of no known kind or still has a missing step in the target; the lead fixes or
           drops them and lists the dropped ones. A model never checks its own citations.
         runtime: laptop
+        files: [scripts/check-grounded.mjs]
       - id: lint
         type: guard
         label: Files lint?
