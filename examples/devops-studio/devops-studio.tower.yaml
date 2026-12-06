@@ -52,10 +52,12 @@ prompts:
   cartographer: { file: prompts/cartographer.md, description: "How the system works, from all the repos and the team's plan; the terms nobody explained, as questions." }
   judge: { file: prompts/judge.md, description: "Did the report understand the situation: components, the team's plan and dates, the questions answered." }
 
-# Models by quality per price on the Artificial Analysis Intelligence Index (read 2026-12-06), through
-# OpenRouter: GPT-6.2 Sol (57, $1.01 a task) for the lead, the cartographer and the experts; GPT-6.2 Astra
-# (62, $4.00) where a miss costs most; the judge and the fact checker on Google, another family than the
-# synthesizer they check (Neon 62, $6.44; Hydrogen 54, $3.16).
+# Models by quality per price, measured on a real six-repo review (2026-12-06) on top of the Artificial
+# Analysis Intelligence Index: GPT-6.2 Sol (57, $1.01 a task) for the lead, the cartographer and the experts
+# (all grounded on the first try); GPT-6.2 Astra for security and the judge (strict: it scored a first pass
+# 1 of 5 where a lenient Gemini 4 Neon gave 5); Claude Opus 5.5 for the synthesizer (same understanding as
+# Astra on a first pass, three times the depth and runnable drafts); Gemini 4 Hydrogen for the fact checker.
+# The judge and the fact checker are another family than the synthesizer they check.
 agents:
   lead:
     name: Lead
@@ -138,7 +140,7 @@ agents:
     name: Synthesizer
     match: ["role:devops*synth*"]
     prompt: synthesizer
-    model: openai/gpt-6.2-astra
+    model: anthropic/claude-opus-5.5
     runtime: harness
     tools: [Read, Grep, Glob]
     skills: [grafana/k6, docker/docker-build-strategies]
@@ -175,7 +177,7 @@ agents:
       and the repos, then the report, and says per component and per milestone whether the report got it
       right. It judges understanding, not best practice.
     prompt: judge
-    model: google/gemini-4-neon
+    model: openai/gpt-6.2-astra
     runtime: harness
     tools: [Read, Grep, Glob]
     effect: read
@@ -488,7 +490,7 @@ layers:
         description: >-
           Reads the system model, the plan and the repos, then the report: every component described right,
           every launch-plan step the team already tracks citing its issue, the dates of the milestones used.
-          A miss goes back to the synthesizer once; after it, the lead fixes a factual one-line
+          A miss goes back to the synthesizer, at most three times; after the last, the lead fixes a factual one-line
           correction in the body, and only what is left is listed in the report.
       - id: review
         type: human
@@ -502,7 +504,7 @@ layers:
       - grounded -> lint
       - "lint -> synthesize [return]: lint errors, max 2"
       - lint -> understood
-      - "understood -> synthesize [return]: misread, max 1"
+      - "understood -> synthesize [return]: misread, max 3"
       - understood -> review
       - "review -> synthesize [return]: edits"
 
