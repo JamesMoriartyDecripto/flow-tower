@@ -307,6 +307,7 @@ layers:
           runs the step or installs the scanner, or records the gap for "About this review" with --allow.
         runtime: laptop
         effect: read
+        files: [scripts/ready.mjs, prompts/lead.md]
     edges:
       - scan -> map
       - "map -> facts [data]: write"

@@ -123,6 +123,8 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
 - **Experts.** Each one is a prompt in [prompts/](prompts). Add one (for example a frontend or a mobile
   expert) in `agents:` and in the `panel` layer, give it checks as owner in `checklist.md`, and add it to
   the goal table in `lead.md`.
+- **Ready gate.** `scripts/ready.mjs` stops a run before the experts when the team's plan or a scanner
+  result is missing (osv-scanner for a repo with a lockfile, gitleaks for every repo).
 - **Tools.** [tools.md](tools.md) lists the 63 tool categories every report answers ("do we need Docker? Kubernetes?
   Kafka? Grafana? Terraform?"), each with the card that decides it; nine (message brokers, background jobs, data
   pipelines, search, end-to-end tests, and the four rows on AI and model operations) have no card yet and are

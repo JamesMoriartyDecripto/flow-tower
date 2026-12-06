@@ -66,6 +66,12 @@ each with `--related`, or ask the user. `plan.mjs` runs after `inventory.mjs` an
 `plan` to facts.json, which inventory rewrites): the team's open issues, milestones with due dates, open PRs
 and roadmap files, titles only.
 
+Then `node examples/devops-studio/scripts/ready.mjs <run>/facts.json` must print `ready` before any expert
+starts. Each line it prints is a step that did not happen: run it (plan.mjs), or install the scanner and run
+`scanners.mjs` again (osv-scanner for a repo with a lockfile, gitleaks for every repo). Only when a scanner
+cannot be installed, rerun it with `--allow` and copy its lines into "About this review": the vulnerability
+verdicts then rest on the team's issues alone, and the report says so.
+
 Run them from the root of this repo.
 
 - The run date is today's date, taken from the system (`date -u +%F`), never from what you remember. Your
