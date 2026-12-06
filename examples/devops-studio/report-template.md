@@ -143,7 +143,7 @@ allow it, or "to verify".
 ## Tools: needed or not
 
 The question every team asks ("do we need Docker? Kubernetes? Kafka? Grafana? Terraform?"), answered for
-this service at this tier: one row per category of [tools.md](tools.md), in its order, none left out (53 rows;
+this service at this tier: one row per category of [tools.md](tools.md), in its order, none left out (63 rows;
 group them under the catalogue's headings).
 
 | Category | Common tools | Verdict | Why, for this service | Signal to revisit | Card or evidence |
