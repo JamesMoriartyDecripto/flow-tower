@@ -22,6 +22,11 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   it and why. Every row the plan depends on is a row (a deploy onto a new server, retiring the old one).
   Read a roadmap's legend (its priority words, its gates) before moving a row: a gate the team set moves
   after the launch only as a change its owner must decide, written in Decision, never silently.
+- **The Decision page holds up to the files.** The date depends on every gate the team's go needs, not only
+  the gates the plan touches: list each with its row or its owner's decision. Every row moved after the
+  launch is in the accepted risks, blockers first. An assumption (the share of time for operations, a
+  price without tax checked) says so where it is used. "Already solid" is checked against the team's
+  decisions: a behaviour the team decided to change is not praised.
 
 - **One platform, priced.** Start from the cards' defaults for the tier and the section of `architectures.md`
   the lead gives you; change a default only for a reason in the findings or the profile, and say it. When a
