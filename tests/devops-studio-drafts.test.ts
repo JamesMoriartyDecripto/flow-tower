@@ -91,4 +91,63 @@ describe('devops-studio drafts', () => {
     expect(bad.status).toBe(1);
     expect(bad.stdout).toMatch(/drafts: \d+ gaps/);
   });
+
+  describe('Node service setup', () => {
+    beforeAll(() => {
+      // Earlier cases leave drafts behind; these cases need a folder with only their own drafts.
+      rmSync(drafts, { recursive: true, force: true });
+      mkdirSync(drafts, { recursive: true });
+      const api = join(workspace, 'api');
+      mkdirSync(join(api, 'prisma'), { recursive: true });
+      writeFileSync(
+        join(api, 'package.json'),
+        JSON.stringify({
+          name: 'api',
+          main: 'dist/index.js',
+          scripts: { build: 'tsc' },
+          devDependencies: { prisma: '^6.0.0', typescript: '^5.0.0' },
+        }),
+      );
+      writeFileSync(join(api, '.gitignore'), 'node_modules/\ndist/\n');
+      writeFileSync(
+        join(api, 'prisma', 'schema.prisma'),
+        'generator client {\n  provider = "prisma-client-js"\n}\n\ngenerator erd {\n  provider = "prisma-erd-generator"\n}\n',
+      );
+      writeFileSync(
+        join(api, 'prisma', 'schema.audit.prisma'),
+        'generator client {\n  provider = "prisma-client-js"\n}\n',
+      );
+    });
+
+    it('reports a prisma generate, build and audit schema gap for the api', { timeout: 20000 }, () => {
+      draft('ops/scripts/deploy.sh', '#!/bin/sh\n(cd api && npm ci --omit=dev && npx prisma generate)\n');
+      expect(draftGaps(drafts, workspace)).toEqual([
+        'ops/scripts/deploy.sh: api starts from dist/, which git ignores, and the draft never runs npm run build',
+        'ops/scripts/deploy.sh: api/prisma/schema.audit.prisma is never generated',
+        'ops/scripts/deploy.sh:2: npx prisma after an install without devDependencies: prisma is a devDependency of api',
+        'ops/scripts/deploy.sh:2: prisma generate runs every generator of api/prisma/schema.prisma (client, erd): name the one the service needs with --generator',
+      ]);
+    });
+
+    it('reports a tsc bin after an install without devDependencies as typescript', { timeout: 20000 }, () => {
+      draft('ops/scripts/deploy.sh', '#!/bin/sh\ncd api\nnpm ci --production\nnpx tsc\n');
+      expect(draftGaps(drafts, workspace)).toEqual([
+        'ops/scripts/deploy.sh: api starts from dist/, which git ignores, and the draft never runs npm run build',
+        'ops/scripts/deploy.sh:4: npx tsc after an install without devDependencies: typescript is a devDependency of api',
+      ]);
+    });
+
+    it('passes a setup that installs devDependencies, names generators and builds', { timeout: 20000 }, () => {
+      draft(
+        'ops/scripts/deploy.sh',
+        '#!/bin/sh\n(cd api && npm ci && npx prisma generate --generator client && npx prisma generate --schema prisma/schema.audit.prisma && npm run build)\n',
+      );
+      expect(draftGaps(drafts, workspace)).toEqual([]);
+    });
+
+    it('ignores a draft that does not name the api', { timeout: 20000 }, () => {
+      draft('ops/scripts/deploy.sh', '#!/bin/sh\nnpm ci --omit=dev\nnpx prisma generate\n');
+      expect(draftGaps(drafts, workspace)).toEqual([]);
+    });
+  });
 });
