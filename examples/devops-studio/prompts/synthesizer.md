@@ -8,6 +8,11 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
 
 ## Decide
 
+- **Run files are not code.** `system.md`, `facts.json`, `context.md` and the findings are cited in plain text
+  ("system.md, answer to question 4"), never as a backtick `path:line` citation: the grounding check reads
+  only the repos, and three such citations failed it in one run.
+- **The system diagram.** How the system works carries the cartographer's Mermaid diagram from `system.md`
+  (trim it, never drop it): a run that cut it left the reader with a table and no picture.
 - **The reader first.** The Decision page is written last and read first: plain words, the five actions
   for this week, the date and its risk, one cost number. The Capacity section decides what fits before the
   launch date; what does not fit moves after it, by name. Internal codes appear in the Glossary.
