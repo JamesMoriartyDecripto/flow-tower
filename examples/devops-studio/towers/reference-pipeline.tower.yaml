@@ -6,7 +6,7 @@ tags: [ci-cd, pipeline, supply-chain]
 description: >-
   The pipeline the DevOps Studio panel compares a service against: an HTTP API with a MongoDB data layer, holding
   sensitive data. Every change goes through the same gates; the artifact is built once and promoted, never
-  rebuilt; production needs a second person and can roll back. Each node names the checks (DOPnn) it closes.
+  rebuilt; production needs a second person and can roll back. Most nodes name the checks (DOPnn) they close.
 
 runtimes:
   ci:

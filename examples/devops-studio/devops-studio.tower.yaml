@@ -17,7 +17,7 @@ description: >-
   sensitive data only raises technical controls (encryption, backups, logged access).
 
 budget: { usd: 15, per: run, on_exceed: pause, description: "Illustrative: a review of 3-5 repos with 4-6 experts. Scripts cost nothing." }
-limits: { timeout: 90m, max_iterations: 2, description: "At most two expert rounds: the second only for gaps the lead names." }
+limits: { timeout: 90m, max_iterations: 2, description: "At most two expert rounds: the second only for gaps the lead names. The timeout is illustrative." }
 
 runtimes:
   laptop:
@@ -56,7 +56,7 @@ prompts:
 # Models by quality per price, measured on a real six-repo review (2026-12-06) on top of the Artificial
 # Analysis Intelligence Index: GPT-6.2 Sol (57, $1.01 a task) for the lead, the cartographer and the experts
 # (all grounded on the first try); GPT-6.2 Astra for security and the judge (strict: it scored a first pass
-# 1 of 5 where a lenient Gemini 4 Neon gave 5); Claude Opus 5.5 for the synthesizer (same understanding as
+# 1 of 5, on that run's 5-point judge, where a lenient Gemini 4 Neon gave 5); Claude Opus 5.5 for the synthesizer (same understanding as
 # Astra on a first pass, three times the depth and runnable drafts); Gemini 4 Hydrogen for the fact checker.
 # The judge and the fact checker are another family than the synthesizer they check.
 agents:
@@ -70,7 +70,7 @@ agents:
     prompt: lead
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob, Bash, Task, Write]
+    tools: [Read, Grep, Glob, Bash, Agent, Write]
     sandbox:
       network: allowlist
       allow: [github.com, api.github.com]
@@ -83,7 +83,8 @@ agents:
     prompt: cicd
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write, Bash]
+    sandbox: { network: none, filesystem: workspace, description: "Bash runs only the studio's check-grounded on its own file in the run folder." }
     effect: read
   testing:
     name: Test strategy expert
@@ -91,7 +92,8 @@ agents:
     prompt: testing
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write, Bash]
+    sandbox: { network: none, filesystem: workspace, description: "Bash runs only the studio's check-grounded on its own file in the run folder." }
     skills: [grafana/k6]
     effect: read
   release:
@@ -100,7 +102,8 @@ agents:
     prompt: release
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write, Bash]
+    sandbox: { network: none, filesystem: workspace, description: "Bash runs only the studio's check-grounded on its own file in the run folder." }
     effect: read
   runtime:
     name: Runtime & IaC expert
@@ -108,7 +111,8 @@ agents:
     prompt: runtime
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write, Bash]
+    sandbox: { network: none, filesystem: workspace, description: "Bash runs only the studio's check-grounded on its own file in the run folder." }
     skills: [docker/docker-build-strategies, hashicorp/terraform-style-guide]
     effect: read
   data:
@@ -117,7 +121,8 @@ agents:
     prompt: data
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write, Bash]
+    sandbox: { network: none, filesystem: workspace, description: "Bash runs only the studio's check-grounded on its own file in the run folder." }
     skills: [mongodb/mongodb-schema-design, mongodb/mongodb-query-optimizer, mongodb/mongodb-connection]
     effect: read
   security:
@@ -126,7 +131,8 @@ agents:
     prompt: security
     model: openai/gpt-6.2-astra
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write, Bash]
+    sandbox: { network: none, filesystem: workspace, description: "Bash runs only the studio's check-grounded on its own file in the run folder." }
     skills: [getsentry/security-review, trailofbits/sarif-parsing]
     effect: read
   observability:
@@ -135,7 +141,8 @@ agents:
     prompt: observability
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write, Bash]
+    sandbox: { network: none, filesystem: workspace, description: "Bash runs only the studio's check-grounded on its own file in the run folder." }
     effect: read
   synthesizer:
     name: Synthesizer
@@ -143,7 +150,8 @@ agents:
     prompt: synthesizer
     model: anthropic/claude-opus-5.5
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write, Bash]
+    sandbox: { network: none, filesystem: workspace, description: "Bash runs only the studio's check-grounded on its own file in the run folder." }
     skills: [grafana/k6, docker/docker-build-strategies]
     files: [report-template.md]
     evals:
@@ -154,7 +162,7 @@ agents:
     prompt: fact-checker
     model: google/gemini-4-hydrogen
     runtime: harness
-    tools: [Read, WebFetch, WebSearch]
+    tools: [Read, Write, WebFetch, WebSearch]
     effect: read
     evals:
       - { name: wrong claims left, target: 0, unit: claims, description: "Claims a second fact check still finds wrong in the checked report." }
@@ -168,7 +176,7 @@ agents:
     prompt: cartographer
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write]
     effect: read
   judge:
     name: Situation judge
@@ -180,7 +188,7 @@ agents:
     prompt: judge
     model: openai/gpt-6.2-astra
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write]
     effect: read
     evals:
       - { name: components misread, target: 0, unit: components, description: "Components or milestones the report describes wrongly or leaves out." }
@@ -194,7 +202,7 @@ agents:
     prompt: reader
     model: openai/gpt-6.2-sol
     runtime: harness
-    tools: [Read, Grep, Glob]
+    tools: [Read, Grep, Glob, Write]
     effect: read
 
 layers:
@@ -241,15 +249,15 @@ layers:
         label: Context
         description: >-
           What the code cannot say: the profile (organisation, team, budget, load, availability, data,
-          deadline, skills, cloud) and the maturity tier it gives (0 prototype to 3 enterprise or
-          regulated), the stage, the deploy model, the artifact and the code host plan's features. A level
+          deadline, skills, cloud) and the maturity tier it gives (0 prototype to 3
+          enterprise), the stage, the deploy model, the artifact and the code host plan's features. A level
           means "before launch" or "now" depending on the stage.
         files: [context-example.md]
       - id: consent
         type: human
         label: Consent
         description: >-
-          The user agrees which paths the experts may read (`include` / `exclude` globs). Scripts read everything
+          The user agrees which paths the experts may read (the form's "Experts may read" line). Scripts read everything
           locally; secrets found by scanners are reported by path and rule, never by value.
         approval: { by: user, actions: [approve, edit, reject] }
     edges:
@@ -384,8 +392,8 @@ layers:
         label: Ref. architectures
         match: ["role:devops*&tool:read&message:*devops*studio*architectures*"]
         description: >-
-          Target platforms per tier (prototype; first customers on a PaaS or on one VPS; growth; enterprise or
-          regulated) assembled from the cards' defaults, and the same API placed under two opposite profiles.
+          Target platforms per tier (prototype; first customers on a PaaS or on one VPS; growth;
+          enterprise) assembled from the cards' defaults, and the same API placed under two opposite profiles.
         files: [architectures.md]
       - id: freshness
         type: process
@@ -477,8 +485,8 @@ layers:
         label: Gaps left?
         description: >-
           The lead grounds each findings file first (a citation that does not resolve goes back now), then: an
-          open check with no finding, two experts who disagree, or a pass overturned for an owner not on the
-          panel starts one more round for those experts only. Otherwise, or after round 2, on to synthesis
+          open check with no finding, two experts who disagree, a pass overturned for an owner not on the
+          panel, or a fact one expert found that another's check depends on starts one more round for those experts only. Otherwise, or after round 2, on to synthesis
           with the gaps listed.
         decision: { output: binary, candidates: [synthesize, another round], fail: open }
         limits: { max_iterations: 2 }
@@ -516,7 +524,7 @@ layers:
           workflow today and for production, writes the drafts and the report section by section (a launch
           gate, the tier's before-launch steps, the first month and quarter), and returns the report between markers: some harnesses refuse report files from subagents,
           and the lead then saves it.
-        files: [cards/COST-FINOPS.md, cards/COST-TCO.md, cards/PROC-ROADMAP.md, cards/PROC-TEAM.md]
+        files: [cards/COST-FINOPS.md, cards/COST-TCO.md, cards/PROC-ROADMAP.md, cards/PROC-TEAM.md, cards/INC-RESPONSE.md, cards/SEC-BASELINES.md, cards/CD-DBMIGRATIONS.md, architectures.md]
       - id: factcheck
         agent: factchecker
         label: Fact check
@@ -541,8 +549,8 @@ layers:
         label: Files lint?
         match: ["tool:bash&message:*actionlint*devops*studio*drafts*", "tool:bash&message:*zizmor*devops*studio*drafts*", "tool:bash&message:*shellcheck*devops*studio*drafts*", "tool:bash&message:*hadolint*devops*studio*drafts*", "tool:bash&message:*devops*studio*drafts*gitleaks*"]
         description: >-
-          Each drafted file passes its linter before a person sees it: actionlint for workflows, hadolint for
-          Dockerfiles, kubeconform or helm lint for manifests, terraform validate for IaC.
+          Each drafted file passes its linter before a person sees it: actionlint and zizmor for workflows,
+          shellcheck for scripts, hadolint for Dockerfiles, gitleaks on each repo's drafts.
         runtime: laptop
       - id: drafts_run
         type: guard
@@ -568,9 +576,9 @@ layers:
         label: Readable?
         match: ["tool:bash&message:*devops*studio*scripts*check*reader*"]
         description: >-
-          A script checks what the readers need: every section of the template, a first page with no internal
-          code, every abbreviation in the Glossary, a "Done when" for every launch-plan row, and the readers'
-          scores.
+          A script checks what the readers need: every section of the template with its diagram kind, a
+          first page of at most 30 lines with no internal code, every abbreviation in the Glossary, a "Done
+          when" for every launch-plan row, and the readers' scores.
         runtime: laptop
         files: [scripts/check-reader.mjs]
       - id: readers
@@ -598,7 +606,7 @@ layers:
       - drafts_run -> understood
       - "understood -> synthesize [return]: misread, max 3"
       - understood -> readable
-      - "readable -> synthesize [return]: a section, term or check missing, max 2"
+      - "readable -> synthesize [return]: a section, term or check missing, max 1"
       - readable -> readers
       - "readers -> synthesize [return]: a reader below 8, max 2"
       - readers -> review
@@ -665,8 +673,8 @@ layers:
         label: Scanner CLIs
         match: ["tool:bash&message:*devops*studio*scripts*scanners*", "tool:bash&message:*actionlint*devops*studio*drafts*", "tool:bash&message:*zizmor*devops*studio*drafts*", "tool:bash&message:*shellcheck*devops*studio*drafts*", "tool:bash&message:*hadolint*devops*studio*drafts*", "tool:bash&message:*devops*studio*drafts*gitleaks*"]
         description: >-
-          gitleaks, osv-scanner, hadolint, actionlint, zizmor, checkov, semgrep; kubeconform and terraform
-          validate for drafted files. Open source, offline by default.
+          gitleaks, osv-scanner, hadolint, actionlint, zizmor, checkov, semgrep; shellcheck for drafted
+          scripts. Open source, offline by default.
         runtime: laptop
         effect: read
       - id: gh
