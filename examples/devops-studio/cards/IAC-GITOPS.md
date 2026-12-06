@@ -12,7 +12,7 @@ environment's secrets), behind a protected environment for production. **GitOps 
 when you already run **Kubernetes** and have several clusters, environments or teams, when CI must not hold
 production credentials, or when drift on the cluster must be corrected automatically. Without Kubernetes, the
 pull model is a timer on the host running `git pull` + `docker compose up` or `ansible-pull`, worth it only
-for fleets or hosts CI cannot reach. What changes the answer: `skills` (Kubernetes or not) and `regulated`.
+for fleets or hosts CI cannot reach. What changes the answer: `skills` (Kubernetes or not) and separation of duties.
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
@@ -30,8 +30,8 @@ for fleets or hosts CI cannot reach. What changes the answer: `skills` (Kubernet
 | Tier 1 · first customers | 2; the production go is a recorded go (PR comment or issue, DOP18 manual form) unless the repo is public or on GitHub Enterprise | one pipeline, one place to look; OIDC where the target supports it, otherwise a deploy-scoped token in the environment's secrets |
 | Tier 2 · growth, on Kubernetes | 4 | config repo as the record of what runs; drift self-heals; rollback is a git revert |
 | Tier 2 · growth, not on Kubernetes | 2 (3 for unreachable hosts) | Argo CD and Flux are Kubernetes controllers; do not adopt Kubernetes to get GitOps |
-| Tier 3 · enterprise or regulated, on Kubernetes | 5 | separation of duties: CI never holds cluster-admin, every change is a reviewed commit, the cluster reports drift |
-| Tier 3 · regulated, not on Kubernetes | 2 with protected environments and audit logs | DOP18 is met with required reviewers (GitHub Enterprise for private repos) and run history; GitOps is not required by any frame |
+| Tier 3 · enterprise, on Kubernetes | 5 | separation of duties: CI never holds cluster-admin, every change is a reviewed commit, the cluster reports drift |
+| Tier 3 · enterprise, not on Kubernetes | 2 with protected environments and audit logs | DOP18 is met with required reviewers (GitHub Enterprise for private repos) and run history; GitOps adds nothing here |
 | `ops: 0` | 2, or the PaaS's built-in Git deploy | a GitOps controller is one more system to upgrade and debug |
 
 ## Move up when

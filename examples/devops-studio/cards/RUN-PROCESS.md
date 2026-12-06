@@ -36,7 +36,7 @@ with limits.
 | Tier 0 · prototype, if RUN-WHERE chose a VM | 1 | one unit file, restart on crash, HTTPS by Caddy |
 | Tier 1 · first customers, if RUN-WHERE chose a VM | 1 hardened (below), outside uptime probe, the database apart from the host and managed (self-run only with budget `<100`, Linux skills and a tested restore, [COST-TCO](COST-TCO.md)), backups ([DATA-BACKUPS](DATA-BACKUPS.md)) | recover in hours, know when it is down |
 | Tier 2 · growth, if RUN-WHERE chose a VM | 3 | no single VM whose loss is an outage |
-| Tier 3 · enterprise or regulated, if RUN-WHERE chose a VM | 4, or containers on a managed service | immutable, reviewed artifacts; CIS-hardened images; change records |
+| Tier 3 · enterprise, if RUN-WHERE chose a VM | 4, or containers on a managed service | immutable, reviewed artifacts; CIS-hardened images; change records |
 | Node.js team on pm2 | 2, pm2 started by `pm2 startup systemd` as a non-root user | keep what works, add the limits |
 | No Linux skills | do not run a VM: PaaS ([RUN-WHERE](RUN-WHERE.md)) | patching and TLS will be skipped |
 
@@ -45,7 +45,7 @@ with limits.
 - **A host loss caused an outage you had promised against**: step 3 (two VMs, a load balancer, health checks).
 - **Deploys take more than about 15 minutes of manual steps** or differ by host: script them (Kamal,
   Ansible), then step 4. The 15 minutes is engineering judgement.
-- **An auditor asks how a host was built**: step 4 (image built in CI, versioned, CIS benchmark).
+- **You cannot tell how a host was built**: step 4 (image built in CI, versioned, CIS benchmark).
 
 ## Do not adopt when
 - **pm2 as root, or pm2 without a unit that starts it at boot**: one more daemon to trust; systemd alone does

@@ -30,7 +30,7 @@ techniques), and the engine (document databases change shape in code, not in DDL
 | Tier 0 · prototype | 1 or 2 | Record what ran; recreate freely while no real data exists |
 | Tier 1 · first customers | 2 + CI from step 3 | A failed migration is the most common reason a deploy cannot be rolled back |
 | Tier 2 · growth | 3 + 4 | Deploys during traffic; several developers change the schema |
-| Tier 3 · enterprise or regulated | 4, with the migration reviewed by a second person and its output kept per environment | Change records and separation of duties cover data changes too (EU DORA Art. 9, which binds the financial entity and reaches its ICT providers through Art. 30 contract terms) |
+| Tier 3 · enterprise | 4, with the migration reviewed by a second person and its output kept per environment | Change records and separation of duties cover data changes too: a wrong migration breaks data the same way a wrong deploy breaks code |
 | Sensitive or personal data | at least 3; backfills tested on synthetic data, never on a production copy outside production | Data changes are where personal data leaks into logs and dumps |
 | Several repos share one database | 3 with one schema source and a drift check (DOP40) | Two migration histories on one database diverge silently |
 
@@ -136,7 +136,6 @@ a migration and a long backfill in one transaction; dropping a column in the sam
 - Online schema tools double the table during the change: plan disk and replication capacity.
 
 ## Sources
-- [DORA, Reg. (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) · EUR-Lex · Art. 9 binds financial entities; Art. 28(1)(a) and Art. 30(2) carry the duties to ICT providers by contract; read on an unofficial reproduction (digital-operational-resilience-act.com) because EUR-Lex refused automated access (read 2026-12-05)
 - [Database change management](https://dora.dev/capabilities/database-change-management/) · DORA · versioned scripts, automation, expand and contract (read 2026-12-04)
 - [ParallelChange](https://martinfowler.com/bliki/ParallelChange.html) · Danilo Sato on martinfowler.com · expand, migrate, contract (read 2026-12-04)
 - [BlueGreenDeployment](https://martinfowler.com/bliki/BlueGreenDeployment.html) · Martin Fowler · separate schema changes from code deploys (read 2026-12-04)

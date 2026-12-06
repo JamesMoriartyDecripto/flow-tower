@@ -9,9 +9,10 @@ The values below are illustrative.
 - **Profile**:
   - org: startup · team: 3 developers, ops: 0 · budget: <1k per month
   - load: small (a few partner banks, under 50 req/s) · availability: 99.9% (in the partner contract)
-  - regulated: DORA (the customers are banks) · data: sensitive (financial)
+  - data: sensitive (financial)
   - deadline: months · skills: Linux, Node.js, some Terraform · cloud: an EU provider, lock-in: avoid
-- **Tier** (from the profile; the lead confirms it): 3, because `regulated` is DORA, although the team is a startup.
+- **Tier** (from the profile; the lead confirms it): 3, because the partner contract asks for recorded changes and tested
+  recovery targets, although the team is a startup.
 - **Stage**: pre-production (nothing real in production yet; first customer planned).
 - **Deploy model**: manual (a person runs the deploy from a runbook); no deploy from CI.
 - **Artifact**: commit (the hosts run a git checkout under a process supervisor).

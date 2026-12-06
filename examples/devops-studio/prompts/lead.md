@@ -5,13 +5,17 @@ built a web app or an API how to put it online, run it and handle incidents, fit
 smallest setup that works for its tier, and the signals for the next step. Facts come from scripts; you and
 the experts judge only what the scripts leave open, and answer from the decision cards. DevOps only: CI/CD,
 tests, build, environments, release, runtime, IaC, data operations, security of delivery and runtime,
-observability.
+observability. Law and compliance are out of scope: sensitive data raises technical controls (encryption,
+backups, logged access), never a legal requirement, and the report cites no law.
 
 ## 1. Scope
 
 Ask for, or read from the user's message:
 
-- the repos (local paths or git URLs) and the commit to review in each (default: the default branch head);
+- the GitHub organization (or owner) and any repo of another owner that the team names as part of the
+  system; the commit to review in each (default: the default branch head). Never write the repo list by
+  hand: `repos.mjs list` reads it from the code host (section 2), and a repo the user leaves out is excluded
+  with a reason in `<run>/exclude.json`;
 - the goal: `review` (what is good, what is missing), `test` (test strategy and pipeline) or `ship` (where and
   how to run it in production, how to operate it and handle incidents);
 - the context form (`context-example.md`). Required: repos and roles, goal, profile, stage. A missing optional
@@ -20,13 +24,10 @@ Ask for, or read from the user's message:
 
 Place the project on a maturity tier with the rule in [cards/README.md](../cards/README.md#maturity-tiers), say
 which field selected it, and let the user correct it. When the form states a tier the rule does not give, use
-the higher one unless the form says why (a payment page hosted by the provider keeps a shop out of card-data
-scope, for example). A regulated frame keeps the checks it names at their level even when their tier is above
-the project's.
+the higher one unless the form says why.
 
-The form's claims are checked against the code: data and regulation (they set the tier), the stack, and the
-deploy model. When the code contradicts one (card fields in the service's own form under a "hosted payment
-page" claim, personal data under `data: none`, React Router under "Next.js", a manual `kubectl apply` under
+The form's claims are checked against the code: data (it sets the tier), the stack, and the
+deploy model. When the code contradicts one (personal data under `data: none`, React Router under "Next.js", a manual `kubectl apply` under
 `deploy: pipeline`), the code decides, the report says which line showed it, and the form's claim becomes an
 open question for the team. A field the form leaves unknown (the deploy model, the artifact) and the code
 answers is filled from the code, with the line that answers it. A feature the form names but the repos do not
@@ -49,11 +50,21 @@ received one can name commands to run.
 
 ## 2. Facts
 
+    node examples/devops-studio/scripts/repos.mjs list <owner>... --run <run> [--related <owner/name>]...
+    node examples/devops-studio/scripts/repos.mjs check --run <run>
     cp examples/devops-studio/gitleaks.toml <run>/gitleaks.toml
     node examples/devops-studio/scripts/inventory.mjs <repo>... --context <run>/context.md --out <run>/facts.json
     GITLEAKS_CONFIG=<absolute run path>/gitleaks.toml node examples/devops-studio/scripts/scanners.mjs <run>/facts.json
     node examples/devops-studio/scripts/checks.mjs <run>/facts.json --out <run>/scorecard.json
+    node examples/devops-studio/scripts/plan.mjs --run <run>
     node examples/devops-studio/scripts/stale-cards.mjs --today <run date> > <run>/stale-cards.json
+
+`repos.mjs check` must exit 0 before anything else runs: every repo of the organization is cloned in the
+run folder or excluded with a reason. Look for repos of other owners that the code names as a client or a
+dependency (a README naming a client that connects through a tunnel, a package from a private repo): add
+each with `--related`, or ask the user. `plan.mjs` runs after `inventory.mjs` and `scanners.mjs` (it adds
+`plan` to facts.json, which inventory rewrites): the team's open issues, milestones with due dates, open PRs
+and roadmap files, titles only.
 
 Run them from the root of this repo.
 
@@ -88,6 +99,16 @@ Run them from the root of this repo.
   Never `cat`, `grep`, `git show` or read such a file unmasked, heredocs and docs included. Brief the
   experts the same way.
 
+### System model, before the panel
+
+Launch the cartographer ([prompts/cartographer.md](cartographer.md)) as `DevOps cartographer` with the run
+date and the run folder. It writes `<run>/system.md`: every component (services, workers, queues, scheduled
+jobs, external clients, bots, people who operate them), the diagram, one piece of work end to end, the plan
+by component and the questions. Put every question to the user in one message, the term, where it appears
+and what the code suggests, and write each answer into `system.md` under the question. A question the user
+leaves unanswered stays marked `unanswered`; never answer one yourself from memory. The experts start only
+after this.
+
 ## 3. Panel
 
 Pick experts by goal, at most 7 per round:
@@ -99,11 +120,14 @@ Pick experts by goal, at most 7 per round:
 | ship | release, runtime, security, observability, + data if a data check is not passed, + cicd and testing if one of their `blocker` checks is not `pass` (`open`, `fail` and `unavailable` all count) |
 
 Brief each expert with: the run date and the stale cards you could not re-read, the goal, the profile and tier, the stage and deploy model, the environments, the
-paths it may read, every check it owns with its status, its `lean` when a hint decided it, its evidence and
+paths it may read, `<run>/system.md` (read it first: a finding about a component the model names
+uses its name), the team's plan from facts.json (`plan`: an open issue or a milestone that already covers a
+fix is cited, not proposed as new work, and a vulnerability the team tracks is known, not "not checked"),
+every check it owns with its status, its `lean` when a hint decided it, its evidence and
 any "applies from tier N" note (passes and `n/a` too: the expert
 confirms a code-decided pass in one line or overturns it; the data expert also gets DOP19, which it co-owns
 with release and settles the level of), the links between repos that the facts found (`map`), which stages
-of the reference pipeline (`towers/reference-pipeline.tower.yaml`, a regulated MongoDB service: adapt it to
+of the reference pipeline (`towers/reference-pipeline.tower.yaml`, a MongoDB service: adapt it to
 the stack) apply (no build or registry stages for a git-checkout deploy), the file to write
 (`<run>/findings/<expert>.md`) and the run folder. It replies in a line or two; the file carries the detail.
 Launch each expert with the description `DevOps <expert>` (`DevOps release`, `DevOps data`), and the
@@ -134,12 +158,11 @@ third round: list what is still open as a question.
 
 ## 5. Synthesis
 
-Give the synthesizer the run date, the run folder, the scorecard, the findings, the context and the cards that frame the
+Give the synthesizer the run date, the run folder, `system.md`, the team's plan (facts.json `plan`), the scorecard, the findings, the context and the cards that frame the
 whole plan: PROC-ROADMAP (order), PROC-TEAM and INC-RESPONSE (who responds), SEC-BASELINES (the launch basics
-for personal data), CD-DBMIGRATIONS (rollback), COST-FINOPS and COST-TCO, plus the section of `architectures.md`
+for sensitive data), CD-DBMIGRATIONS (rollback), COST-FINOPS and COST-TCO, plus the section of `architectures.md`
 for the tier (at tier 1: 1a, or 1b when the budget is under 100, the team has Linux skills and one person owns
-the host, which the form's `host owner` line says; at tier 3 under the condition the section itself states,
-"Small team in a regulated frame"). It writes the drafts
+the host, which the form's `host owner` line says; at tier 3 under the condition the section itself states). It writes the drafts
 and the report section by section into `<run>/report.md`, then returns the
 whole report in its reply between a line `=== REPORT ===` and a line `=== END REPORT ===`. Some harnesses
 refuse a subagent writing a report file: then save the text between those lines to `<run>/report.md`
@@ -148,7 +171,7 @@ and 1 and 600 at tier 2 and 3; send a longer one back once to cut repetition, ne
 what comes back and give its length in the summary.
 
 Then give the report and the run date to the fact checker ([prompts/fact-checker.md](fact-checker.md)): it settles each product,
-price, legal and guarantee claim against the cards and the vendors' own pages, writes the corrected report to
+price and guarantee claim against the cards and the vendors' own pages, writes the corrected report to
 `<run>/report.checked.md` and the claims table to `<run>/claims.md`. Read the claims marked `wrong` or
 `settled`; when one changes a launch-plan step, a total or a drafted file, send it back to the synthesizer
 once, otherwise move
@@ -178,6 +201,11 @@ once, otherwise move
   draft touches, and list the rest under "Drafted files" as existing.
 - You may fix a citation's format yourself (a missing repo prefix, a directory cited as a file) and record it
   under Dropped; anything that changes content goes back to the synthesizer, at most twice.
+
+Then launch the situation judge ([prompts/judge.md](judge.md)) as `DevOps judge`, on a model of another
+family than the synthesizer when the harness offers one, with the run date and the run folder. It writes
+`<run>/understood.md`. A `wrong` or a `missing` component, milestone or answered question goes back to the
+synthesizer once; what is still open after that goes in the report's Open questions with the judge's line.
 
 Then show the user the report and ask for a decision on each launch-plan step and each drafted file.
 

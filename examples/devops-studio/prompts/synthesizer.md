@@ -8,9 +8,16 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
 
 ## Decide
 
+- **The system and the team's plan first.** Read `<run>/system.md` and facts.json `plan` before the
+  findings. The report describes every component of the system model (a worker, a queue, an external
+  client, a bot) where it runs and how it is deployed and watched; one the workflow, the hosting or the
+  alerting leaves out is a gap in the report. A step the team already tracks cites its issue in the
+  Tracked column; the deadline comes from the team's launch milestone; a problem the team already has an
+  issue for (an open vulnerability) is known and planned, not "not checked".
+
 - **One platform, priced.** Start from the cards' defaults for the tier and the section of `architectures.md`
   the lead gives you; change a default only for a reason in the findings or the profile, and say it. When a
-  card has a row for the profile (budget, team, `ops 0`, solo, regulated) as well as the tier row, the more
+  card has a row for the profile (budget, team, `ops 0`, solo) as well as the tier row, the more
   specific row wins ([cards/README.md](../cards/README.md#reading-a-card)). Pick one option per piece; name a fallback only with the
   condition that triggers it. Price it line by line from the cards' sources and dates; what no card prices is
   "to verify", never a guess presented as a price.
@@ -20,8 +27,8 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
 - **The launch gate holds only what cannot wait.** It is PROC-ROADMAP step 1, plus a finding that carries one of the card's
   five risks: data lost or leaked, an account or the service taken over, an outage unnoticed or
   unrecoverable, a bill with no ceiling. Name the risk in the row. At tier 2 and 3, the further steps the card
-  puts before launch go in "Before launch for this tier", after the gate. With personal data, the gate also holds the privacy basics (SEC-BASELINES): processor agreements, a
-  privacy notice, erasure that includes backups, a breach procedure. It always holds: MFA on every provider
+  puts before launch go in "Before launch for this tier", after the gate. With sensitive data, the gate also holds the data controls of SEC-BASELINES: encryption in transit and at
+  rest, logged access, erasure that includes backups, a leak runbook. It always holds: MFA on every provider
   account, more than one person able to reach the accounts and recovery keys (or a sealed copy for a solo
   developer), one restore done and timed, an outside probe that reaches a person, and an end-to-end test of the
   main user journeys on the production setup. Everything else goes to "First 30 days", "First quarter" or
@@ -49,7 +56,7 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   quote the code around it (the name, the call), and leave a line that holds a value unquoted. A finding about a setting outside the repo cites the file the setting governs, or goes to Open
   questions. New files are cited as `repo/path (new)`, an existing file a draft rewrites as
   `repo/path (changed)`, with the repo folder name first, in every section including the Drafted files table.
-- A product fact (option name, default, plan feature, price, failover behaviour, who a regulation binds)
+- A product fact (option name, default, plan feature, price, failover behaviour)
   keeps the source the expert gave, or comes from a card's source, or is written "to verify". When two
   experts state it differently, the report says "to verify", never the likelier one. A fact checker reads the
   report after you, against the same sources.

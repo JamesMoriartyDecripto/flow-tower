@@ -31,7 +31,7 @@ stale reads (replicas earlier).
 | Tier 0 · prototype | 1 | indexes for the queries you have; no extra moving parts |
 | Tier 1 · first customers | 1-3 | measure, index, pool, size up; a bigger instance is cheaper than an engineer-week |
 | Tier 2 · growth | 1-5 as measured | replicas for read-only paths and reporting; a cache where the hit ratio pays |
-| Tier 3 · enterprise or regulated | as tier 2; 6 for retention by partition | partitions make deletion by age cheap ([DATA-LIFECYCLE](DATA-LIFECYCLE.md)) |
+| Tier 3 · enterprise | as tier 2; 6 for retention by partition | partitions make deletion by age cheap ([DATA-LIFECYCLE](DATA-LIFECYCLE.md)) |
 | Serverless app (Lambda, Vercel, Cloud Run with many instances) | 2 first | each instance opens its own pool; total connections are instances x pool size |
 | `load` large with multi-tenant data | 6, then 7 by tenant | only with measured limits of a single primary |
 | No ops people | managed versions of each step (provider pooler, managed replicas, managed cache) | fewer systems to run |

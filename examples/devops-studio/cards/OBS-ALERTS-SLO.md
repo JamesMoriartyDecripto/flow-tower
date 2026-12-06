@@ -22,7 +22,7 @@ a health-checked load balancer) plus a business-hours response promise, or a sta
 | 1 · outside probe | uptime probe from another provider (UptimeRobot, Better Stack, Grafana Cloud synthetic checks, self-run Uptime Kuma or blackbox_exporter on a different host) on `/readyz` (or `/healthz`); dead man's switch for jobs (Healthchecks.io or self-hosted Healthchecks); push or SMS to a phone | tier 0-1, every deployed service | 0 (UptimeRobot free: 50 monitors at 5 min; Healthchecks.io free: 20 checks) | anyone | an hour |
 | 2 · symptom alerts | thresholds on error ratio and latency from metrics (Prometheus + Alertmanager, Grafana Alerting, CloudWatch alarms), grouped and routed: page vs chat | tier 1-2, real traffic, metrics in place ([OBS-METRICS](OBS-METRICS.md)) | 0 to tens (CloudWatch $0.10 per alarm metric-month after 10 free) | one developer owns the rules | a day |
 | 3 · SLOs and burn rate | SLIs recorded, SLO per journey, error budget and a written budget policy, multiwindow multi-burn-rate alerts (Sloth or Pyrra generate the rules; Grafana SLO or vendor SLO features); an on-call rotation with a paging tool | tier 2, `99.9%`, several services, a team | paging tool per user (vendor pricing) | a rotation (see People) | a week, then a monthly review |
-| 4 · organisation-wide | SLOs per customer-facing journey and per dependency, error budget policy signed by product, alert review in each postmortem, follow-the-sun routing | tier 3, `99.95%+`, many teams, regulated incident reporting | tool licences per responder | multiple rotations, incident commander role | ongoing |
+| 4 · organisation-wide | SLOs per customer-facing journey and per dependency, error budget policy signed by product, alert review in each postmortem, follow-the-sun routing | tier 3, `99.95%+`, many teams | tool licences per responder | multiple rotations, incident commander role | ongoing |
 
 **People**: a sustainable 24/7 rotation needs at least 6 people per site, 8 when one site covers the nights
 alone, and at most 2 incidents per 12-hour shift (Google SRE book, Being On-Call). A smaller team offers
@@ -38,7 +38,7 @@ redundancy that heals without a human; it says so in the `availability` it promi
 | Tier 0 · prototype | 1 | know it is down before a user tells you; free |
 | Tier 1 · first customers | 1 + 2 (error ratio and latency pages, disk and backup alerts as tickets) | `99%` gives hours per month: one person can answer a phone alert in time |
 | Tier 2 · growth | 3 | `99.9%` leaves ~43 min/month: burn-rate alerts, self-healing redundancy plus business-hours response or a staffed rotation; budget decides release pace |
-| Tier 3 · enterprise or regulated | 4 once real traffic flows; before launch, step 1's probe and step 2's thresholds | documented thresholds, audited response, incident classification and reporting (DORA, NIS2, contracts) |
+| Tier 3 · enterprise | 4 once real traffic flows; before launch, step 1's probe and step 2's thresholds | documented thresholds, audited response, incident classification the contracts name |
 | `ops` = 0 | 1 + 2 to the developers' phones, business hours promised | no rotation means no 24/7 promise |
 | low traffic (`load` = `tiny`) | 1 + 2 with longer windows | one failed request is 10% of an hour's traffic at 10 req/h; use probes as synthetic traffic, longer windows, or a lower SLO |
 

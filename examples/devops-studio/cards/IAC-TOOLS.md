@@ -35,7 +35,7 @@ cloud-init configures their inside. Do not use Ansible to create cloud resources
 | Tier 0 · prototype | 1 or 2 | the cost of IaC is higher than the cost of re-clicking one app; write it down so it is recoverable |
 | Tier 1 · first customers | 2 (on a PaaS, the tier 0-1 default of [RUN-WHERE](RUN-WHERE.md): its config file), plus 4 for cloud resources if on a cloud with more than one environment | recovery in hours needs the setup in the repo; a VPS with cloud-init meets that |
 | Tier 2 · growth | 4 (OpenTofu by default) + 3 or immutable images for hosts | repeatable environments, review of infra changes, drift visible |
-| Tier 3 · enterprise or regulated | 4 + 5 | audited change and separation of duties (DOP18) need plan-in-PR, policy as code and a record of every apply |
+| Tier 3 · enterprise | 4 + 5 | audited change and separation of duties (DOP18) need plan-in-PR, policy as code and a record of every apply |
 | No ops people (`ops: 0`) | prefer PaaS with a config file (step 2) over step 4 | a Terraform setup nobody owns rots; a managed platform removes most resources to describe |
 | `lock-in: avoid` | OpenTofu or Terraform | provider-agnostic workflow; Bicep and CDK tie the code to one cloud |
 | Product competes with HashiCorp (hosted IaC, TACOS) | OpenTofu | Terraform BSL forbids competitive offerings; see licensing below |
@@ -47,7 +47,7 @@ cloud-init configures their inside. Do not use Ansible to create cloud resources
   plan in PR ([IAC-STATE](IAC-STATE.md)).
 - **More than ~3 long-lived hosts** configured by hand or by per-host scripts (illustrative threshold): add
   Ansible (step 3) or move to images ([IAC-HOSTS](IAC-HOSTS.md)).
-- **Two teams change the same infrastructure**, or an auditor asks for change records: step 5 (policy, plan in
+- **Two teams change the same infrastructure**, or you cannot tell who changed what: step 5 (policy, plan in
   PR, run history).
 - **HCL becomes a programming problem** (deep loops, generated configs, unit tests of logic): consider Pulumi or
   generating HCL, not more Terraform tricks.

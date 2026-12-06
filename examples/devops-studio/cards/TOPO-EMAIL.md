@@ -21,7 +21,7 @@ Treat the provider as a dependency that can go down: queue and retry, and never 
 | 2 · send from a queue | Email is a job: the request writes an outbox row or enqueues, a worker sends with retries and idempotency keys | a lost email costs money or support time (receipts, invites, password reset at volume) | 0 extra (reuses the job queue of [TOPO-SCALING](TOPO-SCALING.md)) | developer | days |
 | 3 · separate streams | Transactional and marketing split by subdomain and provider stream or configuration set; marketing gets one-click unsubscribe | you also send newsletters or product updates | 15-100 (provider plan tiers) | developer plus whoever owns marketing | days |
 | 4 · dedicated IPs or second provider | Dedicated IPs (SES $24.95/IP/month, needs steady volume to warm up), or a second provider behind a small interface for failover | >100k emails/month steady, a contract on delivery, or one provider outage hurt | 25-500+ | someone who watches deliverability | weeks |
-| 5 · self-run MTA | Postfix or similar on your own IPs, with reverse DNS, IP reputation and feedback loops | almost never: a regulator forbids third-party processors and you have mail specialists | staff time dominates | mail admin on call | months |
+| 5 · self-run MTA | Postfix or similar on your own IPs, with reverse DNS, IP reputation and feedback loops | almost never: a customer contract forbids a third-party mail provider and you have mail specialists | staff time dominates | mail admin on call | months |
 
 Why almost never step 5: cloud providers throttle or block outbound port 25 by default (AWS documents a port
 25 throttle on EC2 and asks for a removal request), new IPs have no reputation, and every large mailbox
@@ -34,7 +34,7 @@ this for every customer.
 | Tier 0 · prototype | 1 on a free plan; staging and local to Mailpit | Sign-up and reset must work and not hit spam; nothing else yet |
 | Tier 1 · first customers | 1 + 2 for password reset, invites and receipts | A provider blip must not lose a reset email; bounces handled |
 | Tier 2 · growth | 2 + 3; consider 4 for a second provider if email is on the critical path (login by magic link, OTP) | Marketing mail must not damage the reputation of transactional mail |
-| Tier 3 · enterprise or regulated | as tier 2 (3 when you also send marketing mail, 4 only at steady volume), provider under a data processing agreement, region chosen, DMARC at `p=reject` | Audit, data residency and spoofing protection |
+| Tier 3 · enterprise | as tier 2 (3 when you also send marketing mail, 4 only at steady volume), provider region chosen, DMARC at `p=reject` | Logged sending, data location and spoofing protection |
 | Personal or sensitive data | 1-2 with no sensitive content in the body: send a link to the app instead | Email bodies are stored by the provider and by every mailbox they pass |
 | Login by email (magic link, OTP) | 2 with a second provider ready (4) | Email down means nobody can sign in |
 | No ops people | 1-2 on a managed provider; never 5 | No one to watch IP reputation |
@@ -143,7 +143,7 @@ down; the queue grows and an alert fires instead. `/livez` checks only the proce
 - Suppressing bad addresses is free and protects the account; sending to them costs money and reputation.
 
 ## Sources
-- [Postmark GDPR FAQ](https://postmarkapp.com/support/article/1218-gdpr-faq) · Postmark · data stored in the US, no EU hosting (read 2026-12-05)
+- [Postmark data hosting FAQ](https://postmarkapp.com/support/article/1218-gdpr-faq) · Postmark · data stored in the US, no EU hosting (read 2026-12-05)
 - [Email sender guidelines](https://support.google.com/a/answer/81126) · Google · all-sender and 5,000+/day requirements, 0.1%/0.3% spam rate, one-click unsubscribe, DKIM key size (read 2026-12-04)
 - [Sender best practices](https://senders.yahooinc.com/best-practices/) · Yahoo · SPF/DKIM, DMARC p=none minimum, unsubscribe within 2 days (read 2026-12-04)
 - [Outlook's new requirements for high-volume senders](https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem-outlook%E2%80%99s-new-requirements-for-high%E2%80%90volume-senders/4399730) · Microsoft · 5,000+/day, SPF/DKIM/DMARC, junk from 2025-05-05, 550 5.7.515 (read 2026-12-04)

@@ -11,7 +11,7 @@ services (same database engine and version). Add a staging environment as soon a
 it runs the same artifact and infrastructure code as production on synthetic data, and it can be created on
 demand and destroyed after the test (DOP17). Preview environments per pull request pay off when several
 people review UI changes or the product owner must see a change before merge. Production data never goes to
-non-production as is; pseudonymised data is still personal data under GDPR. Production lives apart: at tier 1
+non-production as is; pseudonymised data can still be tied back to people. Production lives apart: at tier 1
 in its own project or account on a hyperscaler, or its own app or team on a PaaS; at tier 2 in separate
 accounts with separate credentials ([SEC-ACCESS](SEC-ACCESS.md)).
 
@@ -22,7 +22,7 @@ accounts with separate credentials ([SEC-ACCESS](SEC-ACCESS.md)).
 | 2 · on-demand staging | Staging created from the same infrastructure code or config scripts ([IAC-TOOLS](IAC-TOOLS.md)) and artifact when needed (before a release, a migration, a load test) and destroyed after; synthetic seed data | tier 1, real users, schema changes | 0-50 (pay while it runs) | IaC or a scripted environment | days |
 | 3 · permanent staging | Always-on staging, deploys of `main` land there first, smoke and e2e tests and a DAST scan (DOP27) run there; separate account/project and secrets | tier 2, several developers, `99.9%` | 20-60% of production (illustrative) | release owner | 1-2 weeks |
 | 4 · preview per pull request | Ephemeral environment per PR, destroyed on merge or close: Vercel/Netlify previews, Render preview environments, Heroku review apps, GitLab review apps, Argo CD ApplicationSet / Kubernetes namespaces per PR; database branching (Neon, PlanetScale, Supabase branching) or a seeded database | many PRs that need visual or product review, frontends, tier 2+ | per PR-hour, capped by expiry | CI and IaC skills | 1-3 weeks |
-| 5 · governed environment chain | dev → test → staging/pre-prod → production with promotion of one artifact, approvals and separation of duties, masked data under a documented process, production-scale performance environment on demand | tier 3, regulated (DORA, PCI DSS, SOC 2), several teams | significant | platform and security teams | months |
+| 5 · governed environment chain | dev → test → staging/pre-prod → production with promotion of one artifact, approvals and separation of duties, masked data under a documented process, production-scale performance environment on demand | tier 3, `data` = `sensitive`, several teams | significant | platform and security teams | months |
 
 ## Default by profile
 | Profile | Step | Why |
@@ -30,9 +30,9 @@ accounts with separate credentials ([SEC-ACCESS](SEC-ACCESS.md)).
 | Tier 0 · prototype | 1 | A staging nobody uses drifts; parity of local services matters more |
 | Tier 1 · first customers | 2, production in its own project/account (or PaaS app/team) | Test migrations and releases on a real copy of the infrastructure without paying for it all month |
 | Tier 2 · growth | 3, plus 4 for frontend-heavy teams | Several people deploying need a shared place where `main` is proven before production |
-| Tier 3 · enterprise or regulated | 5 | Change control and segregation are audited (DOP18); performance tests need production scale |
+| Tier 3 · enterprise | 5 | Change control and segregation are reviewed and logged (DOP18); performance tests need production scale |
 | Static site or frontend only | 4 alone | Previews are cheap on the hosting platforms and replace staging |
-| Sensitive or personal data | any step, never real data outside production | Copies multiply breach scope and legal duties |
+| Sensitive or personal data | any step, never real data outside production | Copies multiply where the data can leak |
 | Small budget, `ops: 0` | 2 on a PaaS | Pay per hour of staging instead of a second permanent stack |
 
 ## Move up when
@@ -41,7 +41,7 @@ accounts with separate credentials ([SEC-ACCESS](SEC-ACCESS.md)).
 - **More than ~3 developers merge to `main` daily, or deploys wait on each other** → permanent staging
   (step 3) fed by `main`, previews for branches (step 4).
 - **Reviewers ask for screenshots or a call to see a change** more than a few times a week → step 4.
-- **An auditor, customer security questionnaire or regulation asks for separated environments and
+- **A customer security questionnaire asks for separated environments and
   approvals** → separate accounts/projects (AWS SEC01-BP01 risk: high) and step 5.
 - **A load test is needed** ([TOPO-SCALING](TOPO-SCALING.md)) → create a production-sized environment for the test only.
 
@@ -114,7 +114,7 @@ Protection (all plans) protects every deployment except production domains.
 | Functional tests, demos, previews | synthetic data from seed scripts and factories | default |
 | Bug reproduction | a hand-built minimal record set | do not pull the customer's record |
 | Performance tests | generated data at production volume and distribution | volume matters more than realism |
-| Data-dependent analytics or migration rehearsal | de-identified extract under a documented process, in an environment with production-grade controls | pseudonymised data remains personal data (EDPB 01/2025); PCI DSS forbids live card numbers outside production (to verify against the standard's text) |
+| Data-dependent analytics or migration rehearsal | de-identified extract under a documented process, in an environment with production-grade controls | pseudonymised data can still be tied back to people; live card numbers never leave production |
 
 ## Automate
 - Step 2: `make staging-up` / `staging-down` (or a manual workflow) from the same infrastructure code or scripts; a scheduled job that
@@ -144,8 +144,8 @@ Protection (all plans) protects every deployment except production domains.
 - **Staging down blocks releases**: if staging is on demand, recreate it; keep its creation time measured.
 - **Forgotten previews or staging bills**: list environments by age; expire them; tag everything with
   `env` and owner.
-- **Real data found in non-production**: treat as a data incident: remove, check access logs, decide on
-  notification with the data owner (GDPR breach rules where personal data is involved).
+- **Real data found in non-production**: treat as a data incident: remove, check access logs, decide next steps
+  with the data owner.
 - **A preview or staging hit a production service**: rotate the credential, separate the secret per
   environment.
 
@@ -168,5 +168,4 @@ Protection (all plans) protects every deployment except production domains.
 - [Review apps](https://docs.gitlab.com/ci/review_apps/) · GitLab · environment per merge request, on_stop, auto_stop_in (read 2026-12-04)
 - [Preview environments](https://render.com/docs/preview-environments) · Render · previews in render.yaml, expiry, empty datastores, billing, Pro plan (read 2026-12-04)
 - [Deployment Protection](https://vercel.com/docs/deployment-protection) · Vercel · Standard Protection on all plans, password protection pricing (read 2026-12-04)
-- [EDPB adopts pseudonymisation guidelines](https://edpb.europa.eu/news/news/2025/edpb-adopts-pseudonymisation-guidelines-and-paves-way-improve-cooperation_en) · European Data Protection Board · pseudonymised data remains personal data (read 2026-12-04)
 - [NIST publishes SP 800-188](https://csrc.nist.gov/news/2023/nist-publishes-sp-800-188) · NIST · de-identification guidance and the limits of traditional approaches (read 2026-12-04)

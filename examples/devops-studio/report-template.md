@@ -1,6 +1,6 @@
 # Going to production: <service>
 
-Repos, roles and commits reviewed · goal · profile and tier (and the field that selected it) · stage and deploy
+Repos, roles and commits reviewed (every repo of the organization, and those excluded with the reason, from `scope.json`) · goal · profile and tier (and the field that selected it) · stage and deploy
 model · run date (prices, plans and editions are as of this date) · experts consulted · checks per status, as the scorecard gave them and as settled after reading
 the code.
 
@@ -9,6 +9,22 @@ the code.
 The verdict in one line: **ready**, **ready after the launch gate**, or **not ready** (and what would change
 it). Then three to five sentences: what blocks the launch, the days of work to get through the launch gate,
 the monthly cost, and what is already solid.
+
+## How the system works
+
+From `system.md`, checked against the code: one table, one row per component (service, worker, queue,
+scheduled job, external client, bot, the people who operate it): what it does in one sentence, where it
+runs, how it starts, what it calls, what it writes, evidence. Then the diagram and one piece of work end to
+end. A component in a repo outside the review says so. Every term the team explained during the run is
+explained here in its words; one nobody answered is in Open questions, never guessed.
+
+## What the team already plans
+
+From facts.json `plan`: the open milestones that change how the service is built, deployed or run, each
+with its due date, its open and closed issues, and what this report does with it (confirms it, moves it,
+adds to it). Open issues the team already tracks for a launch risk (a vulnerability, a restore test, a
+deploy pipeline) are named here: the launch plan builds on them, it does not propose them again. The
+deadline is the date of the milestone the team set for the launch, when there is one.
 
 ## DevOps workflow
 
@@ -126,8 +142,11 @@ What the team can honestly promise and how it will keep it:
 Ordered steps. Owners are people or roles in the team (the form's team: "the developer", "developer A",
 "the ops person"), never an expert of this review. Effort: S up to a day, M two to five days, L more than five days.
 
-| # | Step | Checks | Owner | Effort | After | Files |
-|---|---|---|---|---|---|---|
+| # | Step | Checks | Tracked | Owner | Effort | After | Files |
+|---|---|---|---|---|---|---|---|
+
+Tracked: the team's issue (`repo#n`) or milestone that already covers the step, or `new`. A step marked
+`new` is not already an open issue of the team.
 
 Group the rows:
 
@@ -199,7 +218,8 @@ checked (linters, or "not linted: <reason>"), and what the team must fill in (`T
 
 ## Open questions
 
-What no one could decide from the code (a restore drill, an SLO, a contract with a provider), and who should.
+What no one could decide from the code (a restore drill, an SLO, a contract with a provider), and who should;
+the cartographer's questions the team left unanswered; the judge's remaining `wrong` or `missing` lines.
 
 ## Dropped
 

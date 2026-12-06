@@ -2,10 +2,10 @@
 version: 1
 name: Reference pipeline
 root: ..
-tags: [ci-cd, pipeline, supply-chain, regulated]
+tags: [ci-cd, pipeline, supply-chain]
 description: >-
-  The pipeline the DevOps Studio panel compares a service against: an HTTP API with a MongoDB data layer, in a
-  regulated sector. Every change goes through the same gates; the artifact is built once and promoted, never
+  The pipeline the DevOps Studio panel compares a service against: an HTTP API with a MongoDB data layer, holding
+  sensitive data. Every change goes through the same gates; the artifact is built once and promoted, never
   rebuilt; production needs a second person and can roll back. Each node names the checks (DOPnn) it closes.
 
 runtimes:
@@ -148,7 +148,7 @@ layers:
       - id: approve
         type: human
         label: Approve release
-        description: "A required reviewer of the production environment, not the author: the change record DORA asks for."
+        description: "A required reviewer of the production environment, not the author: a second person checks the change, and the approval is its record."
         approval: { by: release approver, via: GitHub environment, actions: [approve, reject], timeout: 24h, on_timeout: reject }
       - id: snapshot
         type: process

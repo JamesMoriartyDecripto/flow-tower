@@ -21,7 +21,7 @@ rotation; run Vault or OpenBao only for dynamic credentials or PKI, with someone
 |---|---|---|---|---|---|
 | 1 · platform or host secrets | PaaS secret settings (Fly, Render, Railway, Vercel, Heroku-style config vars), or a file outside the repo read by the supervisor (systemd `LoadCredential=` or `EnvironmentFile=`, mode 0600); a committed `.env.example` with names only | one service, one or two people with production access | 0 | anyone who deploys | an hour |
 | 2 · encrypted in git | [SOPS](https://getsops.io/docs/) with [age](https://getsops.io/docs/usage/identities/age/) recipients (or a cloud KMS key as recipient); decrypted at deploy | config and IaC live in git, several deployers, GitOps (Flux, Argo CD) | 0 with age; KMS keys cost per key and per request (to verify per cloud) | one person who owns the recipient list | a day |
-| 3 · managed secret store | AWS Secrets Manager ($0.40 per secret per month, $0.05 per 10,000 API calls), AWS SSM Parameter Store (standard parameters free), Google Secret Manager ($0.06 per active version per location, $0.03 per 10,000 accesses; 6 versions and 10,000 accesses free; to verify), Azure Key Vault (to verify); SaaS: Infisical (free for 5 identities; Pro $20 per identity per month billed annually; MIT core you can self-host), Doppler (to verify) | you run on that cloud; auditors ask who read what; rotation must be automatic | 20 secrets on AWS Secrets Manager: about $8 plus calls | someone who writes IAM policies | days |
+| 3 · managed secret store | AWS Secrets Manager ($0.40 per secret per month, $0.05 per 10,000 API calls), AWS SSM Parameter Store (standard parameters free), Google Secret Manager ($0.06 per active version per location, $0.03 per 10,000 accesses; 6 versions and 10,000 accesses free; to verify), Azure Key Vault (to verify); SaaS: Infisical (free for 5 identities; Pro $20 per identity per month billed annually; MIT core you can self-host), Doppler (to verify) | you run on that cloud; you need to know who read what; rotation must be automatic | 20 secrets on AWS Secrets Manager: about $8 plus calls | someone who writes IAM policies | days |
 | 4 · secrets platform | [OpenBao](https://openbao.org/) (MPL-2.0, OpenSSF) or HashiCorp Vault (BSL 1.1 since 1.15; managed HCP Vault, price to verify): dynamic database and cloud credentials, PKI, leases | many services, short-lived per-service database credentials required, internal PKI, multi-cloud | 3-node HA cluster on your own VMs, plus the people (illustrative: a few hundred a month in compute; the people cost more) | at least two people who can unseal, upgrade, back up and restore it | weeks |
 
 ## Default by profile
@@ -31,16 +31,15 @@ rotation; run Vault or OpenBao only for dynamic credentials or PKI, with someone
 | Tier 0 · prototype | 1 | nothing to rotate yet; what matters is that no secret reaches git or a client bundle |
 | Tier 1 · first customers | 1, or 2 if config is in git | add the leak scanner in CI; deploy with OIDC where the target supports it, otherwise a deploy-scoped platform token in the environment's secrets; write the leak runbook |
 | Tier 2 · growth | 2 or 3 | several services and deployers: one store with per-service access and an access log |
-| Tier 3 · enterprise or regulated | 3, 4 only for dynamic credentials or PKI | audit trail of reads, rotation evidence, separation of admin and consumer roles |
+| Tier 3 · enterprise | 3, 4 only for dynamic credentials or PKI | audit trail of reads, rotation evidence, separation of admin and consumer roles |
 | `ops` = 0 | 1 to 3, never 4 | a self-hosted secrets platform is a production system of its own; a managed store is not |
 | `data` = `sensitive` | at least 3 for database and payment credentials | per-service identities and a read log make a breach investigation possible |
-| `regulated` (SOC 2, ISO 27001, PCI DSS) | 3 | auditors ask for access control, logs and rotation records over the audit period |
 
 ## Move up when
 
 - A production secret was shared by chat, email or a ticket: move to 2 or 3 the same week and rotate it.
 - More than one person deploys, or more than one environment needs different values: move to 2.
-- An auditor or a customer questionnaire asks "who accessed this secret": move to 3 (step 2 has no read log).
+- You need to answer "who accessed this secret" (after a leak, or for a customer): move to 3 (step 2 has no read log).
 - A contract or policy requires rotation on a schedule, or more than about 20 secrets across 3 or more
   services (illustrative): move to 3 and use its rotation hooks.
 - Short-lived per-service database credentials or an internal CA are a requirement: move to 4, managed if

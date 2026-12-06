@@ -29,7 +29,7 @@ number of metrics, decides the bill.
 | Tier 0 · prototype | 1 | built-in metrics and an uptime probe; no app instrumentation yet |
 | Tier 1 · first customers | 1, plus one duration histogram per route at step 2 | enough to define the first SLI ([OBS-ALERTS-SLO](OBS-ALERTS-SLO.md)); free tier covers it |
 | Tier 2 · growth | 2 (or 2b) | RED per service, USE per host, SLO and burn-rate rules, dashboards in the repo |
-| Tier 3 · enterprise or regulated | 3 or 4 | HA collection, long retention for capacity and audit, access control on dashboards |
+| Tier 3 · enterprise | 3 or 4 | HA collection, long retention for capacity and audit, access control on dashboards |
 | `ops` = 0 | 1 then 2 (managed) | a self-run Prometheus nobody upgrades fails silently |
 | `cloud` set, `lock-in` = fine | the provider's monitoring at step 1-2 | already collected, billed with the rest |
 | `lock-in` = avoid | 2 with OpenTelemetry or Prometheus exposition | instrument once, switch backends by config |
