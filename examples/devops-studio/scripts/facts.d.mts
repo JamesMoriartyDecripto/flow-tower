@@ -130,4 +130,5 @@ export interface Facts {
     links: { from: string; to: string; via: string; path: string; line: number }[];
     sharedSchemas: { repos: string[]; paths: string[]; identical: boolean }[];
   };
+  plan?: import('./plan.d.mts').Plan;
 }
