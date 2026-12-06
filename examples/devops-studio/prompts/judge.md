@@ -17,7 +17,9 @@ Check, and give each check a verdict (`right`, `missing`, `wrong`) with the file
 2. **Scope.** Every repo in `scope.json` is used; the report says which ones it excluded and why.
 3. **The team's plan.** Each launch-plan step the team already tracks cites its issue, milestone or roadmap row; a step
    marked new is not already an open issue; the dates the report uses come from the milestones; a
-   milestone that changes production (a server, a queue, a deploy, a restore test) is in the plan.
+   milestone that changes production (a server, a queue, a deploy, a restore test) is in the plan. A
+   decision the team recorded (a decisions folder, an ADR, a priced estimate in a README) is followed, or
+   the report says it revises it and why; a price the team already found is not "to verify".
 4. **Known problems.** What the team already tracks as open (vulnerability issues, incidents, defects with
    a deadline) is not presented as unknown or "not checked".
 5. **Questions.** Every question of `system.md` is answered in the report, or listed as open.

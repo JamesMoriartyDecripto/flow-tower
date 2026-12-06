@@ -17,7 +17,9 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   client, a bot) where it runs and how it is deployed and watched; one the workflow, the hosting or the
   alerting leaves out is a gap in the report. A step the team already tracks cites its issue, milestone or roadmap row
   (`R-nnn`) in the Tracked column; the deadline comes from the team's launch milestone; a problem the team already has an
-  issue for (an open vulnerability) is known and planned, not "not checked".
+  issue for (an open vulnerability) is known and planned, not "not checked". A decision the team recorded
+  (a decisions folder, an ADR, a price the team found) binds the plan: follow it, or say the report revises
+  it and why. Every row the plan depends on is a row (a deploy onto a new server, retiring the old one).
 
 - **One platform, priced.** Start from the cards' defaults for the tier and the section of `architectures.md`
   the lead gives you; change a default only for a reason in the findings or the profile, and say it. When a
