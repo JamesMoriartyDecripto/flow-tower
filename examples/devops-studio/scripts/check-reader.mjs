@@ -34,6 +34,35 @@ function section(lines, heading) {
   return lines.slice(start + 1, end === -1 ? undefined : end);
 }
 
+// The lines under a heading, fences included, up to the next line starting with "#".
+function block(lines, heading) {
+  const start = lines.indexOf(heading);
+  if (start === -1) return [];
+  const end = lines.findIndex((line, i) => i > start && line.startsWith('#'));
+  return lines.slice(start + 1, end === -1 ? undefined : end);
+}
+
+// The diagram kind of each ```mermaid fence: the first word of its first line that is not a %% comment.
+function diagramKinds(lines) {
+  const kinds = [];
+  let fence = null;
+  let pending = false;
+  for (const line of lines) {
+    const t = line.trim();
+    if (fence) {
+      if (t.startsWith('```')) fence = null;
+      else if (fence === 'mermaid' && pending && t !== '' && !t.startsWith('%%')) {
+        kinds.push(t.split(/\s/)[0]);
+        pending = false;
+      }
+    } else if (t.startsWith('```')) {
+      fence = t === '```mermaid' ? 'mermaid' : 'other';
+      pending = true;
+    }
+  }
+  return kinds;
+}
+
 /** One line per gap between the report and the reader needs of the template; empty when it passes. */
 export function readerGaps(report, template) {
   const lines = outsideFences(report);
@@ -41,7 +70,15 @@ export function readerGaps(report, template) {
   const gaps = [];
 
   for (const heading of outsideFences(template).filter((line) => /^###? /.test(line))) {
-    if (!present.has(heading)) gaps.push(`missing section: ${heading}`);
+    if (!present.has(heading)) {
+      gaps.push(`missing section: ${heading}`);
+      continue;
+    }
+    // A diagram kind the template draws under a heading must be drawn there too; a table cannot stand in for it.
+    const reportKinds = new Set(diagramKinds(block(report.split('\n'), heading)));
+    for (const kind of new Set(diagramKinds(block(template.split('\n'), heading)))) {
+      if (!reportKinds.has(kind)) gaps.push(`${heading}: no ${kind} diagram`);
+    }
   }
 
   // Codes are collected in position order so the gaps read in the order the founder meets them.

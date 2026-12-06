@@ -115,4 +115,29 @@ describe('check-reader.mjs', () => {
     expect(r.status).toBe(1);
     expect(r.stdout).toContain('reader cto: no score line');
   });
+
+  describe('diagrams under a heading', () => {
+    const flow = ['```mermaid', '%% the tools', 'flowchart LR', '  A --> B', '```'].join('\n');
+    const gantt = ['```mermaid', 'gantt', '  title Plan', '```'].join('\n');
+    const diagramTemplate = ['### Tools map', '', flow, '', '## Glossary', ''].join('\n');
+    // A launch plan with a Done when cell keeps the launch-plan check out of these cases.
+    const diagramReport = (body: string) => ['### Tools map', '', body, '', '## Launch plan', '', '| # | Step | Done when |', '| --- | --- | --- |', '| 1 | Restore drill | restore timed |', '', '## Glossary', '', '- **RPO**: lost data.', ''].join('\n');
+
+    it('passes a section whose report draws the same diagram kind', { timeout: 20000 }, () => {
+      expect(readerGaps(diagramReport(flow), diagramTemplate)).toEqual([]);
+    });
+
+    it('names a section whose report has only a table', { timeout: 20000 }, () => {
+      expect(readerGaps(diagramReport('| Tool | Use |\n| --- | --- |\n| Git | Code |'), diagramTemplate)).toEqual(['### Tools map: no flowchart diagram']);
+    });
+
+    it('names a section whose report draws a gantt where the template has a flowchart', { timeout: 20000 }, () => {
+      expect(readerGaps(diagramReport(gantt), diagramTemplate)).toEqual(['### Tools map: no flowchart diagram']);
+    });
+
+    it('asks for nothing from a template section with no fence', { timeout: 20000 }, () => {
+      const plain = ['### Tools map', '', 'Text only.', '', '## Glossary', ''].join('\n');
+      expect(readerGaps(diagramReport('| Tool |'), plain)).toEqual([]);
+    });
+  });
 });
