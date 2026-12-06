@@ -135,8 +135,11 @@ export function readerGaps(report, template) {
       continue;
     }
     for (const row of body) {
-      const value = cells(row)[col] ?? '';
-      if (['', '-', '—'].includes(value)) gaps.push(`launch plan row ${cells(row)[0]}: no "Done when"`);
+      const rowCells = cells(row);
+      // A row whose other cells are all empty labels a group of rows (e.g. Launch gate); it is not a step.
+      if (rowCells.slice(1).every((cell) => cell === '')) continue;
+      const value = rowCells[col] ?? '';
+      if (['', '-', '—'].includes(value)) gaps.push(`launch plan row ${rowCells[0]}: no "Done when"`);
     }
   }
   return gaps;

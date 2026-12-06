@@ -89,6 +89,16 @@ describe('check-reader.mjs', () => {
     expect(readerGaps(report, template)).toEqual(['launch plan row 3: no "Done when"']);
   });
 
+  it('passes a group label row with empty cells beside a filled step row', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', '| # | Step | Done when |\n| --- | --- | --- |\n| **Launch gate** | | |\n| 1 | Restore | Test passes |\n\n### Today');
+    expect(readerGaps(report, template)).toEqual([]);
+  });
+
+  it('names a step row with other cells filled but Done when empty', { timeout: 20000 }, () => {
+    const report = passing.replace('### Today', '| # | Step | Done when |\n| --- | --- | --- |\n| **Launch gate** | | |\n| 1 | Restore | |\n\n### Today');
+    expect(readerGaps(report, template)).toEqual(['launch plan row 1: no "Done when"']);
+  });
+
   it('scores a reader from the last line and passes at 8 with nothing wrong', { timeout: 20000 }, () => {
     const text = 'First reaction\n\nScore: 8/10 · unclear: 2 · wrong: 0 · not answered: 0';
     const [founder] = readerScores({ founder: text });
