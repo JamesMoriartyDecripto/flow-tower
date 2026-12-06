@@ -36,8 +36,9 @@ Optional, when the condition holds:
 - **observability**: Grafana's [opentelemetry, alerting and PromQL skills](https://github.com/grafana/skills/tree/main/skills/grafana-core),
   when alert rules or SLOs live in the repo.
 
-The experts have only `Read`, `Grep` and `Glob`. Some skills list `Bash` among their tools. Under this
-studio they work from the scanner findings in `facts.json`, not by running tools themselves.
+The experts read with `Read`, `Grep` and `Glob`, write their findings file, and use `Bash` only to run the
+studio's `check-grounded.mjs` on it. Some skills list `Bash` among their tools for other commands: under this
+studio the experts work from the scanner findings in `facts.json`, not by running scanners themselves.
 
 ## CLIs
 
@@ -53,7 +54,6 @@ work offline, apart from vulnerability databases and schema downloads.
 | [zizmor](https://github.com/zizmorcore/zizmor) | workflow security: unpinned actions, permissions, injection (DOP03, DOP04) | cicd |
 | [checkov](https://github.com/bridgecrewio/checkov) | IaC, Kubernetes and Dockerfile misconfiguration (DOP20: count shown, the expert reads them) | runtime |
 | [semgrep](https://github.com/semgrep/semgrep) | static analysis (DOP15: count shown, the expert reads them) | security |
-| [kubeconform](https://github.com/yannh/kubeconform), `terraform validate` | drafted manifests and IaC | synthesizer |
 
 Use the semgrep CLI with open rules. Semgrep's own skills are under the Semgrep Rules License, which is
 not OSI-approved: use them for your own review, but do not copy them into a repo.

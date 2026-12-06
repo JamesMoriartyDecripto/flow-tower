@@ -10,12 +10,14 @@ the smallest setup that works and says exactly when the next step is worth its c
 ## Index
 
 Each expert loads the cards listed for it, and reads another card when a question crosses into it. The lead
-and the synthesizer use the cost and process cards to build the target platform and the roadmap.
+and the synthesizer use the cost and process cards to build the target platform and the roadmap; the
+synthesizer also reads INC-RESPONSE, SEC-BASELINES and CD-DBMIGRATIONS (who responds, the launch basics,
+rollback).
 
 | Card | Question | Loaded by |
 |---|---|---|
 | [CD-ARTIFACT](CD-ARTIFACT.md) | What exactly do we deploy, and how do we prove which build it is? | cicd, release, security |
-| [CD-DBMIGRATIONS](CD-DBMIGRATIONS.md) | How do schema and data changes ship without breaking the running app? | release, data, testing |
+| [CD-DBMIGRATIONS](CD-DBMIGRATIONS.md) | How do schema and data changes ship without breaking the running app? | release, data, testing, synthesizer |
 | [CD-PIPELINE](CD-PIPELINE.md) | What runs on every pull request, and what must pass before a merge? | cicd, testing, security |
 | [CD-RELEASE](CD-RELEASE.md) | How do we deploy, and how do we take a bad deploy back? | release |
 | [COST-FINOPS](COST-FINOPS.md) | What drives our cloud bill, and how do we keep it in check? | lead, synthesizer, runtime |
@@ -31,7 +33,7 @@ and the synthesizer use the cost and process cards to build the target platform 
 | [IAC-TOOLS](IAC-TOOLS.md) | How do we describe our infrastructure, and with which tool? | runtime |
 | [INC-DR](INC-DR.md) | If we lose the server, the account or the region, how fast are we back and what do we lose? | data, observability |
 | [INC-POSTMORTEM](INC-POSTMORTEM.md) | How do we learn from an incident so it does not happen again? | observability |
-| [INC-RESPONSE](INC-RESPONSE.md) | Who gets woken up, and what do they do in the first hour? | observability |
+| [INC-RESPONSE](INC-RESPONSE.md) | Who gets woken up, and what do they do in the first hour? | observability, synthesizer |
 | [INC-RUNBOOKS](INC-RUNBOOKS.md) | Which runbooks does a service need, and how do we keep them true? | observability, release |
 | [OBS-ALERTS-SLO](OBS-ALERTS-SLO.md) | How do we know it is down, and who gets woken up for what? | observability |
 | [OBS-LOGS](OBS-LOGS.md) | Where do our logs go, what goes in them, and how long do we keep them? | observability |
@@ -45,7 +47,7 @@ and the synthesizer use the cost and process cards to build the target platform 
 | [RUN-WHERE](RUN-WHERE.md) | Where do we run the web app or API? | runtime |
 | [SEC-ACCESS](SEC-ACCESS.md) | Who can touch production, how do they prove it, and how do we take it away? | security |
 | [SEC-API](SEC-API.md) | How do we keep our API (and any MCP server we expose) from being abused? | security, testing |
-| [SEC-BASELINES](SEC-BASELINES.md) | Which security baseline do we meet, what does it ask of operations, and when do we add more? | security |
+| [SEC-BASELINES](SEC-BASELINES.md) | Which security baseline do we meet, what does it ask of operations, and when do we add more? | security, synthesizer |
 | [SEC-NETWORK](SEC-NETWORK.md) | What is reachable from the internet, and how do we reach the rest? | security |
 | [SEC-PATCHING](SEC-PATCHING.md) | How do we keep the OS, images, runtimes and dependencies patched without breaking production? | security |
 | [SEC-SECRETS](SEC-SECRETS.md) | Where do our secrets live, who can read them, and what happens when one leaks? | security |

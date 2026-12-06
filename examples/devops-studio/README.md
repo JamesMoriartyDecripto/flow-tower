@@ -37,15 +37,15 @@ offers. A team that deploys by hand with pm2 or systemd gets advice for that, no
 - **Honest statuses.** Besides pass, fail and open, a check can be `n/a`, `unavailable` (the plan lacks the
   feature, so the expert proposes a compensating control) or `not-run` (the scanner is not installed). A
   missing scanner is never a pass.
-- **Experts get only their questions.** The lead sends each expert its own open and failed checks, the
-  facts and the system map. It picks experts by goal, at most 7 per round and 2 rounds.
+- **Experts get only their questions.** The lead sends each expert every check it owns (a pass decided by
+  code to confirm, the rest to judge), the facts and the system map. It picks experts by goal, at most 7 per round and 2 rounds.
 - **A reference pipeline to compare against.** A nested tower draws it: PR checks, build once with an SBOM
   and a signature, integration tests on a real MongoDB, staging, DAST and load tests, a second-person
   approval, canary, rollback. Each stage names the checks it closes.
 - **Grounded output.** `check-grounded.mjs` flags every citation whose file or line does not exist at the
   reviewed commit, a quote that is not on the lines it cites (every finding quotes the code it is about), and a workflow diagram that is missing, has a node of no known kind or still has a
-  missing step in the target; the lead fixes or drops those findings. Drafted files pass their linters (actionlint, hadolint, kubeconform, terraform validate)
-  before you see them.
+  missing step in the target; the lead fixes or drops those findings. Drafted files pass their linters (actionlint and zizmor, shellcheck, hadolint,
+  gitleaks) and `check-drafts.mjs` before you see them.
 - **Private code stays private.** The lead is your own session, so code goes only to the model vendor you
   already use. The scripts never install or run the target repos' code. Scanners report secrets by path and
   rule, never by value.
@@ -71,21 +71,17 @@ View the tower:
 
 Run a review from your harness (Claude Code, Codex, Pi) in a checkout of this repo:
 
-1. Copy [context-example.md](context-example.md) to a run folder outside any repo and fill it in.
-2. Ask the session: *"Follow examples/devops-studio/prompts/lead.md: review ~/code/api and ~/code/worker,
-   goal ship, context in ~/runs/2026-12/context.md."*
-3. The lead runs the scripts (Node 22, no dependencies):
-
-       node examples/devops-studio/scripts/inventory.mjs ~/code/api ~/code/worker --context run/context.md --out run/facts.json
-       GITLEAKS_CONFIG="$PWD/examples/devops-studio/gitleaks.toml" node examples/devops-studio/scripts/scanners.mjs run/facts.json
-       node examples/devops-studio/scripts/checks.mjs run/facts.json --out run/scorecard.json
-
-   `scanners.mjs` runs each scanner that is installed. A missing one makes its checks `not-run`, never a
-   pass: install them first (see below).
-4. The lead shows you the repo roles it guessed, then runs the panel. The synthesizer returns the report,
-   the lead writes `run/report.md`, a fact checker settles each product, price and guarantee claim
-   against the cards and the vendors' pages (`run/claims.md`), and `check-grounded.mjs run/report.md
-   run/facts.json` checks every citation against the reviewed commit.
+1. Fill in [context-example.md](context-example.md) for your team.
+2. Ask the session: *"Follow examples/devops-studio/prompts/lead.md: review the GitHub organization
+   `<org>`, goal ship, context in `<path to the form>`."* The lead makes a run folder outside any repo, named
+   `devops-studio-<project>-<run date>`, lists the organization's repos with `repos.mjs`, clones them into
+   it and copies the form and `gitleaks.toml` there ([lead.md](prompts/lead.md) § 1-2).
+3. The lead runs the scripts (Node 22, no dependencies): `repos.mjs`, `inventory.mjs`, `scanners.mjs`,
+   `checks.mjs`, `plan.mjs`, `stale-cards.mjs` and `ready.mjs` (lead.md § 2). `scanners.mjs` runs each scanner
+   that is installed. A missing one makes its checks `not-run`, never a pass: install them first (see below).
+4. The lead shows you the repo roles it guessed, then runs the cartographer and the panel, and the report goes
+   through its gates (lead.md § 5): synthesizer, fact check, `check-grounded.mjs`, the linters,
+   `check-drafts.mjs`, the situation judge, `check-reader.mjs`, the reader test, then you.
 5. You accept, edit or drop each launch-plan step. Accepted files go to a draft PR per repo.
 
 Keep run folders of private repos out of this repository, for example in your flow-tower user folder.
@@ -96,7 +92,7 @@ Wire your harness once (`node bin/flow-tower.js hooks install`, see [docs/realti
 open the tower, then start the review in that harness. The tower's `match:` rules light:
 
 - the scripts, the linters on the drafts, the run's branch and its draft PR, from the commands the lead runs;
-- each expert, the synthesizer and the fact checker, from the description the lead launches them with
+- the cartographer, each expert, the synthesizer, the fact checker, the judge and the readers, from the description the lead launches them with
   (`DevOps release`): Claude Code passes it to every event of that subagent as its role;
 - the cards, the reference pipeline, the facts and the scorecard when an expert reads them, a vendor skill or a
   read-only MCP server when an expert uses one, and the report when the synthesizer writes it.
@@ -144,7 +140,7 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   decided by judgement. Add a row when a team asks about one.
 - **Checks.** Add a row to `checklist.md`. If code can decide it, add a line to the "Facts each check reads"
   table and a predicate in `scripts/checks-rules.mjs`. The test fails when the two disagree.
-- **Models.** Chosen by quality per price: the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/) (read 2026-12-06) gave the shortlist, and a real six-repo review settled each role, through OpenRouter. The lead, the cartographer and the six experts run `openai/gpt-6.2-sol` (57, $1.01 a task): every expert was grounded on the first try at $0.15 to $0.27. Security and the situation judge run `openai/gpt-6.2-astra`: the judge must be strict, and Astra scored a first pass 1 of 5 where `google/gemini-4-neon` gave the same report 5 of 5. The synthesizer runs `anthropic/claude-opus-5.5`: on the same findings Astra and Opus understood the situation equally (2 of 5 before the judge's returns), but Opus wrote three times the report and the runnable drafts ($2.90 against $1.18). The fact checker runs `google/gemini-4-hydrogen` (0 wrong, $0.06). The judge and the fact checker are another family than the synthesizer they check. The measured run cost $14.51: the panel $1.86, the first synthesis $2.90, a first return that rewrote the report $6.04, two targeted returns $0.29 and $0.30, the judges about $3.10. Prices and scores move monthly: re-read them before a run, and change the models in `agents:`.
+- **Models.** Chosen by quality per price: the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/) (read 2026-12-06) gave the shortlist, and a real six-repo review settled each role, through OpenRouter. The lead, the cartographer and the six experts run `openai/gpt-6.2-sol` (57, $1.01 a task): every expert was grounded on the first try at $0.15 to $0.27. Security and the situation judge run `openai/gpt-6.2-astra`: the judge must be strict, and Astra scored a first pass 1 of 5 (on that run's 5-point judge; it now has 7 checks) where `google/gemini-4-neon` gave the same report 5 of 5. The synthesizer runs `anthropic/claude-opus-5.5`: on the same findings Astra and Opus understood the situation equally (2 of 5 before the judge's returns), but Opus wrote three times the report and the runnable drafts ($2.90 against $1.18). The fact checker runs `google/gemini-4-hydrogen` (0 wrong, $0.06). The three readers run `openai/gpt-6.2-sol`. The judge and the fact checker are another family than the synthesizer they check. The measured run cost $14.51: the panel $1.86, the first synthesis $2.90, a first return that rewrote the report $6.04, two targeted returns $0.29 and $0.30, the judges about $3.10. Prices and scores move monthly: re-read them before a run, and change the models in `agents:`.
 - **Budget.** The $15 per run in the tower is *illustrative*: 3 to 5 repos with 4 to 6 experts. The
   scripts cost nothing.
 
@@ -172,8 +168,8 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
 - The scripts read the repos and run git and the scanners inside them. Git obeys a repo's own `.git/config`,
   which a normal clone writes locally; a repo received as a folder or an archive with its `.git` is cloned
   fresh into the run folder first.
-- Harnesses refuse report files written by subagents, so the synthesizer returns text and the lead writes the
-  report.
+- Some harnesses refuse report files written by subagents, so the synthesizer also returns the report as text
+  and the lead writes it.
 - gitleaks is feature complete and now gets security patches only (its README points to Betterleaks). It is
   still the scanner `scanners.mjs` calls. A replacement needs only a new parser there.
 
