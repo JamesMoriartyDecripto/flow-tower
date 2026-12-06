@@ -296,11 +296,24 @@ layers:
         match: ["tool:bash&message:*devops*studio*scripts*inventory*", "tool:bash&message:*devops*studio*scripts*scanners*", "tool:bash&message:*devops*studio*scripts*checks*", "role:devops*&message:*devops*studio*facts*json*"]
         description: "One JSON per run: every fact with repo, path and line. The only input the checks read."
         data: { sensitivity: confidential, retention: 30d, description: "Paths and code excerpts; no secret values." }
+      - id: ready
+        type: decision
+        label: ready.mjs
+        match: ["tool:bash&message:*devops*studio*scripts*ready*"]
+        description: >-
+          Refuses to go on when a step of the inventory did not happen: no team plan in the facts (plan.mjs
+          not run), a repo with no scanner results, or, for a repo with a lockfile, a dependency scanner
+          (osv-scanner) or gitleaks that did not run, with the reason. Exit 1 lists what is missing; the lead
+          runs the step or installs the scanner, or records the gap for "About this review" with --allow.
+        runtime: laptop
+        effect: read
     edges:
       - scan -> map
       - "map -> facts [data]: write"
       - "tools -> facts [data]: scanner findings"
       - "plan -> facts [data]: issues, milestones"
+      - "facts -> ready: complete?"
+      - "ready -> plan [return]: a step missing"
 
   # 3 ───────────────────────────────────────────────────────────────
   - id: checks
