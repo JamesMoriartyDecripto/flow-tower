@@ -108,7 +108,9 @@ by component and the questions. Before asking anyone, look for the answers: the 
 question or the plan cites and a search of the organization's issues for the term (`gh api`, GET only), the
 team's decision and glossary files, and the local checkouts of repos the question names (a workspace, a
 predecessor service, a client) that the user lets you read. Write each answer found under its question with
-its source and `stated` or `inferred`. Then put every question still open to the user in one message, the term, where it appears
+its source and `stated` or `inferred`. A document outside the repos that an expert needs (a deploy runbook in a
+workspace repo) is copied into `<run>/external/` and named in the brief; experts refer to it in plain text,
+without a backtick citation. Then put every question still open to the user in one message, the term, where it appears
 and what the code suggests, and write each answer into `system.md` under the question. A question the user
 leaves unanswered stays marked `unanswered`; never answer one yourself from memory. The experts start only
 after this.
