@@ -34,6 +34,10 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   specific row wins ([cards/README.md](../cards/README.md#reading-a-card)). Pick one option per piece; name a fallback only with the
   condition that triggers it. Price it line by line from the cards' sources and dates; what no card prices is
   "to verify", never a guess presented as a price.
+- **Tools: needed or not.** Fill the template's table for every category, including those the team does not
+  use: a team asks about Docker, Kubernetes, Kafka or Grafana by name, and "not for this service, because"
+  is an answer. A tool enters "now" only with a launch-plan row; the cards' tier rows decide, and the facts
+  (services, throughput, team size) say why.
 - **The promise.** Turn the availability into minutes a month, and check it against who responds and when
   (PROC-TEAM, INC-RESPONSE). If they disagree, say which must change. `best-effort` has no minutes: write the
   response hours and the restore time instead, never an invented percentage.

@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Changed
 
 - `examples/devops-studio` picks its models by quality per price, measured on a real six-repo review on top of the Artificial Analysis Intelligence Index, through OpenRouter: GPT-6.2 Sol for the lead, the cartographer and the experts, GPT-6.2 Astra for security and the situation judge, Claude Opus 5.5 for the synthesizer, Gemini 4 Hydrogen for the fact checker. The judge sends a misread back to the synthesizer up to three times instead of once (#499).
+- `examples/devops-studio` answers "do we need Docker, Kubernetes, Kafka, Grafana, Terraform?" for the reviewed service: the report has a table with a verdict (now, later with the signal, or not for this service and why) for every tool category, including those the team does not use (#499).
 - `examples/devops-studio` leaves law and compliance out of scope: sensitive data raises technical controls (encryption, logged access, erasure that includes backups, a leak runbook), and tier 3 is selected by availability, enterprise size or a contract, no longer by a regulation.
 - Service tests and a changelog example use placeholder account and machine names (#495).
 
