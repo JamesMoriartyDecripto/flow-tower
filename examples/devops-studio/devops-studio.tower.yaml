@@ -1,15 +1,20 @@
 # yaml-language-server: $schema=../../schema/flow-tower.schema.json
 version: 1
 name: DevOps Studio
-tags: [method, devops, ci-cd, production-readiness, platform, security, regulated]
+tags: [method, devops, ci-cd, production-readiness, platform, security]
 description: >-
   A DevOps advisor for a web app or an API, from its repositories and the team's situation. Scripts read
-  one or more repos and check a written checklist (DOP01-DOP42); the project's profile (team, budget, load,
-  promised uptime, regulation, data) places it on a maturity tier, which decides what applies now. A lead in
-  the user's own harness sends the open questions to a panel of DevOps experts, who answer from researched
+  every repo of the organization (and the related ones its code names), the team's own plan (issues,
+  milestones, open PRs) and check a written checklist (DOP01-DOP42); the project's profile (team, budget,
+  load, promised uptime, data) places it on a maturity tier, which decides what applies now. Before any
+  advice, a cartographer draws how the system works (services, workers, queues, scheduled jobs, external
+  clients and bots) and every term the code does not explain goes to the team as a question. A lead in the
+  user's own harness then sends the open questions to a panel of DevOps experts, who answer from researched
   decision cards: the smallest setup that works, when to move up and when not to. Every finding names a
-  file or a fact; the result is a report (what is already good, the target platform, what to improve, with
-  which tool and how), a phased roadmap and draft files a person approves. Nothing is deployed.
+  file or a fact; the result is a report (how the system works, what the team already plans, what is
+  already good, the target platform, what to improve, with which tool and how), a phased roadmap tied to the
+  team's issues and draft files a person approves. Nothing is deployed. Law and compliance are out of scope:
+  sensitive data only raises technical controls (encryption, backups, logged access).
 
 budget: { usd: 15, per: run, on_exceed: pause, description: "Illustrative: a review of 3-5 repos with 4-6 experts. Scripts cost nothing." }
 limits: { timeout: 90m, max_iterations: 2, description: "At most two expert rounds: the second only for gaps the lead names." }
@@ -43,7 +48,9 @@ prompts:
   security: { file: prompts/expert-security.md, description: "API security and software supply chain." }
   observability: { file: prompts/expert-observability.md, description: "Logs, metrics, traces, SLOs, alerting, incidents." }
   synthesizer: { file: prompts/synthesizer.md, description: "One report and one roadmap from the scorecard and the expert notes." }
-  fact-checker: { file: prompts/fact-checker.md, description: "Settles each product, price, legal and guarantee claim of the report at its source." }
+  fact-checker: { file: prompts/fact-checker.md, description: "Settles each product, price and guarantee claim of the report at its source." }
+  cartographer: { file: prompts/cartographer.md, description: "How the system works, from all the repos and the team's plan; the terms nobody explained, as questions." }
+  judge: { file: prompts/judge.md, description: "Did the report understand the situation: components, the team's plan and dates, the questions answered." }
 
 agents:
   lead:
@@ -144,6 +151,32 @@ agents:
     effect: read
     evals:
       - { name: wrong claims left, target: 0, unit: claims, description: "Claims a second fact check still finds wrong in the checked report." }
+  cartographer:
+    name: Cartographer
+    match: ["role:devops*carto*"]
+    description: >-
+      Reads every repo in scope and the team's plan before any expert: what runs, where, who calls whom, what
+      writes to the database, which external systems and people use it. It explains each component from the
+      code and the docs that name it, and never guesses a term: what the repos do not explain is a question.
+    prompt: cartographer
+    model: claude-opus-5-5
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+  judge:
+    name: Situation judge
+    match: ["role:devops*judge*"]
+    description: >-
+      A fresh model, not the one that wrote the report: reads the system model, the team's plan, the answers
+      and the repos, then the report, and says per component and per milestone whether the report got it
+      right. It judges understanding, not best practice.
+    prompt: judge
+    model: claude-fable-5-2
+    runtime: harness
+    tools: [Read, Grep, Glob]
+    effect: read
+    evals:
+      - { name: components misread, target: 0, unit: components, description: "Components or milestones the report describes wrongly or leaves out." }
 
 layers:
   # 1 ───────────────────────────────────────────────────────────────
@@ -155,21 +188,40 @@ layers:
         type: entry
         label: Review my service
         description: >-
-          The user names one or more repos (local paths or git URLs) and a goal: `review` (what is good, what
-          is missing), `test` (a test strategy and pipeline) or `ship` (the path to production).
+          The user names the GitHub organization (or the repos) and a goal: `review` (what is good, what is
+          missing), `test` (a test strategy and pipeline) or `ship` (the path to production).
         trigger: { kind: chat, source: user }
+      - id: org
+        type: process
+        label: repos.mjs
+        match: ["tool:bash&message:*devops*studio*scripts*repos*"]
+        description: >-
+          Lists every repo of the organization with `gh api` (GET), archived ones marked, and the repos of
+          other organizations that the code or the docs name as a client or a dependency (a README that says
+          "the client connects through an SSH tunnel" names one). Writes scope.json: each repo cloned or
+          excluded with the reason the user gave.
+        runtime: laptop
+        effect: read
+      - id: allrepos
+        type: guard
+        label: All repos?
+        match: ["tool:bash&message:*devops*studio*scripts*repos*check*"]
+        description: >-
+          The run stops while a repo of the organization is neither cloned at a pinned commit nor excluded
+          with a reason. A repo created after the last run is the usual miss.
+        runtime: laptop
       - id: repos
         type: memory
         label: Repos
-        description: "Shallow clones on the user's machine, at a pinned commit so every finding cites the same code."
+        description: "Full clones on the user's machine, at a pinned commit so every finding cites the same code."
         runtime: laptop
         data: { sensitivity: confidential, description: "Source code of a private service." }
       - id: context
         type: memory
         label: Context
         description: >-
-          What the code cannot say: the profile (organisation, team, budget, load, availability, regulation,
-          data, deadline, skills, cloud) and the maturity tier it gives (0 prototype to 3 enterprise or
+          What the code cannot say: the profile (organisation, team, budget, load, availability, data,
+          deadline, skills, cloud) and the maturity tier it gives (0 prototype to 3 enterprise or
           regulated), the stage, the deploy model, the artifact and the code host plan's features. A level
           means "before launch" or "now" depending on the stage.
         files: [context-example.md]
@@ -181,7 +233,10 @@ layers:
           locally; secrets found by scanners are reported by path and rule, never by value.
         approval: { by: user, actions: [approve, edit, reject] }
     edges:
-      - request -> repos
+      - request -> org
+      - "org -> allrepos: scope.json"
+      - "allrepos -> repos: complete"
+      - "allrepos -> org [return]: a repo unaccounted"
       - request -> context
       - "repos -> consent: paths"
       - "context -> consent"
@@ -222,6 +277,16 @@ layers:
           share by name, identical or not. The lead adds what the context says about the rest.
         runtime: laptop
         effect: read
+      - id: plan
+        type: process
+        label: plan.mjs
+        match: ["tool:bash&message:*devops*studio*scripts*plan*"]
+        description: >-
+          The team's own plan, per repo, with `gh api` (GET): open issues with labels and milestone, milestones
+          with due date and progress, open PRs, and the roadmap files the repos keep. The report builds on it:
+          a step the team already tracks cites its issue, and a date comes from a milestone, not a guess.
+        runtime: github
+        effect: read
       - id: facts
         type: memory
         label: facts.json
@@ -232,6 +297,7 @@ layers:
       - scan -> map
       - "map -> facts [data]: write"
       - "tools -> facts [data]: scanner findings"
+      - "plan -> facts [data]: issues, milestones"
 
   # 3 ───────────────────────────────────────────────────────────────
   - id: checks
@@ -316,11 +382,27 @@ layers:
         agent: lead
         label: Lead
         description: >-
-          States the tier from the profile and why (the code decides when it contradicts the form's data or
-          regulation claims), confirms it and the repo roles with the user, picks the experts the goal needs
+          States the tier from the profile and why (the code decides when it contradicts the form's data
+          claims), confirms it and the repo roles with the user, picks the experts the goal needs
           (at most 7 per round) and briefs each one with the run date: a version, edition, practice or tool
           status a model remembers may be stale, so it comes from a card, a page read in the run, or
           "to verify".
+      - id: system
+        agent: cartographer
+        label: System model
+        description: >-
+          Writes system.md before the experts start: each component (service, worker, queue, scheduled job,
+          external client, bot) with what it does, where it runs, what it calls and the file that shows it;
+          the milestones that change it; and a question for every term or system the repos name but do not
+          explain.
+      - id: clarify
+        type: human
+        label: Clarify terms
+        description: >-
+          The team answers the cartographer's questions (what is this worker, how does that client reach the
+          API) or points to the repo that explains it; the answers go into system.md. Experts start only from
+          a system model with no open question, or with each one marked unanswered.
+        approval: { by: user, actions: [approve, edit], per: question }
       - { id: cicd, agent: cicd, label: CI/CD }
       - { id: testing, agent: testing, label: Tests }
       - { id: release, agent: release, label: Release & envs }
@@ -339,6 +421,9 @@ layers:
         decision: { output: binary, candidates: [synthesize, another round], fail: open }
         limits: { max_iterations: 2 }
     edges:
+      - "lead -> system [spawn]"
+      - "system -> clarify: questions"
+      - "clarify -> lead [return]: answers"
       - "lead -> cicd [spawn]"
       - "lead -> testing [spawn]"
       - "lead -> release [spawn]"
@@ -372,7 +457,7 @@ layers:
         agent: factchecker
         label: Fact check
         description: >-
-          Settles every claim about a product, a price, a law or a guarantee against the cards and the vendors'
+          Settles every claim about a product, a price or a guarantee against the cards and the vendors'
           pages, and checks that each edition called current is the latest and each recommended tool is not
           deprecated, as of the run date. Writes the checked report and a claims table. Product facts from
           memory were the main source of wrong advice in the evaluation runs.
@@ -394,6 +479,13 @@ layers:
           Each drafted file passes its linter before a person sees it: actionlint for workflows, hadolint for
           Dockerfiles, kubeconform or helm lint for manifests, terraform validate for IaC.
         runtime: laptop
+      - id: understood
+        agent: judge
+        label: Understood?
+        description: >-
+          Reads the system model, the plan and the repos, then the report: every component described right,
+          every launch-plan step the team already tracks citing its issue, the dates of the milestones used.
+          A miss goes back to the synthesizer once; what is left is listed in the report.
       - id: review
         type: human
         label: Review
@@ -405,7 +497,9 @@ layers:
       - "factcheck -> synthesize [return]: corrections that change a step, max 1"
       - grounded -> lint
       - "lint -> synthesize [return]: lint errors, max 2"
-      - lint -> review
+      - lint -> understood
+      - "understood -> synthesize [return]: misread, max 1"
+      - understood -> review
       - "review -> synthesize [return]: edits"
 
   # 6 ───────────────────────────────────────────────────────────────
@@ -418,10 +512,9 @@ layers:
         label: Going-live report
         match: ["role:devops*synth*&tool:write&message:*devops*studio*report*md*", "role:devops*fact*&tool:write&message:*devops*studio*report*checked*"]
         description: >-
-          Markdown, optionally a PDF with `flow-tower report`: a verdict; the DevOps workflow today and the
-          target for production, as two Mermaid diagrams; where it runs and the monthly bill;
-          the service promise in minutes and who responds; how to run it and what to do when it breaks; what
-          is already good and each finding with evidence; the gaps no one could close from the code.
+          Markdown, optionally a PDF with `flow-tower report`: how the system works and what the team already
+          plans, the DevOps workflow today and for production, where it runs and what it costs, the service
+          promise, what is good and each finding with evidence. The sections are in report-template.md.
         files: [report-template.md]
       - id: roadmap
         type: output
@@ -477,8 +570,8 @@ layers:
         type: tool
         label: gh api (GET)
         description: >-
-          The lead checks branch protection and environment reviewers (DOP06, DOP18) by hand: the scripts do not
-          call the code host. GET requests only; the GitHub MCP
+          GET requests only: the repo list and the team's plan (repos.mjs, plan.mjs), and branch protection and
+          environment reviewers (DOP06, DOP18), which the lead checks by hand; the GitHub MCP
           server in read-only mode is the alternative for a harness that denies Bash.
         runtime: github
         effect: read
@@ -517,6 +610,12 @@ links:
   - "panel.lead -> kit.skills [data]: experts load them"
   - "synthesis.lint -> kit.clis [call]: drafted files"
   - "intake.consent -> inventory.scan: approved paths"
+  - "intake.consent -> inventory.plan: repos in scope"
+  - "intake.org -> kit.gh [call]: repo list"
+  - "inventory.plan -> kit.gh [call]: issues, milestones, PRs"
+  - "inventory.facts -> panel.system [data]: facts and plan"
+  - "panel.system -> synthesis.understood [data]: system model"
+  - "inventory.facts -> synthesis.understood [data]: plan"
   - "inventory.facts -> checks.evaluate [data]"
   - "checks.scorecard -> panel.lead [data]: open and failed checks"
   - "intake.context -> panel.lead [data]"
