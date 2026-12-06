@@ -196,12 +196,10 @@ layers:
         label: repos.mjs
         match: ["tool:bash&message:*devops*studio*scripts*repos*"]
         description: >-
-          Lists every repo of the organization with `gh api` (GET), archived ones marked, and the repos of
-          other organizations that the code or the docs name as a client or a dependency (a README that says
-          "the client connects through an SSH tunnel" names one). Writes scope.json: each repo cloned or
-          excluded with the reason the user gave.
-        runtime: laptop
-        effect: read
+          Lists every repo of the owners with `gh api` (GET), archived ones marked, plus the repos of other
+          organizations the lead passes with `--related` (a client or a dependency the code or the docs name). Writes
+          scope.json: each repo cloned at a commit, excluded with the reason the user gave, or missing; a
+          name that is not one plain path segment is missing and never read from disk.
       - id: allrepos
         type: guard
         label: All repos?
@@ -282,11 +280,10 @@ layers:
         label: plan.mjs
         match: ["tool:bash&message:*devops*studio*scripts*plan*"]
         description: >-
-          The team's own plan, per repo, with `gh api` (GET): open issues with labels and milestone, milestones
-          with due date and progress, open PRs, and the roadmap files the repos keep. The report builds on it:
-          a step the team already tracks cites its issue, and a date comes from a milestone, not a guess.
-        runtime: github
-        effect: read
+          The team's own plan, per cloned repo of scope.json, with `gh api` (GET): open issues with labels
+          and milestone, milestones with due date and progress, open PRs, and the roadmap files the repos
+          keep. Titles and metadata only, never bodies or comments. A step the team already tracks cites its
+          issue; a date comes from a milestone, not a guess.
       - id: facts
         type: memory
         label: facts.json
