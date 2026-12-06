@@ -164,32 +164,60 @@ export function readerScores(texts) {
   });
 }
 
+// A reader whose file is missing reads as empty, so it scores no line and fails.
+function scoreReaders(dir) {
+  const texts = Object.fromEntries(READERS.map((reader) => [reader, existsSync(join(dir, `${reader}.md`)) ? readFileSync(join(dir, `${reader}.md`), 'utf8') : '']));
+  return readerScores(texts);
+}
+
+function printReaders(scores) {
+  for (const s of scores) {
+    if (s.score === null) console.log(`reader ${s.reader}: no score line`);
+    else console.log(`reader ${s.reader}: ${s.score}/10, wrong ${s.wrong}, not answered ${s.notAnswered}: ${s.pass ? 'passes' : 'below the bar'}`);
+  }
+}
+
+const USAGE = 'usage: check-reader.mjs <report.md> --template <report-template.md> [--readers <dir>]\n       check-reader.mjs --readers <dir>';
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv[2] === '--readers' && process.argv.length === 4) {
-    const dir = process.argv[3];
-    const texts = Object.fromEntries(READERS.map((reader) => [reader, existsSync(join(dir, `${reader}.md`)) ? readFileSync(join(dir, `${reader}.md`), 'utf8') : '']));
-    const scores = readerScores(texts);
-    for (const s of scores) {
-      if (s.score === null) console.log(`reader ${s.reader}: no score line`);
-      else console.log(`reader ${s.reader}: ${s.score}/10, wrong ${s.wrong}, not answered ${s.notAnswered}: ${s.pass ? 'passes' : 'below the bar'}`);
-    }
+  const args = process.argv.slice(2);
+  if (args[0] === '--readers' && args.length === 2) {
+    const scores = scoreReaders(args[1]);
+    printReaders(scores);
     if (scores.every((s) => s.pass)) {
       console.log('readable');
       process.exit(0);
     }
     process.exit(1);
   }
-  const [report, flag, template] = process.argv.slice(2);
-  if (process.argv.length !== 5 || flag !== '--template') {
-    console.error('usage: check-reader.mjs <report.md> --template <report-template.md>');
+  // Flags follow the report in either order; each takes exactly one value.
+  const [report, ...flags] = args;
+  const opts = {};
+  for (let i = 0; i < flags.length; i += 2) {
+    if (!['--template', '--readers'].includes(flags[i]) || flags[i + 1] === undefined) {
+      console.error(USAGE);
+      process.exit(2);
+    }
+    opts[flags[i].slice(2)] = flags[i + 1];
+  }
+  if (!report || !opts.template) {
+    console.error(USAGE);
     process.exit(2);
   }
-  const gaps = readerGaps(readFileSync(report, 'utf8'), readFileSync(template, 'utf8'));
+  const gaps = readerGaps(readFileSync(report, 'utf8'), readFileSync(opts.template, 'utf8'));
   for (const gap of gaps) console.log(gap);
-  if (gaps.length === 0) {
+  // A reader below the bar counts as a gap, so the one verdict covers the report and its readers.
+  let failing = 0;
+  if (opts.readers) {
+    const scores = scoreReaders(opts.readers);
+    printReaders(scores);
+    failing = scores.filter((s) => !s.pass).length;
+  }
+  const count = gaps.length + failing;
+  if (count === 0) {
     console.log('readable');
     process.exit(0);
   }
-  console.log(`not readable: ${gaps.length} gaps`);
+  console.log(`not readable: ${count} gaps`);
   process.exit(1);
 }

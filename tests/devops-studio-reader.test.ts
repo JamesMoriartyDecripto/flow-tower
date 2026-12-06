@@ -170,4 +170,55 @@ describe('check-reader.mjs', () => {
       expect(readerGaps(diagramReport('| Tool |'), plain)).toEqual([]);
     });
   });
+
+  describe('template and readers together', () => {
+    const passLine = 'Score: 9/10 · unclear: 0 · wrong: 0 · not answered: 0';
+    const writeReport = (name: string, text: string) => {
+      const path = join(dir, name);
+      writeFileSync(path, text);
+      return path;
+    };
+    const writeReaders = (name: string, scores: Record<string, string>) => {
+      const readers = join(dir, name);
+      mkdirSync(readers);
+      for (const [reader, line] of Object.entries(scores)) writeFileSync(join(readers, `${reader}.md`), line);
+      return readers;
+    };
+
+    it('exits 0 for a passing report and three passing readers', { timeout: 20000 }, () => {
+      const report = writeReport('full-pass.md', passing);
+      const tpl = writeReport('full-template.md', template);
+      const readers = writeReaders('full-readers', { founder: passLine, cto: passLine, developer: passLine });
+      const r = spawnSync(process.execPath, [script, report, '--template', tpl, '--readers', readers], { encoding: 'utf8' });
+      expect(r.status).toBe(0);
+      expect(r.stdout.trim().split('\n').at(-1)).toBe('readable');
+    });
+
+    it('exits 1 and prints the line of a reader at 7 out of 10', { timeout: 20000 }, () => {
+      const report = writeReport('low-pass.md', passing);
+      const tpl = writeReport('low-template.md', template);
+      const low = 'Score: 7/10 · unclear: 2 · wrong: 0 · not answered: 0';
+      const readers = writeReaders('low-readers', { founder: passLine, cto: low, developer: passLine });
+      const r = spawnSync(process.execPath, [script, report, '--template', tpl, '--readers', readers], { encoding: 'utf8' });
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('reader cto: 7/10, wrong 0, not answered 0: below the bar');
+      expect(r.stdout.trim().split('\n').at(-1)).toBe('not readable: 1 gaps');
+    });
+
+    it('accepts --readers before --template with the same result', { timeout: 20000 }, () => {
+      const report = writeReport('order-pass.md', passing);
+      const tpl = writeReport('order-template.md', template);
+      const readers = writeReaders('order-readers', { founder: passLine, cto: passLine, developer: passLine });
+      const r = spawnSync(process.execPath, [script, report, '--readers', readers, '--template', tpl], { encoding: 'utf8' });
+      expect(r.status).toBe(0);
+      expect(r.stdout.trim().split('\n').at(-1)).toBe('readable');
+    });
+
+    it('exits 2 when the --template value is missing', { timeout: 20000 }, () => {
+      const report = writeReport('missing-value.md', passing);
+      const r = spawnSync(process.execPath, [script, report, '--template'], { encoding: 'utf8' });
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('--template <report-template.md>');
+    });
+  });
 });
