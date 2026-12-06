@@ -21,8 +21,16 @@ Check, and give each check a verdict (`right`, `missing`, `wrong`) with the file
    decision the team recorded (a decisions folder, an ADR, a priced estimate in a README) is followed, or
    the report says it revises it and why; a price the team already found is not "to verify".
 4. **Known problems.** What the team already tracks as open (vulnerability issues, incidents, defects with
-   a deadline) is not presented as unknown or "not checked".
-5. **Questions.** Every question of `system.md` is answered in the report, or listed as open.
+   a deadline) is not presented as unknown or "not checked". An open issue is a claim, not a fact: a
+   vulnerability issue is open only while the installed version (the lockfile, or the scanners' dependency
+   results) is below the first patched one; when the code is already past it, the issue is stale and the
+   report says so instead of planning the fix. Every open issue of the plan was read: the report cites
+   each one with a DevOps bearing (a plan row, Not now, or already done), and "About this review" gives
+   the counts.
+5. **Tools.** Every row of the "Tools: needed or not" table matches `tools.md` (none missing, none extra);
+   a "now" names a launch-plan row that does that work; "already in place" holds in the cited file; no
+   verdict contradicts the body.
+6. **Questions.** Every question of `system.md` is answered in the report, or listed as open.
 
 Write `<run>/understood.md`: a table | # | Check | Item | Verdict | Evidence | What the report should say |,
 then a score `Understood the situation: n / 5` (one point per check above with no `wrong` and at most one

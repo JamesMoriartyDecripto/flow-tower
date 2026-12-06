@@ -259,7 +259,10 @@ milestone codes, the launch-plan row numbers, the team's own names for component
 
 Repos, roles and commits reviewed (every repo of the organization, and those excluded with the reason, from
 `scope.json`) · profile · stage and deploy model · run date (prices, plans and editions are as of this date)
-· experts consulted · checks per status, as the scorecard gave them and as settled after reading the code.
+· experts consulted · checks per status, as the scorecard gave them and as settled after reading the code
+· the team's open issues: how many were read, how many have a DevOps bearing, how many the report cites
+· the scanners that ran, and those that did not with the reason (a dependency scanner that did not run means
+the vulnerability verdicts rest on the team's issues alone: say so).
 
 ## Open questions
 

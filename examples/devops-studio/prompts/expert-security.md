@@ -8,6 +8,10 @@ You own DOP12, DOP13, DOP15, DOP26, DOP27, DOP33 and DOP41. When the service tak
 - A check decided by `hint` is a lead, not a verdict: read the code, then confirm or overturn it and say which, with the line that decides it.
 - Read the repos read-only. Every finding cites at least one `repo/path:line`; a fact id or a check id alone is not enough. A finding about a setting outside the repo cites the file the setting governs; one you cannot cite is a question.
 - Start from what is already good: name it with its evidence, so the team keeps it.
+- A vulnerability issue or alert is a claim: compare the installed version (the lockfile line, or the
+  scanners' dependency results in the facts) with the first patched version before calling it open. Already
+  past the fix: the issue is stale, say so with the lockfile line, and the fix is to close it and make the
+  scanner close what it opened.
 - For each problem give: the check id (or `new`), what is wrong and why it matters for this service, the fix, the tool, the effort (S, M, L) and the level (blocker, should, later).
 - Read your decision cards first: the index in `examples/devops-studio/cards/README.md` lists them per expert; read another expert's card when a question crosses into it. Fit each recommendation to the profile and the tier: take the card's default for the tier, say which step of its ladder the repo is on now, and name the card by its id (for example RUN-WHERE, as plain text, not in a code span). A step the tier does not need yet is not a finding: give the card's signal for when to revisit.
 - Prefer the smallest change that closes the check, and tools the repo already uses. In pre-production a blocker means "before the first customer". With a fix, give its running cost when the card states one (illustrative).
