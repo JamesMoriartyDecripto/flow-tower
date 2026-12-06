@@ -23,7 +23,6 @@ procedures often.
 | 2 · runbook linked from every alert | each alert carries a `runbook_url` annotation (Prometheus, Grafana) or the paging tool's runbook field; one runbook per alert that pages | alerts page people ([INC-RESPONSE](INC-RESPONSE.md) step 2+) | 0 | the alert owner | hours per alert |
 | 3 · scripts behind the steps | the mechanical parts become scripts or Make targets (`make rollback REV=…`, `scripts/restore.sh`) called by the runbook; CI or a scheduled job runs the safe ones | the same procedure runs monthly or more; steps were mistyped in an incident | 0 | scripting, review | days |
 | 4 · executable runbooks / automation platform | job scheduler with access control and audit: Rundeck (open source), AWS Systems Manager Automation, Ansible playbooks via AWX, PagerDuty/incident.io workflows | several teams, separation of duties, audit of who ran what | per-node or per-user fees, or a server to run | platform owner | weeks |
-| 5 · regulated procedures | step 3-4 plus approved versions, evidence of each run, annual review and test (DORA Art. 11-12, PCI DSS 12.10, HIPAA contingency plan) | `regulated` not `no` | audit time | a document owner, change approvals | months |
 
 ## Default by profile
 | Profile | Step | Why |
@@ -32,7 +31,7 @@ procedures often.
 | Tier 1 · first customers | 1 with deploy, rollback, restore, first response, rotate a secret; 2 for paging alerts | recovery in hours needs written steps; the person who knows may be asleep (DOP31) |
 | Tier 1 on a VM ([RUN-WHERE](RUN-WHERE.md) chose a VM) | as tier 1, plus disk full and certificate expiry | the team owns the disk and the certificate renewal |
 | Tier 2 · growth | 2 + 3, every runbook in the table below (disk full and certificate only where the team runs the host or the certificate) | repeated procedures as scripts; runbooks linked from every page |
-| Tier 3 · enterprise or regulated | 3 + 4 or 5 | audit of who ran what, approved versions, tested annually |
+| Tier 3 · enterprise | 3 + 4, reviewed and tested yearly | audit of who ran what, approved versions; a plan nobody tested fails when it is needed |
 | `ops` = 0 | 1 + 3 | the runbook is the ops team; scripts reduce the skill needed at 3 a.m. |
 | managed platform (PaaS, managed DB) | 1, shorter | rollback and restore become "press this button or run this CLI command"; still write which button and who has access |
 
@@ -40,7 +39,7 @@ procedures often.
 - An alert pages without a link to what to do: step 2 for that alert, or delete the alert.
 - A step was mistyped or skipped during an incident, or the same runbook ran three times in a month: script it (step 3).
 - The runbook needs production credentials that only one person holds: step 4 (access through the tool, audited), or share through the secret manager with break-glass access.
-- An auditor or regulator asks who ran a procedure and when: step 4-5.
+- A customer contract asks who ran a procedure and when: step 4.
 
 ## Do not adopt when
 - A wiki outside the repo for a small team: it drifts from the code; keep runbooks in the repo, reviewed with the change that breaks them.
@@ -121,6 +120,3 @@ targets production by default (default to a scratch target); "rollback" that sil
 - [Expiration notification service has ended](https://letsencrypt.org/2025/06/26/expiration-notification-service-has-ended) · Let's Encrypt · no more expiry emails from 2025-06-04 (read 2026-12-04)
 - [Decreasing certificate lifetimes to 45 days](https://letsencrypt.org/2025/12/02/from-90-to-45) · Let's Encrypt · 64-day and 45-day dates, ARI, renew at two thirds, monitor (read 2026-12-04)
 - [Rundeck](https://github.com/rundeck/rundeck) · project · open-source job scheduler with access control (read 2026-12-04)
-- [DORA, Regulation (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) · EU · Art. 11(6) yearly testing of response and recovery plans; Art. 12 documented backup and restoration procedures (read 2026-12-04)
-- [45 CFR 164.308](https://www.law.cornell.edu/cfr/text/45/164.308) · HIPAA Security Rule (LII copy) · contingency plan: backup, DR and emergency-mode plans required, testing addressable (read 2026-12-04)
-- PCI DSS v4.0.1 requirement 12.10.2 (incident response plan reviewed and tested at least every 12 months): to verify against the standard in the PCI SSC document library; not fetched.

@@ -20,7 +20,7 @@ Plan for shorter certificate lifetimes: renewal must be automatic and monitored.
 | 1 · platform edge | PaaS or serverless platform terminates TLS and routes (Render, Fly.io, Vercel, Cloud Run, Amazon ECS Express Mode, Azure Container Apps); you set domains, limits in the app | tier 0-1 on a PaaS | included | none | hours |
 | 2 · reverse proxy on the host | Caddy (automatic HTTPS), nginx + certbot/acme.sh, or Traefik in front of the app on the same VM; app listens on localhost | tier 0-2 on VMs | 0 | basic Linux | a day |
 | 3 · managed DNS/CDN proxy in front | Cloudflare (Free/Pro), CloudFront + Shield Standard, Fastly, Bunny, Azure Front Door: caching of static assets, L3-L7 DDoS absorption, basic WAF and rate rules; origin accepts only the proxy (tunnel, mTLS or IP allow-list) | public audience, attacks seen or expected, global users | 0-250 | same, plus DNS and cache rules | days |
-| 4 · cloud load balancer + WAF | ALB/NLB, Google Cloud Load Balancing, Azure Application Gateway or a Hetzner/DO load balancer with health checks over 2+ instances; managed WAF rule sets (AWS WAF, Cloud Armor, Cloudflare managed rules) | `99.9%` with several instances ([TOPO-SERVERS](TOPO-SERVERS.md) step 3), PCI DSS scope, tier 2-3 | 10-500+ | IaC, someone who tunes WAF false positives | 1-2 weeks |
+| 4 · cloud load balancer + WAF | ALB/NLB, Google Cloud Load Balancing, Azure Application Gateway or a Hetzner/DO load balancer with health checks over 2+ instances; managed WAF rule sets (AWS WAF, Cloud Armor, Cloudflare managed rules) | `99.9%` with several instances ([TOPO-SERVERS](TOPO-SERVERS.md) step 3), pages that take payments, tier 2-3 | 10-500+ | IaC, someone who tunes WAF false positives | 1-2 weeks |
 | 5 · enterprise edge | Bot management, API gateway with per-client quotas, DDoS response team (AWS Shield Advanced, Cloudflare Enterprise), multi-region traffic steering | tier 3, targeted attacks, contractual DDoS response | 1k+ (quotes; to verify) | security and platform team | weeks |
 
 ## Default by profile
@@ -29,9 +29,8 @@ Plan for shorter certificate lifetimes: renewal must be automatic and monitored.
 | Tier 0 · prototype | 1 on a PaaS; 2 if [RUN-WHERE](RUN-WHERE.md) chose a VM | HTTPS from day one costs nothing; the platform or Caddy handles certificates |
 | Tier 1 · first customers | 1 on a PaaS, 2 if RUN-WHERE chose a VM; plus 3 on the free plan when the site is public | Body limits and login rate limits stop the cheap attacks; a free proxy absorbs floods your VM link cannot |
 | Tier 2 · growth | 4 (or 3 + 2 per host) | Several instances need a health-checked balancer; managed rules reduce noise |
-| Tier 3 · enterprise or regulated | 4 + 5 as the threat model asks | Defence in depth, audited config, logged edge decisions |
-| PCI DSS in scope | 4 with a WAF in front of public web apps | PCI DSS v4 expects an automated technical solution in front of public-facing web apps (requirement 6.4.2: to verify against the standard's text) |
-| Personal or sensitive data through a third-party proxy | 3 only with a data processing agreement and region settings reviewed | A TLS-terminating CDN sees the plaintext |
+| Tier 3 · enterprise | 4 + 5 as the threat model asks | Defence in depth, audited config, logged edge decisions |
+| Personal or sensitive data through a third-party proxy | 3 only with the provider's region and log settings reviewed | A TLS-terminating CDN sees the plaintext |
 | API only, no browser | 2 or 4; CDN caching rarely helps | Value is rate limiting and DDoS absorption, not caching (CDNs do not cache JSON by default) |
 
 ## Move up when
@@ -43,7 +42,7 @@ Plan for shorter certificate lifetimes: renewal must be automatic and monitored.
   assets, illustrative) → CDN caching of assets (step 3).
 - **Two or more app instances** → a load balancer with health checks (step 4), or the proxy with several
   upstreams.
-- **A customer, auditor or PCI scope asks for a WAF** → step 4. On AWS WAF, the core rule set's
+- **A customer asks for a WAF, or pages take payments** → step 4. On AWS WAF, the core rule set's
   `SizeRestrictions_BODY` blocks request bodies over 8 KB, and an ALB inspects only the first 8 KB by default
   (up to 64 KB): scope that rule down on upload and import routes with a label match instead of dropping the
   rule set, and enforce real body limits in the app or proxy.

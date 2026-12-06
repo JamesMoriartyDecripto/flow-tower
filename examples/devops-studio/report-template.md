@@ -1,14 +1,45 @@
 # Going to production: <service>
 
-Repos, roles and commits reviewed · goal · profile and tier (and the field that selected it) · stage and deploy
-model · run date (prices, plans and editions are as of this date) · experts consulted · checks per status, as the scorecard gave them and as settled after reading
-the code.
+Run date · goal · tier and the field that selected it. One line; the repos, commits, experts and check
+counts go to "About this review" at the end.
 
-## Summary
+## Decision
 
-The verdict in one line: **ready**, **ready after the launch gate**, or **not ready** (and what would change
-it). Then three to five sentences: what blocks the launch, the days of work to get through the launch gate,
-the monthly cost, and what is already solid.
+One page, for the person who decides, in plain words: no check id, roadmap code or file path without the
+words that say what it is. At most 40 lines.
+
+- **Verdict**: **ready**, **ready after the launch gate** or **not ready**, and what would change it, in one
+  sentence.
+- **The date**: the team's launch milestone, whether the launch gate fits the team's capacity before it
+  (see Capacity), and the one thing that would make it slip.
+- **This week**: the five most urgent actions, one line each, with the owner and the risk it removes. A
+  known problem with a deadline (an open vulnerability, an expiring token) comes first.
+- **Cost**: the monthly bill as one number or a range, and what is not priced yet.
+- **Already solid**: three items at most.
+- **Biggest risk if nothing changes**: one sentence.
+
+## Capacity
+
+The work against the people who do it. Available days until the launch milestone: people × working days ×
+the share of their time for operations (the form's value, otherwise 50%, stated). The launch gate and the
+tier's before-launch steps, in days, against that. When they do not fit, say what moves after the launch,
+by name, and what that costs in risk; never call a plan that does not fit "tight but real".
+
+## How the system works
+
+From `system.md`, checked against the code: one table, one row per component (service, worker, queue,
+scheduled job, external client, bot, the people who operate it): what it does in one sentence, where it
+runs, how it starts, what it calls, what it writes, evidence. Then the diagram and one piece of work end to
+end. A component in a repo outside the review says so. Every term the team explained during the run is
+explained here in its words; one nobody answered is in Open questions, never guessed.
+
+## What the team already plans
+
+From facts.json `plan`: the open milestones that change how the service is built, deployed or run, each
+with its due date, its open and closed issues, and what this report does with it (confirms it, moves it,
+adds to it). Open issues the team already tracks for a launch risk (a vulnerability, a restore test, a
+deploy pipeline) are named here: the launch plan builds on them, it does not propose them again. The
+deadline is the date of the milestone the team set for the launch, when there is one.
 
 ## DevOps workflow
 
@@ -109,6 +140,20 @@ row: provider and plan, region, the price and its source with the date, or "to v
 it fits the budget; taxes not included unless said. Free tiers used for a business: say whether their terms
 allow it, or "to verify".
 
+## Tools: needed or not
+
+The question every team asks ("do we need Docker? Kubernetes? Kafka? Grafana? Terraform?"), answered for
+this service at this tier: one row per category of [tools.md](tools.md), in its order, none left out (63 rows;
+group them under the catalogue's headings).
+
+| Category | Common tools | Verdict | Why, for this service | Signal to revisit | Card or evidence |
+|---|---|---|---|---|---|
+
+Verdict is **now** (a launch-plan row), **later** (the signal that makes it worth it), **already in place**
+(what the team runs, with evidence), or **not for this service** (why, from the facts: "one queue of six jobs runs on systemd units; a broker adds a cluster to run
+for no throughput need"). What the team already runs is named as such. A verdict cites the card that decides
+it, or the facts and "engineering judgement" when no card covers the category.
+
 ## The service promise
 
 What the team can honestly promise and how it will keep it:
@@ -126,8 +171,16 @@ What the team can honestly promise and how it will keep it:
 Ordered steps. Owners are people or roles in the team (the form's team: "the developer", "developer A",
 "the ops person"), never an expert of this review. Effort: S up to a day, M two to five days, L more than five days.
 
-| # | Step | Checks | Owner | Effort | After | Files |
-|---|---|---|---|---|---|---|
+| # | Step | Checks | Tracked | Owner | Effort | After | Files |
+|---|---|---|---|---|---|---|---|
+
+Tracked: the team's issue (`repo#n`), milestone or roadmap row (`R-nnn` from a roadmap file the plan
+lists) that already covers the step, or `new`. A step marked `new` is not already an open issue, a
+milestone or a roadmap row of the team.
+
+Draw the plan as one Mermaid `gantt` chart under the table: the launch gate and the before-launch
+rows as tasks with their effort, the team's milestones as `milestone` entries on their dates, so a reader
+sees what lands before the launch date and what does not.
 
 Group the rows:
 
@@ -179,7 +232,8 @@ something only in the history (a secret since removed); `repo/path (new)` for a 
 under `drafts/`); a file the fix deletes is cited `repo/path` with "delete" written outside the span. Every
 path in a code span counts, in prose too. The same forms hold in every section, the
 Drafted files table included. Each
-entry needs at least one citation that resolves. Nothing else in this section starts with a bold check id.
+entry needs at least one citation that resolves and carries a quote of the cited line
+(`repo/path:12` quote `the exact text`), which the check compares with the file. Nothing else in this section starts with a bold check id.
 
 ## Target pipeline
 
@@ -196,9 +250,21 @@ runs each, and which stages the tier does not need yet.
 One line per file in `drafts/`: its target path in the repo, the launch-plan step it serves, how it was
 checked (linters, or "not linted: <reason>"), and what the team must fill in (`TODO(verify)`).
 
+## Glossary
+
+Every internal code the report uses, one line each: the checklist ids (DOP..), the team's roadmap and
+milestone codes, the launch-plan row numbers, the team's own names for components.
+
+## About this review
+
+Repos, roles and commits reviewed (every repo of the organization, and those excluded with the reason, from
+`scope.json`) · profile · stage and deploy model · run date (prices, plans and editions are as of this date)
+· experts consulted · checks per status, as the scorecard gave them and as settled after reading the code.
+
 ## Open questions
 
-What no one could decide from the code (a restore drill, an SLO, a contract with a provider), and who should.
+What no one could decide from the code (a restore drill, an SLO, a contract with a provider), and who should;
+the cartographer's questions the team left unanswered; the judge's remaining `wrong` or `missing` lines.
 
 ## Dropped
 

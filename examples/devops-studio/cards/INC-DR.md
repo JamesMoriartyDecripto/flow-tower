@@ -11,7 +11,7 @@ Write two numbers per service with whoever owns the business: **RTO** (how long 
 automatic, off-site, encrypted backups of the database *and* of everything needed to rebuild (IaC and its
 state, config, secrets, DNS, container images; database specifics in [DATA-BACKUPS](DATA-BACKUPS.md)), plus a restore drill that measures the real recovery time.
 A backup that has never been restored is a hope, not a backup. Go beyond (pilot light, warm standby,
-multi-region) only when the RTO is shorter than a rebuild from backups can achieve, or a contract or regulator
+multi-region) only when the RTO is shorter than a rebuild from backups can achieve, or a contract
 requires a second region. Replication is not a backup: it copies deletions and corruption too.
 
 ## The ladder
@@ -34,7 +34,7 @@ then the moment before the damage, not zero.
 | Tier 0 · prototype | 1 if there is any real data, else none | protect real data; a prototype can be rebuilt |
 | Tier 1 · first customers | 2 | "recover from any failure in hours" is exactly a drilled rebuild from backups |
 | Tier 2 · growth | 2 + 3 | separate account and immutable copies stop one stolen key from deleting prod and backups |
-| Tier 3 · enterprise or regulated | 3, plus 4-5 only where the RTO or a regulator demands | DORA asks for tested restore on segregated systems and yearly tests, not for active/active |
+| Tier 3 · enterprise | 3, plus 4-5 only where the RTO demands | tested restore on segregated systems and yearly tests cover most risks; active/active rarely pays |
 | `data` = `sensitive` | at least 3 | encryption, separate credentials, immutable retention; restored data gets the same controls as production |
 | `ops` = 0 | 1-2 on managed services | managed DB backups + PITR + a rebuildable config (PaaS file, scripts or IaC) gives most of the value with no one to run a standby |
 
@@ -42,7 +42,7 @@ then the moment before the damage, not zero.
 - The measured restore time in the last drill exceeds the RTO: speed the rebuild first (scripts or IaC, pre-built images, smaller restore units); only then add a standby (step 4-5).
 - The RPO is shorter than the backup interval: enable PITR / continuous WAL or oplog archiving before adding a region.
 - One set of credentials can delete both production and backups: step 3 now.
-- A contract, SLA (`99.95%+`) or regulator names region loss or a secondary site: steps 4-6, priced against the penalty.
+- A contract or SLA (`99.95%+`) names region loss or a secondary site: steps 4-6, priced against the penalty.
 - The business impact analysis gives a maximum tolerable downtime shorter than a full rebuild (NIST SP 800-34: RTO must be shorter than MTD).
 
 ## Do not adopt when
@@ -87,12 +87,6 @@ CISA asks small businesses to be able to roll back at least seven days and to ke
 3. Game day / functional exercise: break something real in staging (or a controlled part of production) and recover with the on-call people; Google calls the role-play form a "Wheel of Misfortune".
 4. Full failover (only at steps 4-6): switch traffic to the recovery site and back.
 
-### What regulators ask (high level)
-- **DORA (EU financial entities)**: documented backup policy with scope and frequency (Art. 12(1)); periodic testing of backup and restore; restore onto systems physically and logically segregated from the source (Art. 12(3)); test business continuity and response and recovery plans at least yearly and after substantive changes, including switchover scenarios for non-microenterprises (Art. 11(6)).
-- **HIPAA**: data backup, disaster recovery and emergency-mode operation plans are required; periodic testing is addressable (45 CFR 164.308(a)(7)).
-- **US federal and frameworks built on it**: NIST SP 800-34 Rev. 1 (BIA, MTD/RTO/RPO, tabletop for low impact, functional exercise with restore for moderate, full failover for high).
-- **SOC 2 / ISO 27001**: auditors ask for the plan, evidence of backups and of a tested restore; exact control wording to verify against the framework the customer names.
-
 ## Automate
 - Step 1: scheduled backups with a heartbeat on success; retention policy in config.
 - Step 2: a scheduled restore of the latest backup to scratch with a sanity query, reporting duration (AWS suggests scheduled automated restores, since restore is a control-plane operation that may be unavailable in a disaster).
@@ -125,7 +119,5 @@ CISA asks small businesses to be able to roll back at least seven days and to ke
 - [Back Up Business Data](https://www.cisa.gov/audiences/small-and-medium-businesses/secure-your-business/back-up-business-data) · CISA · 3-2-1, seven-day rollback, offline copies, scheduled recovery tests (read 2026-12-04)
 - [S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3) · HashiCorp · bucket versioning for state recovery, `use_lockfile`, DynamoDB locking deprecated (read 2026-12-04)
 - [Accelerating SREs to On-Call](https://sre.google/sre-book/accelerating-sre-on-call/) · Google SRE book · disaster role playing, breaking things on purpose (read 2026-12-04)
-- [DORA, Regulation (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) · EU · Art. 11(6), Art. 12 (read 2026-12-04)
-- [45 CFR 164.308](https://www.law.cornell.edu/cfr/text/45/164.308) · HIPAA Security Rule (LII copy) · contingency plan specifications (read 2026-12-04)
 - [restic](https://github.com/restic/restic) · project · encrypted off-site backups (read 2026-12-04)
 - [SOPS](https://github.com/getsops/sops) · project · encrypted secret files (read 2026-12-04)

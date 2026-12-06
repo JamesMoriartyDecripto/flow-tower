@@ -13,7 +13,7 @@ For a small team that is the whole step: MFA everywhere (passkeys or security ke
 or owner account locked away, production apart (its own project or account on a hyperscaler, or its own app or
 team on a PaaS), and a written offboarding list.
 Add single sign-on when people join and leave often enough that removing them system by system gets missed,
-or when a customer or auditor asks for it.
+or when a customer asks for it.
 
 ## The ladder
 
@@ -21,8 +21,8 @@ or when a customer or auditor asks for it.
 |---|---|---|---|---|---|
 | 1 · named accounts + MFA | personal accounts with MFA on code host, cloud, registrar, DNS, CI, monitoring, email; root/owner credentials sealed; production in its own project or account (on a PaaS, its own app or team); SSH keys per person or a session manager | solo to about 5 people | 0; security keys about 25-60 per person once (illustrative) | the founder or tech lead | a day |
 | 2 · roles and separate environments | least-privilege roles (read-only by default, deploy role, admin role); production in separate accounts from staging and dev, with separate credentials; humans use temporary credentials, workloads use roles; CI deploys with OIDC where the target supports it, otherwise a deploy-scoped platform token in the environment's secrets | 3+ engineers, a staging environment, customers with real data | 0 on AWS (billing is by resource use, not by account count); GCP projects and Azure subscriptions, to verify | one person who writes IAM | days |
-| 3 · single sign-on | an identity provider (Google Workspace, Microsoft Entra ID, Okta, open-source Keycloak or authentik) federated into cloud (AWS IAM Identity Center, GCP Workforce Identity, Entra), code host and tools; groups map to roles; one place to disable a person | 10+ people, frequent joiners and leavers, SOC 2 or ISO 27001 asked | IdP and SSO tiers of SaaS tools, per user (to verify per vendor; SSO tiers often cost more than the base plan) | someone who owns the IdP | weeks |
-| 4 · just-in-time and privileged access | standing access to production is zero; time-boxed elevation with approval (Entra PIM, AWS temporary elevated access, Teleport, StrongDM), session recording, access reviews each quarter, phishing-resistant MFA required | enterprise, regulated, `99.95%+`, separation of duties is a control | per-user licences (to verify); people time for reviews | security or platform team | months |
+| 3 · single sign-on | an identity provider (Google Workspace, Microsoft Entra ID, Okta, open-source Keycloak or authentik) federated into cloud (AWS IAM Identity Center, GCP Workforce Identity, Entra), code host and tools; groups map to roles; one place to disable a person | 10+ people, frequent joiners and leavers, customers ask for SSO | IdP and SSO tiers of SaaS tools, per user (to verify per vendor; SSO tiers often cost more than the base plan) | someone who owns the IdP | weeks |
+| 4 · just-in-time and privileged access | standing access to production is zero; time-boxed elevation with approval (Entra PIM, AWS temporary elevated access, Teleport, StrongDM), session recording, access reviews each quarter, phishing-resistant MFA required | enterprise, `data` = `sensitive`, `99.95%+`, separation of duties is a control | per-user licences (to verify); people time for reviews | security or platform team | months |
 
 ## Default by profile
 
@@ -31,10 +31,9 @@ or when a customer or auditor asks for it.
 | Tier 0 · prototype | 1 | MFA and a sealed root account cost nothing and stop the commonest takeover |
 | Tier 1 · first customers | 1, production in its own project or account (on a PaaS, its own app or team); the production go is a recorded go (PR comment or issue, DOP18 manual form) unless the repo is public or on GitHub Enterprise | a mistake in dev cannot touch customer data |
 | Tier 2 · growth | 2 (separate accounts, separate credentials), 3 when headcount churns | roles per job, one place to remove a person |
-| Tier 3 · enterprise or regulated | 3 and 4 | auditors test access reviews, approvals and logs over the period |
+| Tier 3 · enterprise | 3 and 4 | standing admin access is the widest door; reviews, approvals and logs keep it small and traceable |
 | `ops` = 0 | 1-2 with managed session access (no bastion to run) | nothing extra to patch |
 | `data` = `sensitive` | at least 2; production data access logged and time-boxed | a breach investigation needs to know who read what |
-| `regulated` = HIPAA | 2+ | the Security Rule requires unique user identification and an emergency access procedure ([45 CFR 164.312](https://www.law.cornell.edu/cfr/text/45/164.312)) |
 
 ## Move up when
 
@@ -153,6 +152,5 @@ their domains, repos and cloud resources, remove from on-call and from the break
 - [Manage emergency access admin accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access) · Microsoft · two break-glass accounts, FIDO2, alerts, test every 90 days (read 2026-12-04)
 - [SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) · NIST · phishing resistance, SMS restricted (read 2026-12-04)
 - [CloudTrail event history](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html) · AWS · 90 days of management events, free (read 2026-12-04)
-- [45 CFR 164.312](https://www.law.cornell.edu/cfr/text/45/164.312) · Cornell LII (US CFR text) · unique user identification and emergency access required (read 2026-12-04)
 - [Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · GitHub · required reviewers public-only on Free, Pro and Team (read 2026-12-04)
 - [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) · GitHub · read-only `GITHUB_TOKEN`, OIDC (read 2026-12-04)

@@ -35,9 +35,9 @@ replace with the team's own.
 | Tier 0 · prototype | 1, or 2 if budget `<100` and Linux skills | Ship fast; a managed database removes backups from the to-do list |
 | Tier 1 · first customers | 1 or 2 (database apart from the app host, managed); 3 only with `budget` <100, Linux skills and a tested restore | Recovery in hours needs tested backups; managed gives them without a database expert |
 | Tier 2 · growth | 2, with 4 only for a component whose managed premium is large and that the team already runs | Spend people time on the product; self-run selectively |
-| Tier 3 · enterprise or regulated | 1-2 on a provider with the needed attestations, or 4 with an ops team | Audit evidence (backups, patching, access logs) comes with the managed service; self-run means producing it |
+| Tier 3 · enterprise | 1-2 on a managed service, or 4 with an ops team | Backups, patching and access logs come with the managed service; self-run means running them |
 | `ops` 0 | 1 | Nobody to patch, upgrade or restore |
-| `regulated` with data residency or customer-managed keys | The managed service in the right region, or self-run | Choose the step that can produce the evidence; check the provider's certifications |
+| Data residency or customer-managed keys set by a contract | The managed service in the right region, or self-run | Choose the step that meets the term at the lowest total cost |
 | `skills` include the component (a DBA, a Kubernetes team) | One step further toward self-run | The people cost is already paid |
 
 ## Move up when
@@ -63,7 +63,7 @@ patching falls behind by a release.
 ## Minimum good setup
 The comparison method, done in a sheet or a markdown table and kept in the repo (`docs/decisions/`):
 
-1. **Fix the requirement first**: `availability`, recovery point and recovery time, `data`, `regulated`.
+1. **Fix the requirement first**: `availability`, recovery point and recovery time, `data`.
    Only options that meet all of it are compared.
 2. **Pick a horizon**: 12 months for tier 0-1, 36 months for tier 2-3 (commitments and hardware run that long).
 3. **For each option, fill six lines** (monthly, in one currency):

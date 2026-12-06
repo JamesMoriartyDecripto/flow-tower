@@ -11,8 +11,8 @@ copy outside the database's account or region, and restore it into a scratch ins
 check that the data is there. A backup that has never been restored is a hope, not a backup ("No one really
 wants to make backups; what people really want are restores", Google SRE book). Replication and high
 availability are not backups: they copy a `DROP TABLE` to every node within seconds. What changes the answer:
-the recovery objectives you promise (RPO, RTO), `regulated` (DORA asks for periodic tests and a segregated
-restore environment), and ransomware risk (immutable copies).
+the recovery objectives you promise (RPO, RTO), `data` sensitive (periodic tests and a segregated restore
+environment), and ransomware risk (immutable copies).
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
@@ -20,7 +20,7 @@ restore environment), and ransomware risk (immutable copies).
 | 1 | Provider automated backups + PITR, default retention | any managed database with real data (tier 0-1) | included up to a free allowance (RDS: backup storage equal to provisioned storage per region); Supabase PITR $100 per 7 days of retention (read 2026-12-04) | none | minutes |
 | 2 | Step 1 + a nightly logical dump (`pg_dump -Fc`, `mysqldump --single-transaction`, `mongodump`, an RDB copy) to object storage in another account, encrypted | first customers; protects against losing the provider account or the instance's own backups | object storage for a few dumps: a few dollars | a developer; a scheduled job | a day |
 | 3 | Step 2 + an automated restore drill (weekly or monthly) with data checks and an alert on failure or backup age | `99.9%`, a stated RTO, several services depend on the data | a scratch instance for an hour per drill | someone who owns the drill and its alert | days |
-| 4 | Immutable and segregated copies: S3 Object Lock for files and dumps in S3, AWS Backup Vault Lock (compliance mode) for RDS snapshots and their cross-account copies, Atlas Backup Compliance Policy, Cloud SQL enhanced backups in a vault, cross-region copy, restore into an isolated account | the separate-account, object-locked copy from tier 2 and for `data` sensitive ([INC-DR](INC-DR.md) step 3); the full step at tier 3, `regulated`, ransomware in the threat model | storage of the locked copies; cross-region transfer | security and data owners agree retention; separation of duties | weeks |
+| 4 | Immutable and segregated copies: S3 Object Lock for files and dumps in S3, AWS Backup Vault Lock (compliance mode) for RDS snapshots and their cross-account copies, Atlas Backup Compliance Policy, Cloud SQL enhanced backups in a vault, cross-region copy, restore into an isolated account | the separate-account, object-locked copy from tier 2 and for `data` sensitive ([INC-DR](INC-DR.md) step 3); the full step at tier 3, ransomware in the threat model | storage of the locked copies; cross-region transfer | security and data owners agree retention; separation of duties | weeks |
 | Self-run | Physical backups with WAL or binlog archiving: pgBackRest or WAL-G (PostgreSQL), XtraBackup or MySQL Enterprise Backup + binlogs (MySQL), Ops Manager or filesystem snapshots (MongoDB), RDB + AOF copies (Redis); CloudNativePG with the Barman Cloud plugin on Kubernetes | you self-run ([DATA-HOSTING](DATA-HOSTING.md) step 4-5) | object storage and the people | someone who has restored it this quarter | days to weeks |
 
 ## Default by profile
@@ -31,7 +31,7 @@ restore environment), and ransomware risk (immutable copies).
 | Tier 1 · first customers | 2, plus a restore drill each quarter | recover from any failure in hours, including a lost account |
 | Tier 2 · growth | 3 + a copy in a separate account with separate credentials and object lock (from 4) | measured RTO; an alert when a backup is late or a drill fails; one stolen key cannot delete production and backups ([INC-DR](INC-DR.md)) |
 | `data` sensitive | 2 + the separate-account, object-locked copy (from 4), at tier 1 too | same rule as [INC-DR](INC-DR.md): encrypted, separate credentials, immutable retention |
-| Tier 3 · enterprise or regulated | 4 | DORA Art. 12: periodic testing, restore on systems "physically and logically segregated from the source"; GDPR Art. 32(1)(c)-(d): restore availability in a timely manner and test regularly |
+| Tier 3 · enterprise | 4 | periodic restore tests on systems segregated from the source, so one compromise cannot reach both the data and its restore |
 | Redis or Valkey used only as a cache | none | rebuild from the source of truth; note it in the runbook |
 | Redis used as a primary store (sessions that matter, queues, counters) | AOF `everysec` + RDB copies off the host, or a managed tier with persistence | default AOF policy can lose about one second of writes |
 
@@ -40,8 +40,7 @@ restore environment), and ransomware risk (immutable copies).
 - Someone asks "how long would a restore take?" and nobody knows: run a drill and write the number down (step 3).
 - The database grows past what a nightly logical dump restores within the RTO (the restore time of the last
   drill is above half the RTO): switch the off-site copy to physical backups or provider snapshot copies.
-- A contract or regulation names an RPO/RTO, or `regulated` is DORA, PCI DSS or HIPAA: step 3 at least,
-  step 4 for financial entities under DORA and their ICT providers that hold the data.
+- A contract names an RPO/RTO: step 3 at least.
 - Ransomware or a compromised admin credential is in the risk register: immutable copies (step 4).
 
 ## Do not adopt when
@@ -181,5 +180,3 @@ delete it.
 - [Barman Cloud Plugin](https://cloudnative-pg.io/plugin-barman-cloud/docs/intro/) · CloudNativePG · object-store backups and PITR on Kubernetes (read 2026-12-04)
 - [S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) · AWS · WORM, compliance vs governance mode (read 2026-12-04)
 - [Data integrity: what you read is what you wrote](https://sre.google/sre-book/data-integrity/) · Google SRE book · restores over backups, test recovery, replication is not a backup (read 2026-12-04)
-- [Regulation (EU) 2022/2554 (DORA), Art. 12](https://eur-lex.europa.eu/eli/reg/2022/2554/oj) · EUR-Lex · backup policies, periodic testing, segregated restore (read 2026-12-04)
-- [Regulation (EU) 2016/679 (GDPR), Art. 32](https://eur-lex.europa.eu/eli/reg/2016/679/oj) · EUR-Lex · timely restore, regular testing (read 2026-12-04)

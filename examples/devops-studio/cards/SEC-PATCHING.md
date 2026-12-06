@@ -21,7 +21,7 @@ the OS for them (PaaS, managed containers, managed databases).
 | 1 · let someone else patch | PaaS or serverless runtime, managed database; you patch only your dependencies and runtime version | `ops` = 0, one or two services | included in the platform price | developers | none for the OS |
 | 2 · automatic updates + update bot | hosts: `unattended-upgrades` (security pocket) with a reboot window; Dependabot (free on all GitHub plans, including security updates) or Renovate; lockfile scan in CI (osv-scanner, `npm audit`, Trivy) | your own VMs or containers, any team | 0 | someone who merges the bot's PRs weekly | a day |
 | 3 · images and triage | minimal, maintained base images (Docker Hardened Images, free under Apache 2.0 with signed SBOMs; distroless; Chainguard), rebuilt on a schedule; image scan in CI and in the registry; triage by KEV and EPSS with written timelines | containers in production, `99.9%`, customers asking for vulnerability SLAs | 0 to a few hundred (commercial image or scanner tiers, to verify) | one owner of the triage queue | weeks |
-| 4 · fleet patch management | patch baselines and windows per environment (AWS Systems Manager Patch Manager, Azure Update Manager, Google VM Manager, Landscape, all to verify), staged rollout dev to prod, compliance reports, exceptions with expiry | many hosts, regulated, audit evidence of patch timelines | per-node agent or service fees (to verify) | platform team | months |
+| 4 · fleet patch management | patch baselines and windows per environment (AWS Systems Manager Patch Manager, Azure Update Manager, Google VM Manager, Landscape, all to verify), staged rollout dev to prod, patch reports, exceptions with expiry | many hosts, patch timelines you must prove per host | per-node agent or service fees (to verify) | platform team | months |
 
 ## Default by profile
 
@@ -30,7 +30,7 @@ the OS for them (PaaS, managed containers, managed databases).
 | Tier 0 · prototype | 1 on a PaaS; 2 if [RUN-WHERE](RUN-WHERE.md) chose a VM | automatic security updates and a bot cost nothing |
 | Tier 1 · first customers | 1 + the bot and CI scan of step 2 on a PaaS; 2 if RUN-WHERE chose a VM | one person can keep up with weekly grouped PRs |
 | Tier 2 · growth | 3 | images and many services need a triage rule, not reading every CVE |
-| Tier 3 · enterprise or regulated | 3 + 4 | auditors ask for timelines met and exceptions approved |
+| Tier 3 · enterprise | 3 + 4 | many hosts: without timelines and approved exceptions, an unpatched host goes unseen |
 | `ops` = 0 | 1 | patching hosts is the work that silently stops first |
 | `data` = `sensitive` | at least 2, with an exploited-vulnerability rule of days | data makes every exposed CVE expensive |
 | End-of-life runtime found | fix before anything else on this card | no more security fixes; every later CVE is permanent |
@@ -41,8 +41,8 @@ the OS for them (PaaS, managed containers, managed databases).
   automerge for patch updates with passing tests, and name an owner (2 to 3).
 - An image scan shows more than a handful of fixable high or critical findings on every build: change the base
   image (3).
-- A customer contract or a frame sets remediation times: write them down and measure (3).
-- More than about 20 hosts (illustrative), or an auditor asks for patch compliance evidence: move to 4.
+- A customer contract sets remediation times: write them down and measure (3).
+- More than about 20 hosts (illustrative), or a customer asks for patch status evidence: move to 4.
 - A runtime or OS release is within six months of end of life: plan the upgrade as a project now.
 
 ## Do not adopt when
@@ -129,7 +129,7 @@ patching as routine preventive maintenance with planned windows ([SP 800-40r4](h
   patch-level updates whose tests pass (not for majors, not for the runtime).
 - Step 3: scheduled image rebuilds; registry scanning; a KEV feed check against your SBOM (the catalog has a
   JSON feed); tickets created for findings past their date.
-- Step 4: patch baselines and maintenance windows per environment; compliance reports.
+- Step 4: patch baselines and maintenance windows per environment; patch reports.
 - Keep manual on purpose: major upgrades of runtime, database and framework; accepting a risk exception.
 
 ## Where to look

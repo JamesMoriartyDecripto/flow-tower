@@ -35,7 +35,7 @@ hardened one; never an unknown user's image.
 | Tier 0 · prototype | 0 or 1 | a PaaS builds from the repo; add a Dockerfile when you want to leave |
 | Tier 1 · first customers | 1 (+2 if [RUN-WHERE](RUN-WHERE.md) chose a VM) | one artifact, roll back by tag; hadolint and a scan in CI |
 | Tier 2 · growth | 3 + 4 | reproducible, scanned, identified images (DOP14) |
-| Tier 3 · enterprise or regulated | 3 with a gate, signed images, SBOM per release, private registry | NIST SP 800-190 risk areas: image, registry, orchestrator, host |
+| Tier 3 · enterprise | 3 with a gate, signed images, SBOM per release, private registry | NIST SP 800-190 risk areas: image, registry, orchestrator, host |
 | `data: sensitive` | 3 | known contents, no secrets in layers, minimal base |
 | Team without Docker skills and on a PaaS | 0 | the buildpack is maintained by the platform |
 
@@ -43,7 +43,7 @@ hardened one; never an unknown user's image.
 - **Two environments behave differently** with the same code, or the runtime on hosts drifts from CI
   (DOP39): step 1.
 - **More than one process on a VM** (web, worker, proxy): step 2.
-- **A customer or auditor asks for an SBOM or provenance**, or critical CVEs sit unpatched in images for weeks:
+- **A customer asks for an SBOM or provenance**, or critical CVEs sit unpatched in images for weeks:
   step 3.
 - **More than one host must run the same containers**: step 4.
 

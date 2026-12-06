@@ -20,8 +20,8 @@ the secret manager generate them. Policy as code, drift schedules and a TACOS co
 | 2 | Remote backend in object storage: versioning on, encryption on, native lock (`use_lockfile`), public access blocked | first shared use, tier 1 | under $1 for storage (illustrative) | basic cloud IAM | an hour |
 | 3 | Separate state per environment and per component (network, data, app); modules pinned; lock file committed | staging + production, tier 1-2 | same | HCL module design | a day or two |
 | 4 | Plan in PR from CI with OIDC (or a scoped token where the target has no OIDC), apply after review; lint and security scan (tflint, Checkov or Trivy) | 2+ people change infra, DOP18 | CI minutes | CI, OIDC | 1-3 days |
-| 5 | Client-side state encryption (OpenTofu `encryption` block with KMS; Terraform relies on the backend: S3 with SSE-KMS or GCS with a customer key, read access limited to the deploy role, to verify for your version), scheduled drift detection | `data: sensitive`, regulated, or state holds connection details | KMS key, cents to a few dollars | KMS | a day |
-| 6 | Policy as code on the plan (OPA/Conftest, Sentinel/OPA in HCP Terraform), TACOS with run history and RBAC (HCP Terraform, Spacelift, env0, Scalr, or Atlantis self-hosted) | tier 3, several teams, auditors | HCP Terraform free to 500 resources then per resource-hour; others to verify | platform owner | weeks |
+| 5 | Client-side state encryption (OpenTofu `encryption` block with KMS; Terraform relies on the backend: S3 with SSE-KMS or GCS with a customer key, read access limited to the deploy role, to verify for your version), scheduled drift detection | `data: sensitive`, or state holds connection details | KMS key, cents to a few dollars | KMS | a day |
+| 6 | Policy as code on the plan (OPA/Conftest, Sentinel/OPA in HCP Terraform), TACOS with run history and RBAC (HCP Terraform, Spacelift, env0, Scalr, or Atlantis self-hosted) | tier 3, several teams | HCP Terraform free to 500 resources then per resource-hour; others to verify | platform owner | weeks |
 
 ## Default by profile
 This table applies once [IAC-TOOLS](IAC-TOOLS.md) step 4 (OpenTofu or Terraform) is chosen; before that
@@ -32,7 +32,7 @@ This table applies once [IAC-TOOLS](IAC-TOOLS.md) step 4 (OpenTofu or Terraform)
 | Tier 0 · prototype | 2 (1 only if it is truly throwaway) | the bucket costs nothing and a lost laptop otherwise loses the map of the infra |
 | Tier 1 · first customers | 3 | staging must not share a state, or a staging apply can touch production |
 | Tier 2 · growth | 4, plus scheduled drift plan | repeatable, reviewed changes; drift caught before an incident |
-| Tier 3 · enterprise or regulated | 5 + 6 | audited change, separation of duties, encryption with managed keys, policy evidence |
+| Tier 3 · enterprise | 5 + 6 | audited change, separation of duties, encryption with managed keys, policy evidence |
 | `data: sensitive` (any tier) | at least 5 | state contains resource attributes, connection strings and anything not ephemeral, in clear text unless encrypted client-side |
 | Solo developer, `ops: 0` | 2-3, apply from CI | the PR is the review record even alone |
 
@@ -46,7 +46,7 @@ This table applies once [IAC-TOOLS](IAC-TOOLS.md) step 4 (OpenTofu or Terraform)
   -detailed-exitcode` (exit code 2 = changes) with an alert.
 - **A reviewer misses a destructive change in a plan**: policy as code that blocks deletes of stateful resources
   and IAM changes without a second approval.
-- **An auditor asks for who applied what**: TACOS or CI logs kept for the retention the frame requires.
+- **You need to know who applied what**: TACOS or CI logs, kept long enough to look back on an incident.
 
 ## Do not adopt when
 - **TACOS for one or two people**: CI plus a bucket backend gives plan-in-PR for free.

@@ -3,8 +3,8 @@
 The checks `scripts/checks.mjs` runs on `facts.json`. Each check has:
 
 - **Level**: `blocker`, `should` or `later`, once the check applies to the project.
-- **Tier**: the maturity tier from which the check applies (0 prototype, 1 first customers, 2 growth, 3 enterprise
-  or regulated; see [cards/README.md](cards/README.md#maturity-tiers)). Below that tier the check is reported as
+- **Tier**: the maturity tier from which the check applies (0 prototype, 1 first customers, 2 growth, 3 enterprise;
+  see [cards/README.md](cards/README.md#maturity-tiers)). Below that tier the check is reported as
   `later` with the tier it starts at: a two-person startup is not told to buy what a bank needs.
 - **Decided by**: `code` (pass or fail from the facts), `hint` (the facts suggest an answer, an expert confirms), `expert` (code cannot tell: always open).
 - **Applies to**: the repo roles it is checked on. A repo whose role is not listed gets `n/a` for that check.
@@ -19,7 +19,7 @@ Code cannot tell these; the user states them in the context form ([context-examp
 the lead confirms the repo roles the inventory guessed.
 
 - **Profile and tier**: who builds the project and what it promises (organisation, team, budget, load,
-  availability, regulation, data, deadline, skills, cloud), as defined in [cards/README.md](cards/README.md#the-project-profile).
+  availability, data, deadline, skills, cloud), as defined in [cards/README.md](cards/README.md#the-project-profile).
   The profile places the project on a maturity tier, and each check applies from its own tier.
 - **Stage**: `prototype`, `pre-production` (nothing real in production yet) or `production`. A `blocker` is
   required at the project's tier; when it is due comes from [PROC-ROADMAP](cards/PROC-ROADMAP.md): the launch
@@ -58,7 +58,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP03 | Third-party CI actions are locked to a commit (Actions lockfile or full SHA) | should | 1 | code | all | cicd | GitHub Actions secure use |
 | DOP04 | Workflows declare least-privilege `permissions` for the CI token, and never run a pull request's code with secrets or cloud credentials (`pull_request_target` or `workflow_run` that checks out the PR head) | should | 1 | code | all | cicd | GitHub Actions secure use; Scorecard Token-Permissions |
 | DOP05 | Cloud access from CI uses OIDC, not long-lived keys stored as secrets | should | 2 | hint | all | cicd | GitHub Actions secure use |
-| DOP06 | The default branch requires the checks to pass and a review by someone other than the author | blocker | 1 | code (needs `gh`) | all | cicd | Scorecard Branch-Protection; DORA Art. 9 |
+| DOP06 | The default branch requires the checks to pass and a review by someone other than the author | blocker | 1 | code (needs `gh`) | all | cicd | Scorecard Branch-Protection |
 
 ## Tests
 
@@ -85,8 +85,8 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | Id | Check | Level | Tier | Decided by | Applies to | Owner | Source |
 |---|---|---|---|---|---|---|---|
 | DOP16 | Configuration comes from the environment: no credentials, remote hosts or absolute host paths in code or runtime config (loopback binds are fine) | blocker | 1 | hint | service | release | engineering judgement |
-| DOP17 | A staging environment runs the same artifact and infrastructure code as production, on synthetic data; created on demand is fine | should | 1 | expert | service | release | DORA Art. 24-25 |
-| DOP18 | A production change has a second person or a recorded go: environment reviewers with a pipeline, a runbook with a recorded go and revision with a manual deploy | blocker | 1 | code | service | release | DORA Art. 9 (change management) |
+| DOP17 | A staging environment runs the same artifact and infrastructure code as production, on synthetic data; created on demand is fine | should | 1 | expert | service | release | engineering judgement |
+| DOP18 | A production change has a second person or a recorded go: environment reviewers with a pipeline, a runbook with a recorded go and revision with a manual deploy | blocker | 1 | code | service | release | engineering judgement |
 | DOP19 | Schema and data changes are versioned and recorded per environment (a migration tool, or idempotent scripts with an applied-changes record), dry-run by default; rollback is backward compatibility plus restore | blocker | 1 | hint | service | release | engineering judgement |
 | DOP20 | Infrastructure is code: validated in CI, provider lock committed, state locked and encrypted (or kept by the stack service, as CloudFormation does), production state separate from staging | should | 2 | code | all | runtime | SSDF PO.5 |
 | DOP34 | The service refuses to boot with unsafe config: every variable it reads is in the example file, missing or example values fail, security settings fail closed | blocker | 1 | hint | service | release | engineering judgement |
@@ -104,7 +104,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | Id | Check | Level | Tier | Decided by | Applies to | Owner | Source |
 |---|---|---|---|---|---|---|---|
 | DOP21 | Connections use TLS and authentication, with one least-privilege user per service; credentials come from the environment | blocker | 1 | hint | service | data | MongoDB security checklist |
-| DOP22 | Backups are automatic, stored off-cluster, and a restore has been tested against the stated recovery time | blocker | 0 | expert | service | data | MongoDB backups; DORA Art. 12 |
+| DOP22 | Backups are automatic, stored off-cluster, and a restore has been tested against the stated recovery time | blocker | 0 | expert | service | data | MongoDB backups |
 | DOP23 | Indexes for the API's queries are declared (in migrations, the ORM schema or index scripts), and unique constraints are verified applied in each environment | should | 1 | hint | service | data | PostgreSQL indexes; MongoDB production notes |
 | DOP24 | Writes that move money or state are durable and atomic: a transaction where several rows or documents change together, and the engine's durable write setting (PostgreSQL `synchronous_commit` on, MySQL `innodb_flush_log_at_trx_commit=1`, MongoDB majority write concern) | blocker | 1 | hint | service | data | PostgreSQL WAL; MongoDB production notes |
 | DOP25 | Fields that need more than disk encryption are named, and protected (application-level encryption with a managed key, `pgcrypto`, MongoDB client-side field level or Queryable Encryption) | should | 3 | expert | service | data | MongoDB security checklist |
@@ -118,7 +118,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP26 | Every route authenticates, and authorizes per function and per object; authorization has tests | blocker | 0 | expert | service | security | OWASP API1, API2, API5:2023; ASVS |
 | DOP33 | Abuse resistance: a rate limit runs before credential checks, credential lookup is indexed (never a scan with a slow hash), request bodies are bounded | blocker | 1 | hint | service | security | OWASP API4:2023 |
 | DOP41 | An MCP server issues least-privilege tokens by default, authenticates its transport, and audits tool calls | blocker | 1 | hint | mcp-server | security | engineering judgement |
-| DOP27 | A dynamic scan (OWASP ZAP) runs against staging; needs DOP10 and DOP17 first | later | 2 | code | service | security | OWASP ZAP; DORA Art. 24 |
+| DOP27 | A dynamic scan (OWASP ZAP) runs against staging; needs DOP10 and DOP17 first | later | 2 | code | service | security | OWASP ZAP |
 
 ## Observability and operations
 
@@ -129,7 +129,7 @@ Across repos a check is `fail` if any repo where it applies fails; the evidence 
 | DOP35 | Logs are structured and bounded (rotation, retention) | should | 1 | hint | service | observability | engineering judgement |
 | DOP36 | Alerts have an owner and a channel; silent failures (a stopped unit, a stale backup) raise one | blocker | 1 | expert | service | observability | Google SRE workbook |
 | DOP30 | Service-level indicators are measured; SLOs and burn-rate alerts once there is real traffic | should | 2 | expert | service | observability | Google SRE workbook |
-| DOP31 | Runbooks exist for deploy, rollback, restore and the first response to an incident | blocker | 1 | expert | service | observability | DORA Art. 17 |
+| DOP31 | Runbooks exist for deploy, rollback, restore and the first response to an incident | blocker | 1 | expert | service | observability | engineering judgement |
 
 ## Facts each check reads
 

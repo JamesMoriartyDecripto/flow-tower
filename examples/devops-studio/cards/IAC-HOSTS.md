@@ -11,9 +11,9 @@ are no hosts to configure. With one or two VMs, a **`cloud-init.yaml` in the rep
 Compose file) plus **automatic security updates** is the minimum: test it by building a fresh host from the repo
 alone. When hosts live long and there are more than a few, add **Ansible** playbooks for everything inside the
 host, run from CI with `--check --diff` first. Move to **immutable images (Packer)** when hosts are replaced
-rather than repaired: autoscaling groups, many identical nodes, or a regulated baseline to prove. Containers on a
+rather than repaired: autoscaling groups, many identical nodes, or a hardened baseline to keep the same on every host. Containers on a
 PaaS or Kubernetes move most of this to the image build and the platform. What changes the answer: number of
-hosts, `availability` (can a host be replaced without downtime) and `regulated`.
+hosts, `availability` (can a host be replaced without downtime) and `data`.
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
@@ -22,7 +22,7 @@ hosts, `availability` (can a host be replaced without downtime) and `regulated`.
 | 2 | **cloud-init** user-data in the repo + provider image + unattended security updates | 1-3 hosts, tier 0-1, rebuild acceptable in an hour | 0 | Linux, YAML | a day |
 | 3 | **Ansible** roles for packages, users, hardening, units, proxy, monitoring agent; cloud-init only bootstraps SSH and Python | 3+ long-lived hosts, on-prem or VPS, tier 1-2 | 0 (open source) | Ansible, Linux | days to a week |
 | 4 | **Golden images with Packer** (provisioned by the same Ansible roles or shell), hosts replaced on every change; cloud-init only injects per-instance config | autoscaling, many identical nodes, tier 2-3 | build minutes plus image storage, a few dollars (illustrative) | Packer, the cloud's image service | 1-2 weeks |
-| 5 | Fleet patching and compliance at scale: managed patch service (AWS Systems Manager Patch Manager, Azure Update Manager, Google OS Config) with baselines and reports, image pipeline with CVE scanning | regulated, 20+ hosts (illustrative), audit evidence needed | per-service, to verify | ops team | weeks |
+| 5 | Fleet patching at scale: managed patch service (AWS Systems Manager Patch Manager, Azure Update Manager, Google OS Config) with baselines and reports, image pipeline with CVE scanning | 20+ hosts (illustrative), patch status needed per host | per-service, to verify | ops team | weeks |
 
 Containers change the picture: the application's dependencies live in the image (built in CI), and the host only
 needs the container runtime, users, firewall and updates. Keep the host layer as small as possible.
@@ -33,7 +33,7 @@ needs the container runtime, users, firewall and updates. Keep the host layer as
 | Tier 0 · prototype, if RUN-WHERE chose a VM | 2 (1 at worst, with the runbook) | rebuildable in an hour is the whole goal |
 | Tier 1 · first customers, if RUN-WHERE chose a VM | 2, or 3 with more than ~3 hosts; SSH never open to the internet ([SEC-NETWORK](SEC-NETWORK.md) step 2) | recovery in hours means a new host from the repo, not from memory |
 | Tier 2 · growth, if RUN-WHERE chose VMs | 3 for long-lived hosts, 4 for replaceable fleets | repeatable changes; no snowflake servers; patching on a schedule |
-| Tier 3 · enterprise or regulated, if RUN-WHERE chose VMs | 4 + 5 | a hardened, versioned baseline (CIS-style), evidence of patch status, no change made by hand |
+| Tier 3 · enterprise, if RUN-WHERE chose VMs | 4 + 5 | a hardened, versioned baseline (CIS-style), evidence of patch status, no change made by hand |
 | PaaS or managed Kubernetes | n/a: image build in CI only | the provider patches the hosts; patch the base image instead |
 | `ops: 0` | prefer PaaS; otherwise 2 with automatic reboots in a window | a host nobody patches is the most common small-team breach path |
 
@@ -45,8 +45,8 @@ needs the container runtime, users, firewall and updates. Keep the host layer as
   them into an image (step 4).
 - **A pending-reboot or unpatched-kernel finding repeats** across hosts: scheduled patching with reboots and a
   report (step 5, or a staggered timer at small scale).
-- **An auditor asks which baseline each host runs**: versioned images or a managed patch service with
-  compliance reports.
+- **You cannot tell which baseline each host runs**: versioned images or a managed patch service with
+  patch reports.
 
 ## Do not adopt when
 - **Packer for one or two pet VMs**: an image pipeline, its storage and its rotation cost more than a cloud-init
@@ -120,7 +120,7 @@ shared by the team (use per-person keys or a cloud session manager).
 - Step 3: playbook runs from CI on merge (staging, then production with approval); scheduled `--check` run to
   report drift.
 - Step 4: image build on a schedule and on base-image or role changes; rolling replacement of instances.
-- Step 5: managed patch scans daily, installs in maintenance windows, compliance report exported.
+- Step 5: managed patch scans daily, installs in maintenance windows, patch report exported.
 - Leave manual on purpose: major OS upgrades (Patch Manager, for example, does not do major versions), first
   bootstrap of the secret manager, break-glass access.
 

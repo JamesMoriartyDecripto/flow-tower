@@ -76,7 +76,7 @@ they hurt; revisit when the first paying user arrives.
 | Secrets and access | Platform secrets (2 if config is in git), leak scanner in CI, OIDC or a deploy-scoped token; named accounts with MFA; admin panels behind SSO or an access proxy | [SEC-SECRETS](cards/SEC-SECRETS.md) 1 · [SEC-ACCESS](cards/SEC-ACCESS.md) 1 · [SEC-NETWORK](cards/SEC-NETWORK.md) PaaS row |
 | Observability and alerts | PaaS log view and error tracking; built-in metrics plus a duration histogram per route; probe plus error-ratio and latency pages, disk and backup alerts as tickets | [OBS-LOGS](cards/OBS-LOGS.md) 1 · [OBS-METRICS](cards/OBS-METRICS.md) 1 (+2) · [OBS-ALERTS-SLO](cards/OBS-ALERTS-SLO.md) 1 + 2 · [OBS-TRACING](cards/OBS-TRACING.md) 0 |
 | Incidents and on-call | Named weekly owner, one-page process and status page, business hours; runbooks for deploy, rollback, restore, first response, secret rotation; blameless template; drilled rebuild with written RTO/RPO | [INC-RESPONSE](cards/INC-RESPONSE.md) 2 · [INC-RUNBOOKS](cards/INC-RUNBOOKS.md) 1 (+2) · [INC-POSTMORTEM](cards/INC-POSTMORTEM.md) 2 · [INC-DR](cards/INC-DR.md) 2 · [PROC-TEAM](cards/PROC-TEAM.md) 1-2 |
-| Security operations | Platform patches the OS; update bot and lockfile scan in CI; deny by default plus rate and size limits; GDPR basics if EU data, cards through a hosted payment page | [SEC-PATCHING](cards/SEC-PATCHING.md) 1 + 2's bot · [SEC-API](cards/SEC-API.md) 1 + 2 · [SEC-BASELINES](cards/SEC-BASELINES.md) 1 + 2 |
+| Security operations | Platform patches the OS; update bot and lockfile scan in CI; deny by default plus rate and size limits; personal-data basics if any, cards through a hosted payment page | [SEC-PATCHING](cards/SEC-PATCHING.md) 1 + 2's bot · [SEC-API](cards/SEC-API.md) 1 + 2 · [SEC-BASELINES](cards/SEC-BASELINES.md) 1 + 2 |
 | Cost controls | Required tags, non-production on demand, log retention set; all managed | [COST-FINOPS](cards/COST-FINOPS.md) 2 · [COST-TCO](cards/COST-TCO.md) 1 |
 
 **Cost and people (illustrative)**: 30-200 a month for app and data apart ([TOPO-SERVERS](cards/TOPO-SERVERS.md)
@@ -172,7 +172,7 @@ and tunnel, cloud-init in the repo, the hardened unit, and one rebuild of the ho
 | Secrets and access | SOPS in git or a managed secret store; roles per job, separate accounts and credentials (SSO when headcount churns); private admin access plus edge protection | [SEC-SECRETS](cards/SEC-SECRETS.md) 2 or 3 · [SEC-ACCESS](cards/SEC-ACCESS.md) 2 (3) · [SEC-NETWORK](cards/SEC-NETWORK.md) 2 + 3 |
 | Observability and alerts | Managed log store (or self-run Loki); RED and USE metrics; OTel zero-code tracing, then a Collector; SLOs with multi-burn-rate alerts | [OBS-LOGS](cards/OBS-LOGS.md) 2 or 3 · [OBS-METRICS](cards/OBS-METRICS.md) 2 (2b) · [OBS-TRACING](cards/OBS-TRACING.md) 1 then 2 · [OBS-ALERTS-SLO](cards/OBS-ALERTS-SLO.md) 3 |
 | Incidents and on-call | Paging service with escalation, roles for SEV-1/2; runbooks linked from every page and scripted; reviewed postmortems; drilled rebuild plus isolated immutable copies | [INC-RESPONSE](cards/INC-RESPONSE.md) 3 (+4) · [INC-RUNBOOKS](cards/INC-RUNBOOKS.md) 2 + 3 · [INC-POSTMORTEM](cards/INC-POSTMORTEM.md) 3 · [INC-DR](cards/INC-DR.md) 2 + 3 · [PROC-TEAM](cards/PROC-TEAM.md) 2-3 |
-| Security operations | Hardened base images and triage by KEV and EPSS; API spec as contract, ZAP on staging; law-driven minimum, SOC 2 or ISO 27001 when sales ask | [SEC-PATCHING](cards/SEC-PATCHING.md) 3 · [SEC-API](cards/SEC-API.md) 1-3 (+4) · [SEC-BASELINES](cards/SEC-BASELINES.md) 2 (3) |
+| Security operations | Hardened base images and triage by KEV and EPSS; API spec as contract, ZAP on staging; sensitive-data controls, CIS hardening when customers ask for evidence | [SEC-PATCHING](cards/SEC-PATCHING.md) 3 · [SEC-API](cards/SEC-API.md) 1-3 (+4) · [SEC-BASELINES](cards/SEC-BASELINES.md) 2 (3) |
 | Cost controls | Rightsizing, anomaly alerts, unit cost; commitments once usage is steady; self-run only selectively | [COST-FINOPS](cards/COST-FINOPS.md) 3 then 4 · [COST-TCO](cards/COST-TCO.md) 2 |
 
 **Cost and people (illustrative)**: 100-1k a month for two instances and an HA database
@@ -198,9 +198,9 @@ the same artifact and IaC, locked state, identifiable artifacts, structured logs
 rotation and blameless reviews); first quarter, step 4 (no single point of failure that matters, recorded
 production approvals, burn-rate alerts, capacity tested, commitments on steady compute).
 
-## Tier 3 · enterprise or regulated
+## Tier 3 · enterprise
 
-**Fits**: enterprise, or `regulated` not `no`, or `availability` 99.95%+.
+**Fits**: enterprise, a customer contract that asks for tier 3 controls, or `availability` 99.95%+.
 
 ```
  PR --> [ CI: no bypass, signed SBOM, provenance ] --> [ private registry ] --> dev -> test -> pre-prod
@@ -213,43 +213,43 @@ production approvals, burn-rate alerts, capacity tested, commitments on steady c
 
 | Piece | Choice | Card · step |
 |---|---|---|
-| Runtime and hosts | Managed container service in an approved region (Kubernetes only where a platform team runs it); zones sized to lose one (regulated: at least two instances, size from the recovery objectives); signed, gated images | [RUN-WHERE](cards/RUN-WHERE.md) 5 (6) · [TOPO-SERVERS](cards/TOPO-SERVERS.md) 4 (regulated: 3 at least) · [TOPO-SCALING](cards/TOPO-SCALING.md) 3 or 4 + 5 · [RUN-CONTAINERS](cards/RUN-CONTAINERS.md) 3 · [RUN-K8S](cards/RUN-K8S.md) 4 or managed service |
+| Runtime and hosts | Managed container service in an approved region (Kubernetes only where a platform team runs it); zones sized to lose one (at least two instances, size from the recovery objectives); signed, gated images | [RUN-WHERE](cards/RUN-WHERE.md) 5 (6) · [TOPO-SERVERS](cards/TOPO-SERVERS.md) 4 (3 at least) · [TOPO-SCALING](cards/TOPO-SCALING.md) 3 or 4 + 5 · [RUN-CONTAINERS](cards/RUN-CONTAINERS.md) 3 · [RUN-K8S](cards/RUN-K8S.md) 4 or managed service |
 | Edge and DNS | Load balancer with managed WAF; enterprise edge (bot management, API gateway, DDoS response) as the threat model asks | [TOPO-EDGE](cards/TOPO-EDGE.md) 4 + 5 |
 | Data and backups | Managed HA, self-run only when residency or a contract requires it; immutable, segregated copies; field-level protection for named fields | [DATA-HOSTING](cards/DATA-HOSTING.md) 3 · [DATA-BACKUPS](cards/DATA-BACKUPS.md) 4 · [DATA-LIFECYCLE](cards/DATA-LIFECYCLE.md) 3 + 4 · [DATA-SCALING](cards/DATA-SCALING.md) as tier 2 + 6 |
 | Files | Processing pipeline; retention lock, replication, access logs, keys in KMS as required | [DATA-FILES](cards/DATA-FILES.md) 4 + 5 |
-| Email | Separate streams or a second provider, under a data processing agreement, region chosen, DMARC `p=reject` | [TOPO-EMAIL](cards/TOPO-EMAIL.md) 3 or 4 |
+| Email | Separate streams or a second provider, region chosen, DMARC `p=reject` | [TOPO-EMAIL](cards/TOPO-EMAIL.md) 3 or 4 |
 | Infrastructure code | OpenTofu or Terraform with a platform layer; client-side state encryption, policy as code, run history | [IAC-TOOLS](cards/IAC-TOOLS.md) 4 + 5 · [IAC-STATE](cards/IAC-STATE.md) 5 + 6 · [IAC-HOSTS](cards/IAC-HOSTS.md) 4 + 5 on VMs |
-| CI | Required checks and review with no bypass, audit log kept; SBOM and provenance, signatures verified when customers or auditors ask | [CD-PIPELINE](cards/CD-PIPELINE.md) 3 · [CD-ARTIFACT](cards/CD-ARTIFACT.md) 4 then 5 |
+| CI | Required checks and review with no bypass, audit log kept; SBOM and provenance, signatures verified when customers ask | [CD-PIPELINE](cards/CD-PIPELINE.md) 3 · [CD-ARTIFACT](cards/CD-ARTIFACT.md) 4 then 5 |
 | Release and rollback | Required reviewers who are not the author, deploy history, change records; zero-downtime; migrations reviewed by a second person, output kept | [CD-RELEASE](cards/CD-RELEASE.md) 2 + 3 · [IAC-GITOPS](cards/IAC-GITOPS.md) 2 protected (5 on Kubernetes) · [CD-DBMIGRATIONS](cards/CD-DBMIGRATIONS.md) 4 |
 | Environments | Governed chain dev, test, pre-prod, production with one promoted artifact and approvals | [TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 5 |
 | Secrets and access | Managed secret store (a secrets platform only for dynamic credentials or PKI); SSO plus just-in-time access; segmented network with egress control | [SEC-SECRETS](cards/SEC-SECRETS.md) 3 · [SEC-ACCESS](cards/SEC-ACCESS.md) 3 + 4 · [SEC-NETWORK](cards/SEC-NETWORK.md) 3 + 4 |
 | Observability and alerts | Managed log store in an approved region, or self-run Loki or a full-text index where residency or cost asks for it, plus a separate audit log; HA metrics with long retention; Collector with redaction; organisation-wide SLOs | [OBS-LOGS](cards/OBS-LOGS.md) 3 or 4 · [OBS-METRICS](cards/OBS-METRICS.md) 3 or 4 · [OBS-TRACING](cards/OBS-TRACING.md) 2 or 3 · [OBS-ALERTS-SLO](cards/OBS-ALERTS-SLO.md) 4 |
-| Incidents and on-call | Incident roles plus regulated classification and reporting clocks; audited runbooks; learning programme and regulator reviews; isolated copies, pilot light or warm standby only where the RTO or a regulator demands | [INC-RESPONSE](cards/INC-RESPONSE.md) 4 + 5 · [INC-RUNBOOKS](cards/INC-RUNBOOKS.md) 3 + 4 or 5 · [INC-POSTMORTEM](cards/INC-POSTMORTEM.md) 4 + 5 · [INC-DR](cards/INC-DR.md) 3 (+4-5) · [PROC-TEAM](cards/PROC-TEAM.md) 3-5 |
-| Security operations | Image triage plus fleet patch management; API controls 1-4, gateway and sender-constrained tokens where the frame asks; attested and regulated operations | [SEC-PATCHING](cards/SEC-PATCHING.md) 3 + 4 · [SEC-API](cards/SEC-API.md) 1-4 (5) · [SEC-BASELINES](cards/SEC-BASELINES.md) 3 + 4 |
-| Cost controls | Commitments and a FinOps practice; managed services on an attested provider (or self-run with an ops team) | [COST-FINOPS](cards/COST-FINOPS.md) 4-5 · [COST-TCO](cards/COST-TCO.md) 1-2 (4) |
+| Incidents and on-call | Incident roles plus severity classification; runbooks reviewed on a schedule; learning programme; isolated copies, pilot light or warm standby only where the RTO or a contract demands | [INC-RESPONSE](cards/INC-RESPONSE.md) 4 · [INC-RUNBOOKS](cards/INC-RUNBOOKS.md) 3 + 4 · [INC-POSTMORTEM](cards/INC-POSTMORTEM.md) 4 · [INC-DR](cards/INC-DR.md) 3 (+4-5) · [PROC-TEAM](cards/PROC-TEAM.md) 3-5 |
+| Security operations | Image triage plus fleet patch management; API controls 1-4, gateway and sender-constrained tokens where the threat model asks; hardened and continuously checked controls | [SEC-PATCHING](cards/SEC-PATCHING.md) 3 + 4 · [SEC-API](cards/SEC-API.md) 1-4 (5) · [SEC-BASELINES](cards/SEC-BASELINES.md) 3 + 4 |
+| Cost controls | Commitments and a FinOps practice; managed services (or self-run with an ops team) | [COST-FINOPS](cards/COST-FINOPS.md) 4-5 · [COST-TCO](cards/COST-TCO.md) 1-2 (4) |
 
 **Cost and people (illustrative)**: 1k-10k a month for the zone-loss-proof step
 ([TOPO-SERVERS](cards/TOPO-SERVERS.md) step 4); a managed container service 100-5,000
 ([RUN-WHERE](cards/RUN-WHERE.md) step 5); managed Kubernetes about 73 per cluster plus nodes, load balancers and
 observability, usually 2+ clusters ([RUN-K8S](cards/RUN-K8S.md) step 4). People: a first ops hire up to an SRE
 team ([PROC-TEAM](cards/PROC-TEAM.md) steps 3-5); 99.95%+ needs a staffed rotation, and a common sizing (the Google
-SRE book's) is 6 people per site on two sites, or 8 on one; audit and tooling come on top ([SEC-BASELINES](cards/SEC-BASELINES.md) step 3-4).
+SRE book's) is 6 people per site on two sites, or 8 on one; security tooling and testing come on top ([SEC-BASELINES](cards/SEC-BASELINES.md) step 3-4).
 
 **Skipped on purpose**:
-- A second region: a contract term, a regulator's finding, or an RTO shorter than a region outage the provider has had ([TOPO-SERVERS](cards/TOPO-SERVERS.md), [INC-DR](cards/INC-DR.md)).
-- A self-run database: a contract or regulator requires data on hardware you control, or a key outside the provider ([DATA-HOSTING](cards/DATA-HOSTING.md)).
+- A second region: a contract term, or an RTO shorter than a region outage the provider has had ([TOPO-SERVERS](cards/TOPO-SERVERS.md), [INC-DR](cards/INC-DR.md)).
+- A self-run database: a contract requires data on hardware you control, or a key outside the provider ([DATA-HOSTING](cards/DATA-HOSTING.md)).
 - A secrets platform: short-lived per-service credentials or an internal CA become a requirement ([SEC-SECRETS](cards/SEC-SECRETS.md)).
 - Canary analysis: change fail rate above about 15% over a quarter ([CD-RELEASE](cards/CD-RELEASE.md)).
 - Self-hosted runners: hosted minutes cost more than own build machines, or residency is a contract term ([CD-PIPELINE](cards/CD-PIPELINE.md)).
 
-**First steps**: before go-live, [PROC-ROADMAP](cards/PROC-ROADMAP.md) steps 1-3 and the step 5 items the frame
-demands; first month, step 4; first quarter, step 5 complete and audited (separation of duties with evidence,
-tested recovery objectives on a schedule, dynamic scans in staging, field-level protection, vendor and change
-records for the frame).
+**First steps**: before go-live, [PROC-ROADMAP](cards/PROC-ROADMAP.md) steps 1-3 and the step 5 items the contract
+names; first month, step 4; first quarter, step 5 complete (separation of duties with evidence,
+tested recovery objectives on a schedule, dynamic scans in staging, field-level protection, change
+records).
 
-**Small team in a regulated frame** (`regulated` selects tier 3, but `budget` is under 1k and `ops` is 0; a
-startup asked for SOC 2 by its first enterprise customer, for example): build the smallest setup that
-produces the frame's evidence, on managed services whose own certifications cover the layers below.
+**Small team with a tier 3 contract** (a customer contract selects tier 3, but `budget` is under 1k and `ops`
+is 0; a startup whose first enterprise customer asks for evidence of its controls, for example): build the
+smallest setup that produces that evidence, on managed services that run the layers below.
 
 - Runtime: the tier 2 shape on a managed container service or PaaS, two instances in two zones; zone-loss
   capacity, a service mesh and a SIEM go to "not now".
@@ -259,33 +259,32 @@ produces the frame's evidence, on managed services whose own certifications cove
   plan cannot enforce it; SSO or MFA on every provider, a quarterly access review, offboarding tickets.
 - Response: business hours plus self-healing redundancy, written in the contract; 24/7 only when a contract
   requires it, then through a provider ([PROC-TEAM](cards/PROC-TEAM.md)).
-- The compliance workstream (scope, policies, risk assessment, vendor list) has its own owner
-  ([SEC-BASELINES](cards/SEC-BASELINES.md)).
+- The evidence (access reviews, change records, restore tests, the list of providers that hold data) has one
+  named owner ([SEC-BASELINES](cards/SEC-BASELINES.md)).
 
-Cost (illustrative): a few hundred a month for the platform, plus the auditor and any compliance tool, which
-are not infrastructure lines.
+Cost (illustrative): a few hundred a month for the platform.
 
 ## Same service, two profiles
 
 One HTTP API with a PostgreSQL-compatible database, placed twice. **Startup**: `org` startup, team 2, `ops` 0,
-`budget` <1k, `load` small, `availability` 99%, `regulated` no, `data` personal: tier 1a. **Bank vendor**: the
-same API sold to EU banks whose contracts carry DORA clauses (an ICT third party, [SEC-BASELINES](cards/SEC-BASELINES.md)),
+`budget` <1k, `load` small, `availability` 99%, `data` personal: tier 1a. **Bank vendor**: the
+same API sold to banks whose contracts ask for recorded changes and tested recovery objectives,
 `availability` 99.9% in the contract, `data` sensitive: tier 3. With two people the vendor cannot separate
 duties; it records each go and states the gap ([CD-RELEASE](cards/CD-RELEASE.md) solo row) until it staffs the roles.
 
-| Piece | Startup (tier 1a) | Bank vendor (tier 3, DORA) | Why it differs |
+| Piece | Startup (tier 1a) | Bank vendor (tier 3) | Why it differs |
 |---|---|---|---|
-| Runtime and hosts | PaaS, app and data apart ([RUN-WHERE](cards/RUN-WHERE.md) 1, [TOPO-SERVERS](cards/TOPO-SERVERS.md) 2) | Managed container service in an approved region, 2+ zones ([RUN-WHERE](cards/RUN-WHERE.md) 5, [TOPO-SERVERS](cards/TOPO-SERVERS.md) 3 at least) | Audit logs, IAM, residency and attestations; 99.9% cannot absorb a rebuild |
-| Edge and DNS | Platform edge + free CDN proxy ([TOPO-EDGE](cards/TOPO-EDGE.md) 1 + 3) | Load balancer + managed WAF, step 5 as the threat model asks ([TOPO-EDGE](cards/TOPO-EDGE.md) 4 + 5) | Defence in depth, audited and logged edge decisions |
-| Data and backups | Managed with PITR, dump to another account ([DATA-HOSTING](cards/DATA-HOSTING.md) 2, [DATA-BACKUPS](cards/DATA-BACKUPS.md) 2) | Managed HA, customer-managed key, immutable segregated copies ([DATA-HOSTING](cards/DATA-HOSTING.md) 3, [DATA-BACKUPS](cards/DATA-BACKUPS.md) 4) | DORA Art. 12: restore tests on segregated systems |
-| Files | Presigned, versioned bucket ([DATA-FILES](cards/DATA-FILES.md) 3) | Pipeline, retention lock, access logs, KMS keys ([DATA-FILES](cards/DATA-FILES.md) 4 + 5) | Audited access and retention |
-| Email | API from a queue ([TOPO-EMAIL](cards/TOPO-EMAIL.md) 1 + 2) | DPA, region, DMARC `p=reject` ([TOPO-EMAIL](cards/TOPO-EMAIL.md) 3 or 4) | Spoofing protection and data residency |
+| Runtime and hosts | PaaS, app and data apart ([RUN-WHERE](cards/RUN-WHERE.md) 1, [TOPO-SERVERS](cards/TOPO-SERVERS.md) 2) | Managed container service in an approved region, 2+ zones ([RUN-WHERE](cards/RUN-WHERE.md) 5, [TOPO-SERVERS](cards/TOPO-SERVERS.md) 3 at least) | Audit logs, IAM and residency; 99.9% cannot absorb a rebuild |
+| Edge and DNS | Platform edge + free CDN proxy ([TOPO-EDGE](cards/TOPO-EDGE.md) 1 + 3) | Load balancer + managed WAF, step 5 as the threat model asks ([TOPO-EDGE](cards/TOPO-EDGE.md) 4 + 5) | Defence in depth, logged edge decisions |
+| Data and backups | Managed with PITR, dump to another account ([DATA-HOSTING](cards/DATA-HOSTING.md) 2, [DATA-BACKUPS](cards/DATA-BACKUPS.md) 2) | Managed HA, customer-managed key, immutable segregated copies ([DATA-HOSTING](cards/DATA-HOSTING.md) 3, [DATA-BACKUPS](cards/DATA-BACKUPS.md) 4) | Restore tests on segregated systems: one compromise cannot reach both the data and its copy |
+| Files | Presigned, versioned bucket ([DATA-FILES](cards/DATA-FILES.md) 3) | Pipeline, retention lock, access logs, KMS keys ([DATA-FILES](cards/DATA-FILES.md) 4 + 5) | Logged access and enforced retention |
+| Email | API from a queue ([TOPO-EMAIL](cards/TOPO-EMAIL.md) 1 + 2) | Region, DMARC `p=reject` ([TOPO-EMAIL](cards/TOPO-EMAIL.md) 3 or 4) | Spoofing protection and data residency |
 | Infrastructure code | PaaS config file ([IAC-TOOLS](cards/IAC-TOOLS.md) 2) | OpenTofu with policy as code, encrypted state ([IAC-TOOLS](cards/IAC-TOOLS.md) 4 + 5, [IAC-STATE](cards/IAC-STATE.md) 5 + 6) | A record of every apply; state holds sensitive attributes |
-| CI | Required checks and review ([CD-PIPELINE](cards/CD-PIPELINE.md) 3), image ([CD-ARTIFACT](cards/CD-ARTIFACT.md) 3) | No bypass, audit log, SBOM and provenance ([CD-PIPELINE](cards/CD-PIPELINE.md) 3, [CD-ARTIFACT](cards/CD-ARTIFACT.md) 4) | DORA Art. 9 change management, traceability to the running artifact |
+| CI | Required checks and review ([CD-PIPELINE](cards/CD-PIPELINE.md) 3), image ([CD-ARTIFACT](cards/CD-ARTIFACT.md) 3) | No bypass, audit log, SBOM and provenance ([CD-PIPELINE](cards/CD-PIPELINE.md) 3, [CD-ARTIFACT](cards/CD-ARTIFACT.md) 4) | Recorded change, traceability to the running artifact |
 | Release and rollback | Recorded go, tagged deploys ([CD-RELEASE](cards/CD-RELEASE.md) 1-2) | Reviewer not the author, change records, zero-downtime ([CD-RELEASE](cards/CD-RELEASE.md) 2 + 3, [CD-DBMIGRATIONS](cards/CD-DBMIGRATIONS.md) 4) | Separation of duties, audit trail |
-| Environments | Staging on demand ([TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 2) | Governed chain with approvals ([TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 5) | Segregation of environments is audited |
-| Secrets and access | Platform secrets, MFA ([SEC-SECRETS](cards/SEC-SECRETS.md) 1, [SEC-ACCESS](cards/SEC-ACCESS.md) 1) | Managed store with read log, SSO + just-in-time, segmented network with egress control ([SEC-SECRETS](cards/SEC-SECRETS.md) 3, [SEC-ACCESS](cards/SEC-ACCESS.md) 3 + 4, [SEC-NETWORK](cards/SEC-NETWORK.md) 3 + 4) | Who read what, access reviews, DORA Art. 9 least privilege |
+| Environments | Staging on demand ([TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 2) | Governed chain with approvals ([TOPO-ENVIRONMENTS](cards/TOPO-ENVIRONMENTS.md) 5) | Separate environments keep test changes and test access away from production data |
+| Secrets and access | Platform secrets, MFA ([SEC-SECRETS](cards/SEC-SECRETS.md) 1, [SEC-ACCESS](cards/SEC-ACCESS.md) 1) | Managed store with read log, SSO + just-in-time, segmented network with egress control ([SEC-SECRETS](cards/SEC-SECRETS.md) 3, [SEC-ACCESS](cards/SEC-ACCESS.md) 3 + 4, [SEC-NETWORK](cards/SEC-NETWORK.md) 3 + 4) | Who read what, access reviews, least privilege |
 | Observability and alerts | PaaS logs, probe, error and latency alerts ([OBS-LOGS](cards/OBS-LOGS.md) 1, [OBS-ALERTS-SLO](cards/OBS-ALERTS-SLO.md) 1 + 2) | Audit log apart, Collector redaction, organisation-wide SLOs ([OBS-LOGS](cards/OBS-LOGS.md) 3 or 4, [OBS-TRACING](cards/OBS-TRACING.md) 2, [OBS-ALERTS-SLO](cards/OBS-ALERTS-SLO.md) 4) | Sensitive data in telemetry; documented thresholds |
-| Incidents and on-call | Named owner, business hours ([INC-RESPONSE](cards/INC-RESPONSE.md) 2, [INC-DR](cards/INC-DR.md) 2) | Roles, classification, reporting clocks ([INC-RESPONSE](cards/INC-RESPONSE.md) 4 + 5, [INC-POSTMORTEM](cards/INC-POSTMORTEM.md) 4 + 5, [INC-DR](cards/INC-DR.md) 3) | DORA major-incident reports start within hours of classification |
-| Security operations | Platform patches, bot, API limits ([SEC-PATCHING](cards/SEC-PATCHING.md) 1, [SEC-API](cards/SEC-API.md) 1 + 2) | Triage timelines, patch evidence, attested operations ([SEC-PATCHING](cards/SEC-PATCHING.md) 3 + 4, [SEC-BASELINES](cards/SEC-BASELINES.md) 3 + 4) | Auditors ask for timelines met and exceptions approved |
-| Cost controls | Tags, on-demand staging, all managed ([COST-FINOPS](cards/COST-FINOPS.md) 2, [COST-TCO](cards/COST-TCO.md) 1) | Commitments and allocation; managed services on an attested provider ([COST-FINOPS](cards/COST-FINOPS.md) 4-5, [COST-TCO](cards/COST-TCO.md) 1-2) | Audit evidence comes with the managed service; finance asks for forecasts |
+| Incidents and on-call | Named owner, business hours ([INC-RESPONSE](cards/INC-RESPONSE.md) 2, [INC-DR](cards/INC-DR.md) 2) | Roles, severity classification, customer notice per the contract ([INC-RESPONSE](cards/INC-RESPONSE.md) 4, [INC-POSTMORTEM](cards/INC-POSTMORTEM.md) 4, [INC-DR](cards/INC-DR.md) 3) | The contract sets how fast customers hear of a major incident |
+| Security operations | Platform patches, bot, API limits ([SEC-PATCHING](cards/SEC-PATCHING.md) 1, [SEC-API](cards/SEC-API.md) 1 + 2) | Triage timelines, patch evidence, continuously checked controls ([SEC-PATCHING](cards/SEC-PATCHING.md) 3 + 4, [SEC-BASELINES](cards/SEC-BASELINES.md) 3 + 4) | Customers ask for timelines met and exceptions approved |
+| Cost controls | Tags, on-demand staging, all managed ([COST-FINOPS](cards/COST-FINOPS.md) 2, [COST-TCO](cards/COST-TCO.md) 1) | Commitments and allocation; managed services ([COST-FINOPS](cards/COST-FINOPS.md) 4-5, [COST-TCO](cards/COST-TCO.md) 1-2) | The managed service runs the backups and patching; finance asks for forecasts |

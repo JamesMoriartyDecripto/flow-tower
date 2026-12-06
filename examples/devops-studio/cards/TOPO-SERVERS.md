@@ -13,7 +13,7 @@ lives apart from the app host and is managed by default. A
 `99.9%` promise (43 minutes a month) needs no single point of failure on the request path: at least two
 app instances behind a load balancer in two availability zones, and a managed database with a standby.
 `99.95%+` adds capacity that survives the loss of a zone without scaling (static stability), tested
-failover, and a staffed on-call rotation. A second region is worth it only when a contract, a regulator or a recovery
+failover, and a staffed on-call rotation. A second region is worth it only when a contract or a recovery
 objective demands it. The app tier must be stateless before any of this works.
 
 ## The ladder
@@ -23,7 +23,7 @@ objective demands it. The app tier must be stateless before any of this works.
 | 2 · app and data apart | The database moves to a managed service (RDS, Cloud SQL, Azure Database, Neon, Supabase, a provider's managed Postgres/Mongo); its own self-run VM only per [COST-TCO](COST-TCO.md); app host is disposable and rebuilt from code | real customer data, `99%`, deploys that must not risk the data; tier 1 default | 30-200 | same, plus restore practice | days |
 | 3 · two app instances behind a load balancer | 2+ stateless app instances in different zones behind a load balancer with health checks; database with a synchronous standby in another zone (Multi-AZ, HA option) | `99.9%`; zero-downtime deploys; tier 2 | 100-1k | 99.9% around the clock needs redundancy that heals without a human (managed HA, two instances behind a health-checked load balancer) plus a business-hours promise, or a staffed rotation ([PROC-TEAM](PROC-TEAM.md)); never one part-time person; IaC | 1-3 weeks |
 | 4 · zone-loss proof (static stability) | 3 zones, each able to carry the load if one zone is lost (about 150% of peak in total), cross-zone health checks, failover drills | `99.95%+`, revenue loss per hour is large; tier 3 | 1k-10k | staffed on-call rotation (at least 8 people on one site, or 6 per site across two, [PROC-TEAM](PROC-TEAM.md)); with fewer, a business-hours promise on self-healing redundancy, or nights covered by a contracted operations provider; SLOs, game days | 1-3 months |
-| 5 · multi-region | Warm standby or pilot light in a second region; or active/active with a data model that allows it | contract or regulator requires surviving a region loss; data residency in two jurisdictions | 2x step 4 or more | dedicated platform team | quarters |
+| 5 · multi-region | Warm standby or pilot light in a second region; or active/active with a data model that allows it | a contract requires surviving a region loss; data must stay in two named countries | 2x step 4 or more | dedicated platform team | quarters |
 
 Costs are illustrative except where a source states a price: a Hetzner LB11 load balancer is EUR 7.49 a
 month excluding VAT, offered in FSN1, NBG1, HEL1, HIL, ASH and SIN (read 2026-12-04; availability varies,
@@ -36,7 +36,6 @@ check before quoting). Alternatives: a DigitalOcean or OVHcloud load balancer (p
 | Tier 1 · first customers, `99%` | 2 with real data (managed database); 1 only with `budget <100`, Linux skills and a tested restore ([COST-TCO](COST-TCO.md) step 3) | 99% is 7.2 h a month: a scripted rebuild plus restore fits; separating data makes the app host disposable |
 | Tier 2 · growth, `99.9%` | 3, with self-healing redundancy and a business-hours promise or a staffed rotation | 43 min a month cannot absorb a host rebuild or a restore; one zone is a single point of failure (AWS REL10-BP01 risk: high) |
 | Tier 3 · enterprise or `99.95%+` | 4 | 21.6 min a month; capacity must already exist when a zone fails, because the control plane is least reliable then |
-| Regulated (DORA, PCI DSS, HIPAA) | 3 at least, 4 if the availability target says so | Regulation asks for tested recovery, not for a number of servers; size from the recovery objectives the contract or register states |
 | Data residency in one country | 3 or 4, never 5 abroad | Multi-zone inside the region is the recommended way to raise availability without moving data (Azure availability-zone guidance) |
 | No ops people (`ops: 0`) | 2 on a PaaS with a managed DB | Pay the provider to run the redundant parts; do not run a database cluster nobody can repair |
 | `availability: unknown` | 1 for tier 0, 2 for tier 1 | Ask for the promise in writing before buying redundancy |
@@ -53,7 +52,7 @@ check before quoting). Alternatives: a DigitalOcean or OVHcloud load balancer (p
 - **Host failures in the incident log**: more than one hardware or provider incident a quarter took the
   service down → step 3.
 - **A zone outage would cost more per hour than a year of the extra capacity** → step 4.
-- **A second region is a contract term, a regulator's finding, or the RTO is shorter than a region outage
+- **A second region is a contract term, or the RTO is shorter than a region outage
   the provider has had** → step 5, starting with pilot light.
 
 ## Do not adopt when

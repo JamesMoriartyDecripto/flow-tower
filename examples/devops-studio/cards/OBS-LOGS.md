@@ -12,7 +12,7 @@ set) and read it with `journalctl` or `docker logs`: that is enough for one serv
 store (a managed free tier first, Loki or a cloud log service next) when there is more than one host, when
 logs must survive the host, or when someone must search them without SSH access. Full-text indexing (ELK or
 OpenSearch) and SaaS log suites pay off only at enterprise scale or for security monitoring. Retention is set
-by law and contract (`regulated`), never left at the default: several defaults keep logs forever.
+per stream, from what investigations need and what contracts say, never left at the default: several defaults keep logs forever.
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
@@ -33,10 +33,9 @@ Notes on the steps:
 | Tier 0 · prototype | 1 | stdout plus rotation; spend the time on the request id and redaction, they are hard to add later |
 | Tier 1 · first customers | 1 on one host or the PaaS log view, 2 on more; error tracking (below) | logs must survive the loss of a host you will rebuild; a free tier covers small volumes |
 | Tier 2 · growth | 2 or 3 | central search across services, logs joined with traces by `trace_id`, retention set per stream |
-| Tier 3 · enterprise or regulated | 3 or 4, plus a separate audit/security log | access to logs restricted and logged, tamper evidence, retention by law; often a SIEM |
+| Tier 3 · enterprise | 3 or 4, plus a separate audit/security log | access to logs restricted and logged, tamper evidence, retention set per stream; often a SIEM |
 | `ops` = 0 | 1, then 2 (managed) | never self-run a log cluster nobody owns |
 | `data` = `personal` or `sensitive` | any step, with redaction at the source and short retention | the log store becomes a copy of the data: same access rules, same location rules |
-| `regulated` = PCI DSS | 3 or 4 | audit trail retention (12 months, the last 3 immediately available, Req. 10.5.1: to verify against the standard text) |
 
 ## Move up when
 - **More than one host or container replica** serves traffic: go to step 2 (logs are scattered and lost
@@ -45,8 +44,8 @@ Notes on the steps:
   step 2.
 - **The managed bill for logs passes the compute bill** of the app, or volume passes the free tier for two
   months: cut volume first (Cost levers), then consider step 3.
-- **Security monitoring is a contract or audit term** (SOC 2, PCI DSS, DORA): add a separate security log
-  stream with restricted access and longer retention; step 4 (SIEM) if the auditor asks for correlation rules.
+- **Security monitoring is a contract term**: add a separate security log
+  stream with restricted access and longer retention; step 4 (SIEM) when you need correlation rules.
 
 ## Do not adopt when
 - **ELK or OpenSearch for one app and one team**: a JVM cluster that needs memory, shards and upgrades. Use
@@ -101,8 +100,8 @@ Strip query strings from access logs if they can carry tokens. Structured output
 - CloudWatch log groups default to **never expire**; set `retentionInDays` per group (or an account-level
   retention policy). Google Cloud Logging `_Default` keeps 30 days (configurable), `_Required` 400 days.
 
-**Retention** (illustrative defaults, overridden by `regulated` and contracts): application logs 14-30 days,
-access logs 30-90 days, security and audit events as long as the frame requires and no longer (OWASP:
+**Retention** (illustrative defaults, overridden by contracts): application logs 14-30 days,
+access logs 30-90 days, security and audit events as long as investigations need and no longer (OWASP:
 don't destroy before, don't keep after). Personal data in logs follows the same storage limits as the
 database.
 

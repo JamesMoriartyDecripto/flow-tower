@@ -21,7 +21,7 @@ open them. A CDN goes in front only for public or heavily read files.
 | 2 · private bucket, app proxies | One private bucket per environment; the app streams uploads and downloads through itself | small files (<10 MB, illustrative), few users, simplest code | R2: 10 GB-month free, then $0.015/GB-month, no egress fee; Hetzner: €6.49 base with 1 TB storage and 1 TB egress | developer | a day |
 | 3 · presigned direct upload and download | Browser uploads straight to the bucket with a presigned PUT or POST policy (size and type bound); downloads by presigned GET with minutes of validity; app records metadata and owner | files above a few MB, or upload traffic would load the app | same storage; less app CPU and bandwidth | developer | days |
 | 4 · processing pipeline | Upload lands in a quarantine prefix; an event triggers scan (ClamAV, GuardDuty Malware Protection for S3), type check, image re-encode or thumbnails; only clean files move to the served prefix | files are shared with other users or opened by staff; images shown publicly | scanner compute or per-GB scan fees (to verify) | developer plus someone who owns the pipeline | 1-2 weeks |
-| 5 · CDN, replication, retention lock | CDN in front with origin access control (CloudFront OAC, Cloudflare in front of R2); cross-region replication; Object Lock or retention for records | public assets at scale, a second region is a contract term, regulated retention | CDN and replication fees | platform or data owner | weeks |
+| 5 · CDN, replication, retention lock | CDN in front with origin access control (CloudFront OAC, Cloudflare in front of R2); cross-region replication; Object Lock or retention for records | public assets at scale, a second region or a retention period is a contract term | CDN and replication fees | platform or data owner | weeks |
 
 Self-run: MinIO's community repository was archived on 2026-04-25, is "no longer maintained" and ships as
 source only (AGPLv3); its successor is the commercial AIStor (with a free single-node edition). Do not start a
@@ -34,7 +34,7 @@ server only with storage skills and a tested restore ([COST-TCO](COST-TCO.md)).
 | Tier 0 · prototype | 1 on a VM, 2 on a PaaS (the PaaS disk is ephemeral) | Smallest thing that keeps files; nothing real yet |
 | Tier 1 · first customers | 3, versioning on, lifecycle rules, bucket per environment; 2 is fine for small files | Instances stay stateless; private by default; deletes recoverable |
 | Tier 2 · growth | 3, plus 4 when files are shared between users | Malware and content-type abuse reach other users |
-| Tier 3 · enterprise or regulated | 4 + 5 as required: retention lock, replication, access logs, keys in KMS | Audited access, retention and recovery objectives |
+| Tier 3 · enterprise | 4 + 5 as required: retention lock, replication, access logs, keys in KMS | Audited access, retention and recovery objectives |
 | Personal or sensitive data in files | 3 with short URL validity (minutes), no CDN cache, access logged, region chosen | Files are often the most sensitive data a service holds |
 | Public assets only (avatars, product images) | 3 + CDN (step 5's CDN part) | Cache cuts egress and latency |
 | No ops people | 2-3 on a managed bucket; never self-run | Nothing to patch or restore by hand |
@@ -45,7 +45,7 @@ server only with storage skills and a tested restore ([COST-TCO](COST-TCO.md)).
 - **Users share files with each other, or staff open customer files** → scan and type checks (step 4).
 - **Egress is a top-3 line of the bill** or users are far away → CDN for public files (step 5), or a provider
   with no or bundled egress (R2, Hetzner).
-- **A contract or regulator sets retention or a second region** → Object Lock / retention policies, replication.
+- **A contract sets retention or a second region** → Object Lock / retention policies, replication.
 
 ## Do not adopt when
 - **A public bucket "to make links work"**: use presigned URLs; public buckets are a classic leak. Keep Block Public
@@ -65,7 +65,7 @@ server only with storage skills and a tested restore ([COST-TCO](COST-TCO.md)).
 - Private; Block Public Access on (S3) or public access prevention (GCS) or anonymous access off (Azure);
   object ownership "bucket owner enforced" (ACLs off).
 - Encryption at rest with provider-managed keys (on by default on the major clouds; to verify per provider);
-  customer-managed KMS keys only when a frame asks.
+  customer-managed KMS keys only when a contract asks.
 - Versioning on for user files; lifecycle rules to bound its cost:
 ```json
 { "Rules": [

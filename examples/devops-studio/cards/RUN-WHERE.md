@@ -23,7 +23,7 @@ proxy, cloud-init, SSH) apply only if this card chose a VM (step 3-4).
 | 2 | **Serverless containers in a big cloud**: Cloud Run, Azure Container Apps, ECS Express Mode (it runs on Fargate and creates the load balancer and network for you; step 5 is ECS on Fargate you configure yourself; AWS App Runner is closed to new customers) | already on that cloud, scale to zero wanted, IAM and private network to a managed DB | 0 (free grants) to a few hundred | one person who knows the cloud's IAM | days |
 | 3 | **One VM or VPS** with systemd or Docker Compose (Hetzner, DigitalOcean, OVHcloud, EC2, Compute Engine), optionally deployed with Kamal | budget `<100`, Linux skills in the team, steady load, stateful process (websockets, queues) | 5-50 for a small VM | one person who owns patching, TLS, backups ([RUN-PROCESS](RUN-PROCESS.md)) | days |
 | 4 | **Two or more VMs behind a load balancer**, image or package based | `99.9%` on a VM estate, no Kubernetes skills | 50-500 | `99.9%` around the clock needs redundancy that heals without a human (two VMs behind a health-checked load balancer, managed HA database) plus a business-hours promise, or a staffed rotation ([PROC-TEAM](PROC-TEAM.md)); never one part-time person | weeks |
-| 5 | **Managed container service**: Amazon ECS on Fargate, Cloud Run with VPC, Azure Container Apps dedicated plan | several services, one cloud, compliance needs that cloud's controls | 100-5,000 | 1-2 people who know the cloud and Terraform | weeks |
+| 5 | **Managed container service**: Amazon ECS on Fargate, Cloud Run with VPC, Azure Container Apps dedicated plan | several services, one cloud, you need that cloud's IAM, audit logs and private networking | 100-5,000 | 1-2 people who know the cloud and Terraform | weeks |
 | 6 | **Managed Kubernetes**: EKS, GKE, AKS (or self-run k3s) | many services and teams, portability is a requirement, a platform team exists | cluster fee about 73 per cluster (EKS, GKE) plus nodes, ingress, observability | at least 2 people able to run it on call | months ([RUN-K8S](RUN-K8S.md)) |
 | side | **Functions**: AWS Lambda (incl. Lambda Web Functions), Cloud Run functions, Azure Functions | spiky, short, event-driven, glue | often within the free tier at `tiny` load | developer with the cloud's IAM | days |
 | side | **Static frontend** (SPA or static site): Vercel, Netlify, Cloudflare Pages (Cloudflare now says to start new sites on Workers), or a private bucket plus CDN (S3 with CloudFront origin access control) | the frontend is static files that call the API; preview builds per pull request wanted | free tiers exist; check each plan's limits and commercial-use terms (to verify) | any frontend developer | hours |
@@ -37,7 +37,7 @@ List prices read 2026-12-04 and 2026-12-05 (USD unless noted, may change; check 
   Free web services spin down after 15 minutes idle and take about a minute to wake; free Postgres expires
   after 30 days. Not for real users.
 - **FastAPI Cloud**: Hobby free, Pro $20 per team per month plus compute; hosted in the US, with no published
-  regions or DPA, so not for EU personal data until a DPA is signed.
+  regions, so not for data that must stay in another region.
 - **Fly.io**: shared-cpu-1x 256 MB $2.19, 1 GB $6.70, performance-1x 2 GB $33 per month (iad/ewr, billed per
   second); volumes $0.15/GB-month.
 - **Railway**: Hobby $5/month, Pro $20/workspace including usage of the same amount; about $20 per vCPU-month
@@ -67,9 +67,9 @@ List prices read 2026-12-04 and 2026-12-05 (USD unless noted, may change; check 
 | Tier 0 · prototype | 1 (paid smallest instance, not the free tier, if anyone outside the team uses it) | ship in days; the free tiers sleep and free databases expire |
 | Tier 1 · first customers | 1, or 3 if budget `<100` and Linux skills; real data in a managed database apart from the app host (self-run only with budget `<100`, Linux skills and a tested restore, [COST-TCO](COST-TCO.md)); production a separate app or team on the PaaS, or a separate project or account on a hyperscaler | restarts, TLS and deploys handled; a VM is cheaper but someone must own patching and backups |
 | Tier 2 · growth | 2 or 5 in the cloud the team knows; 4 if they are a VM shop; 6 only per the tier 2 row of [RUN-K8S](RUN-K8S.md); production in separate accounts with separate credentials | private networking, IAM, autoscaling and several services without a platform team |
-| Tier 3 · enterprise or regulated | 5 (or 6 if a platform team already runs Kubernetes) in an approved cloud region | audit logs, IAM, private networking, data residency and the provider's attestations (SOC 2, ISO 27001, PCI) |
+| Tier 3 · enterprise | 5 (or 6 if a platform team already runs Kubernetes) in an approved cloud region | audit logs, IAM, private networking, a chosen data location |
 | No ops people (`ops: 0`) | 1 or 2 | nobody to patch a VM or upgrade a cluster |
-| `data: sensitive` or GDPR special data | 2 or 5 in a chosen region, with a DPA from the provider | region choice, private DB access, audit logs; check the PaaS offers EU regions and a DPA |
+| `data: sensitive` | 2 or 5 in a chosen region | region choice, private DB access, audit logs; check the PaaS offers the region you need |
 | `lock-in: avoid` | 1 or 3 with a container image as the artifact | the same image runs on any PaaS, VM or cluster; avoid provider-specific build packs and functions |
 | `load: large` or long-lived connections | 3-5, not functions | function timeouts, payload caps and per-request pricing hurt |
 
@@ -78,7 +78,7 @@ List prices read 2026-12-04 and 2026-12-05 (USD unless noted, may change; check 
   services at $85+ each): move steady services to step 3 or 5. Re-measure after one month.
 - **You need private networking** to a managed database or a partner (VPC, private endpoint) that your PaaS
   does not offer: go to step 2 or 5 on the database's cloud.
-- **A contract or regulator names a region, an audit log or a certification** the PaaS cannot show: step 5.
+- **A contract names a region or an audit log** the PaaS cannot offer: step 5.
 - **A single VM is the single point of failure that matters** (`99.9%` promised, or one outage cost a
   customer): step 4 (two VMs and a load balancer) or step 2/5.
 - **More than about 10 services or 3 teams deploy independently** and a platform team exists: evaluate step 6
@@ -173,7 +173,7 @@ scales the bill); free tiers for real users.
 - [Render logging](https://render.com/docs/logging) · Render · retention set by plan, log streams for longer (read 2026-12-05)
 - [Render environment variables](https://render.com/docs/environment-variables) · Render · `RENDER_GIT_COMMIT` at build and run time (read 2026-12-05)
 - [Render TLS](https://render.com/docs/tls) · Render · managed certificates, automatic HTTP-to-HTTPS redirect (read 2026-12-05)
-- [FastAPI Cloud pricing](https://fastapicloud.com/pricing) · FastAPI Cloud · Hobby and Pro plans, compute prices, contact for regions and DPA (read 2026-12-05)
+- [FastAPI Cloud pricing](https://fastapicloud.com/pricing) · FastAPI Cloud · Hobby and Pro plans, compute prices, contact for regions (read 2026-12-05)
 - [FastAPI Cloud privacy policy](https://fastapicloud.com/legal/privacy-policy) · FastAPI Cloud · hosted and operated in the United States (read 2026-12-05)
 - [Render free instances](https://render.com/docs/free) · Render · spin-down after 15 minutes, 750 hours, Postgres expiry (read 2026-12-04)
 - [Fly.io pricing](https://docs.fly.io/about/pricing) · Fly.io · Machine and volume prices (read 2026-12-04)

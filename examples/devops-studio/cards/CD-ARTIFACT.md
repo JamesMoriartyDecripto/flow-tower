@@ -10,8 +10,8 @@ Deploy something with an identity you can name in one line: a git tag at minimum
 or a versioned package once you build in CI. Build it once, then promote the same bytes through staging to
 production with configuration from the environment (DORA: "Use the same packages for every environment").
 The running service reports its revision. SBOM and provenance cost little once you have an image built in
-CI; signing with verification at deploy time is worth it when customers or a regulator ask for supply-chain
-evidence, or when several teams push to the same registry. What changes the answer: `regulated` and `data`
+CI; signing with verification at deploy time is worth it when customers ask for supply-chain
+evidence, or when several teams push to the same registry. What changes the answer: the tier and `data`
 (tier 3 wants provenance and verification), and whether the platform already builds images for you (PaaS).
 
 ## The ladder
@@ -30,8 +30,7 @@ evidence, or when several teams push to the same registry. What changes the answ
 | Tier 0 · prototype | 1 if [RUN-WHERE](RUN-WHERE.md) chose a VM, or the PaaS's own build | Nothing to promote yet; tag what you deploy |
 | Tier 1 · first customers | on a PaaS, its own build until a second environment needs the same bytes, then 3 (image); 3 on containers; if [RUN-WHERE](RUN-WHERE.md) chose a systemd VM, a CI-built tarball (2); revision reporting either way | Build once in CI, not on the host; roll back to a named version |
 | Tier 2 · growth | 3, with 4 once images exist | Same bytes in staging and production; answer CVE questions fast |
-| Tier 3 · enterprise or regulated | 4, then 5 when customers or auditors ask | Traceability from source to running artifact (SLSA, EU DORA ICT change management, SOC 2 change evidence) |
-| Selling software or devices into the EU | 4 at least | The Cyber Resilience Act applies to products with digital elements: reporting from 2026-09-11, fully from 2027-12-11 (applicability to a pure SaaS: to verify with counsel) |
+| Tier 3 · enterprise | 4, then 5 when customers ask | Traceability from source to running artifact (SLSA): you can prove what runs and where it came from |
 | Library or CLI published to a registry | 2 + provenance (npm `--provenance`, PyPI trusted publishing) | Consumers verify where it came from |
 
 ## Move up when
@@ -148,4 +147,3 @@ base images by mutable tag (pin by digest or exact tag, DOP11); registries that 
 - [SBOM](https://www.cisa.gov/sbom) · CISA · SBOM role, 2025-2026 minimum elements updates (read 2026-12-04)
 - [Image digests](https://docs.docker.com/dhi/core-concepts/digests/) · Docker · tags mutable, digests immutable, pin by digest (read 2026-12-04)
 - [Semantic Versioning 2.0.0](https://semver.org/) · semver.org (read 2026-12-04)
-- [Cyber Resilience Act summary](https://digital-strategy.ec.europa.eu/en/policies/cra-summary) · European Commission · dates, remote data processing in scope (read 2026-12-04)
