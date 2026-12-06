@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-// Checks a report against the reader needs in report-template.md: its sections, the first page, and the
-// Glossary. Three readers scored a real report 4 to 6 of 10 on exactly these points.
+// Checks a report against the reader needs in report-template.md: each template section is present and
+// draws the diagram kinds the template gives it; the first page has no internal code and at most 30 lines;
+// every abbreviation outside the common set is defined in the Glossary; every launch-plan row has a
+// "Done when" cell; and the readers' scores (--readers) pass the bar. Three readers scored a real report
+// 4 to 6 of 10 on exactly these points.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

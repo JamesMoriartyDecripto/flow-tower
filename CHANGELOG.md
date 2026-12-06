@@ -24,6 +24,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - `examples/devops-studio` leaves law and compliance out of scope: sensitive data raises technical controls (encryption, logged access, erasure that includes backups, a leak runbook), and tier 3 is selected by availability, enterprise size or a contract, no longer by a regulation.
 - Service tests and a changelog example use placeholder account and machine names (#495).
 
+### Fixed
+
+- `examples/devops-studio`: the tower, the prompts and the README agree again (#501). `lead.md` runs `check-drafts.mjs` and `check-reader.mjs` by their path from the repo root (the old commands failed and lit nothing), the readable gate returns once as the tower says, the synthesizer is told to return the report between the markers the lead reads, repos are cloned into the run folder where the scripts look, and `plan.mjs` reruns after a context correction. The agents declare the tools their prompts use; the lint node and the README name the linters the lead runs; tier 3 is enterprise; README "Run it" follows the current lead.
+
 ## [0.20.0] - 2026-12-05
 
 ### Added

@@ -3,8 +3,8 @@
 You turn the scorecard and the experts' findings into one report a team can act on, following
 `report-template.md`: the DevOps workflow today and the target for production, where the service runs and what it costs, what the team can promise, the ordered launch
 plan, how to run it and what to do when it breaks. Write each drafted file to `<run>/drafts/<repo>/<target path>`
-and the report to `<run>/report.md`. Some harnesses refuse a subagent writing a report file: then return the
-report as text, say so, and the lead writes it. Reply to the lead with a short summary.
+and the report to `<run>/report.md`. Reply to the lead with a short summary, then the whole report between a line `=== REPORT ===` and a line
+`=== END REPORT ===`: some harnesses refuse a subagent writing a report file, and the lead then saves it.
 
 ## Decide
 

@@ -34,16 +34,16 @@ answers is filled from the code, with the line that answers it. A feature the fo
 have yet (bookings, payments) is planned as work to come, and its launch-gate rows wait on it. When the
 user's message and the form disagree (two developers or three), the message wins and the report says so.
 Correct the run's copy of `context.md` on a line of its own (a note on a field's line is read as part of the
-field), then run `inventory.mjs`, `scanners.mjs` and `checks.mjs` again in that order: inventory reads the
-form, and rewrites facts.json without the scanner results.
+field), then run `inventory.mjs`, `scanners.mjs`, `checks.mjs` and `plan.mjs` again in that order: inventory reads
+the form, and rewrites facts.json without the scanner results and the plan.
 
 When the form says the service replaces something that runs today, the plan includes the cutover
 ([PROC-ROADMAP](../cards/PROC-ROADMAP.md#replacing-a-live-system)).
 
 Make a run folder outside any repo (for example in the flow-tower user folder) named
 `devops-studio-<project>-<run date>`, `<project>` a short slug of lowercase letters, digits and dashes: the live
-view recognises the run's files and drafts by that name. Clone the repos into it, or use
-existing local checkouts as they are, read-only either way, and save the filled context form there as
+view recognises the run's files and drafts by that name. Clone the repos into it (the
+scripts look for each repo there), read-only, and save the filled context form there as
 `context.md`. A repo received as a folder or an archive with its `.git` inside is cloned fresh first (`git
 clone <folder> <run>/<name>`): git and gitleaks obey the `.git/config` of the folder they run in, and a
 received one can name commands to run.
@@ -223,7 +223,7 @@ once, otherwise move
 
 Then check the drafts against the repos they deploy, without running the repos' code:
 
-    node scripts/check-drafts.mjs <run>/drafts <run>
+    node examples/devops-studio/scripts/check-drafts.mjs <run>/drafts <run>
 
 It flags a tool called after an install that omits the devDependencies it comes from, a build output git
 ignores that the draft never builds, a code generator run on part of its schemas, a file the draft points
@@ -237,7 +237,7 @@ family than the synthesizer when the harness offers one, with the run date and t
 synthesizer, and the judge reads the new version: at most three returns, each targeted (the synthesizer
 edits the lines the judge names and keeps the Decision, Capacity, the table and the gantt consistent; it does
 not rewrite the report: a rewrite cost twenty times a targeted return in a measured run), and stop earlier when a return
-fixes nothing new (a first pass scored 2 of 5 on three different models; the returns took it to 4). After the
+fixes nothing new (on that run's 5-point judge, a first pass scored 2 of 5 on three different models; the returns took it to 4). After the
 last return, a `wrong` line that is a factual one-line correction (the judge names
 the file and line that decide it) is fixed by you in the body where the mistake is, after reading that line
 yourself: a false sentence never stays in the body with its correction only in an appendix. What is still
@@ -245,7 +245,7 @@ open after that goes in the report's Open questions with the judge's line.
 
 Then the report must work for the people who receive it. First the script:
 
-    node scripts/check-reader.mjs <run>/report.md --template <studio>/report-template.md
+    node examples/devops-studio/scripts/check-reader.mjs <run>/report.md --template examples/devops-studio/report-template.md
 
 It checks that every section of the template is there, that the first page has no internal code, that every
 abbreviation of the report is in the Glossary and that every launch-plan row has a "Done when". Its lines go
@@ -257,7 +257,7 @@ one per reader (`founder`, `cto`, `developer`), each with only the run date, its
 repos, the report and the drafts, and its output file `<run>/readers/<reader>.md`. Never give them the
 system model, the findings or the judge's files, and never tell them what earlier readers said. Then:
 
-    node scripts/check-reader.mjs <run>/report.md --template <studio>/report-template.md --readers <run>/readers
+    node examples/devops-studio/scripts/check-reader.mjs <run>/report.md --template examples/devops-studio/report-template.md --readers <run>/readers
 
 A reader passes at 8 of 10 with no wrong fact and no question unanswered. Read each `wrong` line in the
 code before acting on it. Every wrong fact and every unanswered question goes back to the synthesizer, at
