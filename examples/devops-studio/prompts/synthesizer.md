@@ -20,6 +20,8 @@ report as text, say so, and the lead writes it. Reply to the lead with a short s
   issue for (an open vulnerability) is known and planned, not "not checked". A decision the team recorded
   (a decisions folder, an ADR, a price the team found) binds the plan: follow it, or say the report revises
   it and why. Every row the plan depends on is a row (a deploy onto a new server, retiring the old one).
+  Read a roadmap's legend (its priority words, its gates) before moving a row: a gate the team set moves
+  after the launch only as a change its owner must decide, written in Decision, never silently.
 
 - **One platform, priced.** Start from the cards' defaults for the tier and the section of `architectures.md`
   the lead gives you; change a default only for a reason in the findings or the profile, and say it. When a
