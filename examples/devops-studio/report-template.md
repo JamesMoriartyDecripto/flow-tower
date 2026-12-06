@@ -179,6 +179,40 @@ Verdict is **now** (a launch-plan row), **later** (the signal that makes it wort
 for no throughput need"). What the team already runs is named as such. A verdict cites the card that decides
 it, or the facts and "engineering judgement" when no card covers the category.
 
+### Tools map
+
+The tools the table keeps (**already in place**, **now**, and **later** dashed), drawn as they work
+together for this service: one subgraph per stage of the work, in the order work flows (code and build,
+release and deploy, run, data, observe and respond), and inside each the tools by the service they serve;
+security and cost tools sit with the stage they guard. An edge is the hand-off between two tools (CI builds
+the artifact the deploy script installs; the probe pages the person on call). Each node: the tool, the
+service, and the launch-plan row that puts it in place. A tool "not for this service" is not drawn.
+
+```mermaid
+flowchart LR
+  subgraph build["Code and build"]
+    gh["GitHub: rules, review"]:::inplace
+    ci["GitHub Actions: tests, scans (row 6)"]:::now
+  end
+  subgraph release["Release and deploy"]
+    art["Release archive per tag (row 9)"]:::now
+    deploy["deploy.sh with rollback (row 9)"]:::now
+  end
+  subgraph run["Run: API host"]
+    systemd["systemd units"]:::inplace
+  end
+  subgraph observe["Observe and respond"]
+    probe["Uptime probe and heartbeat (row 7)"]:::now
+    page["Phone alerts to on call (row 7)"]:::now
+    traces["Tracing"]:::later
+  end
+  gh --> ci --> art --> deploy --> systemd --> probe --> page
+  systemd -.-> traces
+  classDef inplace fill:#d7f0dd,stroke:#2e7d32
+  classDef now fill:#fff1c2,stroke:#b8860b
+  classDef later fill:#eeeeee,stroke:#777,stroke-dasharray:4 3
+```
+
 ## The service promise
 
 What the team can honestly promise and how it will keep it:
@@ -209,7 +243,27 @@ milestone or a roadmap row of the team.
 
 Draw the plan as one Mermaid `gantt` chart under the table: the launch gate and the before-launch
 rows as tasks with their effort, the team's milestones as `milestone` entries on their dates, so a reader
-sees what lands before the launch date and what does not.
+sees what lands before the launch date and what does not. Readable at any width: `axisFormat %d %b` and
+`tickInterval 1week`, task labels of a few words (the row number and what it does), one bar per row or per
+small group of rows, and the chart starting at the run date. A section per owner when the rows have two
+owners, so each person sees their own load.
+
+```mermaid
+gantt
+  title Launch plan
+  dateFormat YYYY-MM-DD
+  axisFormat %d %b
+  tickInterval 1week
+  excludes weekends
+  section Milestones
+  Beta first customer :milestone, m1, 2027-02-19, 0d
+  section Developer A
+  1 Backups and restore :a1, 2026-12-07, 8d
+  3 Phone alerts :a3, after a1, 3d
+  section Developer B
+  2 MFA and access :b2, 2026-12-07, 1d
+  4 Deploy and rollback :b4, after b2, 5d
+```
 
 Group the rows:
 

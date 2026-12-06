@@ -614,10 +614,10 @@ layers:
         label: Going-live report
         match: ["role:devops*synth*&tool:write&message:*devops*studio*report*md*", "role:devops*fact*&tool:write&message:*devops*studio*report*checked*"]
         description: >-
-          Markdown, optionally a PDF with `flow-tower report`: a one-page Decision and the capacity check, how
-          the system works and what the team already plans, the DevOps workflow today and for production, where
-          it runs and what it costs, which tools it needs or not (Docker, Kubernetes, Kafka, Grafana...), the
-          promise, the plan with a gantt, findings with evidence. Sections in report-template.md.
+          Markdown for three readers: a first page for the founder, the Decision for the CTO, launch-plan rows
+          a developer new to operations can finish (Done when). Also the system, the DevOps workflow today and
+          for production, the costs, which tools it needs and their map, the plan with a gantt, the week in
+          operations, a plain glossary. Sections in report-template.md.
         files: [report-template.md, tools.md]
       - id: roadmap
         type: output

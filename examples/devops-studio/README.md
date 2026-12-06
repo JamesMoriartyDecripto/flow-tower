@@ -125,6 +125,19 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   the goal table in `lead.md`.
 - **Ready gate.** `scripts/ready.mjs` stops a run before the experts when the team's plan or a scanner
   result is missing (osv-scanner for a repo with a lockfile, gitleaks for every repo).
+- **Drafts checked against the repos.** `scripts/check-drafts.mjs` reads every drafted script and unit
+  against the repo it deploys, without running the repo's code: a tool called after an install that drops
+  the devDependencies it comes from, a build output git ignores that the draft never builds, a Prisma
+  schema left half generated, a file the draft points to that no repo or draft has, a step that fails when
+  the script runs twice. A drafted deploy script that passed shellcheck and actionlint once deployed neither
+  service.
+- **Three readers.** The report has a first page for the founder ("In one page": the date, the recommended
+  option, one money table, the decisions with a date each, what to tell the customer), a "Done when" column
+  in the launch plan, the week in operations, a map of the tools it keeps, a plain glossary and an appendix
+  for how it was made. `scripts/check-reader.mjs` checks the sections, the diagrams, the first page, the
+  glossary and the "Done when" column; then three fresh readers ([prompts/reader.md](prompts/reader.md): the
+  founder, the CTO, a developer new to operations) each need 8 of 10 with no wrong fact and no question
+  unanswered. On a real six-repo review they gave 4, 5 and 6 to a report the judge had passed.
 - **Tools.** [tools.md](tools.md) lists the 63 tool categories every report answers ("do we need Docker? Kubernetes?
   Kafka? Grafana? Terraform?"), each with the card that decides it; nine (message brokers, background jobs, data
   pipelines, search, end-to-end tests, and the four rows on AI and model operations) have no card yet and are

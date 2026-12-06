@@ -10,3 +10,5 @@ Why: a developer new to operations could do none of their five hardest launch-pl
 4. Append cases: a launch-plan table with `Done when` filled passes; one without the column gives the column gap; a row with `—` in it gives `launch plan row 3: no "Done when"`; readerScores on `...\nScore: 8/10 · unclear: 2 · wrong: 0 · not answered: 0` passes; 9/10 with wrong 1 does not; text with no score line gives score null; the CLI with a readers folder where cto.md is missing exits 1 and prints `reader cto: no score line`.
 
 Files: examples/devops-studio/scripts/check-reader.mjs, examples/devops-studio/scripts/check-reader.d.mts, tests/devops-studio-reader.test.ts
+
+Continuation: items 1 to 4 are written; keep that work. The seven cases of step 11 fail only because their sample report has `## Launch plan` with no table, which is now a gap by design. Give that shared sample report (and only it) a launch-plan table: a header `| # | Step | Done when |`, its separator, and one row `| 1 | Restore drill | restore timed and counts match |`. Change no assertion of step 11; all fourteen cases must pass.
