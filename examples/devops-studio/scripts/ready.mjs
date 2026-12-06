@@ -5,10 +5,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Keys are the names scanners.mjs stores results under; values are the names the user installs.
+const SCANNER_NAMES = { osv: 'osv-scanner', gitleaks: 'gitleaks' };
+
 // A scanner that did not run leaves no evidence either way, so it is a gap, not a pass.
-function notRun(repo, name) {
-  const r = repo.scanners?.[name];
-  return r?.ran === true ? [] : [`${repo.name}: ${name} did not run (${r?.reason ?? 'absent'})`];
+function notRun(repo, key) {
+  const r = repo.scanners?.[key];
+  return r?.ran === true ? [] : [`${repo.name}: ${SCANNER_NAMES[key]} did not run (${r?.reason ?? 'absent'})`];
 }
 
 /** One line per gap in facts; an empty array means the experts can run. */
@@ -16,7 +19,7 @@ export function missing(facts) {
   const gaps = facts.plan ? [] : ['no team plan: run plan.mjs'];
   for (const repo of facts.repos) {
     if (!repo.scanners || Object.keys(repo.scanners).length === 0) gaps.push(`${repo.name}: no scanner results`);
-    if (repo.manifests.some((m) => m.lockfile !== null)) gaps.push(...notRun(repo, 'osv-scanner'));
+    if (repo.manifests.some((m) => m.lockfile !== null)) gaps.push(...notRun(repo, 'osv'));
     gaps.push(...notRun(repo, 'gitleaks'));
   }
   return gaps;
