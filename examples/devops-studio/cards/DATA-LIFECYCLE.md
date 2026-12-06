@@ -8,12 +8,12 @@
 ## Short answer
 Write a short table of data classes (accounts, orders, logs, sessions, uploads, analytics) with a retention
 period and a reason for each, and make the database enforce it: TTL indexes, expiring keys, dropped
-partitions, or a scheduled delete job. Erase a user's personal data within the GDPR's one month, everywhere
-it lives, and record the request so it can be re-applied after a restore. Keep production personal data out
+partitions, or a scheduled delete job. Erase a user's personal data everywhere it lives, and record the request
+so it can be re-applied after a restore. Keep production personal data out
 of development and staging: use synthetic or masked data. Encrypt every connection with a verified
 certificate and every disk at rest; add field-level encryption only for fields that must stay unreadable to
-someone with database access. What changes the answer: `data` personal or sensitive, `regulated`, and
-legal retention duties (invoices, audit logs) that override deletion.
+someone with database access. What changes the answer: `data` personal or sensitive, and records the
+business must keep longer (invoices, audit logs).
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
@@ -27,23 +27,21 @@ legal retention duties (invoices, audit logs) that override deletion.
 | Profile | Step | Why |
 |---|---|---|
 | Tier 0 · prototype | 1 | no real data yet: seed scripts; protect any real data as tier 1 |
-| Tier 1 · first customers | 2 | GDPR Art. 5(1)(e) storage limitation and Art. 17 erasure apply from the first EU user |
+| Tier 1 · first customers | 2 | data kept past its use is risk with no value: a leak or a slow restore with nothing gained |
 | Tier 2 · growth | 3 | deletions cheap at scale; staging without production personal data (DOP17) |
-| Tier 3 · enterprise or regulated | 3 + 4 for the named fields | defence in depth, customer-managed keys, audit of who decrypted what |
+| Tier 3 · enterprise | 3 + 4 for the named fields | defence in depth, customer-managed keys, audit of who decrypted what |
 | `data` sensitive, tier 1-2 | 2 + encryption at rest with a customer-managed key + access logging; 4 only for named fields | field-level encryption breaks queries (Do not adopt); keep card numbers off-site with the payment provider's hosted page and hash credentials, so few fields are left to encrypt |
 | `data` sensitive, tier 3 | 3 + 4 for the named fields | disk encryption does not protect against someone with database or backup access (DOP25) |
 | `data` public or internal only | 1 | retention still matters for cost, not for privacy |
 | Logs and analytics with user identifiers | 2 with short retention (for example 30-90 days, illustrative) | logs are often the largest copy of personal data |
 
 ## Move up when
-- The first real EU user signs up: step 2 (a retention table and an erasure procedure; GDPR Art. 12(3) gives
-  one month to answer a request, extendable by two months "where necessary").
+- The first real user signs up: step 2 (a retention table and an erasure procedure).
 - A deletion job runs for hours, or a table larger than the server's memory is mostly old rows: partition by
   time and drop partitions (step 3).
 - Developers ask for "a copy of production" to debug: provide a masked copy or a schema-only branch instead
   (step 3).
-- A customer contract, an auditor or a regulator asks who can read card, health or identity data: step 4 for
-  those fields.
+- A customer contract asks who can read card, health or identity data: step 4 for those fields.
 - A key compromise or a DBA leaving would expose sensitive fields in clear: step 4.
 
 ## Do not adopt when
@@ -53,20 +51,20 @@ legal retention duties (invoices, audit logs) that override deletion.
   data, per OWASP).
 - Soft delete (`deleted_at`) as the erasure of personal data: the data is still there. It is fine as an undo
   window, followed by a hard delete or anonymisation within the retention period.
-- Editing backups to remove one person: the EDPB notes it "might not always be advisable to modify or delete
-  information from back-ups"; keep backups short-lived and re-apply erasures on restore instead.
+- Editing backups to remove one person: it risks breaking the backup; keep backups short-lived and re-apply
+  erasures on restore instead.
 - Indefinite retention "for analytics": aggregate or anonymise, then delete the raw records.
 
 ## Minimum good setup
-**Retention table** (in the repo, for example `docs/data-retention.md`; illustrative periods, the legal ones
-come from the company's counsel):
+**Retention table** (in the repo, for example `docs/data-retention.md`; illustrative periods; the data owner sets
+the real ones):
 
-| Class | Where | Retention | Mechanism | Legal basis or reason |
+| Class | Where | Retention | Mechanism | Reason |
 |---|---|---|---|---|
 | Sessions, tokens, OTP | Redis, `sessions` | hours to 30 days | `EXPIRE`, TTL index | needed only while valid |
 | Application logs with user ids | log store | 30-90 days | log store retention | debugging, security |
-| Accounts | `users` | while active + grace period | erasure job on close | contract |
-| Orders and invoices | `orders` | legal accounting period (country specific, to verify) | anonymise customer fields after that | legal obligation (GDPR Art. 17(3)(b)) |
+| Accounts | `users` | while active + grace period | erasure job on close | the account is in use |
+| Orders and invoices | `orders` | the accounting period the business keeps (to verify) | anonymise customer fields after that | accounting records |
 | Backups | provider, off-site | 7-35 days | provider retention, lifecycle rules | recovery |
 
 **Expiry per engine**
@@ -79,11 +77,10 @@ come from the company's counsel):
   interval '90 days'` in batches) or, for large tables, time partitions dropped with `DROP TABLE` or `DETACH
   PARTITION CONCURRENTLY` ("far faster than a bulk operation" and no `VACUUM` overhead).
 
-**Erasure (GDPR Art. 17)**: one function or job that deletes or anonymises a user across every store (main
+**Erasure**: one function or job that deletes or anonymises a user across every store (main
 database, search index, cache, object storage, analytics, third parties); a log of erasure requests (user id
-hash, date, done) kept apart from the data; after any restore, replay that log before opening traffic. The
-EDPB 2025 enforcement report asks controllers to "verify that erasure has been carried out and be able to
-demonstrate such erasure" and found many excluded backups without justification.
+hash, date, done) kept apart from the data; after any restore, replay that log before opening traffic, or the
+restore brings erased data back.
 
 **Non-production data**: development and CI use seed or synthetic data; staging uses synthetic or masked data
 (DOP17). Masking options: PostgreSQL Anonymizer (static masking, dynamic masking, anonymous dumps), a
@@ -99,8 +96,7 @@ restore); WiredTiger encryption or disk encryption (dm-crypt) when self-run; bac
 
 **Field-level** (step 4): envelope encryption, a data key per tenant or record wrapped by a KMS key; the
 KMS key is never in the app's environment as plain text. Deleting a user's or tenant's data key makes all
-copies, backups included, unreadable (crypto-shredding: engineering judgement; check with counsel whether it
-counts as erasure). MongoDB Queryable Encryption supports equality, range, prefix, suffix and substring
+copies, backups included, unreadable (crypto-shredding). MongoDB Queryable Encryption supports equality, range, prefix, suffix and substring
 queries on encrypted fields.
 
 **Keys**: if a KMS key is disabled, an encrypted RDS instance becomes inaccessible after about two hours and
@@ -113,14 +109,12 @@ terminal after seven days; restrict who can disable or schedule deletion of data
   the erasure function covers every table that holds a user id.
 - Step 3: partition creation and drop (pg_partman or a scheduled job); the masked staging refresh as a
   pipeline; replay of the erasure log in the restore runbook.
-- Leave manual on purpose: changing a retention period (a data owner decides), legal holds, deleting a KMS
-  key.
+- Leave manual on purpose: changing a retention period (a data owner decides), deleting a KMS key.
 
 ## Where to look
 - **In the repo**: `expireAfterSeconds`, `createIndex(` with TTL, `EXPIRE`, `SETEX`, `EX ` options,
   `deleted_at`/`deletedAt`, `PARTITION BY RANGE`, `pg_partman`, cron jobs named `*purge*`, `*cleanup*`,
-  `*retention*`, `*erase*`, `*gdpr*`; a retention or data-map doc (`docs/*retention*`, `*privacy*`,
-  `ROPA*`); seed and fixture files (`seed*`, `fixtures/`), masking configs (`anon` rules, `SECURITY LABEL FOR
+  `*retention*`, `*erase*`, `*gdpr*`; a retention or data-map doc (`docs/*retention*`, `*privacy*`); seed and fixture files (`seed*`, `fixtures/`), masking configs (`anon` rules, `SECURITY LABEL FOR
   anon`); `sslmode=`, `ssl-mode`, `tls=true`, `rediss://` in connection strings; `storage_encrypted`,
   `kms_key_id`, `encryption_at_rest`; CSFLE/QE (`autoEncryption`, `encryptedFields`, `mongodb-client-encryption`),
   KMS SDK calls (`kms.encrypt`, `GenerateDataKey`); dumps of production in the repo (`*.dump`, `*.sql.gz`,
@@ -131,13 +125,13 @@ terminal after seven days; restrict who can disable or schedule deletion of data
   the age of the oldest row in time-based tables (`SELECT min(created_at) FROM events;`).
 
 ## Operate it
-- **Erasure request**: run the erasure job, record it, confirm within one month; check third parties.
+- **Erasure request**: run the erasure job, record it, confirm to the requester; check third parties.
 - **Restore from backup**: replay the erasure log before traffic returns ([DATA-BACKUPS](DATA-BACKUPS.md)).
 - **TTL not deleting**: documents lack the date field or it is not a date; check the index and sample
   documents; on replica sets only the primary deletes.
 - **Delete job falls behind**: rows keep growing; batch smaller, run more often, or move to partitions.
-- **Personal data found in logs or a staging copy**: treat as an incident: purge, rotate, find the path,
-  assess whether a breach notification applies (security owner).
+- **Personal data found in logs or a staging copy**: treat as an incident: purge, rotate, find the path
+  (security owner).
 - **KMS key disabled by mistake**: re-enable within the recovery window; restrict key admin rights after.
 - **Certificate rotation** on a managed database: clients with pinned old CA bundles fail to connect; keep
   the CA bundle in config, not in code.
@@ -151,9 +145,6 @@ terminal after seven days; restrict who can disable or schedule deletion of data
 - Masked staging can be smaller: a subset of tenants instead of a full copy.
 
 ## Sources
-- [Regulation (EU) 2016/679 (GDPR)](https://eur-lex.europa.eu/eli/reg/2016/679/oj) · EUR-Lex · Art. 5(1)(e) storage limitation, Art. 12(3) one month, Art. 17 erasure and exceptions, Art. 25 by default, Art. 32 encryption and testing (read 2026-12-04)
-- [EDPB CEF 2025 report on the right to erasure](https://www.edpb.europa.eu/system/files/2026-02/edpb_cef-report_2025_right-to-erasure_en.pdf) · EDPB · erasure in backups, verify and demonstrate erasure (read 2026-12-04)
-- [EDPB press release on the erasure report](https://www.edpb.europa.eu/news/edpb-identifies-challenges-hindering-the-full-implementation-of-the-right-to-erasure_en) · EDPB · published 2026-02-18, backups among the challenges (read 2026-12-04)
 - [MongoDB TTL indexes](https://www.mongodb.com/docs/manual/core/index-ttl/) · MongoDB · 60 s task, restrictions, heavy initial delete (read 2026-12-04)
 - [Redis EXPIRE](https://redis.io/docs/latest/commands/expire/) · Redis · TTL cleared by `SET`, expiry mechanics (read 2026-12-04)
 - [PostgreSQL table partitioning](https://www.postgresql.org/docs/current/ddl-partitioning.html) · PostgreSQL · dropping partitions for retention (read 2026-12-04)

@@ -29,7 +29,7 @@ and add tail sampling only with a team that can run it.
 | Tier 0 · prototype | 0 | one process; a request id is enough |
 | Tier 1 · first customers | 0, or 1 if there are already 3+ services or a queue | a free tier and zero-code instrumentation cost a day |
 | Tier 2 · growth | 1, then 2 | several services and teams; traces show which one is slow; Collector for redaction and routing |
-| Tier 3 · enterprise or regulated | 2 or 3 (or 4) | spans hold request data: same redaction and data-location rules as logs |
+| Tier 3 · enterprise | 2 or 3 (or 4) | spans hold request data: same redaction and data-location rules as logs |
 | `ops` = 0 | 1 with a managed backend | no Collector cluster to run |
 | `data` = `personal` or `sensitive` | 2 (Collector redaction) | attribute values (URLs, headers, SQL) can carry personal data; scrub before export |
 | serverless or managed platform | 1 with the provider's tracing (X-Ray, Cloud Trace) or OTLP | agents and sidecars are often not possible |

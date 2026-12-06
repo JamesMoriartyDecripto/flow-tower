@@ -43,7 +43,7 @@ offers. A team that deploys by hand with pm2 or systemd gets advice for that, no
   and a signature, integration tests on a real MongoDB, staging, DAST and load tests, a second-person
   approval, canary, rollback. Each stage names the checks it closes.
 - **Grounded output.** `check-grounded.mjs` flags every citation whose file or line does not exist at the
-  reviewed commit, and a workflow diagram that is missing, has a node of no known kind or still has a
+  reviewed commit, a quote that is not on the lines it cites (every finding quotes the code it is about), and a workflow diagram that is missing, has a node of no known kind or still has a
   missing step in the target; the lead fixes or drops those findings. Drafted files pass their linters (actionlint, hadolint, kubeconform, terraform validate)
   before you see them.
 - **Private code stays private.** The lead is your own session, so code goes only to the model vendor you
@@ -52,8 +52,8 @@ offers. A team that deploys by hand with pm2 or systemd gets advice for that, no
 
 ## Advice fitted to the team
 
-The context form carries a **profile** (organisation, team, budget, load, promised uptime, regulation, data,
-deadline, skills, cloud) and the **maturity tier** it gives, from 0 (prototype) to 3 (enterprise or regulated).
+The context form carries a **profile** (organisation, team, budget, load, promised uptime, data,
+deadline, skills, cloud) and the **maturity tier** it gives, from 0 (prototype) to 3 (enterprise).
 Each check applies from its own tier; below it the check is `later`, with the tier it starts at.
 
 The experts answer from **[decision cards](cards/README.md)**, one per question a DevOps engineer gets asked
@@ -83,7 +83,7 @@ Run a review from your harness (Claude Code, Codex, Pi) in a checkout of this re
    `scanners.mjs` runs each scanner that is installed. A missing one makes its checks `not-run`, never a
    pass: install them first (see below).
 4. The lead shows you the repo roles it guessed, then runs the panel. The synthesizer returns the report,
-   the lead writes `run/report.md`, a fact checker settles each product, price, legal and guarantee claim
+   the lead writes `run/report.md`, a fact checker settles each product, price and guarantee claim
    against the cards and the vendors' pages (`run/claims.md`), and `check-grounded.mjs run/report.md
    run/facts.json` checks every citation against the reviewed commit.
 5. You accept, edit or drop each launch-plan step. Accepted files go to a draft PR per repo.
@@ -123,28 +123,45 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
 - **Experts.** Each one is a prompt in [prompts/](prompts). Add one (for example a frontend or a mobile
   expert) in `agents:` and in the `panel` layer, give it checks as owner in `checklist.md`, and add it to
   the goal table in `lead.md`.
+- **Ready gate.** `scripts/ready.mjs` stops a run before the experts when the team's plan or a scanner
+  result is missing (osv-scanner for a repo with a lockfile, gitleaks for every repo).
+- **Drafts checked against the repos.** `scripts/check-drafts.mjs` reads every drafted script and unit
+  against the repo it deploys, without running the repo's code: a tool called after an install that drops
+  the devDependencies it comes from, a build output git ignores that the draft never builds, a Prisma
+  schema left half generated, a file the draft points to that no repo or draft has, a step that fails when
+  the script runs twice. A drafted deploy script that passed shellcheck and actionlint once deployed neither
+  service.
+- **Three readers.** The report has a first page for the founder ("In one page": the date, the recommended
+  option, one money table, the decisions with a date each, what to tell the customer), a "Done when" column
+  in the launch plan, the week in operations, a map of the tools it keeps, a plain glossary and an appendix
+  for how it was made. `scripts/check-reader.mjs` checks the sections, the diagrams, the first page, the
+  glossary and the "Done when" column; then three fresh readers ([prompts/reader.md](prompts/reader.md): the
+  founder, the CTO, a developer new to operations) each need 8 of 10 with no wrong fact and no question
+  unanswered. On a real six-repo review they gave 4, 5 and 6 to a report the judge had passed.
+- **Tools.** [tools.md](tools.md) lists the 63 tool categories every report answers ("do we need Docker? Kubernetes?
+  Kafka? Grafana? Terraform?"), each with the card that decides it; nine (message brokers, background jobs, data
+  pipelines, search, end-to-end tests, and the four rows on AI and model operations) have no card yet and are
+  decided by judgement. Add a row when a team asks about one.
 - **Checks.** Add a row to `checklist.md`. If code can decide it, add a line to the "Facts each check reads"
   table and a predicate in `scripts/checks-rules.mjs`. The test fails when the two disagree.
-- **Models.** Experts default to `claude-sonnet-5-5`. Security and the synthesizer default to
-  `claude-opus-5-5`: a missed finding costs most there, and the synthesizer settles the experts' conflicts by
-  reading the code. The fact checker defaults to `claude-sonnet-5-5` with web access. Change them in `agents:`.
+- **Models.** Chosen by quality per price: the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/) (read 2026-12-06) gave the shortlist, and a real six-repo review settled each role, through OpenRouter. The lead, the cartographer and the six experts run `openai/gpt-6.2-sol` (57, $1.01 a task): every expert was grounded on the first try at $0.15 to $0.27. Security and the situation judge run `openai/gpt-6.2-astra`: the judge must be strict, and Astra scored a first pass 1 of 5 where `google/gemini-4-neon` gave the same report 5 of 5. The synthesizer runs `anthropic/claude-opus-5.5`: on the same findings Astra and Opus understood the situation equally (2 of 5 before the judge's returns), but Opus wrote three times the report and the runnable drafts ($2.90 against $1.18). The fact checker runs `google/gemini-4-hydrogen` (0 wrong, $0.06). The judge and the fact checker are another family than the synthesizer they check. The measured run cost $14.51: the panel $1.86, the first synthesis $2.90, a first return that rewrote the report $6.04, two targeted returns $0.29 and $0.30, the judges about $3.10. Prices and scores move monthly: re-read them before a run, and change the models in `agents:`.
 - **Budget.** The $15 per run in the tower is *illustrative*: 3 to 5 repos with 4 to 6 experts. The
   scripts cost nothing.
 
 ## Notes
 
 - The report is advice for a person to check, not a guarantee. In the last evaluation round an independent
-  fact check confirmed 78% of the product, price and legal claims in three reports from a source, and found
-  three that were wrong. Read the claims table (`run/claims.md`) before you act on a price, a plan feature
-  or a legal duty, and check prices on the vendor's page: the cards carry the date they were read.
+  fact check confirmed 78% of the claims it checked in three reports from a source, and found
+  three that were wrong. Read the claims table (`run/claims.md`) before you act on a price or a plan feature,
+  and check prices on the vendor's page: the cards carry the date they were read.
 - Knowledge goes stale fast here. The agents' models know nothing after their training cutoff, so the lead
   gives every agent the run date, and a version, edition, practice or tool status comes from a card, a page
   read in the run, or is marked "to verify". `scripts/stale-cards.mjs` lists the cards whose sources were
   read more than 90 days before the run; the lead re-reads those sources before they are used. The fact
   checker flags an edition that is no longer current and a recommended tool that is deprecated. Keep the
   cards fresh: a card whose sources are a year old will be re-checked in every run.
-- The studio reviews delivery and operations only. Legal and regulatory mapping is out of scope; the DORA
-  articles below are cited where an engineering practice supports them.
+- The studio reviews delivery and operations only. Law and compliance are out of scope: a control comes with
+  the risk it reduces for the service and its data, never with a law that asks for it.
 - Trivy, named in the first plan (#476), is not called. Its filesystem scan repeats osv-scanner on the
   dependencies, and an image scan needs a built image, which the tower never builds. The experts may still
   propose it for the team's pipeline (RUN-CONTAINERS, SEC-PATCHING).
@@ -157,27 +174,14 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   fresh into the run folder first.
 - Harnesses refuse report files written by subagents, so the synthesizer returns text and the lead writes the
   report.
-- PCI DSS applies only if the API stores, processes or transmits cardholder data, or can affect the
-  security of the card-data environment. Otherwise leave it out of the context.
 - gitleaks is feature complete and now gets security patches only (its README points to Betterleaks). It is
   still the scanner `scanners.mjs` calls. A replacement needs only a new parser there.
-- DORA has two meanings here. The EU regulation (Regulation (EU) 2022/2554) is the regulatory frame.
-  DORA's software delivery metrics (dora.dev) are five numbers the observability expert may propose to
-  track. They are unrelated.
 
 ## Sources
 
 Checked on 2026-12-04, editions re-checked on 2026-12-05: each edition of a standard below is the current
 one at that date. The checklist's Source column names these.
 
-- **DORA, Regulation (EU) 2022/2554**, [EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng), applies
-  from 17 January 2025.
-  - Art. 9(4)(e), change management: changes "are recorded, tested, assessed, approved, implemented and
-    verified in a controlled manner" (DOP06, DOP18).
-  - Art. 24(1) and 25(1), resilience testing: the testing programme includes "performance testing, end-to-end
-    testing and penetration testing" (DOP17, DOP27).
-  - Art. 12, backups and restoration (DOP22).
-  - Art. 17-19, incident management, classification and reporting (DOP31).
 - **NIST SP 800-218 SSDF v1.1**, [csrc.nist.gov](https://csrc.nist.gov/pubs/sp/800/218/final) (final, Feb 2022;
   the v1.2 draft, [SP 800-218 Rev. 1](https://csrc.nist.gov/pubs/sp/800/218/r1/ipd), was published on 17 December 2025 and its comments closed on 30 January 2026; check whether it is final before citing v1.2). Practices PO.3, PO.5, PS.1, PW.7, PW.8, RV.1.
 - **OWASP API Security Top 10 2023** (no newer API edition; the web app list is the
@@ -204,11 +208,6 @@ one at that date. The checklist's Source column names these.
 - **Google SRE workbook, Implementing SLOs**, [sre.google](https://sre.google/workbook/implementing-slos/) (DOP30).
 - **DORA software delivery metrics**, [dora.dev](https://dora.dev/guides/dora-metrics/), five metrics as of
   January 2026.
-- **PCI DSS v4.0.1**, [PCI SSC document library](https://www.pcisecuritystandards.org/document_library/): the
-  published version at 2026-12; PCI SSC began the next iteration with a request for comments, June to July 2026, and has named no new version.
-  Requirement 6.2 applies to bespoke and custom software, per the
-  [v4.0 SAQ D](https://listings.pcisecuritystandards.org/documents/PCI-DSS-v4-0-SAQ-D-Merchant.pdf). The
-  v4.0.1 text is behind a license and was not read.
 - **Tools**:
   - [Testcontainers MongoDB](https://testcontainers.com/modules/mongodb/) (DOP08)
   - [Schemathesis](https://schemathesis.readthedocs.io/en/stable/) (DOP10)

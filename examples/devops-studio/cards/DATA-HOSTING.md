@@ -10,7 +10,7 @@ Use a managed database for the engine you already use (PostgreSQL, MySQL, MongoD
 same provider and region as the app, with automated backups and point-in-time recovery switched on. With no
 one whose job includes running production (`team.ops` 0, the common case), self-running a database means
 nobody owns patching, failover and restores. Self-run only when one of these holds: data must stay on hardware
-you control (contract or `regulated`), the managed bill is large and stable enough to pay for the people, or
+you control (a contract term), the managed bill is large and stable enough to pay for the people, or
 the engine or extension you need is not offered managed.
 
 ## The ladder
@@ -35,7 +35,7 @@ premium is smaller than that share of a salary, managed wins.
 | Tier 1 · first customers | 2, apart from the app host | restore from any failure in hours; PITR is the defence against a bad migration or a deleted table. Self-run (on the app VM or its own) only with `budget` <100, Linux skills and a tested restore ([COST-TCO](COST-TCO.md) step 3) |
 | `budget` <100 at tier 1 | 1 on a paid plan (free tiers pause, expire or have no backups), apart from the app host, plus the nightly dump ([DATA-BACKUPS](DATA-BACKUPS.md) step 2) | point-in-time recovery is the first upgrade when the budget allows |
 | Tier 2 · growth | 3 | no single point of failure that matters; failover without a human |
-| Tier 3 · enterprise or regulated | 3, self-run (4-5) only when residency or a contract requires it | audited change, customer-managed keys, tested recovery objectives; managed services carry the provider's certifications |
+| Tier 3 · enterprise | 3, self-run (4-5) only when residency or a contract requires it | audited change, customer-managed keys, tested recovery objectives |
 | No ops people (`team.ops` 0) | 1-3, never 4-5 | nobody to page at night for a self-run primary |
 | `data` sensitive | 2 at least, encryption at rest with a customer-managed key, private network | see [DATA-LIFECYCLE](DATA-LIFECYCLE.md) |
 | `lock-in: avoid` | managed **open** engine (PostgreSQL, MySQL, MongoDB, Valkey) at step 2-3 | the escape route is a dump and restore, not a rewrite; avoid proprietary-only APIs |
@@ -47,7 +47,7 @@ premium is smaller than that share of a salary, managed wins.
 - `availability` becomes `99.9%` or a contract names an RTO under one hour: go to step 3 (RDS Multi-AZ
   failovers are typically 60-120 seconds, per AWS).
 - Maintenance windows or instance restarts cause customer-visible errors twice in a quarter: step 3.
-- A contract or regulator requires data on hardware you control, or a key you hold outside the provider:
+- A contract requires data on hardware you control, or a key you hold outside the provider:
   step 4 or 5, or a managed service with customer-managed keys and the right region first.
 - The managed bill for the database is above roughly the cost of the people a self-run needs, for six months
   in a row, and the team already has those people: evaluate step 4 (illustrative threshold).

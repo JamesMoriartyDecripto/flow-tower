@@ -50,10 +50,10 @@ Provider prices that shift the ladder (illustrative, read 2026-12-04, excluding 
 | Tier 0 · prototype | 1 | A budget alert catches the runaway bill (a loop, a leaked key mining crypto); nothing else pays back yet |
 | Tier 1 · first customers | 2 | Tags and idle shutdown are free and stop the two commonest leaks: forgotten environments and unbounded logs |
 | Tier 2 · growth | 3, then 4 once usage is steady | Rightsizing first (never commit to waste), then commit to the measured floor |
-| Tier 3 · enterprise or regulated | 4-5 | Allocation and forecasts are asked by finance; commitments are worth a process |
+| Tier 3 · enterprise | 4-5 | Allocation and forecasts are asked by finance; commitments are worth a process |
 | Budget `<100`, `solo` | 1; a flat-price provider if [RUN-WHERE](RUN-WHERE.md) chose a VM | A fixed-price VM with included traffic has no surprise line; a PaaS starter plan is also a fixed price; on a hyperscaler, avoid NAT gateways and managed extras |
 | `ops` 0 | 1-2 only | Commitments and FinOps tooling need someone who owns them; without one they rot |
-| `regulated` with data residency | 2-4 | Region choice is fixed by the frame: optimize size and rate, not location |
+| Data residency set by a contract | 2-4 | Region choice is fixed by the contract: optimize size and rate, not location |
 
 ## Move up when
 - **Step 1 to 2**: a second environment exists, or the bill has a line nobody can name. Add required tags and

@@ -24,7 +24,6 @@ hour (Google's declare criteria).
 | 2 · named on-call + written process | Step 1 plus a weekly owner, a one-page incident process (severity table, who to call, where to talk), a status page (Upptime, Uptime Kuma status page, Statuspage free, incident.io Basic) | startup, 2-7 people with prod access, `99%`-`99.9%` | 0-100 | 2+ people, business-hours on-call; out-of-hours best effort, written down; `99.9%` only with self-healing redundancy behind it | 1-2 days |
 | 3 · paging service with escalation | Schedules, escalation policy (primary, then secondary after N minutes), phone/SMS, acknowledgement, alert grouping. PagerDuty, incident.io On-call, Grafana Cloud IRM, Jira Service Management; open source: self-hosted Alertmanager routing to a push app | contract or SLO promises out-of-hours response; 3+ people share the pager | 0 for up to 3-5 users on free plans; then about 20-25 USD per user (see Cost levers) | 3+ people; a rotation owner | 1 week |
 | 4 · incident roles and tooling | Incident commander (IC), operations lead, communications lead, scribe; a declared-incident channel per incident, a live incident document, a status-page update owner, a stakeholder list; Slack/Teams incident bot | scaleup, several teams, customer-visible SLA, `99.9%`+ | per-user fees of an incident platform on top of step 3 | trained ICs (a rota of its own); a 24/7 rotation of at least 6 people per site, 8 for one site alone | weeks; drills |
-| 5 · regulated incident management | Step 4 plus classification against the regulator's criteria, reporting clocks, evidence retention, annual tested plan, security incidents handled in a separate track (NIST SP 800-61r3) | `regulated` not `no`: DORA, NIS2, GDPR personal data, PCI DSS, HIPAA | legal and audit time dominate | a named incident-management owner, legal/DPO contact | months |
 
 Opsgenie is not an option for new teams: end of sale 2025-06-04, end of support 2027-04-05 (Atlassian). Teams
 still on it plan the move (Atlassian points to Jira Service Management or Compass). Grafana OnCall OSS is
@@ -37,17 +36,15 @@ on it; Grafana Cloud IRM is its managed successor.
 | Tier 0 · prototype | 1 | someone must know it is down; nobody is paged at night for a prototype |
 | Tier 1 · first customers | 2 | a named owner and a written severity table remove the 3 a.m. "is this bad?" debate; free tools cover it |
 | Tier 2 · growth | 3, roles from 4 for SEV-1/2 | escalation and acknowledgement matter once several people share the pager; ICs keep big incidents coordinated |
-| Tier 3 · enterprise or regulated | 4 + 5 | audited records, reporting clocks, tested plans |
+| Tier 3 · enterprise | 4, with a yearly tested plan and a separate security track (NIST SP 800-61r3) | kept incident records and a tested plan; a security incident needs evidence kept and a limited channel |
 | `ops` = 0, team < 4 | 2, business-hours (a solo developer: step 1 plus step 2's written process and status page, with a named backup person for holidays) | a 24/7 rotation of 2-3 people burns them out; promise `best-effort` out of hours, or buy managed services that page their own staff |
-| `regulated` (DORA, NIS2) | 5 | reporting deadlines start at detection or classification: the clock needs a process, not a hero |
-| `data` = `personal` or `sensitive` | at least 2, with a security-incident path | a personal-data breach starts the controller's 72-hour clock to the authority (GDPR Art. 33(1)); a processor tells its customer, the controller, "without undue delay" (Art. 33(2)) |
+| `data` = `personal` or `sensitive` | at least 2, with a security-incident path | a leak needs fast containment and kept evidence, and the customers whose data it touched need a quick, clear notice |
 
 ## Move up when
 - More than two people take pages, or someone missed a page: step 3 (escalation to a secondary after 5-15 minutes, illustrative).
 - A contract or SLO states a response time out of hours: step 3, and price the rotation (people, pay).
 - An incident needed a second team, was customer-visible, or ran past an hour of analysis without being declared: name roles (step 4) and declare earlier (Google SRE criteria).
 - Pages exceed about two incidents per 12-hour shift for weeks (Google's on-call target): fix alerts before adding people ([OBS-ALERTS-SLO](OBS-ALERTS-SLO.md)).
-- The org reaches a regulator's scope (DORA financial entity, NIS2 essential/important entity) or a customer asks for SOC 2: step 5.
 
 ## Do not adopt when
 - A paid paging platform for one or two people: a phone push and a written "who answers" does the job; spend on fixing the noisy alert instead.
@@ -96,7 +93,7 @@ no escalation); a status page hosted on the same server as the app.
 
 ## Where to look
 - **In the repo**: `RUNBOOK*.md`, `docs/runbooks/**`, `docs/incident*.md`, `ON_CALL.md`, `SECURITY.md` (security contact); `.upptimerc.yml` (Upptime); Gatus `config.yaml` with `endpoints:`; `alertmanager.yml` receivers (`pagerduty_configs`, `webhook_configs`, `opsgenie_configs` = migration due); Terraform resources `pagerduty_schedule`, `pagerduty_escalation_policy`, `grafana_oncall_*`, `opsgenie_*`; Healthchecks.io ping URLs (`hc-ping.com`) in cron or systemd units; `.github/ISSUE_TEMPLATE/*incident*`.
-- **Outside the repo**: who is on call now and the escalation policy (paging tool UI or read-only API/MCP); the last test page and its acknowledgement time; status page URL and its hosting (must not share the app's failure domain); the contact list for the regulator or DPO when `regulated`.
+- **Outside the repo**: who is on call now and the escalation policy (paging tool UI or read-only API/MCP); the last test page and its acknowledgement time; status page URL and its hosting (must not share the app's failure domain).
 
 ## Operate it
 - **Missed page** (phone on silent, app logged out): escalation to a secondary after a timeout; a monthly test page.
@@ -104,7 +101,7 @@ no escalation); a status page hosted on the same server as the app.
 - **Pager fatigue**: more than about two incidents per shift. Treat as a reliability bug; delete or downgrade alerts with no action.
 - **Hero mode**: one person fixes everything, nobody else knows how. Rotate, pair new people as secondary, run a "wheel of misfortune" drill ([INC-DR](INC-DR.md)).
 - **Status page down with the app**: host it elsewhere (GitHub Pages for Upptime, a SaaS page).
-- **Security incident mixed into an ops incident**: switch to the security track (limited channel, evidence preservation, legal) per NIST SP 800-61r3.
+- **Security incident mixed into an ops incident**: switch to the security track (limited channel, evidence preservation) per NIST SP 800-61r3.
 
 ## Cost levers
 - Free plans cover a small team: PagerDuty Free (up to 5 users, 100 SMS/phone notifications a month), Grafana Cloud IRM Free (3 active users), incident.io Basic (1 on-call schedule, 1 public status page), Statuspage Free (100 subscribers, 2 team members), Healthchecks.io Hobbyist (20 checks). Prices read 2026-12-04; recheck before quoting.
@@ -132,7 +129,3 @@ no escalation); a status page hosted on the same server as the app.
 - [Publishing](https://docs.ntfy.sh/publish/) · ntfy · topic name works as a password, `Priority: urgent` (read 2026-12-04)
 - [Uptime Kuma](https://github.com/louislam/uptime-kuma) · project · self-hosted monitor with status pages (read 2026-12-04)
 - [Upptime](https://github.com/upptime/upptime) · project · GitHub Actions monitor with a Pages status site (read 2026-12-04)
-- [GDPR Art. 33](https://gdpr-info.eu/art-33-gdpr/) · unofficial consolidated text · 72-hour breach notification, breach register (read 2026-12-04)
-- [DORA, Regulation (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) · EU · Art. 17 incident process, Art. 19 reporting (read 2026-12-04)
-- [Delegated Regulation (EU) 2025/301](https://eur-lex.europa.eu/eli/reg_del/2025/301/oj/eng) · EU · initial report 4 h after classification and at most 24 h after awareness, intermediate within 72 h, final within one month (read 2026-12-04)
-- [NIS2, Directive (EU) 2022/2555](https://eur-lex.europa.eu/eli/dir/2022/2555/oj/eng) · EU · early warning 24 h, notification 72 h, final report one month (read 2026-12-04)

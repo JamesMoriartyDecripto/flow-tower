@@ -25,7 +25,7 @@ EKS standard support), so plan at least one upgrade a year, usually two.
 | 2 | **Single-node or small k3s** (a fully compliant Kubernetes distribution in one binary under 100 MB, SQLite by default) | edge, on-prem, labs, a team learning Kubernetes; not for `99.9%` on one node | VM: 10-50 | 1 person with Kubernetes basics | days |
 | 3 | **Managed Kubernetes, autopilot mode**: GKE Autopilot, EKS Auto Mode, AKS Automatic | Kubernetes is a requirement but no one wants to run nodes | cluster fee about $73 (GKE, EKS) + pods/nodes + mode fee | 1-2 people | weeks |
 | 4 | **Managed Kubernetes, standard**: EKS, GKE Standard, AKS Standard tier, with node pools you run | many services, special hardware, a platform team | $73 per cluster + nodes + load balancers + observability; production usually 2+ clusters (prod, non-prod) | 2+ people on call, Kubernetes + Terraform | months |
-| 5 | **Self-run Kubernetes** (kubeadm, RKE2, Talos, OpenShift) on-prem or bare metal | regulated on-prem, data sovereignty, big steady fleets | hardware + people | a platform team (3+) | months |
+| 5 | **Self-run Kubernetes** (kubeadm, RKE2, Talos, OpenShift) on-prem or bare metal | on-prem required by contract, big steady fleets | hardware + people | a platform team (3+) | months |
 
 Fees read 2026-12-04: EKS $0.10 per cluster-hour in standard support (14 months per version), $0.60 in
 extended support; EKS Auto Mode adds a per-instance fee (AWS example: about 12% on top of EC2). GKE $0.10 per
@@ -40,7 +40,7 @@ nodes)"; Standard and Premium prices are in the Azure calculator (to verify).
 | Tier 0 · prototype | 0 | a cluster is weeks of work with no user value |
 | Tier 1 · first customers | 0 (1 if on VMs) | same; spend the time on backups and alerts |
 | Tier 2 · growth | 0 or managed container service; 3 only if 10+ services or the team knows Kubernetes, and at least two people can operate it on call | measured reliability without a platform team |
-| Tier 3 · enterprise or regulated | 4 (or 5 on-prem) if a platform team exists; otherwise a managed container service | policy as code, audit logs, network isolation; Kubernetes adds controls but also attack surface |
+| Tier 3 · enterprise | 4 (or 5 on-prem) if a platform team exists; otherwise a managed container service | policy as code, audit logs, network isolation; Kubernetes adds controls but also attack surface |
 | `skills` includes Kubernetes and a platform team exists | 3 or 4 | use what the team runs well |
 | `ops: 0` | 0 | nobody to upgrade the cluster once or twice a year |
 | `lock-in: avoid` | 0 or 1 with portable images, or 3-4 | Kubernetes is portable, but so is a container image on any container service |

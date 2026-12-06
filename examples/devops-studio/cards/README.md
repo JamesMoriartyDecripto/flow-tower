@@ -45,7 +45,7 @@ and the synthesizer use the cost and process cards to build the target platform 
 | [RUN-WHERE](RUN-WHERE.md) | Where do we run the web app or API? | runtime |
 | [SEC-ACCESS](SEC-ACCESS.md) | Who can touch production, how do they prove it, and how do we take it away? | security |
 | [SEC-API](SEC-API.md) | How do we keep our API (and any MCP server we expose) from being abused? | security, testing |
-| [SEC-BASELINES](SEC-BASELINES.md) | Which security frames apply to us, what do they ask of operations, and when do we meet them? | security |
+| [SEC-BASELINES](SEC-BASELINES.md) | Which security baseline do we meet, what does it ask of operations, and when do we add more? | security |
 | [SEC-NETWORK](SEC-NETWORK.md) | What is reachable from the internet, and how do we reach the rest? | security |
 | [SEC-PATCHING](SEC-PATCHING.md) | How do we keep the OS, images, runtimes and dependencies patched without breaking production? | security |
 | [SEC-SECRETS](SEC-SECRETS.md) | Where do our secrets live, who can read them, and what happens when one leaks? | security |
@@ -67,7 +67,6 @@ answer for the most likely value and names the field that would change it.
 | `budget` | infrastructure money per month: `<100`, `<1k`, `<10k`, `>10k` (EUR or USD) |
 | `load` | users and requests: `tiny` (<1 req/s), `small` (<50 req/s), `medium` (<1k req/s), `large` |
 | `availability` | promised uptime: `best-effort`, `99%`, `99.9%`, `99.95%+` |
-| `regulated` | `no`, or the frame (GDPR special data, PCI DSS, DORA, HIPAA, SOC 2 asked by customers) |
 | `data` | `public`, `internal`, `personal`, `sensitive` (health, finance, credentials) |
 | `deadline` | time to launch: `days`, `weeks`, `months` |
 | `skills` | what the team already runs well (Linux, Docker, Kubernetes, a cloud, Terraform...) |
@@ -80,32 +79,28 @@ answer for the most likely value and names the field that would change it.
 | 0 · prototype | solo or startup, no real users or data | ship and learn; protect secrets and any real data |
 | 1 · first customers | startup, real users, `99%`, budget `<1k` | recover from any failure in hours, know when it is down |
 | 2 · growth | scaleup, `99.9%`, several services or teams | repeatable deploys, measured reliability, no single point of failure that matters |
-| 3 · enterprise or regulated | enterprise, or `regulated` not `no`, or `99.95%+` | audited change, separation of duties, tested recovery objectives, defence in depth |
+| 3 · enterprise | enterprise, a customer contract that asks for tier 3 controls, or `99.95%+` | audited change, separation of duties, tested recovery objectives, defence in depth |
 
 The tier is the highest one any of these selects:
 
 - `org`: `solo` and `startup` select 0, `scaleup` 2, `enterprise` 3;
 - real users, or `data` `personal` or `sensitive`: at least 1, whatever the `org`;
 - `availability`: `99%` selects 1, `99.9%` 2, `99.95%+` 3;
-- `regulated` other than `no` selects 3, with two exceptions: GDPR alone, with no special category data,
-  selects 1; PCI DSS where the card is entered only on the provider's hosted page or fields (SAQ A) selects
-  1 plus the controls that SAQ names ([SEC-BASELINES](SEC-BASELINES.md)), and card data in the team's own
-  systems (SAQ D) selects 3.
+- a customer contract that asks for recorded and reviewed changes, separation of duties or tested recovery
+  objectives selects 3.
 
-The lead states the tier and which field selected it; the user can correct it. A regulated frame keeps the
-checks it names at their level even when their tier is above the project's (card data under PCI DSS keeps
-DOP25, for example).
+The lead states the tier and which field selected it; the user can correct it.
 
 ## Reading a card
 
 A card's "Default by profile" has a row per tier and rows for notable cases (budget, `ops 0`, solo,
-regulated, sensitive data). When several rows match, **the most specific one wins**: a budget or team row
-over the tier row, and a regulation row over both for the controls the regulation names. A heavier step the
+sensitive data). When several rows match, **the most specific one wins**: a budget or team row
+over the tier row, and a sensitive-data row over both for the controls it names. A heavier step the
 winning row leaves out goes to "not now" with the tier row's reason as its signal to revisit. Say which row
 you used.
 
 When two specific rows match (`solo` and a plan row, `ops 0` and a lock-in row), take the lighter of the
-two for what to build and the stricter of the two for any control a regulation or the launch gate names,
+two for what to build and the stricter of the two for any control a sensitive-data row or the launch gate names,
 and say so. A card's short answer is its default for the common case; a "Default by profile" row that
 matches the project wins over it.
 
@@ -132,7 +127,7 @@ open-source and managed choices.
 
 ## Default by profile
 | Profile | Step | Why |
-One row per tier (0 to 3), plus rows for notable cases (regulated, sensitive data, no ops people).
+One row per tier (0 to 3), plus rows for notable cases (sensitive data, no ops people).
 
 ## Move up when
 Measurable signals only ("more than N services", "deploys block each other", "p99 above the SLO for two

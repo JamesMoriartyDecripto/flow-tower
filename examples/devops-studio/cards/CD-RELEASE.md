@@ -11,7 +11,7 @@ went out (tag and revision) and whose rollback is "deploy the previous tag". Mov
 merge to main, or on a tag) as soon as the deploy is boring, with a production environment that needs a
 second person's go when the tier asks for it. Progressive delivery (canary, blue/green) is worth it only
 with real traffic and per-version metrics; feature flags separate "deployed" from "released" at any tier.
-What changes the answer: `availability` (99.9% and up wants zero-downtime deploys), `regulated` (a recorded
+What changes the answer: `availability` (99.9% and up wants zero-downtime deploys), the tier or a contract (a recorded
 approval for every production change), and `ops` (with nobody on call, deploy in working hours only).
 
 ## The ladder
@@ -29,9 +29,9 @@ approval for every production change), and `ops` (with nobody on call, deploy in
 | Tier 0 · prototype | 1 (or 2 if the platform deploys on push, e.g. a PaaS) | Shipping matters; write the three lines of runbook anyway |
 | Tier 1 · first customers | 2 to staging, 1 or 2 to production; tag every deploy; on a private repo below GitHub Enterprise, the production go is recorded in the PR or an issue | Recover in hours: you must know what is running and how to go back |
 | Tier 2 · growth | 2 + 3; 4 for risky changes | Repeatable deploys; no downtime per deploy |
-| Tier 3 · enterprise or regulated | 2 with required reviewers who are not the author, deploy history kept, change records; 3 | Separation of duties and an audit trail (EU DORA Art. 9, which binds the financial entity and reaches its ICT providers through Art. 30 contract terms; SOC 2 CC8.1, PCI DSS change control) |
+| Tier 3 · enterprise | 2 with required reviewers who are not the author, deploy history kept, change records; 3 | Separation of duties and an audit trail: no change reaches production on one person's word, and every change can be traced |
 | No ops people, nobody on call | deploy only in working hours, never on Friday afternoon | Someone must be awake to roll back |
-| Solo developer, regulated customer | 1 or 2 with a recorded go and a time-boxed self-review checklist; say the gap | A second person is impossible; the record is not |
+| Solo developer, a customer contract asks for change approval | 1 or 2 with a recorded go and a time-boxed self-review checklist; say the gap | A second person is impossible; the record is not |
 
 Release trains (a fixed date bundles many changes) fit mobile apps, on-premise software and customers who
 contract for release windows. For a web app or API, continuous release of small changes is the default:
@@ -45,7 +45,7 @@ hours, with no code freezes, and warns that running the old process more often i
   three or fewer active branches) → step 4, release flags.
 - **Change fail rate above about 15% over a quarter** (illustrative threshold), or incidents traced to
   deploys that only show under real traffic → step 5, and smaller changes first.
-- **A customer contract or regulator asks for approval evidence** → step 2 with required reviewers, or a
+- **A customer contract asks for approval evidence** → step 2 with required reviewers, or a
   ticket-linked manual go, before anything else.
 
 ## Do not adopt when
@@ -147,7 +147,6 @@ requests; secrets for production available to every environment.
 - Canary tooling needs per-version metrics: do not buy it before the metrics exist.
 
 ## Sources
-- [DORA, Reg. (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) · EUR-Lex · Art. 9 binds financial entities; Art. 28(1)(a) and Art. 30(2) carry the duties to ICT providers by contract; read on an unofficial reproduction (digital-operational-resilience-act.com) because EUR-Lex refused automated access (read 2026-12-05)
 - [DORA's software delivery performance metrics](https://dora.dev/guides/dora-metrics/) · DORA · the five metrics: change lead time, deployment frequency, failed deployment recovery time, change fail rate, deployment rework rate (read 2026-12-04)
 - [Continuous delivery](https://dora.dev/capabilities/continuous-delivery/) · DORA · deploy on demand in working hours, pitfalls (read 2026-12-04)
 - [Trunk-based development](https://dora.dev/capabilities/trunk-based-development/) · DORA · branch thresholds (read 2026-12-04)

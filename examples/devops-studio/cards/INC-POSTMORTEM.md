@@ -12,7 +12,7 @@ contributing causes and **two to five action items, each with an owner, a priori
 within a week and review it together. The tracking is the part that fails: Google's rule is that a
 postmortem without follow-up action is indistinguishable from none. A solo developer keeps a dated markdown
 file and one issue per action; a scaleup adds a review meeting, an approver and a deadline for priority
-actions (Atlassian: 4 or 8 weeks); a regulated org adds the regulator's report and evidence.
+actions (Atlassian: 4 or 8 weeks).
 
 ## The ladder
 | Step | What | Fits when | Monthly cost (illustrative) | People and skills | Effort to adopt |
@@ -21,7 +21,6 @@ actions (Atlassian: 4 or 8 weeks); a regulated org adds the regulator's report a
 | 2 · blameless template + triggers | written triggers, a template, a single owner, issues labelled `postmortem` with priority; draft within a few days, shared with the team | 2+ people, tier 1 | 0 | the owner + everyone involved | a day |
 | 3 · review and tracking | review meeting (15-30 min) for SEV-1/2, an approver who agrees with the causes and actions, priority actions with a due date, a monthly report of open actions | tier 2, several teams | the incident platform's postmortem features, or the issue tracker | trained facilitators, an engineering manager as approver | weeks |
 | 4 · learning programme | searchable postmortem archive, trend review across incidents (themes, repeated causes), incident reviews read beyond the team, "fix-it" time for themes | scaleup/enterprise with many incidents per month | analyst time | an incident-review owner | months |
-| 5 · regulated | step 3-4 plus post-incident review required by the regulator, root causes documented, changes reported on request, breach register | `regulated` not `no` | audit time | compliance owner | months |
 
 ## Default by profile
 | Profile | Step | Why |
@@ -29,15 +28,15 @@ actions (Atlassian: 4 or 8 weeks); a regulated org adds the regulator's report a
 | Tier 0 · prototype | 1 for anything that lost data or leaked a secret | the lesson is cheap to write and expensive to relearn |
 | Tier 1 · first customers | 2 | written triggers stop "it was minor" from skipping the learning |
 | Tier 2 · growth | 3 | many people, many changes: without review and tracking, actions rot |
-| Tier 3 · enterprise or regulated | 4 + 5 | DORA asks for post-incident reviews after major incidents and documented root causes; GDPR asks to document every personal-data breach |
+| Tier 3 · enterprise | 4 | many incidents and teams: repeated causes show only across postmortems |
 | `ops` = 0, solo | 1 | ten lines and an issue beat a template nobody fills |
-| `data` = `personal`/`sensitive` | at least 2, with a breach-register entry when personal data was involved | GDPR Art. 33(5) |
+| `data` = `personal`/`sensitive` | at least 2, noting which data was exposed and whose | the fix and the notice to affected customers depend on knowing what leaked |
 
 ## Move up when
 - The same cause appears in two postmortems: step 3 (tracking) was missing or failed; give priority actions a due date.
 - More than a few open postmortem actions are older than their due date for two months: report them monthly to whoever sets priorities.
 - Several teams have incidents: a shared archive and a monthly cross-team review (step 4).
-- A regulator or customer contract requires post-incident reports: step 5.
+- A customer contract requires post-incident reports: step 3 at least, and send the report as the contract says.
 
 ## Do not adopt when
 - A postmortem for every alert: tie it to the trigger list; low-severity issues get a ticket.
@@ -88,7 +87,7 @@ Dangerous defaults: postmortems kept in a private chat (lost); postmortems that 
 
 ## Where to look
 - **In the repo**: `docs/incidents/**`, `docs/postmortems/**`, `postmortems/**`, `incidents/**`, `PIR*`, `*postmortem*.md`, `.github/ISSUE_TEMPLATE/*postmortem*`, `*incident*` issue templates; dates in file names (gaps show missing ones); CHANGELOG entries that mention incidents.
-- **Outside the repo**: open issues labelled `postmortem` or `incident-action` and their age (`gh issue list --label postmortem --json createdAt,state`, read-only); incident list in the paging or incident tool (read-only API/MCP) compared with postmortems written; GDPR breach register owner when `data` is personal.
+- **Outside the repo**: open issues labelled `postmortem` or `incident-action` and their age (`gh issue list --label postmortem --json createdAt,state`, read-only); incident list in the paging or incident tool (read-only API/MCP) compared with postmortems written.
 
 ## Operate it
 - **Postmortem never written**: the owner was not named at the end of the incident; make naming the owner the IC's closing step.
@@ -109,5 +108,3 @@ Dangerous defaults: postmortems kept in a private chat (lost); postmortems that 
 - [Postmortem Process](https://docs.pagerduty.com/ops-guides/incident-response-guide/postmortem-process) · PagerDuty · required for SEV-1/2, meeting within 3 calendar / 5 business days, statuses, only high-priority tickets (read 2026-12-04)
 - [Postmortem Best Practices](https://docs.pagerduty.com/ops-guides/postmortem-best-practices) · PagerDuty · guide and template; notes the end of life of the in-product Postmortems feature (read 2026-12-04)
 - [SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) · NIST, April 2025 · lessons learned shared as soon as identified, continuous improvement across CSF functions (read 2026-12-04)
-- [DORA, Regulation (EU) 2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) · EU · Art. 13(2) post-incident reviews after major incidents; Art. 17(2) root causes identified, documented and addressed (read 2026-12-04)
-- [GDPR Art. 33](https://gdpr-info.eu/art-33-gdpr/) · unofficial consolidated text · document every personal-data breach (read 2026-12-04)

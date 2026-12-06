@@ -10,6 +10,9 @@ const CHECKLIST = resolve(dirname(fileURLToPath(import.meta.url)), '../checklist
 
 const countLines = (text) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
 
+// One citation: repo/path, optional lines (a, a-b, a,b), optional @commit.
+const CITE = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/;
+
 /** Text of the file, or { error } when it cannot be read inside the repo. */
 function readCited(repo, path, withLines = false) {
   const rel = normalize(path);
@@ -96,7 +99,7 @@ export function checkWorkflow(reportText) {
   return problems;
 }
 
-export function checkGrounded(reportText, facts, scorecard, drafts) {
+export function checkGrounded(reportText, facts, scorecard, drafts, options = { requireQuotes: false }) {
   const repos = new Map(facts.repos.map((r) => [r.name, r]));
   const known = scorecard
     ? new Set(scorecard.checks.map((c) => c.id))
@@ -111,7 +114,7 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
     if (/^DOP\d\d$/.test(cite)) {
       reason = known.has(cite) ? null : 'unknown check';
     } else {
-      const m = /^([^/:@\s]+)\/([^:@\s]+?)(?::(\d+(?:[-,]\d+)*))?(?:@([0-9a-f]{7,40}))?$/.exec(cite);
+      const m = CITE.exec(cite);
       const repo = m && repos.get(m[1]);
       if (m && repo) {
         // A range "a-b" must run forward; line numbers start at 1.
@@ -155,13 +158,14 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
 
   // The marker may sit inside the span or right after it; both mean a file the fix creates.
   // "(changed)" marks a draft that rewrites an existing file.
-  const scan = (text) => [...text.matchAll(/`([^`\n]+)`( \((?:new|changed)\))?/g)].map((m) => {
+  // A quote span right after a citation belongs to it, so the scan never sees it as a citation.
+  const scan = (text) => [...text.matchAll(/`([^`\n]+)`(?:( \((?:new|changed)\))| *quote *`([^`\n]+)`)?/g)].map((m) => {
     const inside = /^(.*\S) \((new|changed)\)$/.exec(m[1]);
     const kind = inside ? inside[2] : m[2]?.slice(2, -1);
-    return { cite: inside ? inside[1] : m[1], isNew: kind === 'new', isChanged: kind === 'changed' };
+    return { cite: inside ? inside[1] : m[1], isNew: kind === 'new', isChanged: kind === 'changed', quote: m[3] };
   });
   // The lead records fixed citations under Dropped; they are not claims of the report.
-  const body = reportText.replace(/^## Dropped\s*$[\s\S]*?(?=^## |(?![\s\S]))/m, '');
+  const body = reportText.replace(/^#{2,3} Dropped\s*$[\s\S]*?(?=^#{2,3} |(?![\s\S]))/m, '');
   const proposed = [];
   const okMarked = new Set(); // new/changed cites that resolve, so they can ground a finding
   // A draft is a file: a folder of that name is not one.
@@ -186,6 +190,33 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
   const spans = (text) => scan(text).filter((s) => !s.isNew && !s.isChanged).map((s) => s.cite);
   const citations = [...new Set(spans(body).filter((c) => judge(c) !== undefined))];
 
+  // A quote proves the cited line says what the finding claims; a guessed line fails it.
+  const squash = (s) => s.replace(/\s+/g, ' ').trim();
+  const verifiedQuotes = new Set();
+  const checkedQuotes = new Set();
+  const fileLines = new Map();
+  for (const s of scan(body)) {
+    if (s.quote === undefined || s.isNew || s.isChanged || judge(s.cite) !== null || /^DOP\d\d$/.test(s.cite)) continue;
+    const key = `${s.cite}\0${s.quote}`;
+    if (checkedQuotes.has(key)) continue;
+    checkedQuotes.add(key);
+    const m = CITE.exec(s.cite);
+    const quote = squash(s.quote);
+    if (!m[3]) { missing.push({ cite: s.cite, reason: 'quote needs a line' }); continue; }
+    if (quote.length < 12) { missing.push({ cite: s.cite, reason: 'quote too short' }); continue; }
+    const repo = repos.get(m[1]);
+    const fileKey = `${m[1]}\0${m[2]}\0${m[4] || repo.commit}`;
+    if (!fileLines.has(fileKey)) fileLines.set(fileKey, readCited(m[4] ? { ...repo, commit: m[4] } : repo, m[2], true).text.split('\n'));
+    const text = fileLines.get(fileKey);
+    // Only the listed lines count: "2,4" is lines 2 and 4, not 2 to 4.
+    const cited = squash(m[3].split(',').map((part) => {
+      const [a, b = a] = part.split('-').map(Number);
+      return text.slice(a - 1, b).join(' ');
+    }).join(' '));
+    if (cited.includes(quote)) verifiedQuotes.add(key);
+    else missing.push({ cite: s.cite, reason: 'quote not on the cited lines' });
+  }
+
   const uncited = [];
   const section = /^## Findings\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(body);
   // Entries start at a bold check id; sub-bullets such as "- **Fix:**" stay inside the entry.
@@ -196,13 +227,15 @@ export function checkGrounded(reportText, facts, scorecard, drafts) {
   const entries = (section ? section[1] : '').split(/^(?=(?:- )?\*\*(?:DOP|new)|\*\*(?![^*\n]*(?::\*\*|\*\*:))|#{1,6} )/m)
     .filter((e) => /^(?:- )?\*\*(?:DOP|new)/.test(e) || (e.startsWith('**') && !/^\*\*[^*\n]*(?::\*\*|\*\*:)/.test(e)) || /^#{3,6} .*(?:DOP\d\d|\bnew\b)/.test(e.split('\n')[0]));
   for (const entry of entries) {
-    const ok = spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null)
-      || scan(entry).some((s) => (s.isNew || s.isChanged) && okMarked.has(s.cite));
+    const ok = options.requireQuotes
+      ? scan(entry).some((s) => s.quote !== undefined && verifiedQuotes.has(`${s.cite}\0${s.quote}`))
+      : spans(entry).some((c) => !/^DOP\d\d$/.test(c) && judge(c) === null)
+        || scan(entry).some((s) => (s.isNew || s.isChanged) && okMarked.has(s.cite));
     if (!ok) uncited.push(entry.split('\n')[0]);
   }
   // Experts' findings files have no workflow section; only a report is checked.
   const workflow = reportText.replace(/^\uFEFF/, '').trimStart().startsWith('# Going to production') ? checkWorkflow(reportText) : [];
-  return { ok: !missing.length && !uncited.length && !workflow.length, citations, missing, uncited, proposed, workflow };
+  return { ok: !missing.length && !uncited.length && !workflow.length, citations, missing, uncited, proposed, workflow, quoted: verifiedQuotes.size };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
@@ -211,9 +244,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const scoreFile = flag('--scorecard');
   const draftsDir = flag('--drafts');
   const json = args.includes('--json');
-  const [reportFile, factsFile] = args.filter((a) => a !== '--json');
+  const requireQuotes = args.includes('--quotes');
+  const [reportFile, factsFile] = args.filter((a) => a !== '--json' && a !== '--quotes');
   if (!reportFile || !factsFile) {
-    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--drafts dir] [--json]');
+    console.error('usage: check-grounded.mjs <report.md> <facts.json> [--scorecard scorecard.json] [--drafts dir] [--quotes] [--json]');
     process.exit(2);
   }
   const result = checkGrounded(
@@ -221,12 +255,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     JSON.parse(readFileSync(factsFile, 'utf8')),
     scoreFile ? JSON.parse(readFileSync(scoreFile, 'utf8')) : undefined,
     draftsDir ?? undefined,
+    { requireQuotes },
   );
   if (json) console.log(JSON.stringify(result, null, 2));
   else {
     for (const m of result.missing) console.log(`missing: ${m.cite} (${m.reason})`);
     for (const u of result.uncited) console.log(`uncited: ${u}`);
     for (const w of result.workflow) console.log(`workflow: ${w}`);
+    console.log(`quoted: ${result.quoted}`);
     console.log(result.ok ? 'grounded' : 'NOT grounded');
   }
   process.exit(result.ok ? 0 : 1);

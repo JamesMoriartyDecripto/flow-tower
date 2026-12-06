@@ -23,7 +23,7 @@ transport, every tool call audited (DOP41).
 | 2 · bounded consumption | Rate limits (per IP before auth, per account after), body, page-size and timeout limits, indexed credential lookup; spending caps on paid third-party calls | anything public; DOP33 from tier 1 | 0 (app middleware or edge rules of [TOPO-EDGE](TOPO-EDGE.md)) | developers | a day or two |
 | 3 · spec as contract | OpenAPI 3.x in the repo, generated from code or written first; CI checks routes against it (Schemathesis, Dredd-style tests); old versions inventoried and retired | a public or partner API, a frontend team apart from the backend, tier 2 | 0 | developers | days |
 | 4 · managed identity and keys | OIDC provider (Auth0, Entra ID, Cognito, Keycloak, Zitadel) for users; hashed, prefixed, scoped API keys with expiry; OAuth client credentials for partners; dynamic scan of staging (ZAP, DOP27) | B2B customers, partner integrations, SSO asked, tier 2-3 | 0-several hundred (per active user pricing; to verify) | someone owning identity | 1-3 weeks |
-| 5 · API gateway and sender-constrained tokens | Gateway with per-client quotas and key management (cloud API gateway, Kong, Tyk), mTLS or DPoP-bound tokens, central authorization (OPA, Cedar, OpenFGA) | many services or partners, regulated APIs (open banking, health) | gateway fees plus people | platform and security team | weeks to months |
+| 5 · API gateway and sender-constrained tokens | Gateway with per-client quotas and key management (cloud API gateway, Kong, Tyk), mTLS or DPoP-bound tokens, central authorization (OPA, Cedar, OpenFGA) | many services or partners, APIs that move money or health data | gateway fees plus people | platform and security team | weeks to months |
 
 ## Default by profile
 | Profile | Step | Why |
@@ -31,7 +31,7 @@ transport, every tool call audited (DOP41).
 | Tier 0 · prototype | 1 | One missed check leaks every user's data; tests cost an afternoon |
 | Tier 1 · first customers | 1 + 2; spec in the repo if anyone else calls the API | Bots find public APIs within days; limits stop the cheap attacks |
 | Tier 2 · growth | 1-3, plus 4 for partners or SSO; ZAP against staging | Several teams change routes; the spec and tests catch drift |
-| Tier 3 · enterprise or regulated | 1-4, 5 where the frame or the number of services asks | Audited access, separation of duties, sender-constrained tokens in some frames |
+| Tier 3 · enterprise | 1-4, 5 where a partner or the number of services asks | Logged access, separation of duties, sender-constrained tokens where a stolen token would move money |
 | Personal or sensitive data | 1-2 at tier 0, with object checks tested per field (API3: no extra fields in responses) | Excessive data exposure is the usual leak |
 | Service exposes an MCP server | 1-2 applied to tools, plus the MCP block below | An agent calls tools at machine speed with the user's rights |
 | No ops people | 1-2 in code, 4 bought as a managed identity service | Do not run your own identity server without someone to patch it |
@@ -43,7 +43,7 @@ transport, every tool call audited (DOP41).
   limits at the edge and per account; move ids to random UUIDs.
 - **A customer asks for SSO, SCIM or audit of API access** → managed OIDC provider (step 4).
 - **More than ~5 services** (illustrative) repeat the same auth and quota code → gateway or shared library (step 5).
-- **A frame names sender-constrained tokens** (some open-banking profiles) → mTLS or DPoP (step 5).
+- **A partner requires sender-constrained tokens** (some open-banking profiles) → mTLS or DPoP (step 5).
 
 ## Do not adopt when
 - **An API gateway as the first security step**: it does not know who owns record 42; object checks live in the
