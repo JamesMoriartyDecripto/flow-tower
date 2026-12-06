@@ -21,6 +21,6 @@ Why: a measured run went to the experts without the team's plan (plan.mjs never 
    - the CLI exits 1 on gaps, and 0 with `--allow` printing the `allowed:` line;
    - no argument exits 2 with the usage line.
 
-Files: +examples/devops-studio/scripts/ready.mjs, +examples/devops-studio/scripts/ready.d.mts, +tests/devops-studio-ready.test.ts
+Files: examples/devops-studio/scripts/ready.mjs+, examples/devops-studio/scripts/ready.d.mts+, tests/devops-studio-ready.test.ts+
 
 Continuation (the first attempt was red only on typecheck; keep that work): `npm run check` fails with tests/devops-studio-ready.test.ts(40,56): error TS2322: Type '{ path: string; kind: string; dependencies: number; lockfile: null; }' is not assignable to type '{ path: string; kind: string; dependencies: number; lockfile: string; }'. Type the manifests the helper `repo(...)` takes so `lockfile` is `string | null` (import `ManifestFact` from examples/devops-studio/scripts/facts.d.mts, or annotate the `bare` and locked manifests), change nothing else, and run `npx tsc --noEmit -p .` on that file's project to confirm.
