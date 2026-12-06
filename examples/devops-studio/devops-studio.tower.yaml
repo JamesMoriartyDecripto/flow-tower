@@ -399,8 +399,9 @@ layers:
         type: human
         label: Clarify terms
         description: >-
-          The team answers the cartographer's questions (what is this worker, how does that client reach the
-          API) or points to the repo that explains it; the answers go into system.md. Experts start only from
+          The lead first answers what the issue comments, decision files and named repos already say; the
+          team answers the rest (what is this worker, how does that client reach the API) or points to
+          the repo that explains it. The answers go into system.md with their source. Experts start only from
           a system model with no open question, or with each one marked unanswered.
         approval: { by: user, actions: [approve, edit], per: question }
       - { id: cicd, agent: cicd, label: CI/CD }
@@ -423,6 +424,7 @@ layers:
     edges:
       - "lead -> system [spawn]"
       - "system -> clarify: questions"
+      - "clarify -> system [return]: answers, sources"
       - "clarify -> lead [return]: answers"
       - "lead -> cicd [spawn]"
       - "lead -> testing [spawn]"

@@ -104,7 +104,11 @@ Run them from the root of this repo.
 Launch the cartographer ([prompts/cartographer.md](cartographer.md)) as `DevOps cartographer` with the run
 date and the run folder. It writes `<run>/system.md`: every component (services, workers, queues, scheduled
 jobs, external clients, bots, people who operate them), the diagram, one piece of work end to end, the plan
-by component and the questions. Put every question to the user in one message, the term, where it appears
+by component and the questions. Before asking anyone, look for the answers: the comments of the issues the
+question or the plan cites and a search of the organization's issues for the term (`gh api`, GET only), the
+team's decision and glossary files, and the local checkouts of repos the question names (a workspace, a
+predecessor service, a client) that the user lets you read. Write each answer found under its question with
+its source and `stated` or `inferred`. Then put every question still open to the user in one message, the term, where it appears
 and what the code suggests, and write each answer into `system.md` under the question. A question the user
 leaves unanswered stays marked `unanswered`; never answer one yourself from memory. The experts start only
 after this.
