@@ -82,7 +82,6 @@ const SCANNERS = {
     }))) };
   },
   hadolint(repo) {
-    if (!repo.dockerfiles.length) return { ran: true, findings: [] };
     const findings = [];
     for (const d of repo.dockerfiles) {
       const r = viaJson('hadolint', ['--format', 'json', d.path], repo, [1], (v) => v.map((f) => ({ path: d.path, line: f.line, rule: f.code, level: f.level })));
@@ -109,6 +108,7 @@ const SCANNERS = {
 // Which scanners apply to a repo; the rest are recorded as not run.
 const applies = (name, repo) => {
   if (name === 'actionlint' || name === 'zizmor') return repo.ci.some((c) => c.system === 'github') || 'no GitHub workflows';
+  if (name === 'hadolint') return repo.dockerfiles.length > 0 || 'no Dockerfiles';
   if (name === 'checkov') return repo.iac.length > 0 || repo.dockerfiles.length > 0 || 'no IaC or Dockerfiles';
   return true;
 };

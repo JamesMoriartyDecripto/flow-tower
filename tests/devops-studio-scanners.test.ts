@@ -124,4 +124,12 @@ describe('devops-studio scanners', () => {
     const r = runEnv(bin, facts, tmp, { GITLEAKS_CONFIG: 'nope.toml' });
     expect(r).toEqual({ ran: false, reason: `config not found: ${join(tmp, 'nope.toml')}` });
   });
+
+  it('records hadolint as not run when the repo has no Dockerfiles', { timeout: 20000 }, () => {
+    const { bin, facts } = setup();
+    const facts2 = JSON.parse(readFileSync(facts, 'utf8'));
+    facts2.repos[0].dockerfiles = [];
+    writeFileSync(facts, JSON.stringify(facts2));
+    expect(JSON.parse(run(bin, facts).text).repos[0].scanners.hadolint).toEqual({ ran: false, reason: 'no Dockerfiles' });
+  });
 });
