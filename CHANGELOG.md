@@ -26,6 +26,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Fixed
 
+- `examples/model-benchmark`: three judge logs no longer print the absolute checkout path of the machine that ran them (#505).
+
 - `examples/devops-studio` runs from a copy (#503). The prompts call the scripts and cards through `<studio>`, the studio's folder (`examples/devops-studio` in a checkout, `./devops-studio` after `flow-tower copy devops-studio`), instead of this repo's path; the lead launches each role on its agent's model through the dev squad's runner when the harness cannot; the gallery row describes the current studio.
 
 - `examples/devops-studio`: the tower, the prompts and the README agree again (#501). `lead.md` runs `check-drafts.mjs` and `check-reader.mjs` by their path from the repo root (the old commands failed and lit nothing), the readable gate returns once as the tower says, the synthesizer is told to return the report between the markers the lead reads, repos are cloned into the run folder where the scripts look, and `plan.mjs` reruns after a context correction. The agents declare the tools their prompts use; the lint node and the README name the linters the lead runs; tier 3 is enterprise; README "Run it" follows the current lead.

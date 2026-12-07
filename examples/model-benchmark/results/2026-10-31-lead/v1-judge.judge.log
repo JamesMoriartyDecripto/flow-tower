@@ -23,4 +23,4 @@
   fail z-ai/glm-5.3 temp-cleanup #2: check failed: AssertionError [ERR_ASSERTION]: S1 must be keep
   fail moonshotai/kimi-k2.6 temp-cleanup #2: check failed: AssertionError [ERR_ASSERTION]: export default must be an object of id -> "keep" | "drop"
   fail z-ai/glm-5.3-flash temp-cleanup #2: check failed: AssertionError [ERR_ASSERTION]: S1 must be keep
-wrote /home/igris/flow-tower/examples/model-benchmark/results/2026-10-31-lead/judge.judged.jsonl
+wrote <checkout>/examples/model-benchmark/results/2026-10-31-lead/judge.judged.jsonl
