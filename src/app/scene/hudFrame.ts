@@ -142,7 +142,7 @@ export function useHudFrame(controls: React.RefObject<CameraControls | null>, la
     // Panels mount (and slide in) after this render: measure once they are laid out.
     const t = [setTimeout(() => measure(false), 0), setTimeout(() => measure(true), 300)];
     return () => t.forEach(clearTimeout);
-  }, [size.width, size.height, selected, listing, card, feedOpen, scale, invalidate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [size.width, size.height, selected, listing, card, feedOpen, scale, invalidate]);
 
   useFrame((_, dt) => {
     const k = 1 - Math.exp(-dt * 8);
@@ -185,5 +185,5 @@ export function useHudFrame(controls: React.RefObject<CameraControls | null>, la
       keepAlive(1200);
     }, wasOpen ? 30 : 350); // the first selection waits for the inspector to open and the projection to settle
     return () => clearTimeout(t);
-  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected]);
 }

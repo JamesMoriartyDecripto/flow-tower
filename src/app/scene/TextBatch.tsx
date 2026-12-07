@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
-// @ts-expect-error troika-three-text ships no type declarations
 import { BatchedText, Text } from 'troika-three-text';
 import type { ColorRepresentation, Object3D } from 'three';
 

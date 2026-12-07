@@ -16,7 +16,7 @@ export function PhoneTabs({ sheet, onSheet }: { sheet?: PhoneSheet; onSheet(s?: 
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     onSheet(undefined);
-  }, [focusedLayer, selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusedLayer, selected]);
 
   return (
     <nav className="panel phone-tabs" aria-label="Panels">

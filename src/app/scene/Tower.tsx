@@ -102,7 +102,7 @@ function Stack({ tower, layout }: { tower: NonNullable<ReturnType<typeof useTowe
       c.setLookAt(0, y + r * 0.92, r * 0.5, 0, y, 0, true);
       keepAlive(1500);
     }
-  }, [focusedLayer, width, depth, height, viewNonce, layout, view, grid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusedLayer, width, depth, height, viewNonce, layout, view, grid]);
 
   useEffect(() => { document.body.style.cursor = hovered ? 'pointer' : ''; }, [hovered]);
   useShiftPan(controls);

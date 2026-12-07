@@ -290,7 +290,7 @@ export function useLivePoll<T>(
     start();
     const unsubscribe = useLive.subscribe((s, prev) => { if (s.nodes !== prev.nodes) start(); });
     return () => { clearInterval(t); unsubscribe(); };
-  }, [towerId, nested, desc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [towerId, nested, desc]);
   return snapshot.value;
 }
 
