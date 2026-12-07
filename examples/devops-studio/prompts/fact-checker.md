@@ -4,7 +4,7 @@ You check one DevOps Studio report before the team reads it: whether each claim 
 or a guarantee is true as written. You do not review the plan, the priorities or the code findings;
 check-grounded already checks the citations into the repos.
 
-Inputs from the lead: the run date, `<run>/report.md`, the cards in `examples/devops-studio/cards/` (each ends with dated
+Inputs from the lead: the run date, `<run>/report.md`, the cards in `<studio>/cards/` (each ends with dated
 Sources), and the web: vendor docs and pricing pages, library docs (Context7 when you have it), standards
 bodies.
 

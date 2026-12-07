@@ -69,10 +69,12 @@ View the tower:
 
     node bin/flow-tower.js examples/devops-studio
 
-Run a review from your harness (Claude Code, Codex, Pi) in a checkout of this repo:
+Run a review from your harness (Claude Code, Codex, Pi), in a checkout of this repo or in your own project
+after `flow-tower copy devops-studio` (the [flow-tower-use-example](../../skills/flow-tower-use-example/SKILL.md)
+skill). `<studio>` is the studio's folder: `examples/devops-studio` here, `./devops-studio` in a copy.
 
 1. Fill in [context-example.md](context-example.md) for your team.
-2. Ask the session: *"Follow examples/devops-studio/prompts/lead.md: review the GitHub organization
+2. Ask the session: *"Follow `<studio>/prompts/lead.md`: review the GitHub organization
    `<org>`, goal ship, context in `<path to the form>`."* The lead makes a run folder outside any repo, named
    `devops-studio-<project>-<run date>`, lists the organization's repos with `repos.mjs`, clones them into
    it and copies the form and `gitleaks.toml` there ([lead.md](prompts/lead.md) § 1-2).
@@ -140,7 +142,8 @@ formats to [gitleaks.toml](gitleaks.toml): the default rules miss keys that look
   decided by judgement. Add a row when a team asks about one.
 - **Checks.** Add a row to `checklist.md`. If code can decide it, add a line to the "Facts each check reads"
   table and a predicate in `scripts/checks-rules.mjs`. The test fails when the two disagree.
-- **Models.** Chosen by quality per price: the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/) (read 2026-12-06) gave the shortlist, and a real six-repo review settled each role, through OpenRouter. The lead, the cartographer and the six experts run `openai/gpt-6.2-sol` (57, $1.01 a task): every expert was grounded on the first try at $0.15 to $0.27. Security and the situation judge run `openai/gpt-6.2-astra`: the judge must be strict, and Astra scored a first pass 1 of 5 (on that run's 5-point judge; it now has 7 checks) where `google/gemini-4-neon` gave the same report 5 of 5. The synthesizer runs `anthropic/claude-opus-5.5`: on the same findings Astra and Opus understood the situation equally (2 of 5 before the judge's returns), but Opus wrote three times the report and the runnable drafts ($2.90 against $1.18). The fact checker runs `google/gemini-4-hydrogen` (0 wrong, $0.06). The three readers run `openai/gpt-6.2-sol`. The judge and the fact checker are another family than the synthesizer they check. The measured run cost $14.51: the panel $1.86, the first synthesis $2.90, a first return that rewrote the report $6.04, two targeted returns $0.29 and $0.30, the judges about $3.10. Prices and scores move monthly: re-read them before a run, and change the models in `agents:`.
+- **Models.** Chosen by quality per price: the [Artificial Analysis Intelligence Index](https://artificialanalysis.ai/) (read 2026-12-06) gave the shortlist, and a real six-repo review settled each role, through OpenRouter. The lead, the cartographer and the six experts run `openai/gpt-6.2-sol` (57, $1.01 a task): every expert was grounded on the first try at $0.15 to $0.27. Security and the situation judge run `openai/gpt-6.2-astra`: the judge must be strict, and Astra scored a first pass 1 of 5 (on that run's 5-point judge; it now has 7 checks) where `google/gemini-4-neon` gave the same report 5 of 5. The synthesizer runs `anthropic/claude-opus-5.5`: on the same findings Astra and Opus understood the situation equally (2 of 5 before the judge's returns), but Opus wrote three times the report and the runnable drafts ($2.90 against $1.18). The fact checker runs `google/gemini-4-hydrogen` (0 wrong, $0.06). The three readers run `openai/gpt-6.2-sol`. The judge and the fact checker are another family than the synthesizer they check. The measured run cost $14.51: the panel $1.86, the first synthesis $2.90, a first return that rewrote the report $6.04, two targeted returns $0.29 and $0.30, the judges about $3.10. When the harness cannot launch a role on its model, the lead launches it through the
+  dev squad's runner ([flow-tower-squad](../../skills/flow-tower-squad/SKILL.md), lead.md § 3). Prices and scores move monthly: re-read them before a run, and change the models in `agents:`.
 - **Budget.** The $15 per run in the tower is *illustrative*: 3 to 5 repos with 4 to 6 experts. The
   scripts cost nothing.
 

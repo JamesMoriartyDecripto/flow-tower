@@ -8,6 +8,10 @@ tests, build, environments, release, runtime, IaC, data operations, security of 
 observability. Law and compliance are out of scope: sensitive data raises technical controls (encryption,
 backups, logged access), never a legal requirement, and the report cites no law.
 
+`<studio>` is the folder that holds this prompt's tower: `examples/devops-studio` in a flow-tower checkout,
+`./devops-studio` after `flow-tower copy devops-studio`. Every command below uses it, from any folder; give
+it to every subagent with the run folder.
+
 ## 1. Scope
 
 Ask for, or read from the user's message:
@@ -50,14 +54,14 @@ received one can name commands to run.
 
 ## 2. Facts
 
-    node examples/devops-studio/scripts/repos.mjs list <owner>... --run <run> [--related <owner/name>]...
-    node examples/devops-studio/scripts/repos.mjs check --run <run>
-    cp examples/devops-studio/gitleaks.toml <run>/gitleaks.toml
-    node examples/devops-studio/scripts/inventory.mjs <repo>... --context <run>/context.md --out <run>/facts.json
-    GITLEAKS_CONFIG=<absolute run path>/gitleaks.toml node examples/devops-studio/scripts/scanners.mjs <run>/facts.json
-    node examples/devops-studio/scripts/checks.mjs <run>/facts.json --out <run>/scorecard.json
-    node examples/devops-studio/scripts/plan.mjs --run <run>
-    node examples/devops-studio/scripts/stale-cards.mjs --today <run date> > <run>/stale-cards.json
+    node <studio>/scripts/repos.mjs list <owner>... --run <run> [--related <owner/name>]...
+    node <studio>/scripts/repos.mjs check --run <run>
+    cp <studio>/gitleaks.toml <run>/gitleaks.toml
+    node <studio>/scripts/inventory.mjs <repo>... --context <run>/context.md --out <run>/facts.json
+    GITLEAKS_CONFIG=<absolute run path>/gitleaks.toml node <studio>/scripts/scanners.mjs <run>/facts.json
+    node <studio>/scripts/checks.mjs <run>/facts.json --out <run>/scorecard.json
+    node <studio>/scripts/plan.mjs --run <run>
+    node <studio>/scripts/stale-cards.mjs --today <run date> > <run>/stale-cards.json
 
 `repos.mjs check` must exit 0 before anything else runs: every repo of the organization is cloned in the
 run folder or excluded with a reason. Look for repos of other owners that the code names as a client or a
@@ -66,13 +70,13 @@ each with `--related`, or ask the user. `plan.mjs` runs after `inventory.mjs` an
 `plan` to facts.json, which inventory rewrites): the team's open issues, milestones with due dates, open PRs
 and roadmap files, titles only.
 
-Then `node examples/devops-studio/scripts/ready.mjs <run>/facts.json` must print `ready` before any expert
+Then `node <studio>/scripts/ready.mjs <run>/facts.json` must print `ready` before any expert
 starts. Each line it prints is a step that did not happen: run it (plan.mjs), or install the scanner and run
 `scanners.mjs` again (osv-scanner for a repo with a lockfile, gitleaks for every repo). Only when a scanner
 cannot be installed, rerun it with `--allow` and copy its lines into "About this review": the vulnerability
 verdicts then rest on the team's issues alone, and the report says so.
 
-Run them from the root of this repo.
+Run them with Node 22; they have no dependencies.
 
 - The run date is today's date, taken from the system (`date -u +%F`), never from what you remember. Your
   knowledge and the experts' stop months before it, and in this field a year is long: tools are deprecated,
@@ -130,7 +134,13 @@ after this.
 
 ## 3. Panel
 
-Pick experts by goal, at most 7 per round:
+Pick experts by goal, at most 7 per round. Each subagent runs on the model its agent names in the tower
+(`agents:`). When your harness cannot launch another vendor's model, launch the role through the dev
+squad's runner (the `flow-tower-squad` skill; `flow-tower squad init` installs it in a project), with the
+brief as its task and only the run folder writable:
+
+    node tools/squad/run.mjs --role doc-writer --model <the agent's model> --write <run> --repo <run> --task <brief file>
+
 
 | Goal | Experts |
 |---|---|
@@ -194,9 +204,9 @@ price and guarantee claim against the cards and the vendors' own pages, writes t
 `<run>/report.checked.md` and the claims table to `<run>/claims.md`. Read the claims marked `wrong` or
 `settled`; when one changes a launch-plan step, a total or a drafted file, send it back to the synthesizer
 once, otherwise move
-`report.checked.md` to `report.md`. Then run, from this repo's root:
+`report.checked.md` to `report.md`. Then run:
 
-    node examples/devops-studio/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts --quotes
+    node <studio>/scripts/check-grounded.mjs <run>/report.md <run>/facts.json --scorecard <run>/scorecard.json --drafts <run>/drafts --quotes
     actionlint <run>/drafts/*/.github/workflows/*.y*ml
     zizmor --offline <run>/drafts/*/.github/workflows/
     shellcheck <drafted shell scripts>
@@ -223,7 +233,7 @@ once, otherwise move
 
 Then check the drafts against the repos they deploy, without running the repos' code:
 
-    node examples/devops-studio/scripts/check-drafts.mjs <run>/drafts <run>
+    node <studio>/scripts/check-drafts.mjs <run>/drafts <run>
 
 It flags a tool called after an install that omits the devDependencies it comes from, a build output git
 ignores that the draft never builds, a code generator run on part of its schemas, a file the draft points
@@ -245,7 +255,7 @@ open after that goes in the report's Open questions with the judge's line.
 
 Then the report must work for the people who receive it. First the script:
 
-    node examples/devops-studio/scripts/check-reader.mjs <run>/report.md --template examples/devops-studio/report-template.md
+    node <studio>/scripts/check-reader.mjs <run>/report.md --template <studio>/report-template.md
 
 It checks that every section of the template is there, that the first page has no internal code, that every
 abbreviation of the report is in the Glossary and that every launch-plan row has a "Done when". Its lines go
@@ -257,7 +267,7 @@ one per reader (`founder`, `cto`, `developer`), each with only the run date, its
 repos, the report and the drafts, and its output file `<run>/readers/<reader>.md`. Never give them the
 system model, the findings or the judge's files, and never tell them what earlier readers said. Then:
 
-    node examples/devops-studio/scripts/check-reader.mjs <run>/report.md --template examples/devops-studio/report-template.md --readers <run>/readers
+    node <studio>/scripts/check-reader.mjs <run>/report.md --template <studio>/report-template.md --readers <run>/readers
 
 A reader passes at 8 of 10 with no wrong fact and no question unanswered. Read each `wrong` line in the
 code before acting on it. Every wrong fact and every unanswered question goes back to the synthesizer, at
