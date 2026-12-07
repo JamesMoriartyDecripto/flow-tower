@@ -7,13 +7,12 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { cleanEnv } from './fixtures/clean-env';
 // The squad's role helpers are plain ESM with no types, so they are imported as untyped modules here.
 import { DEFAULTS, modelFor } from '../tools/squad/config.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { ROLES, canWrite, finishRule, isRole, needsVerdict, roleRule, startupWrite, writeArgFor } from '../tools/squad/roles.mjs';
 import { pickMode } from '../tools/squad/mode.mjs';
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), '..');
 const NONE = { oneshot: false, batch: false, loop: false };
-const ALL = Object.keys(ROLES) as string[];
+const ALL = Object.keys(ROLES) as (keyof typeof ROLES)[];
 
 describe('role registry (#334)', () => {
   it('lists the ten squad roles', () => {

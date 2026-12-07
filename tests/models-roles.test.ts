@@ -4,7 +4,6 @@ import { buildTower } from '../src/core/loader';
 import { classifyNode, ROLE_CLASSES } from '../src/core/roles';
 import { TowerSchema, type TowerDef } from '../src/core/schema';
 import type { ResolvedNode, ResolvedTower } from '../src/core/types';
-// @ts-expect-error plain Node script with no type declarations, imported on purpose
 import { ROLE_FILTERS, capPerFamily, cataloguePicks, dropVariants, familyOf, meets } from '../skills/flow-tower-costs/roles.mjs';
 
 const none = { read: async () => undefined };

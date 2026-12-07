@@ -4,11 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // The procedure and its helpers are plain JavaScript; the fakes below record every call so the scope is checked in order.
-// @ts-expect-error plain .mjs without declarations
 import { judgePrompt, numberFindings, parseJudgement } from '../tools/squad/runner-judge.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { parseFiles } from '../tools/squad/files-check.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { workIssue } from '../tools/squad/runner-core.mjs';
 
 const ISSUE = { number: 91, title: 'Add a badge', body: 'Show a badge on the card.' };

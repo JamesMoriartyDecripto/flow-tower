@@ -1,7 +1,6 @@
 import { homedir, tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 // The procedure is plain JavaScript; the fakes below record every call so each route can be checked in order.
-// @ts-expect-error plain .mjs without declarations
 import { parseTriage, scrub, workIssue } from '../tools/squad/runner-core.mjs';
 
 const ISSUE = { number: 91, title: 'Add a badge', body: 'Show a badge on the card.' };

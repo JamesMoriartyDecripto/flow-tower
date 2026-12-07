@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 // The gate's rules are plain ESM with no types, so they are imported as untyped modules here.
-// @ts-expect-error plain .mjs without declarations
 import { checkFinding, parseVerdict, readiness } from '../tools/squad/gate.mjs';
 
 const SRC = 'a\nb\nconst x = 1;\nd\ne\nf\ng\nh';
@@ -153,7 +152,6 @@ describe('readiness', () => {
   });
 });
 
-// @ts-expect-error plain .mjs without declarations
 import { clean } from '../tools/squad/gate.mjs';
 
 describe('clean', () => {
@@ -206,7 +204,6 @@ describe('gate command line', () => {
   });
 });
 
-// @ts-expect-error plain .mjs without declarations
 import { reviewedCommit } from '../tools/squad/gate.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -365,7 +362,6 @@ describe('readiness unverified findings by severity', () => {
   });
 });
 
-// @ts-expect-error plain .mjs without declarations
 import { trimmedKb } from '../tools/squad/gate.mjs';
 
 describe('trimmedKb', () => {
@@ -388,7 +384,6 @@ describe('reviewedCommit forged line 3', () => {
   });
 });
 
-// @ts-expect-error plain .mjs without declarations
 import { readInRepo } from '../tools/squad/gate.mjs';
 
 describe('readInRepo tracked files', () => {

@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // The steward's helpers are plain ESM with no types, so they are imported as untyped modules here.
-// @ts-expect-error plain .mjs without declarations
 import { attemptModels, changedFiles, costOf, gateLabel, linkedIssue, outputDir, parseArgs, passOutcome, summaryRow, unverifiedCount, verdictSummary } from '../tools/squad/prs.mjs';
 
 describe('parseArgs', () => {

@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-// @ts-expect-error plain .mjs script with no declaration file
 import { sttRoundTrip, visionJudge, wer } from '../examples/model-benchmark/scripts/judge-media.mjs';
 
 // A stub fetch that answers every call with the same JSON body and records the requests it saw.

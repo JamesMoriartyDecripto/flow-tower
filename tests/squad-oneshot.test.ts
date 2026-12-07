@@ -4,7 +4,6 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-// @ts-expect-error plain .mjs without declarations
 import { oneshotSystem } from '../tools/squad/oneshot.mjs';
 
 const RUN = 'tools/squad/run.mjs';

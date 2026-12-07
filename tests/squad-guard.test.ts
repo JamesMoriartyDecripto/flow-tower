@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { expect, test } from 'vitest';
-// @ts-expect-error plain .mjs without declarations
 import { relPosix } from '../tools/squad/guard.mjs';
 
 test('relPosix gives a / path for a Windows repo file', () => {

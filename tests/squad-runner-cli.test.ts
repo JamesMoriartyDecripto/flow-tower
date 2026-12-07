@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULTS, loadConfig } from '../tools/squad/config.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { acquireLock, buildDeps, isQueued, nextAction, parseArgs, stageExec } from '../tools/squad/runner.mjs';
 
 // config.d.mts does not describe the runner limits, so the test reads them through this type.
@@ -81,8 +80,8 @@ describe('runner.mjs lock', () => {
 describe('runner.mjs buildDeps', () => {
   it('gives the core every dep and gh method it calls', () => {
     const exec = () => ({ status: 0, stdout: '', stderr: '' });
-    const deps = buildDeps({ repo: '/repo', home: '/home', exec, runner: '/runner', nameWithOwner: 'o/r' });
-    for (const k of ['role', 'worktree', 'writeTasks', 'steps', 'quality', 'push', 'gate', 'spent', 'now']) {
+    const deps = buildDeps({ repo: '/repo', home: '/home', exec, runner: '/runner', nameWithOwner: 'o/r', stage: async () => exec() });
+    for (const k of ['role', 'worktree', 'writeTasks', 'steps', 'quality', 'push', 'gate', 'spent', 'now'] as const) {
       expect(typeof deps[k], k).toBe('function');
     }
     for (const k of ['claim', 'comment', 'fail', 'done', 'draftPr']) {

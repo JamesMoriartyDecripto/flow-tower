@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { isBlocking, scoreRun, summarize, table } from '../examples/model-benchmark/scripts/squad-score.mjs';
 import type { RunLine } from '../examples/model-benchmark/scripts/squad-score.d.mts';
 // The gate's rules are plain ESM with no types, so they are imported as untyped modules here.
-// @ts-expect-error plain .mjs without declarations
 import { checkFinding, parseVerdict } from '../tools/squad/gate.mjs';
 
 const SRC = 'a\nb\nconst x = 1;\nd\ne\nf\ng\nh';

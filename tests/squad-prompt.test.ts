@@ -3,7 +3,6 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // The squad's prompt helpers are plain ESM with no types, so they are imported as untyped modules here.
 import { DEFAULTS, STYLE_RULES } from '../tools/squad/config.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { oneshotSystem } from '../tools/squad/oneshot.mjs';
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), '..');

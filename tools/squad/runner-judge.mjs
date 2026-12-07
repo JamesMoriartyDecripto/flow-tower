@@ -144,12 +144,22 @@ const insideRepo = (p) => p !== '' && !p.startsWith('/') && !p.startsWith('~') &
 // count, so this is every path the Files line will name; the core checks these on disk before any task is written.
 // The "~" form (file:~200, an approximate line) is stripped too, or the Files line would name a path that does not exist.
 const fileOf = (f) => String(f.file).replace(/:~?\d+(?:-\d+)?$/, '');
+/**
+ * @param {object[]} allKept
+ * @param {string[]} [supportingFiles]
+ * @returns {string[]}
+ */
 export function fixPaths(allKept, supportingFiles = []) {
   const inside = allKept.filter((f) => insideRepo(fileOf(f)));
   return [...new Set([...inside.map(fileOf), ...supportingFiles])];
 }
 
 // The rules line is the project's own (rules defaults to taskRules()), the same line the planner writes.
+/**
+ * @param {object[]} allKept
+ * @param {{ issue: string | number, round: number, supportingFiles?: string[], rules?: string }} options
+ * @returns {{ name: string, text: string } | null}
+ */
 export function fixTask(allKept, { issue, round, supportingFiles = [], rules = taskRules() }) {
   if (!Array.isArray(supportingFiles) || !supportingFiles.every(isConcreteFile)) return null;
   const inside = allKept.filter((f) => insideRepo(fileOf(f)));

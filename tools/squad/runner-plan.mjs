@@ -91,6 +91,11 @@ export function slugOf(title) {
 // of the Read line), its reads and the readFirst files; the Files line keeps the "+" marks for the check to parse.
 // The rules line comes from the project's style setting (rules defaults to taskRules()), so a project's language is used.
 // A step that names a test gets the testSkill line, when the project has that skill ('' means none).
+/**
+ * @param {object} plan
+ * @param {{ issue: string | number, title: string, readFirst?: string[], rules?: string, testSkill?: string }} options
+ * @returns {{ name: string, text: string }[]}
+ */
 export function taskFiles(plan, { issue, title, readFirst = [], rules = taskRules(), testSkill = '' }) {
   const criteria = plan.criteria.join('; ');
   return plan.steps.map((step, i) => {

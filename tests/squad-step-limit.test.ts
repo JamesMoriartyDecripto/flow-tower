@@ -5,9 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // The squad's modules are plain ESM with no types, so they are imported as untyped modules here.
-// @ts-expect-error plain .mjs without declarations
 import { parseVerdict } from '../tools/squad/gate.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { appendReminder, diagnosticText } from '../tools/squad/step-limit.mjs';
 
 // The runner talks to a fetch the fixture replaces (no socket is opened): each chat request takes the next scripted
