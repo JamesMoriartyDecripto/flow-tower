@@ -52,7 +52,7 @@ const FOCUS = {
   reviewer: [
     'Focus: correctness bugs, missed edge cases, races, behaviour that contradicts the brief,',
     `files over ~${config.style.maxFileLines} lines, and unneeded complexity: code or checks the brief does not ask for,`,
-    'a second copy of an existing mechanism, a solution bigger than the task. Do not comment on style.',
+    'a second copy of an existing mechanism, a solution bigger than the task. Judge every comment the change adds or edits against the comment rule of the style rules: one outside the kinds it keeps is a finding (low, or medium when it explains our own code instead of reshaping it) that names the symbol to rename, extract or type. Any lint or type suppression the change adds is a medium finding. Do not comment on formatting.',
     'Give a severity per finding (critical, high, medium, low): low for a note that should not block the merge.',
   ],
   security: [
