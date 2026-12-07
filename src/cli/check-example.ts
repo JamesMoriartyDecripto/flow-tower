@@ -1,13 +1,14 @@
 /**
  * `flow-tower check-example <dir> [--json]` (#116): the pre-flight before proposing a tower to the library.
  * Exit 0 only when every check passes: validation (0 errors, 0 warnings), self-contained paths, a README.md
- * with a "Sources" heading, no personal data in any text file, and no huge or git-ignored file.
+ * with a "Sources" heading, no personal data in any text file, no file but README.md calling the example
+ * by its repo path (`examples/<name>/`), and no huge or git-ignored file.
  * TypeScript, run with Node's type stripping like validate/token/copy (see bin/flow-tower.js).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { hostname, userInfo } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { exit, argv, env } from 'node:process';
 import { parseDocument } from 'yaml';
 import { findTowerFiles, loadLibrary } from '../core/loader.ts';
@@ -218,7 +219,15 @@ for (const rel of rels) {
     continue; // no text scan of a file that should not be here at all
   }
   if (buf.includes(0)) continue; // binary: nothing to read
-  findings.push(...scanText(rel, buf.toString('utf8'), identities));
+  const text = buf.toString('utf8');
+  findings.push(...scanText(rel, text, identities));
+  // `copy` puts the example at ./<name>, so a path into this checkout breaks there. README.md documents the checkout.
+  if (rel !== 'README.md') {
+    const needle = `examples/${basename(dir)}/`;
+    text.split(/\r?\n/).forEach((raw, i) => {
+      if (raw.includes(needle)) findings.push({ rule: 'repo-path', file: rel, line: i + 1, text: raw.trim().slice(0, 200) });
+    });
+  }
 }
 
 const ok = findings.length === 0;
