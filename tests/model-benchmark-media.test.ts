@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ENDPOINT_CALLS as CALLS } from '../examples/model-benchmark/scripts/endpoints.mjs';
 // endpoints-media.mjs has no declaration file (only the endpoints.d.mts types are in scope), so TypeScript
 // cannot infer pickVoice's signature; the call sites below pass plain strings and arrays, which is all it needs.
-// @ts-expect-error untyped .mjs module
 import { fitVideo, pcmToWav, pickVoice } from '../examples/model-benchmark/scripts/endpoints-media.mjs';
 
 // endpoints.d.mts only types the step-03 context and result. The media fields are cast here, so the

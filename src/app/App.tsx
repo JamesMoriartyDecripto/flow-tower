@@ -120,7 +120,7 @@ function useDefaultView() {
     const view = viewFor(usePrefs.getState().defaultView, tower.layers.length);
     if (new URLSearchParams(location.search).has('view')) return;
     useStore.getState().set({ view });
-  }, [tower?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tower?.id]);
 }
 
 const ARROWS: Record<string, Dir> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };

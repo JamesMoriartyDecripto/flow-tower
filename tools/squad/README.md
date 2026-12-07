@@ -100,7 +100,7 @@ multi-item tasks (#75). Small enough that a green check (`commands.check`) means
 ```markdown
 # 113a: the runner takes --repo
 
-Rules: English only; comments explain why; files under ~400 lines; never touch secret files.
+Rules: English only; no comment but the kinds the style rules keep; files under ~400 lines; never touch secret files.
 Verify with the project's check (via `run check`), then `finish` with the output.
 
 - In tools/squad/run.mjs resolve the repo from --repo, default the git root of the current directory.
@@ -129,7 +129,7 @@ file (#432). A skill is `tools/squad/skills/<name>.md`: when it applies and what
 only, chosen by the lead. `run.mjs` appends them to the system prompt, after every other rule. Names only
 (`a-z`, `0-9`, `-`), regular files only, 4 KB per skill and 12 KB per run; a missing or refused skill stops the run
 before any request, naming it, and `squad doctor` checks the configured ones. With none set, prompts are unchanged.
-This repo's: `bash-3-2`, `untyped-mjs`, `file-size`, and the coding standards (#457): `code-standards`, given to the
+This repo's: `bash-3-2`, `file-size`, and the coding standards (#457): `code-standards`, given to the
 coder and the reviewer on every run so code is written and judged by the same rules (a finding cites the rule), and
 `tests`, named on the `Skills:` line of a step that adds or changes a test (the unattended lead's planner adds it
 itself to a step whose `Files:` names a test, when the project has the file); `design` goes to the architect: data

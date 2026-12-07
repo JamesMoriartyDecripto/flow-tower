@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 // The fakes record each role prompt and return the finish report the way a real run does: fenced JSON, then Known gaps.
-// @ts-expect-error plain .mjs without declarations
 import { workIssue } from '../tools/squad/runner-core.mjs';
 
 const ISSUE = { number: 320, title: 'Explicit finish reports', body: 'Report the actual result.' };

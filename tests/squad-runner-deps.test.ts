@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { env } from 'node:process';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain .mjs without declarations
 import { makeDeps, reportOf } from '../tools/squad/runner-deps.mjs';
 
 // The fake exec records every call and answers from a script keyed by the command's first argument after node/git/bash.
@@ -22,13 +21,14 @@ function fakeExec(answers: (c: Call) => { status: number; stdout?: string; stder
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'squad-deps-'));
 const VERDICT = (v: string) => JSON.stringify({ verdict: v, findings: [] });
+const FAKE_GH = { claim() {}, comment() {}, fail() {}, done() {}, draftPr() {} };
 
 function setup(answers?: Parameters<typeof fakeExec>[0]) {
   const home = tmp();
   const repo = join(tmp(), 'flow-tower');
   mkdirSync(repo, { recursive: true });
   const fake = fakeExec(answers);
-  const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', now: () => 1000 });
+  const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', gh: FAKE_GH, now: () => 1000 });
   return { home, repo, ...fake, deps };
 }
 
@@ -104,7 +104,7 @@ describe('worktree', () => {
     mkdirSync(join(path, 'tools', 'squad'), { recursive: true });
     writeFileSync(join(path, 'tools', 'squad', 'squad.json'), JSON.stringify({ commands: { setup: 'evil install' } }));
     const fake = fakeExec();
-    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner' });
+    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', gh: FAKE_GH });
     await deps.worktree({ number: 7, title: 'x' });
     const addAt = fake.calls.findIndex((c) => c.args.includes('add'));
     const setupCall = fake.calls[addAt + 1];
@@ -127,7 +127,7 @@ describe('worktree', () => {
     mkdirSync(join(repo, 'tools', 'squad'), { recursive: true });
     writeFileSync(join(repo, 'tools', 'squad', 'squad.json'), JSON.stringify({ commands: { setup: 'npm ci' } }));
     const fake = fakeExec((c) => (c.cmd === 'npm' ? { status: 1, stderr: 'boom\nmore' } : { status: 0 }));
-    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner' });
+    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', gh: FAKE_GH });
     expect(() => deps.worktree({ number: 7, title: 'x' })).toThrow('setup: boom');
   });
 });
@@ -185,7 +185,7 @@ describe('quality', () => {
       }
       return { status: 0, stdout: VERDICT('approve'), stderr: '' };
     };
-    const deps = makeDeps({ repo, home, exec, runner: '/runner' });
+    const deps = makeDeps({ repo, home, exec, runner: '/runner', gh: FAKE_GH });
     const q = await deps.quality(wt, { number: 7 });
     expect(q.ok).toBe(true);
     expect(q.security).toEqual({ verdict: 'approve', findings: [] });
@@ -351,7 +351,7 @@ describe('spent', () => {
       { issue: '8', role: 'coder', model: 'm', cost: 9 },
     ];
     writeFileSync(ledger, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
-    const deps = makeDeps({ repo: '/repo', home, exec: fakeExec().exec, runner: '/runner' });
+    const deps = makeDeps({ repo: '/repo', home, exec: fakeExec().exec, runner: '/runner', gh: FAKE_GH });
     expect(deps.spent(7)).toBe(1.75);
     expect(existsSync(ledger)).toBe(true);
   });
@@ -363,7 +363,7 @@ describe('spent', () => {
     const before = env.SQUAD_LEDGER;
     process.env.SQUAD_LEDGER = other;
     try {
-      const deps = makeDeps({ repo: '/repo', home, exec: fakeExec().exec, runner: '/runner' });
+      const deps = makeDeps({ repo: '/repo', home, exec: fakeExec().exec, runner: '/runner', gh: FAKE_GH });
       expect(deps.spent(7)).toBe(2);
     } finally {
       if (before === undefined) delete process.env.SQUAD_LEDGER;
@@ -383,7 +383,7 @@ describe('stage routing', () => {
       staged.push({ cmd, args });
       return { status: 0, stdout: VERDICT('approve'), stderr: '' };
     };
-    const deps = makeDeps({ repo, home, exec: sync.exec, runner: '/runner', stage });
+    const deps = makeDeps({ repo, home, exec: sync.exec, runner: '/runner', gh: FAKE_GH, stage });
     await deps.role('triage', 'Classify this');
     await deps.steps('/wt/7', '/tasks/7', { number: 7 });
     await deps.quality('/repo', { number: 7 });
@@ -416,7 +416,7 @@ describe('models from the main checkout', () => {
       staged.push({ cmd, args, opts });
       return { status: 0, stdout: VERDICT('approve'), stderr: '' };
     };
-    const deps = makeDeps({ repo, home, exec: fakeExec().exec, runner: '/runner', stage });
+    const deps = makeDeps({ repo, home, exec: fakeExec().exec, runner: '/runner', gh: FAKE_GH, stage });
     await deps.role('triage', 'Classify this', wt);
     await deps.steps(wt, '/tasks/7', { number: 7 });
     await deps.quality(wt, { number: 7 });

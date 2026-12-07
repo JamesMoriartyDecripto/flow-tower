@@ -47,14 +47,14 @@ const EXTRAS = ['validate', 'dryrun'];
 // The language and the file size come from the repo's style setting, so a project's own rules are not overridden.
 export function styleRules(config = DEFAULTS) {
   const { language, maxFileLines } = config.style;
-  return `${language} only in code and comments; match the surrounding style; comments explain why; files under ~${maxFileLines} lines, but change only the lines the task needs: if a file would pass ~${maxFileLines} lines, say so in Known gaps instead of trimming other code; prefer the efficient approach when it adds no complexity: batch work instead of handling items one by one, do not repeat work, run independent I/O concurrently (e.g. Promise.all); no premature optimization. Write the minimum that meets the task: no abstraction, option or check it does not ask for. Never touch secret files.`;
+  return `${language} only in code and comments; match the surrounding style; comments: add none except a license header, a doc comment on an exported API, a note on behaviour forced by code we cannot change (a dependency, platform, vendor or protocol), an issue or RFC link for a constraint the code cannot express, or a formatter directive; when our own code needs a comment to be understood, rename, extract or type it instead; leave the comments on lines the task does not touch; never add a lint or type suppression (@ts-ignore, @ts-expect-error, @ts-nocheck, eslint-disable); files under ~${maxFileLines} lines, but change only the lines the task needs: if a file would pass ~${maxFileLines} lines, say so in Known gaps instead of trimming other code; prefer the efficient approach when it adds no complexity: batch work instead of handling items one by one, do not repeat work, run independent I/O concurrently (e.g. Promise.all); no premature optimization. Write the minimum that meets the task: no abstraction, option or check it does not ask for. Never touch secret files.`;
 }
 export const STYLE_RULES = styleRules(DEFAULTS);
 
 // The task-file rules the planner writes into each task (runner-plan.mjs), built from the same style setting.
 export function taskRules(config = DEFAULTS) {
   const { language, maxFileLines } = config.style;
-  return `Rules: ${language} only; never touch secret files; edit only the files named below; comments explain why; files under ~${maxFileLines} lines; never rewrite or empty an existing test file (add to the new one only).`;
+  return `Rules: ${language} only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~${maxFileLines} lines; never rewrite or empty an existing test file (add to the new one only).`;
 }
 
 export function configPath(repo) {

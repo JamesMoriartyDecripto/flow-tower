@@ -4,7 +4,6 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { planJobs, rescoreLine } from '../examples/model-benchmark/scripts/squad-roles.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { parseVerdict, checkFinding } from '../tools/squad/gate.mjs';
 
 const script = resolve('examples/model-benchmark/scripts/squad-roles.mjs');

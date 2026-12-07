@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 // The squad's modules are plain ESM with no types, so they are imported as untyped modules here.
-// @ts-expect-error plain .mjs without declarations
 import { toolSchema } from '../tools/squad/tool-schema.mjs';
 
 const RUN_NAMES = ['check', 'typecheck', 'test', 'diff', 'status', 'validate', 'dryrun'];

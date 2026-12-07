@@ -43,7 +43,7 @@
 - Commits follow Conventional Commits and are signed off (`git commit -s`, DCO; CI rejects unsigned commits). Contribution rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Update `CHANGELOG.md` under `[Unreleased]` (Added / Changed / Fixed / Security).
 - Check current library docs (Context7) before using an API: React 19, r3f 9, drei 10, three 0.186, Vite 8, zod 4, TypeScript 7.
-- Files under ~400 lines; plain functions over classes; comments explain *why*.
+- Files under ~400 lines; plain functions over classes; comments only of the five kinds in [code-standards rule 7](tools/squad/skills/code-standards.md) (pstack): our own code that needs a *why* is renamed, extracted or typed instead; no `@ts-ignore`, `@ts-expect-error` or `eslint-disable` (`tests/no-suppressions.test.ts`).
 - Schema change: `npm run schema`, then docs/schema.md and skills/flow-tower/reference.md.
 - Examples: researched and realistic, real files behind every reference, 0 errors and 0 warnings (`tests/examples.test.ts`), README with sources, illustrative numbers labelled.
 - Verify UI changes in a browser (Playwright screenshots), not only via typecheck. The [verify-flow-tower skill](.claude/skills/verify-flow-tower/SKILL.md) launches an isolated instance, drives it and keeps the evidence.

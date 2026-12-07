@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain .mjs module with no declaration file (no .d.mts is written for it)
 import { makeGh } from '../tools/squad/runner-gh.mjs';
 
 type Call = { cmd: string; args: string[]; opts: { input?: string } };

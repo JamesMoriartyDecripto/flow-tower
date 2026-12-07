@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain .mjs without declarations
 import { fixTask, isConcreteFile, numberFindings, parseJudgement } from '../tools/squad/runner-judge.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { parseFiles } from '../tools/squad/files-check.mjs';
-// @ts-expect-error plain .mjs without declarations
 import { controlEntry } from '../tools/squad/runner-core.mjs';
 
 const REVIEW = { findings: [{ file: 'src/index.html:3', what: 'bug', why: 'x', fix: 'y' }] };
@@ -86,12 +83,14 @@ describe('fixTask supportingFiles', () => {
     const task = fixTask([...kept, { id: 'R9', file: 'src/catalog.js:5', what: 'c', fix: 'd' }], {
       issue: '320', round: 1, supportingFiles: ['src/index.html', 'src/catalog.js'],
     });
+    if (!task) throw new Error('fixTask refused the task');
     expect(task.text.match(/^Files: .*$/m)?.[0]).toBe('Files: src/index.html (optional), src/catalog.js (optional)');
     expect(parseFiles(task.text, { all: true })).toEqual(['src/index.html', 'src/catalog.js']);
   });
 
   it('keeps the legacy Files line when no supporting files are given', () => {
     const task = fixTask(kept, { issue: '320', round: 1 });
+    if (!task) throw new Error('fixTask refused the task');
     expect(parseFiles(task.text, { all: true })).toEqual(['src/index.html']);
   });
 
@@ -121,21 +120,25 @@ describe('fixTask finding file safety', () => {
 
   it('still leaves out a finding outside the repository and keeps the rest', () => {
     const task = fixTask([finding('../outside.ts'), finding('src/a.ts')], { issue: '320', round: 1 });
+    if (!task) throw new Error('fixTask refused the task');
     expect(parseFiles(task.text, { all: true })).toEqual(['src/a.ts']);
   });
 
   it('keeps ordinary finding files with a line suffix or a range', () => {
     const task = fixTask([finding('src/index.html:12'), finding('src/a.ts:3-9')], { issue: '320', round: 1 });
+    if (!task) throw new Error('fixTask refused the task');
     expect(task.text.match(/^Files: .*$/m)?.[0]).toBe('Files: src/index.html (optional), src/a.ts (optional)');
   });
 
   it('keeps the plain html finding file line', () => {
     const task = fixTask([finding('src/index.html:12')], { issue: '320', round: 1 });
+    if (!task) throw new Error('fixTask refused the task');
     expect(task.text.match(/^Files: .*$/m)?.[0]).toBe('Files: src/index.html (optional)');
   });
 
   it('marks every fix entry optional and parseFiles with all keeps the paths', () => {
     const task = fixTask([finding('README.md'), finding('src/index.html:4')], { issue: '320', round: 1 });
+    if (!task) throw new Error('fixTask refused the task');
     expect(task.text.match(/^Files: .*$/m)?.[0]).toBe('Files: README.md (optional), src/index.html (optional)');
     expect(parseFiles(task.text, { all: true })).toEqual(['README.md', 'src/index.html']);
     expect(parseFiles(task.text)).toEqual([]);

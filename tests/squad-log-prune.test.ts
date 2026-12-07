@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 // The runner's helper is plain .mjs with no types; the test imports it directly.
-// @ts-expect-error no declaration file for the runner's helper
 import { pickStale, pruneLogs } from '../tools/squad/log-prune.mjs';
 
 const DAY = 86_400_000;

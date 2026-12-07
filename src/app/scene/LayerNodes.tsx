@@ -80,8 +80,8 @@ export function LayerNodes({ views, layer, layerFade, interactive, detail, tags:
   const pending = useMemo(() => toSegments(views.filter((v) => v.node.status !== 'active')
     .map((v) => ({ points: rect(v.box, TOP), color: scaled(v.node.status === 'deprecated' ? GLOW.white : GLOW.amber, v.fade * 0.8) }))), [views]);
   const outlineOf = (pick: (v: NodeView) => boolean) => toSegments(views.filter(pick).map((v) => ({ points: rect(v.box, TOP + 0.005), color: HOT.white }))).points;
-  const selectedOutline = useMemo(() => outlineOf((v) => v.selected), [views]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hoveredOutline = useMemo(() => outlineOf((v) => v.hovered && !v.selected), [views]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selectedOutline = useMemo(() => outlineOf((v) => v.selected), [views]);
+  const hoveredOutline = useMemo(() => outlineOf((v) => v.hovered && !v.selected), [views]);
 
   const labels = useMemo<TextItem[]>(() => views.map(({ node, box, fade }) => ({
     // Clipped at the node border (and before the sub-tower badge): long labels never spill out.
@@ -186,7 +186,7 @@ function GlyphBatch({ kind, items, layerFade }: { kind: Glyph; items: NodeView[]
     items.forEach((v, i) => mesh.setColorAt(i, scaled(base, v.fade)));
     place(angle.current);
     commit(mesh);
-  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items]);
 
   useFrame((_, dt) => {
     if (!spins.some(Boolean)) return;

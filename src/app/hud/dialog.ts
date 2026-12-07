@@ -31,5 +31,5 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean
       // The opener may be gone (e.g. a library card after opening a project): then the page keeps the focus.
       if (prev?.isConnected) prev.focus();
     };
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
 }

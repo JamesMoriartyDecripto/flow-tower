@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { normalize } from '../src/core/adapters.ts';
-// @ts-expect-error plain JS helper in bin/, no type declarations
 import { withStreamSession } from '../bin/stream-context.js';
 
 /**

@@ -4,9 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain Node ESM helper, no type declarations
 import { parseFiles, missingFiles, knownGaps } from '../tools/squad/files-check.mjs';
-// @ts-expect-error plain Node ESM helper, no type declarations
 import { writeDirs } from '../tools/squad/args.mjs';
 
 const cli = fileURLToPath(new URL('../tools/squad/files-check.mjs', import.meta.url));

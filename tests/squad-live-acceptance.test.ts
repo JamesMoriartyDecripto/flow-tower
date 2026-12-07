@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FlowEventSchema, resolveTargets } from '../src/core/events';
 import { loadLibrary } from '../src/core/loader';
 import { createAcceptanceFixture, toolCall, type AcceptanceFixture } from './helpers/squad-acceptance-fixture';
-// @ts-expect-error plain .mjs registry, the same convention as squad-roles.test.ts
 import { ROLES } from '../tools/squad/roles.mjs';
 
 // Live delivery: the installed runner -> the installed ev.sh -> the trusted checkout CLI -> a loopback collector.
@@ -19,7 +18,7 @@ const MACHINE = 'acceptance-machine';
 const TASK = '# Live delivery\n\nReview and document the sum helper. You may write only docs/.\n';
 const ANSWER = JSON.stringify({ verdict: 'approve', findings: [] });
 // Every registered role, in registry order; verdict roles answer once in oneshot mode, the rest finish through a tool call.
-const ROLE_NAMES = Object.keys(ROLES) as string[];
+const ROLE_NAMES = Object.keys(ROLES) as (keyof typeof ROLES)[];
 
 type Captured = { body: unknown };
 

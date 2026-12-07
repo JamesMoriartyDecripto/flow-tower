@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain .mjs module without type declarations
 import { parsePlan, taskFiles } from '../tools/squad/runner-plan.mjs';
-// @ts-expect-error plain .mjs module without type declarations
 import { parseFiles } from '../tools/squad/files-check.mjs';
-// @ts-expect-error plain .mjs module without type declarations
 import { fixTask } from '../tools/squad/runner-judge.mjs';
 
 const step = (over: Record<string, unknown> = {}) => ({
@@ -216,11 +213,13 @@ describe('fixTask rules line', () => {
 
   it('keeps the English default when no rules are given', () => {
     const t = fixTask(kept, { issue: 320, round: 1 });
+    if (!t) throw new Error('fixTask refused the task');
     expect(t.text.split('\n')[2]).toMatch(/^Rules: English only; never touch secret files;/);
   });
 
   it('writes the project rules line when one is given', () => {
     const t = fixTask(kept, { issue: 320, round: 1, rules: 'Rules: Italian only; x' });
+    if (!t) throw new Error('fixTask refused the task');
     expect(t.text.split('\n')[2]).toBe('Rules: Italian only; x');
     expect(t.text).not.toContain('English only');
   });

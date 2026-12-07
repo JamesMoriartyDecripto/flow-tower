@@ -15,4 +15,9 @@ issue close; this file stays under 4 KB. Task-specific know-how goes in its own 
 5. The smallest change that does the task. No option, flag, abstraction or check the task does not ask for.
 6. Before changing a printed message, a file format or an exported name, grep tests/ and the repo for every reader
    and update them in the same step (#452: two tests read a heading the step changed).
-7. Comments say why, in one or two lines; never what the next line does, and never a history of edits.
+7. Comments (#507): add one only of these five kinds. A license header. A doc comment on an exported API. A note on
+   behaviour that code we cannot change forces on us (a dependency, platform, vendor or protocol). An issue or RFC
+   link for a constraint the code cannot express. A formatter directive. When our own code needs a why, the code is
+   the problem: rename, extract a named function or use a type until it reads without one. Never narrate the next
+   line, an edit history or a bare issue number. Reviewer: a comment outside the five kinds is a finding that names
+   the symbol to reshape. Leave the comments on lines the task does not touch.

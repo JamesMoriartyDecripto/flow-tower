@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-// @ts-expect-error plain ESM helper under tools/, no type declarations
 import { appendRun, issueOf, ledgerPath, logsDir, readRuns, summarize } from '../tools/squad/ledger.mjs';
 
 let dir: string;

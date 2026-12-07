@@ -73,7 +73,7 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
 
   // The caller names the issue, so every role run is charged to it, whatever its prompt says.
   // The models come from the main checkout's squad.json: the worktree's copy is the coder's to edit, so it never picks a model.
-  async function role(name, prompt, cwd = repo, issue = undefined) {
+  async function role(name, prompt, cwd = repo, issue) {
     const file = freshTask(name, prompt);
     const model = modelFor(loadConfig(repo), name);
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file, '--repo', cwd,

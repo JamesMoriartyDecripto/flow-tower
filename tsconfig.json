@@ -11,6 +11,8 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
     "isolatedModules": true,
     "types": ["node", "vite/client"]
   },

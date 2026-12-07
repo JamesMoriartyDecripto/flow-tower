@@ -123,15 +123,18 @@ describe('squad config refuses shell syntax (#382)', () => {
 });
 
 describe('squad style setting (#404)', () => {
-  // The text the prompts carried before the style setting existed: with no squad.json it must not change.
-  const OLD_STYLE = 'English only in code and comments; match the surrounding style; comments explain why; files under ~400 lines, but change only the lines the task needs: if a file would pass ~400 lines, say so in Known gaps instead of trimming other code; prefer the efficient approach when it adds no complexity: batch work instead of handling items one by one, do not repeat work, run independent I/O concurrently (e.g. Promise.all); no premature optimization. Write the minimum that meets the task: no abstraction, option or check it does not ask for. Never touch secret files.';
-  // The runner plan's task-file rules before they came from taskRules.
-  const OLD_TASK = 'Rules: English only; never touch secret files; edit only the files named below; comments explain why; files under ~400 lines; never rewrite or empty an existing test file (add to the new one only).';
+  const DEFAULT_STYLE = 'English only in code and comments; match the surrounding style; comments: add none except a license header, a doc comment on an exported API, a note on behaviour forced by code we cannot change (a dependency, platform, vendor or protocol), an issue or RFC link for a constraint the code cannot express, or a formatter directive; when our own code needs a comment to be understood, rename, extract or type it instead; leave the comments on lines the task does not touch; never add a lint or type suppression (@ts-ignore, @ts-expect-error, @ts-nocheck, eslint-disable); files under ~400 lines, but change only the lines the task needs: if a file would pass ~400 lines, say so in Known gaps instead of trimming other code; prefer the efficient approach when it adds no complexity: batch work instead of handling items one by one, do not repeat work, run independent I/O concurrently (e.g. Promise.all); no premature optimization. Write the minimum that meets the task: no abstraction, option or check it does not ask for. Never touch secret files.';
+  const DEFAULT_TASK = 'Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines; never rewrite or empty an existing test file (add to the new one only).';
 
-  it('with no squad.json the style and task rules are the old text', () => {
-    expect(styleRules()).toBe(OLD_STYLE);
-    expect(STYLE_RULES).toBe(OLD_STYLE);
-    expect(taskRules()).toBe(OLD_TASK);
+  it('with no squad.json the style and task rules are the default text', () => {
+    expect(styleRules()).toBe(DEFAULT_STYLE);
+    expect(STYLE_RULES).toBe(DEFAULT_STYLE);
+    expect(taskRules()).toBe(DEFAULT_TASK);
+  });
+
+  it('the style and task rules keep the comment rule and ban suppressions', () => {
+    expect(styleRules()).toContain('rename, extract or type it instead');
+    expect(taskRules()).toContain('no lint or type suppression');
   });
 
   it('a language and a file size replace the fixed words in both rule texts', () => {
