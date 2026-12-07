@@ -103,7 +103,7 @@ agents:
   reviewer:
     runtime: laptop
     name: Reviewer
-    description: "One packed request, JSON verdict only: changes only when a finding is critical or high. Another model family than the coder's. Flags bugs and unneeded complexity: code the brief does not ask for, duplicates, oversized solutions."
+    description: "One packed request, JSON verdict only: changes only when a finding is critical or high. Another model family than the coder's. Flags bugs and unneeded complexity: code the brief does not ask for, duplicates, oversized solutions. Judges every comment the change adds against the comment rule: one outside the five kinds it keeps, or a new lint or type suppression, is a finding (#507)."
     model: minimax/minimax-m3.1-flash
     harness: { provider: openrouter, runner: run.mjs, mode: oneshot, read_only: true }
     files: [roles/reviewer.md]
@@ -382,14 +382,14 @@ layers:
         type: memory
         label: squad.json
         description: "Per project: check, test and setup commands, write and review folders, the diff base, project rules, the runner limits and the model of each role; a missing file gives the defaults. The runner runs commands without a shell, so a command with shell syntax is refused when loaded."
-        meta: { style: "style.language and style.maxFileLines (default English, 400) feed every prompt and task rule line, so project rules never contradict them (#404).", refusals: "Any bad key exits 1 before a request, naming the file and the key: not JSON or not an object; commands, models, runner or style not an object; a bad style; a runner limit at 0 or below (fixRounds 0 allowed); a bad skill name; a command not a string or with shell syntax; an empty check; a base starting with -; write or review not a list, empty or with a bad folder; rules not strings; extras other than validate and dryrun, or without cli; an empty model." }
+        meta: { style: "style.language and style.maxFileLines (default English, 400) feed every prompt and task rule line, so project rules never contradict them (#404). The same line carries the comment rule (#507): only a license header, a doc comment on an exported API, a note on behaviour forced by code we cannot change, an issue or RFC link for a constraint the code cannot express, or a formatter directive; our own code that needs a why is renamed, extracted or typed instead; no lint or type suppression, which tests/no-suppressions.test.ts enforces.", refusals: "Any bad key exits 1 before a request, naming the file and the key: not JSON or not an object; commands, models, runner or style not an object; a bad style; a runner limit at 0 or below (fixRounds 0 allowed); a bad skill name; a command not a string or with shell syntax; an empty check; a base starting with -; write or review not a list, empty or with a bad folder; rules not strings; extras other than validate and dryrun, or without cli; an empty model." }
         files: [squad.example.json]
       - id: skills
         runtime: laptop
         type: memory
         label: Project skills
         description: "tools/squad/skills/<name>.md: project know-how only some jobs need (a shell version, a test convention). squad.json skills gives a role its skills; a task's Skills: line adds them for one run. Inlined into the system prompt by name only, size-capped, secret names refused; none set, prompts unchanged (#432)."
-        meta: { standards: "This repo gives code-standards to the coder and the reviewer on every run, so code is written and judged by the same rules (a review finding cites the rule); tests is added by the Skills: line of a step that writes a test, and the autopilot planner adds it itself when a step's Files: names a test; design goes to the architect. The lead keeps them: a rule comes from the principles the maintainer works by or from a real failure, named by issue, and leaves once a check enforces it (#457).", refusals: "The run stops before any request, naming the skill: a bad name, a missing file, a skills/ that is a link or not a folder, a skill file that is not regular, over 4 KB per skill or 12 KB per run." }
+        meta: { standards: "This repo gives code-standards to the coder and the reviewer on every run, so code is written and judged by the same rules (a review finding cites the rule); tests is added by the Skills: line of a step that writes a test, and the autopilot planner adds it itself when a step's Files: names a test; design goes to the architect. The lead keeps them: a rule comes from the principles the maintainer works by or from a real failure, named by issue, and leaves once a check enforces it (#457): untyped-mjs left when tsconfig allowJs let tests import the .mjs modules with their real types (#507).", refusals: "The run stops before any request, naming the skill: a bad name, a missing file, a skills/ that is a link or not a folder, a skill file that is not regular, over 4 KB per skill or 12 KB per run." }
         files: [README.md]
       - id: doctor
         runtime: laptop
