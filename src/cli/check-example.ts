@@ -210,6 +210,7 @@ const user = userInfo().username;
 if (!env.CI && machine.length > 3) identities.push(['hostname', tokenRe(machine)]);
 if (!env.CI && user.length > 3) identities.push(['username', tokenRe(user)]);
 
+const repoPath = `examples/${basename(dir)}/`;
 for (const rel of rels) {
   const abs = join(dir, rel);
   if (ignored.has(abs)) findings.push({ rule: 'git-ignored', file: rel, line: 0, text: 'file is git-ignored' });
@@ -223,9 +224,8 @@ for (const rel of rels) {
   findings.push(...scanText(rel, text, identities));
   // `copy` puts the example at ./<name>, so a path into this checkout breaks there. README.md documents the checkout.
   if (rel !== 'README.md') {
-    const needle = `examples/${basename(dir)}/`;
     text.split(/\r?\n/).forEach((raw, i) => {
-      if (raw.includes(needle)) findings.push({ rule: 'repo-path', file: rel, line: i + 1, text: raw.trim().slice(0, 200) });
+      if (raw.includes(repoPath)) findings.push({ rule: 'repo-path', file: rel, line: i + 1, text: maskSecrets(raw.trim()).slice(0, 200) });
     });
   }
 }

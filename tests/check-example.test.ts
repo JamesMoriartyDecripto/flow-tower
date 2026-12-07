@@ -208,6 +208,17 @@ describe('cli check-example (#116)', () => {
     expect(f).toMatchObject({ file: 'prompts/main.md', line: 1 });
   });
 
+  it('masks a secret on a line that also holds the repo path', { timeout: 20_000 }, () => {
+    const dir = make('repo-path-secret');
+    const letters = 'abcdefghijklmnopqrst';
+    writeFileSync(join(dir, 'prompts/main.md'), `node examples/repo-path-secret/scripts/x.mjs --key sk-${letters}\n`);
+    const r = check(dir, '--json');
+    expect(r.status).toBe(1);
+    const f = JSON.parse(r.stdout).findings.find((x: { rule: string }) => x.rule === 'repo-path');
+    expect(f).toBeDefined();
+    expect(f.text).not.toContain(letters);
+  });
+
   it('passes the repo path in README.md only', { timeout: 20_000 }, () => {
     const dir = make('repo-path-readme');
     writeFileSync(join(dir, 'README.md'), `${README}\nRun: node examples/repo-path-readme/scripts/x.mjs\n`);
