@@ -67,7 +67,7 @@ async function imagesOf(ws: Workspace, doc: TowerDoc): Promise<DocImages> {
   if (!doc.projects) return docImages(ws, doc, await layoutsOf(ws, doc));
   const out: DocImages = { covers: {}, towers: {}, layers: {} };
   for (const p of doc.projects) {
-    const img = await docImages(ws, p, await layoutsOf(ws, p));
+    const img = docImages(ws, p, await layoutsOf(ws, p));
     Object.assign(out.covers, img.covers);
     Object.assign(out.towers, img.towers);
     Object.assign(out.layers, img.layers);

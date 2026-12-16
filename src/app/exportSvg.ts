@@ -17,8 +17,8 @@ export const DEFAULT_PALETTE: Palette = {
   bg: COLORS.bg, plate: COLORS.plate, accent: COLORS.orange, accent2: COLORS.amber, text: COLORS.white, dim: COLORS.dim,
 };
 
-export const PAD = 32;
-export const TITLE_H = 64;
+const PAD = 32;
+const TITLE_H = 64;
 const GAP = 36;
 export const UI = "Rajdhani, 'Segoe UI', system-ui, sans-serif";
 export const MONO = "'JetBrains Mono', ui-monospace, monospace";
@@ -111,7 +111,7 @@ export interface SvgOptions {
 }
 
 /** Height of a layer cell: title, frame and its padding. */
-export const cellH = (ll: LayerLayout) => TITLE_H + ll.depth / SCALE + 12;
+const cellH = (ll: LayerLayout) => TITLE_H + ll.depth / SCALE + 12;
 
 export function towerSvg(tower: ResolvedTower, layout: TowerLayout, opts: SvgOptions = {}): string {
   const p = opts.palette ?? DEFAULT_PALETTE;

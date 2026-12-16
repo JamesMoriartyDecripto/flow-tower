@@ -30,10 +30,10 @@ const OPTIONS = {
 };
 
 /** Lays out one layer left-to-right and converts it to world units centered on the origin. */
-async function layoutLayer(layer: ResolvedLayer, wrap = false): Promise<LayerLayout> {
+async function layoutLayer(layer: ResolvedLayer): Promise<LayerLayout> {
   const graph: ElkNode = {
     id: layer.id,
-    layoutOptions: wrap ? { ...OPTIONS, 'elk.layered.wrapping.strategy': 'MULTI_EDGE', 'elk.aspectRatio': '1.9' } : OPTIONS,
+    layoutOptions: OPTIONS,
     children: layer.nodes.map((n) => ({ id: n.key, width: NODE_W, height: NODE_H })),
     // Labels are sized for ELK, which reserves room for them: they never sit under a node.
     edges: layer.edges.map((e) => {
@@ -66,11 +66,8 @@ async function layoutLayer(layer: ResolvedLayer, wrap = false): Promise<LayerLay
   return { index: layer.index, width: w, depth: d, nodes, edges };
 }
 
-/** The layer laid out in wrapped rows (MULTI_EDGE, aspect 1.9): for a drawing on paper, where a one-line layer prints too small. */
-export const layoutWrapped = (layer: ResolvedLayer): Promise<LayerLayout> => layoutLayer(layer, true);
-
 export async function layoutTower(tower: ResolvedTower): Promise<TowerLayout> {
-  const layers = await Promise.all(tower.layers.map((l) => layoutLayer(l)));
+  const layers = await Promise.all(tower.layers.map(layoutLayer));
   return {
     layers,
     width: Math.max(0, ...layers.map((l) => l.width)),
