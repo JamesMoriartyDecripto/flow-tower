@@ -43,7 +43,7 @@ function fakePrinter(outcome: PrintOutcome, urls: string[] = []): Printer {
 describe('pdf route: refusals (#511)', () => {
   it('refuses a cross-site request with 403 and a non-GET with 405 and Allow', async () => {
     const ws = await load();
-    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'no-browser', reason: 'x' }) });
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'no-browser', reason: 'x' }), remote: () => false });
     const cross = await call(handler, get(`/?doc=${TOWER}&level=2`, { origin: 'http://evil.example' }));
     expect(cross.status).toBe(403);
 
@@ -54,14 +54,14 @@ describe('pdf route: refusals (#511)', () => {
 
   it('answers 400 for a level outside 1 to 4 and 404 for a tower or library that does not fit the level', async () => {
     const ws = await load();
-    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'no-browser', reason: 'x' }) });
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'no-browser', reason: 'x' }), remote: () => false });
     expect((await call(handler, get(`/?doc=${TOWER}&level=5`))).status).toBe(400);
     expect((await call(handler, get('/?doc=nope.tower.yaml&level=2'))).status).toBe(404);
     expect((await call(handler, get('/?doc=library&level=2'))).status).toBe(404);
   });
 
   it('answers 404 when no workspace is loaded', async () => {
-    const handler = pdfHandler({ workspace: () => undefined, origin: () => ORIGIN, print: fakePrinter({ kind: 'no-browser', reason: 'x' }) });
+    const handler = pdfHandler({ workspace: () => undefined, origin: () => ORIGIN, print: fakePrinter({ kind: 'no-browser', reason: 'x' }), remote: () => false });
     expect((await call(handler, get(`/?doc=${TOWER}&level=2`))).status).toBe(404);
   });
 });
@@ -71,7 +71,7 @@ describe('pdf route: answers (#511)', () => {
     const ws = await load();
     const urls: string[] = [];
     const bytes = Buffer.from('%PDF-1.4 test');
-    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'ok', bytes }, urls) });
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'ok', bytes }, urls), remote: () => false });
     const res = await call(handler, get(`/?doc=${encodeURIComponent(TOWER)}&level=2`));
 
     expect(res.status).toBe(200);
@@ -87,7 +87,7 @@ describe('pdf route: answers (#511)', () => {
   it('answers 422 with the names of the failed checks', async () => {
     const ws = await load();
     const failed = [{ name: 'pages', ok: false, detail: '3 of 4' }];
-    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'failed', failed }) });
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'failed', failed }), remote: () => false });
     const res = await call(handler, get(`/?doc=${TOWER}&level=2`));
 
     expect(res.status).toBe(422);
@@ -96,7 +96,7 @@ describe('pdf route: answers (#511)', () => {
 
   it('answers 501 with the fallback to print when no browser starts', async () => {
     const ws = await load();
-    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'no-browser', reason: 'install a browser' }) });
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'no-browser', reason: 'install a browser' }), remote: () => false });
     const res = await call(handler, get(`/?doc=${TOWER}&level=2`));
 
     expect(res.status).toBe(501);
@@ -105,7 +105,7 @@ describe('pdf route: answers (#511)', () => {
 
   it('answers 500 when the printer throws', async () => {
     const ws = await load();
-    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: async () => { throw new Error('boom'); } });
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: async () => { throw new Error('boom'); }, remote: () => false });
     const res = await call(handler, get(`/?doc=${TOWER}&level=2`));
 
     expect(res.status).toBe(500);
@@ -120,7 +120,7 @@ describe('pdf route: one print at a time (#511)', () => {
     const gate = new Promise<void>((r) => { release = r; });
     const bytes = Buffer.from('%PDF');
     const print: Printer = async () => { await gate; return { kind: 'ok', bytes }; };
-    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print });
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print, remote: () => false });
 
     const first = call(handler, get(`/?doc=${TOWER}&level=2`));
     const second = await call(handler, get(`/?doc=${TOWER}&level=2`));
@@ -130,6 +130,19 @@ describe('pdf route: one print at a time (#511)', () => {
     release();
     expect((await first).status).toBe(200);
     expect((await call(handler, get(`/?doc=${TOWER}&level=2`))).status).toBe(200);
+  });
+});
+
+describe('pdf route: remote viewers (#511)', () => {
+  it('answers 403 with the print fallback to a remote viewer, and prints nothing', async () => {
+    const ws = await load();
+    const urls: string[] = [];
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'ok', bytes: Buffer.from('%PDF') }, urls), remote: () => true });
+    const res = await call(handler, get(`/?doc=${TOWER}&level=3`));
+
+    expect(res.status).toBe(403);
+    expect(JSON.parse(res.body.toString())).toMatchObject({ fallback: 'print', reason: 'remote viewer' });
+    expect(urls).toEqual([]);
   });
 });
 

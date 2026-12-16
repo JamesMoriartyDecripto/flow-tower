@@ -1,8 +1,3 @@
-/**
- * GET /api/pdf?doc=<tower id | library>&level=1|2|3|4: prints the document view on the server, with the
- * checks `flow-tower export` runs, and answers the PDF as a file. The reader no longer picks "Save as PDF" in a
- * browser, whose print drops the running header and the page numbers.
- */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pdfFileName, workspaceFactsOf, type PrintOutcome, type Printer } from '../cli/printDoc.ts';
 import type { Workspace } from '../core/types.ts';
@@ -14,14 +9,16 @@ export interface PdfDeps {
   /** The origin the document is served from, as the printing browser reaches it. */
   origin: () => string;
   print: Printer;
+  remote: (req: IncomingMessage) => boolean;
 }
 
 /** One print at a time: a second request while one runs is refused, since each print starts a browser. */
-export function pdfHandler({ workspace, origin, print }: PdfDeps): (req: IncomingMessage, res: ServerResponse) => void {
+export function pdfHandler({ workspace, origin, print, remote }: PdfDeps): (req: IncomingMessage, res: ServerResponse) => void {
   let printing = false;
 
   return async (req, res) => {
     if (crossSite(req)) return send(res, 403, { error: 'cross-site requests are refused' });
+    if (remote(req)) return send(res, 403, { error: 'PDF printing is for this machine only', reason: 'remote viewer', fallback: 'print' });
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return send(res, 405, { error: 'method not allowed' });

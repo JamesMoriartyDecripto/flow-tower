@@ -158,11 +158,11 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
         send(res, 200, state.workspace);
       });
       server.middlewares.use('/api/file', (req, res) => void serveFile(req, res, state, { library, hub: hubOpts.hub }));
-      // The document as a PDF: the same print and checks as `flow-tower export`, answered as a file.
       server.middlewares.use('/api/pdf', pdfHandler({
         workspace: () => state?.workspace,
         origin: () => `http://127.0.0.1:${boundPort(server)}`,
         print: chromiumPrinter(120_000),
+        remote: (req) => isRemote(req, { hub: hubOpts.hub }),
       }));
 
       // Sharing (#91): reads what a satellite is relaying, and the two local controls — pause and the
