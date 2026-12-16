@@ -146,6 +146,17 @@ describe('pdf route: remote viewers (#511)', () => {
   });
 });
 
+describe('pdf route: own keys only (#511)', () => {
+  it('answers 404 for an inherited property name and prints nothing', async () => {
+    const ws = await load();
+    const urls: string[] = [];
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'ok', bytes: Buffer.from('%PDF') }, urls), remote: () => false });
+    expect((await call(handler, get('/?doc=__proto__&level=2'))).status).toBe(404);
+    expect((await call(handler, get('/?doc=constructor&level=2'))).status).toBe(404);
+    expect(urls).toEqual([]);
+  });
+});
+
 describe('pdfFileName (#511)', () => {
   it('names a tower file by its slug and a library by library-level4', () => {
     expect(pdfFileName('a/b/My Tower.tower.yaml', 3)).toBe('my-tower-level3.pdf');

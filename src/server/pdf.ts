@@ -30,7 +30,7 @@ export function pdfHandler({ workspace, origin, print, remote }: PdfDeps): (req:
     const doc = params.get('doc') ?? '';
     const ws = workspace();
     const towerId = doc === 'library' ? ws?.projects[0] : doc;
-    const known = doc === 'library' ? level === 4 : level < 4 && !!ws?.towers[doc];
+    const known = doc === 'library' ? level === 4 : level < 4 && !!ws && Object.hasOwn(ws.towers, doc);
     if (!ws || !towerId || !known) return send(res, 404, { error: 'no such tower' });
     if (printing) {
       res.setHeader('Retry-After', '5');

@@ -126,7 +126,6 @@ export type PrintOutcome =
 
 export type Printer = (url: string, facts: WorkspaceFacts) => Promise<PrintOutcome>;
 
-/** Playwright is loaded only when a print runs, so a server without it still starts; null when it is missing. */
 async function loadChromium() {
   try {
     return (await import('@playwright/test')).chromium;

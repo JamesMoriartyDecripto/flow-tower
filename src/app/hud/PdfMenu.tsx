@@ -65,8 +65,11 @@ export function PdfMenu() {
         const a = document.createElement('a');
         a.href = url;
         a.download = fileNameOf(res.headers.get('Content-Disposition'), `${level}.pdf`);
+        a.style.display = 'none';
+        document.body.append(a);
         a.click();
-        URL.revokeObjectURL(url);
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 40_000);
         close();
         return;
       }
