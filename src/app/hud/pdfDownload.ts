@@ -27,6 +27,9 @@ const SAVE_FROM_DIALOG = 'Open the print view and save it from the print dialog.
 
 /** The job that a non-200 answer of `/api/pdf` leaves in the menu. */
 export function jobAfter(level: PdfLevel, status: number, body: unknown): PdfJob {
+  if (status === 403 && field(body, 'fallback') === 'print') {
+    return { kind: 'fallback', level, message: `This hub prints PDFs for its own machine only. ${SAVE_FROM_DIALOG}` };
+  }
   if (status === 501 || field(body, 'fallback') === 'print') {
     const reason = field(body, 'reason');
     return { kind: 'fallback', level, message: `This server cannot print PDFs (${typeof reason === 'string' ? reason : 'no browser'}). ${SAVE_FROM_DIALOG}` };

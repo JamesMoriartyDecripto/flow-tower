@@ -87,7 +87,7 @@ export function PdfMenu() {
     const failed = job.kind === 'fallback' || job.kind === 'failed';
     return (
       <div key={level} style={{ display: 'contents' }}>
-        <button className="btn" style={{ textAlign: 'left' }} title="Download the PDF" disabled={busy} onClick={() => (STATIC ? openPrintView(level) : download(level))}>{label}</button>
+        <button className="btn" style={{ textAlign: 'left' }} title={STATIC ? 'Open the print view' : 'Download the PDF'} disabled={busy} onClick={() => (STATIC ? openPrintView(level) : download(level))}>{label}</button>
         <button className={failed && job.level === level ? 'btn primary' : 'btn'} style={{ fontSize: '0.85em' }} onClick={() => openPrintView(level)}>Print view</button>
       </div>
     );

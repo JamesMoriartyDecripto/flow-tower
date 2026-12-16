@@ -63,4 +63,12 @@ describe('jobAfter', () => {
     expect(jobAfter(2, 404, undefined)).toEqual({ kind: 'fallback', level: 2, message });
     expect(jobAfter(2, 0, undefined)).toEqual({ kind: 'fallback', level: 2, message });
   });
+
+  it('says the hub prints for its own machine only when a remote viewer gets a 403', () => {
+    expect(jobAfter(3, 403, { error: 'PDF printing is for this machine only', reason: 'remote viewer', fallback: 'print' })).toEqual({
+      kind: 'fallback',
+      level: 3,
+      message: 'This hub prints PDFs for its own machine only. Open the print view and save it from the print dialog.',
+    });
+  });
 });
