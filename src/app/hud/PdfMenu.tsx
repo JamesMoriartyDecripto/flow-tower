@@ -83,8 +83,8 @@ export function PdfMenu() {
   const levelRow = (level: PdfLevel, label: string) => {
     const failed = job.kind === 'fallback' || job.kind === 'failed';
     return (
-      <div key={level} style={{ display: 'flex', gap: 6 }}>
-        <button className="btn" title="Download the PDF" disabled={busy} onClick={() => (STATIC ? openPrintView(level) : download(level))}>{label}</button>
+      <div key={level} style={{ display: 'contents' }}>
+        <button className="btn" style={{ textAlign: 'left' }} title="Download the PDF" disabled={busy} onClick={() => (STATIC ? openPrintView(level) : download(level))}>{label}</button>
         <button className={failed && job.level === level ? 'btn primary' : 'btn'} style={{ fontSize: '0.85em' }} onClick={() => openPrintView(level)}>Print view</button>
       </div>
     );
@@ -97,7 +97,7 @@ export function PdfMenu() {
             <div className="title">Documentation as PDF</div>
             <button className="close" onClick={close} title="Close (Esc or D)">✕</button>
           </header>
-          <div className="pdf-menu-list">
+          <div className="pdf-menu-list" style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6 }}>
             {LEVELS.map(([level, label]) => levelRow(level, label))}
             {projectCount > 1 && levelRow(4, LIBRARY_ENTRY)}
           </div>
