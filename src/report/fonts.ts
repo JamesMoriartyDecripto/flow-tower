@@ -1,8 +1,3 @@
-/*
- * The brand faces the report prints with, embedded as data URLs, so the PDF carries them on every machine
- * and does not fall back to the system's sans or mono. Node only: the files are read from node_modules.
- */
-
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
