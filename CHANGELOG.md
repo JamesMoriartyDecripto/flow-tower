@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Changed
 
+- The tower PDF is vector and prints at full scale (#511). The 3D view of each chapter is an SVG drawn from the scene's own layout (`src/app/doc/towerIso.ts`) instead of a WebGL capture, so an export needs no GPU (airline-support at level 3: 0 raster images instead of 1, 1.8 MB instead of 2.4 MB, 5 s); the capture iframe, the PNG crop, the snapshot page, `snap=0` and the GPU probe of `src/cli/browser.ts` (`FLOW_TOWER_GL`) are gone. Drawings scale to their box (the cover map fills the cover, a layer drawing fills its landscape page with its heading), the document control and the contents share a page, headings stay with what follows, and the files appendix wraps long lines with a hanging indent under its line numbers.
 - The dev squad follows the pstack comment rules (#507). Every prompt, task header and `code-standards` rule 7 keep only five kinds of comment: a license header, a doc comment on an exported API, a note on behaviour that code we cannot change forces, an issue or RFC link for a constraint the code cannot express, and a formatter directive. Our own code that needs a why is renamed, extracted or typed instead. The reviewer reports a comment outside those kinds, and any new lint or type suppression, as a finding. The `untyped-mjs` skill is gone: `tsconfig.json` sets `allowJs`, so tests import the `.mjs` modules with their real types.
 - `examples/devops-studio` picks its models by quality per price, measured on a real six-repo review on top of the Artificial Analysis Intelligence Index, through OpenRouter: GPT-6.2 Sol for the lead, the cartographer and the experts, GPT-6.2 Astra for security and the situation judge, Claude Opus 5.5 for the synthesizer, Gemini 4 Hydrogen for the fact checker. The judge sends a misread back to the synthesizer up to three times instead of once (#499).
 - `examples/devops-studio` answers "do we need Docker, Kubernetes, Kafka, Grafana, Terraform?" for the reviewed service: `tools.md` catalogues 63 tool categories, AI and model operations included, each with the decision card behind it, and the report gives every one a verdict (now, later with the signal, already in place, or not for this service and why), including those the team does not use (#499).
@@ -27,6 +28,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Fixed
 
+- The tower PDF printed every page at about three quarters of its size: the files appendix had no style, so one long source line made the page wider than A4 and Chromium shrank the whole document to fit (#511).
+- The document page and `flow-tower report` printed in whatever fonts the machine had (LiberationSans, DejaVuSans on Linux): the page now loads Rajdhani, JetBrains Mono and Orbitron, and the report embeds them as `@font-face` data, so the PDF looks the same everywhere (#511).
+- A level-4 library printed the first project's map on every project cover (#511).
 - `examples/model-benchmark`: three judge logs no longer print the absolute checkout path of the machine that ran them (#505).
 
 - `examples/devops-studio` runs from a copy (#503). The prompts call the scripts and cards through `<studio>`, the studio's folder (`examples/devops-studio` in a checkout, `./devops-studio` after `flow-tower copy devops-studio`), instead of this repo's path; the lead launches each role on its agent's model through the dev squad's runner when the harness cannot; the gallery row describes the current studio.

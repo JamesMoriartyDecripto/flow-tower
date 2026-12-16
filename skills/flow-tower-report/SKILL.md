@@ -51,8 +51,8 @@ render again; a layout problem in the engine is a bug to report (or fix) in Flow
 Give the user the PDF path and a short list: what the report contains, what was left out because the sources lacked
 it, and which paragraphs are drafted. The user signs it off; a report goes out under a person's name.
 
-For a tower: `{{FLOW_TOWER_CLI}} report tower-documentation <tower or folder> --level 1|2|3 --out tower.pdf` (3D
-snapshots: slow without a GPU).
+For a tower: `{{FLOW_TOWER_CLI}} report tower-documentation <tower or folder> --level 1|2|3 --out tower.pdf` (vector
+figures, no GPU needed).
 
 ## Never
 
