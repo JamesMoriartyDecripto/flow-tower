@@ -20,12 +20,12 @@ export const DEFAULT_PALETTE: Palette = {
 const PAD = 32;
 const TITLE_H = 64;
 const GAP = 36;
-const UI = "Rajdhani, 'Segoe UI', system-ui, sans-serif";
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
+export const UI = "Rajdhani, 'Segoe UI', system-ui, sans-serif";
+export const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Truncates to roughly what fits in `px` at `charPx` per character. */
-const fit = (s: string, px: number, charPx: number) => {
+export const fit = (s: string, px: number, charPx: number) => {
   const max = Math.max(3, Math.floor(px / charPx));
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 };

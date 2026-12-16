@@ -48,6 +48,7 @@ export const NODE_W = 190;
 export const NODE_H = 64;
 export const PLATE_PAD = 2.2;
 export const LAYER_GAP = 7;
+export const CAMERA_START: [number, number, number] = [40, 30, 60];
 
 export type Glyph = 'ring' | 'disc' | 'hex' | 'box' | 'diamond' | 'octa' | 'ico' | 'cylinder' | 'sphere' | 'shield' | 'torus';
 

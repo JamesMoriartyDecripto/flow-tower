@@ -32,6 +32,7 @@ import { Effects } from './scene/Effects';
 import { TowerScene } from './scene/Tower';
 import { FrameDriver } from './scene/frameBudget';
 import { findNode, useStore, useTower } from './store';
+import { CAMERA_START } from './theme';
 
 export function App() {
   useWorkspaceSync();
@@ -58,7 +59,7 @@ export function App() {
     <>
       <Canvas
         dpr={quality === 'high' ? [1, 2] : 1}
-        camera={{ fov: 42, near: 0.1, far: 2000, position: [40, 30, 60] }}
+        camera={{ fov: 42, near: 0.1, far: 2000, position: CAMERA_START }}
         gl={{ antialias: quality === 'eco', powerPreference: 'high-performance' }}
         frameloop="demand"
         onPointerMissed={() => useStore.getState().select(undefined)}
