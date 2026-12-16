@@ -18,7 +18,7 @@ export interface ReportType {
   /** Path (from the repo root) of an example input, so a user can see the expected shape. */
   sample: string;
   /**
-   * A type that renders in the app (3D snapshots) is not a ReportDoc builder: `export` hands it to
+   * A type that renders in the app (the tower document) is not a ReportDoc builder: `export` hands it to
    * `flow-tower export` (src/cli/export.ts), which owns its checks. Such a type has no `build`.
    */
   delegate?: 'export';

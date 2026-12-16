@@ -168,14 +168,14 @@ function spanOf(table: LayerTable): 6 | 12 {
  * flagged, so its rows flow onto page A instead of leaving it half empty. Every card is drawn even when
  * empty, so a chapter always shows its charts.
  */
-export function ChapterOverview({ id, charts, title, snap }: { id: string; charts: ChapterCharts; title: string; snap?: ReactNode }) {
+export function ChapterOverview({ id, charts, title, figure }: { id: string; charts: ChapterCharts; title: string; figure?: ReactNode }) {
   const flow = pageBFlows(charts);
   const note = (what: string) => `${what}, ${title}`;
   return (
     <section className={`overview${flow ? ' overview-flow' : ''}`} id={`${id}-overview`}>
       <div className="overview-page page-a">
         <h3>Overview</h3>
-        {snap}
+        {figure}
         <div className="overview-grid">
           <MatrixFigure matrix={charts.matrix} note={note('edges between layers')} />
           <CompositionFigure comp={charts.composition} note={note('nodes by type')} />

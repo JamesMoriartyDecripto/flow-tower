@@ -7,8 +7,7 @@ import { chapterCharts, type ChapterCharts } from '../../core/docCharts';
 import { layoutTower, type TowerLayout } from '../layout';
 import { ChapterOverview } from './Charts';
 import { docImages, type DocImages } from './DocImages';
-import { SKIPPED, snapshotOf, type Snapshot } from './snapshots';
-import { SnapFigure } from './SnapFigure';
+import { TowerFigure } from './TowerFigure';
 import { ChapterHead, Cover, LayerBlock, Letterhead, LinkList, LEVEL_NAMES, Toc } from './DocParts';
 import { LibraryDocument } from './DocLibraryBody';
 import { FindingsBlock, LegendBlock, NodeDetail } from './DocDetails';
@@ -19,10 +18,16 @@ import { cssString } from './cssString';
 import { loadWorkspace } from './loadWorkspace';
 import { clampLevel, resolveTower } from './resolve';
 import { APP_VERSION } from './version';
+import '@fontsource/rajdhani/500.css';
+import '@fontsource/rajdhani/600.css';
+import '@fontsource/rajdhani/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/700.css';
+import '@fontsource/orbitron/800.css';
 import './doc.css';
 
 interface Built {
-  doc: TowerDoc; images: DocImages; snaps: Record<string, Snapshot>; charts: Record<string, ChapterCharts>;
+  doc: TowerDoc; images: DocImages; charts: Record<string, ChapterCharts>;
   title: string; running: string; footer: string;
 }
 
@@ -60,11 +65,12 @@ async function layoutsOf(ws: Workspace, doc: TowerDoc): Promise<Record<string, T
  */
 async function imagesOf(ws: Workspace, doc: TowerDoc): Promise<DocImages> {
   if (!doc.projects) return docImages(ws, doc, await layoutsOf(ws, doc));
-  const out: DocImages = { layers: {} };
+  const out: DocImages = { covers: {}, towers: {}, layers: {} };
   for (const p of doc.projects) {
     const img = docImages(ws, p, await layoutsOf(ws, p));
+    Object.assign(out.covers, img.covers);
+    Object.assign(out.towers, img.towers);
     Object.assign(out.layers, img.layers);
-    out.cover ??= img.cover;
   }
   return out;
 }
@@ -73,8 +79,8 @@ async function imagesOf(ws: Workspace, doc: TowerDoc): Promise<DocImages> {
  * The document page: the same data as the PDF, rendered as print-first HTML. It owns the ready signal,
  * because only the finished document (not the loading screen) may tell a script or the print dialog to go.
  */
-export function DocView({ ws, towerId, level, print, projectNames, snapshots = true }: {
-  ws: Workspace; towerId: string; level: DocLevel; print: boolean; projectNames?: string[]; snapshots?: boolean;
+export function DocView({ ws, towerId, level, print, projectNames }: {
+  ws: Workspace; towerId: string; level: DocLevel; print: boolean; projectNames?: string[];
 }) {
   const [built, setBuilt] = useState<Built>();
   const [error, setError] = useState<string>();
@@ -93,20 +99,10 @@ export function DocView({ ws, towerId, level, print, projectNames, snapshots = t
       ? libraryDoc(ws, libraryProjects(ws, projectNames), { generator })
       : towerDoc(ws, towerId, level, { generator });
     const fp = level === 4 ? ws.projects.join('|') : towerId;
-    // The 3D figures are one at a time (snapshotOf queues them), and they are part of the ready state.
-    // Level 4 shows only each project's root tower, so it captures one snapshot per project, not every chapter.
-    const snapsOf = async (d: TowerDoc): Promise<Record<string, Snapshot>> => {
-      const out: Record<string, Snapshot> = {};
-      const ids = level === 4 ? (d.projects ?? []).map((p) => p.towerId) : d.chapters.map((c) => c.towerId);
-      // snap=0 skips the captures entirely, so the ready signal does not wait on software WebGL.
-      for (const id of ids) out[id] = snapshots ? await snapshotOf(id) : SKIPPED;
-      return out;
-    };
-    Promise.all([imagesOf(ws, doc), fingerprintOf(ws, fp), snapsOf(doc)])
-      .then(([images, fingerprint, snaps]) => live && setBuilt({
+    Promise.all([imagesOf(ws, doc), fingerprintOf(ws, fp)])
+      .then(([images, fingerprint]) => live && setBuilt({
         doc: { ...doc, control: { ...doc.control, fingerprint } },
         images,
-        snaps,
         charts: level >= 2 ? chartsOf(ws, doc) : {},
         title: level === 4 ? `${doc.title} — ${LEVEL_NAMES[4]}` : `${ws.towers[towerId].name} — ${LEVEL_NAMES[level]}`,
         // The running header is upper case, as the letterhead was; the footer names the classification,
@@ -122,7 +118,7 @@ export function DocView({ ws, towerId, level, print, projectNames, snapshots = t
         setError(e.message);
       });
     return () => { live = false; };
-  }, [ws, towerId, level, projectNames, snapshots]);
+  }, [ws, towerId, level, projectNames]);
 
   if (error) return <Message text={`Could not build the document: ${error}`} />;
   if (!built) return <Message text="Building the document…" />;
@@ -130,7 +126,7 @@ export function DocView({ ws, towerId, level, print, projectNames, snapshots = t
 }
 
 function Document({ built, level, print }: { built: Built; level: DocLevel; print: boolean }) {
-  const { doc, images, snaps, charts } = built;
+  const { doc, images, charts } = built;
   // The cover names the version (from package.json at build time) and the tower id: no date, so the same tower prints the same file.
 
   // The appendix's file texts load after the first paint; the document is ready only once they are in place.
@@ -156,12 +152,12 @@ function Document({ built, level, print }: { built: Built; level: DocLevel; prin
   }, [built, print, filesReady]);
 
   // The library has its own body; the ready signal above still covers it, since the hook runs first.
-  if (level === 4) return <LibraryDocument doc={doc} images={images} snaps={snaps} charts={charts} />;
+  if (level === 4) return <LibraryDocument doc={doc} images={images} charts={charts} />;
 
   return (
     <main className={`doc level-${level}`}>
       <Letterhead title={doc.title} level={level} />
-      <Cover doc={doc} map={images.cover} version={APP_VERSION} />
+      <Cover doc={doc} map={images.covers[doc.towerId]} version={APP_VERSION} />
       <div className="control-page"><ControlTable control={doc.control} /></div>
       {level >= 2 && <Toc entries={doc.toc} />}
       {level >= 2 && doc.summary && <SummaryPage summary={doc.summary} />}
@@ -170,8 +166,8 @@ function Document({ built, level, print }: { built: Built; level: DocLevel; prin
           <ChapterHead chapter={c} />
           {charts[c.id]
             ? <ChapterOverview id={c.id} charts={charts[c.id]} title={c.title}
-                snap={<SnapFigure towerTitle={c.title} layers={c.layers.length} snap={snaps[c.towerId]} />} />
-            : <SnapFigure towerTitle={c.title} layers={c.layers.length} snap={snaps[c.towerId]} />}
+                figure={<TowerFigure towerTitle={c.title} layers={c.layers.length} markup={images.towers[c.towerId]} />} />
+            : <TowerFigure towerTitle={c.title} layers={c.layers.length} markup={images.towers[c.towerId]} />}
           {c.layers.map((l) => (
             <div key={l.id} className="layer-block">
               <LayerBlock section={l} level={level} markup={images.layers[l.id]} />
@@ -223,14 +219,12 @@ export function mountDoc(root: HTMLElement) {
       level={level}
       print={q.get('print') === '1'}
       projects={projects}
-      // snap=0 is for the e2e tests only: the PDF menu and the CLI always capture the 3D figures.
-      snapshots={q.get('snap') !== '0'}
     />,
   );
 }
 
-function Loader({ doc, level, print, projects, snapshots }: {
-  doc: string; level: DocLevel; print: boolean; projects?: string[]; snapshots: boolean;
+function Loader({ doc, level, print, projects }: {
+  doc: string; level: DocLevel; print: boolean; projects?: string[];
 }) {
   const [ws, setWs] = useState<Workspace>();
   const [failed, setFailed] = useState<string>();
@@ -249,7 +243,7 @@ function Loader({ doc, level, print, projects, snapshots }: {
   if (failed) return <Message text={`Could not load the workspace: ${failed}`} />;
   if (!ws) return <Message text="Loading…" />;
   if (!towerId) return <Message text={`No tower matches “${doc}”.`} />;
-  return <DocView ws={ws} towerId={towerId} level={level} print={print} projectNames={projects} snapshots={snapshots} />;
+  return <DocView ws={ws} towerId={towerId} level={level} print={print} projectNames={projects} />;
 }
 
 /** `?projects=a,b` is a comma list of project names; an empty or absent list means every project. */

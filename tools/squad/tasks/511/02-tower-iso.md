@@ -1,0 +1,28 @@
+# 511-02: the 3D view of a tower as a vector drawing, from the same layout as the scene
+
+Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines; never rewrite or empty an existing test file (add to the new one only).
+Read src/app/exportSvg.ts, src/app/layout.ts (types `TowerLayout`, `LayerLayout`, `NodeBox`, `EdgePath`), src/app/theme.ts (lines 1-60), src/app/App.tsx (the `camera=` prop), src/core/types.ts (`ResolvedTower`, `ResolvedLayer`, `ResolvedEdge`), tests/export.test.ts (how a test loads a tower and its layout).
+Verify: `run typecheck` and `run test` on tests/tower-iso.test.ts and tests/export.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#511): the document's 3D figure is a PNG captured from WebGL in an iframe: the one raster image of the PDF, a quarter of its bytes, 20-60 s per chapter without a GPU. This step adds the vector replacement as a pure function; the next step wires it in and removes the capture. Nothing calls it yet.
+
+1. src/app/theme.ts: export `CAMERA_START: [number, number, number] = [40, 30, 60]`. src/app/App.tsx: the Canvas `camera` prop uses `position: CAMERA_START` instead of the literal `[40, 30, 60]`. src/app/exportSvg.ts: export the existing `esc` and `fit` helpers, unchanged.
+2. New src/app/doc/towerIso.ts: `export function towerIso(tower: ResolvedTower, layout: TowerLayout): string`. Pure, no DOM, the same input gives the same string. Exactly:
+   - Orthographic projection from the start camera: `az = atan2(CAMERA_START[0], CAMERA_START[2])`, `el = atan2(CAMERA_START[1], hypot(CAMERA_START[0], CAMERA_START[2]))`; `r = [cos az, 0, -sin az]`, `u = [-sin az * sin el, cos el, -cos az * sin el]`; world `(x, y, z)` maps to screen `[x*r0 + z*r2, -(x*u0 + y*u1 + z*u2)]`.
+   - Layer `i` of `n` sits at `y = ((n - 1) * LAYER_GAP) / 2 - i * LAYER_GAP` (index 0 on top, as Tower.tsx `layerY` at explode 1). Its plate is the rectangle `x` in `[-W, W]`, `z` in `[-D, D]`, `W = layout.width / 2 + PLATE_PAD`, `D = layout.depth / 2 + PLATE_PAD`.
+   - Painter's order: layers from the last index to index 0. Each layer is one `<g class="iso-layer" data-layer="<layer id escaped>">` holding, in order: the plate `<polygon>` (fill `#0f2a52`, fill-opacity `0.72`, stroke `LIVE.run`, stroke-width `0.06`); two right-aligned texts ending 0.6 left of the plate's front-left corner `(-W, y, D)`: the code `L01` (1-based, two digits; font-family the exported MONO stack, size `0.75`, fill `COLORS.orange`) and on the next line 0.9 lower the layer title (`fit(title, 28 * 0.42, 0.42)`; UI stack, weight 600, size `0.75`, fill `COLORS.dim`); every edge of that layer's layout as a `<polyline>` of its `points` at height `y` (stroke `COLORS.orange`, stroke-opacity `0.8`, stroke-width `0.07`, fill none); every node box of the layer layout as `<g class="iso-node">` with a box `0.35` high on the plate: the front face (`z = box.z + box.d/2`) and the right face (`x = box.x + box.w/2`) as polygons filled `COLORS.orange` with fill-opacity `0.85`, then the top face filled `#13305c` with stroke `COLORS.orange` width `0.05`, then the node label upright at the projected centre of the top face (`fit(label, 18 * 0.42, 0.42)`, UI stack, weight 700, size `0.42`, fill `COLORS.white`, text-anchor middle); then the tower links (`tower.links`, `from`/`to` are node keys) whose lower endpoint (the larger layer index) is this layer, each a `<path class="iso-link">` cubic from the `from` node centre at its layer's `y` to the `to` node centre at its `y`, with both control points at the midway height above their own end (an S-curve), stroke `LIVE.run`, stroke-opacity `0.7`, stroke-width `0.06`, fill none. A link with both ends on one layer, or an end missing from the layout, is skipped.
+   - Coordinates written with `toFixed(2)`; every text through `esc`.
+   - Root: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="…" preserveAspectRatio="xMidYMid meet" role="img">` with no `width` or `height` attribute, then `<title>` `<tower name> — 3D view` (escaped), then a `<rect>` covering the viewBox filled `COLORS.plate`, then the layers. The viewBox is the bounding box of the plate corners and of the layer texts (a text's width estimated as its length × `0.42`), plus `1.5` on every side.
+   Export `MONO` and `UI` from exportSvg.ts for this, rather than copying the stacks.
+
+New test file tests/tower-iso.test.ts, on examples/dev-squad (load it as tests/export.test.ts does):
+- the result starts with `<svg xmlns="http://www.w3.org/2000/svg"`; the root tag has no `width=` or `height=`; the viewBox is four finite numbers with positive width and height.
+- `<g class="iso-layer"` count equals the layer count; the first one's `data-layer` is the last layer's id and the last one's is the first layer's id.
+- `<g class="iso-node"` count equals the number of node boxes in the layout; `class="iso-link"` count equals the tower links whose ends are on two different layers and both in the layout.
+- `L01` and the code of the last layer are in the text; the result contains no `<image` and no `data:`.
+- two calls return the identical string.
+- a one-layer tower built with `buildTower` and `TowerSchema` (as tests/export.test.ts does elsewhere, or a minimal tower of two nodes and one edge) gives one `iso-layer`, two `iso-node` and no `iso-link`.
+
+Skills: tests
+
+Files: src/app/theme.ts, src/app/App.tsx, src/app/exportSvg.ts, src/app/doc/towerIso.ts+, tests/tower-iso.test.ts+

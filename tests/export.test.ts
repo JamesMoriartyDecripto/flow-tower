@@ -93,4 +93,31 @@ describe('SVG export', () => {
     const close = (svg.match(/<\/[a-z]+>/g) ?? []).length;
     expect(open).toBe(close);
   });
+
+  it('fluid leaves the root size to CSS, and the default keeps the fixed width and height', async () => {
+    const { workspace } = await loadLibrary(['examples/dev-squad']);
+    const tower = workspace.towers[workspace.projects[0]];
+    const layout = await layoutTower(tower);
+    const root = (svg: string) => svg.split('\n')[0];
+    const fluid = root(towerSvg(tower, layout, { layers: [1], fluid: true }));
+    expect(fluid).toContain('viewBox="0 0 ');
+    expect(fluid).not.toMatch(/ width="/);
+    expect(fluid).not.toMatch(/ height="/);
+    const fixed = root(towerSvg(tower, layout, { layers: [1] }));
+    expect(fixed).toMatch(/ width="\d+" height="\d+" viewBox=/);
+  });
+
+  it('prefixes every marker id and every reference to it, and the default prefix is empty', async () => {
+    const { workspace } = await loadLibrary(['examples/dev-squad']);
+    const tower = workspace.towers[workspace.projects[0]];
+    const layout = await layoutTower(tower);
+    const svg = towerSvg(tower, layout, { layers: [1], idPrefix: 'p-' });
+    const ids = [...svg.matchAll(/ id="([^"]*arrow-[^"]*)"/g)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.every((id) => id.startsWith('p-arrow-'))).toBe(true);
+    const refs = [...svg.matchAll(/url\(#([^)]*)\)/g)].map((m) => m[1]);
+    expect(refs.length).toBe(tower.layers[1].edges.length);
+    expect(refs.every((r) => r.startsWith('p-arrow-'))).toBe(true);
+    expect(towerSvg(tower, layout, { layers: [1] })).toBe(towerSvg(tower, layout, { layers: [1], idPrefix: '' }));
+  });
 });

@@ -54,6 +54,7 @@ html, body { background: var(--paper); color: var(--ink); margin: 0; }
 
 body {
   font: 10pt/1.5 var(--sans);
+  font-weight: 500;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -68,6 +69,9 @@ h2 { font-size: 20pt; font-weight: 700; border-bottom: 1.5px solid var(--accent)
 h3 { font-size: 14pt; font-weight: 700; }
 h4 { font-size: 11pt; font-weight: 700; color: var(--ink); margin: 0; }
 h5 { font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0.6em 0 0.2em; }
+h2, h3, h4, h5, caption { break-after: avoid; }
+p { orphans: 3; widows: 3; }
+.cover .lead, .chapter-head p, .layer-page .lead, .node > p { hyphens: auto; }
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -101,7 +105,7 @@ html, body, .doc, .cover, .exec-summary, .control, .node, .chip, .seg, .band { -
 /* On paper the cover is exactly one page tall (A4 minus the @page margins), so the map shrinks to the room left
    instead of pushing the footer onto a second page. */
 @media print {
-  .cover .band { margin: 0 0 18px; min-height: 70mm; }
+  .cover .band { margin: 0 0 18px; min-height: 56mm; }
   .cover { height: calc(297mm - 26mm - 18mm - 2mm); overflow: hidden; }
 }
 .cover .band h1 { color: #ffffff; font-family: "Orbitron", var(--sans); font-size: 26pt; letter-spacing: .04em; margin: 8px 0 4px; }
@@ -118,7 +122,7 @@ html, body, .doc, .cover, .exec-summary, .control, .node, .chip, .seg, .band { -
 .tile.corners::before, .tile.corners::after { border-color: var(--accent); width: 8px; height: 8px; }
 
 /* Document control: a framed table, label | value, no date. */
-.control-page { break-after: page; }
+.control-page { margin-bottom: 10mm; }
 table.frame { border: 1.5px solid var(--accent); font-size: 9.5pt; }
 table.frame th { width: 30%; color: var(--muted); font-weight: 600; text-align: left; border-bottom: 1px solid var(--rule); padding: 6px 10px; }
 table.frame td { border-bottom: 1px solid var(--rule); padding: 6px 10px; overflow-wrap: break-word; }
@@ -229,8 +233,8 @@ table.findings td:first-child { width: 8%; }
 .tile strong { display: block; font: 700 18pt var(--sans); color: var(--ink); }
 .tile span { font-size: 8.5pt; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .meta { color: var(--muted); font-size: 9.5pt; margin: 4px 0; }
-.cover .image.map { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; margin-top: 14px; }
-.cover .image.map svg { max-height: 100%; width: auto; max-width: 100%; }
+.cover .image.map { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; margin-top: 14px; }
+.cover .image.map svg { width: 100%; height: 100%; }
 .doc-credit { color: var(--muted); font-size: 8.5pt; margin: 10px 0 0; }
 .cover .mark-lg { margin-bottom: 18px; }
 .cover .kicker { margin-top: 2px; }
@@ -253,8 +257,6 @@ table.findings td:first-child { width: 8%; }
 }
 .letterhead-title { font: 600 8.5pt var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); text-align: right; }
 @media print { .letterhead { display: none; } }
-/* A print taken while a snapshot capture is in flight must not show the capture frame or its veil. */
-@media print { .snap-capture { display: none !important; } }
 
 /* Contents: chapters as heading rows, layers under them. One indent step per depth (14pt); on paper the
    rows flow in two columns, and a nested chapter's heading spans both so its layers start below it. */
@@ -277,24 +279,24 @@ table.findings td:first-child { width: 8%; }
 .chapter { break-before: page; }
 .chapter-head h2 { margin-top: 0; }
 /* The 3D figure: full content width, and a height cap so the heading, the figure and the description fit one portrait page. */
-.snap-figure { margin: 0 0 12px; break-inside: avoid; }
-/* The plate is the dashboard's dark field, with the doc's rounded frame; the image is cropped to the tower, so it fills the width. */
-.snap-plate { position: relative; border-radius: 3px; background: var(--plate); padding: 6px; box-sizing: border-box; overflow: hidden; }
-/* A fixed height and a cover crop: every chapter's 3D view takes the same space on page A. */
-.snap-figure img { display: block; width: 100%; height: 95mm; object-fit: cover; }
-.snap-figure figcaption { font: 600 8.5pt var(--sans); color: var(--muted); margin-top: 4px; }
-.snap-missing { border: .3mm dashed var(--rule); padding: 10mm; text-align: center; color: var(--muted); font: 600 9pt var(--sans); }
+.tower-figure { margin: 0 0 12px; break-inside: avoid; }
+.tower-plate { position: relative; border-radius: 3px; background: var(--plate); padding: 6px; box-sizing: border-box; overflow: hidden; }
+.tower-plate svg { display: block; width: 100%; height: 95mm; }
+.tower-figure figcaption { font: 600 8.5pt var(--sans); color: var(--muted); margin-top: 4px; }
+.tower-missing { border: .3mm dashed var(--rule); padding: 10mm; text-align: center; color: var(--muted); font: 600 9pt var(--sans); }
 .layer-block { break-before: page; }
 .layer-block:first-of-type { break-before: auto; }
 
 /* A layer page: heading and drawing together, on landscape, scaled to fit the page area without cutting. */
 .layer { break-inside: auto; }
 .layer-page { page: layer-image; break-after: avoid; }
+.layer-page:has(.layer-image) { height: calc(210mm - 26mm - 16mm - 2mm); display: flex; flex-direction: column; }
 .layer-page h3 { margin-top: 0; }
 .layer-page .code { color: var(--accent); margin-right: 4px; }
+.layer-page .layer-image { flex: 1 1 0; min-height: 0; }
 .layer-image { display: flex; justify-content: center; }
 .image svg { display: block; max-width: 100%; height: auto; }
-.layer-image svg { max-width: 100%; max-height: 150mm; width: auto; }
+.layer-image svg { width: 100%; height: 100%; }
 
 /* Node table: header repeats on each page, rows zebra, the summary column wider. */
 table { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 8px 0 14px; }
@@ -348,6 +350,16 @@ th { white-space: nowrap; }
 .legend, .issues, .sources { margin-top: 24px; break-inside: avoid-page; }
 
 .doc-message { padding-top: 48px; text-align: center; }
+
+.files-appendix { break-before: page; }
+.file-entry { margin-top: 7mm; }
+.file-entry h3 { font-size: 10pt; color: var(--ink); overflow-wrap: anywhere; margin: 0 0 1mm; }
+.file-entry > p { margin: 0 0 2mm; font-size: 8.5pt; }
+pre.file-text { font: 7.5pt/1.45 var(--mono); background: var(--zebra); border: .2mm solid var(--rule); border-radius: 2px; padding: 2.5mm 3mm; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.file-line { display: block; padding-left: 10mm; text-indent: -10mm; }
+.file-no { display: inline-block; width: 8mm; margin-right: 2mm; text-indent: 0; text-align: right; color: var(--muted); }
+
+.arrow { display: inline-block; width: 1em; height: .7em; vertical-align: middle; color: var(--muted); }
 
 @media print {
   .toc { break-inside: avoid; }

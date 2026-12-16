@@ -1,0 +1,15 @@
+# 511-05: the CLI prints the document without WebGL: one plain browser launcher
+
+Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines; a test file this task names may be edited only as the items say.
+Read src/cli/browser.ts, src/cli/export.ts, src/cli/report.ts (lines 1-30 and 110-200), src/report/types/index.ts (lines 15-30), tests/browser-launch.test.ts.
+Verify: `run typecheck` and `run test` on tests/browser-launch.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#511): the document's 3D figures are now SVG, so no page the CLI prints needs WebGL. src/cli/browser.ts still launches Chromium with GPU flags, probes the WebGL renderer and falls back to SwiftShader (`launchBrowser`, `glMode`, `FLOW_TOWER_GL`), and src/cli/export.ts still counts `figure.snap-figure img` and prints `3D snapshots: n/m`, a class that no longer exists.
+
+1. src/cli/browser.ts keeps only: the types `BrowserLike`, `PageLike`, `LaunchOptions`, `LaunchFn`, and one exported `launchChromium<B extends BrowserLike>(launch: LaunchFn<B>): Promise<B | null>` that does what `tryLaunch(launch)` does today with no args (the bundled Chromium, then `{ channel: 'chrome' }`, null when neither starts). Delete `GPU_ARGS`, `SOFTWARE_ARGS`, `PROBE_TIMEOUT_MS`, `GlMode`, `RENDERER_PROBE`, `isSoftwareRenderer`, `cleanRenderer`, `glMode`, `probeRenderer`, `probeWithTimeout`, `launchBrowser`. Replace the file's header comment with `/** The one browser launcher of the CLI's printed documents. */`. Drop `PageLike` too if nothing uses it after the change.
+2. src/cli/export.ts: `browser = await launchChromium((options) => chromium.launch(options));` (delete the comment above it). Delete the four lines from `// A missing 3D figure is a warning…` to the `console.warn(…unavailable…)` line, and in the final `console.log` remove `, 3D snapshots: ${snaps.ok}/${snaps.total}` so it reads `wrote ${out}: ${pageCount(bytes)} pages, ${kb} KB, checks: …`. Remove `env` from the `node:process` import if nothing else uses it. src/cli/report.ts: `printPdf(html: string)` with no `webgl` parameter, using `launchChromium` (delete the WebGL comment); its caller passes only `html`; delete the two comment lines above that call (`// The tower documentation carries 3D figures…`). src/report/types/index.ts: in the comment, `A type that renders in the app (3D snapshots)` becomes `A type that renders in the app (the tower document)`.
+3. tests/browser-launch.test.ts tests functions this step deletes: replace its content with tests of `launchChromium` only, using a fake `launch` like the existing `fakeLaunch`: (a) the bundled launch works: one call, with options `{}`, the browser is returned; (b) the bundled launch throws: a second call with `{ channel: 'chrome' }`, its browser is returned; (c) both throw: the result is null after two calls.
+
+Skills: tests
+
+Files: src/cli/browser.ts, src/cli/export.ts, src/cli/report.ts, src/report/types/index.ts, tests/browser-launch.test.ts
