@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-16
+
 ### Added
 
 - The PDF menu downloads the file (#511). The server prints the document in headless Chromium with the same checks as `flow-tower export` (`GET /api/pdf?doc=&level=`), and the menu shows how long the print has run, with a Cancel button. Each level also has a **Print view** button, which opens the page for the browser's print dialog as before. The menu falls back to it when the server has no browser, and in the static demo. A remote hub viewer always gets the print view, because the server's own browser reads files as a local user (airline-support at level 3: 2.7 s, game-studio at level 3: 9 s).
@@ -680,7 +682,8 @@ First release.
 - Live mode update loop (useSyncExternalStore tearing on an in-place-mutated store) and a dashed line that recompiled its shader on every render.
 - Inspector and HUD text overlaps: chips under the close button, long table keys, validation panel over the inspector, layer list over the legend.
 
-[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.17.0...v0.18.0
