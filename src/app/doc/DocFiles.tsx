@@ -84,7 +84,7 @@ function FileBlock({ content }: { content: string }) {
       {lines.map((line, i) => (
         <span key={i} className="file-line">
           <span className="file-no">{i + 1}</span>
-          {line}{'\n'}
+          {line}
         </span>
       ))}
     </pre>

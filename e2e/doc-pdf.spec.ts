@@ -144,6 +144,16 @@ test('the full document links node names to their sheets and prints no raw JSON'
   await expectNoDeadLinks(page);
 });
 
+test('the printed page is no wider than an A4 column', async ({ page }) => {
+  await page.setViewportSize({ width: 688, height: 950 });
+  await page.goto('/?doc=game-studio&level=3');
+  await page.waitForSelector('html[data-doc-ready="1"]', { timeout: READY_MS });
+  await page.emulateMedia({ media: 'print' });
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width, 'the page fits the A4 column, so Chromium does not shrink it').toBeLessThanOrEqual(688);
+  await expect(page.locator('main'), 'the link list prints no bare arrow glyph').not.toContainText('→');
+});
+
 test('the project files appendix prints the full text of a referenced file, with line numbers', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/?doc=dev-squad&level=3');

@@ -191,7 +191,7 @@ export function LinkList({ links }: { links: LinkRow[] }) {
       <ul>
         {links.map((l, i) => (
           <li key={i}>
-            {linkTo(l.from)} → {linkTo(l.to)}
+            {linkTo(l.from)} <svg className="arrow" viewBox="0 0 12 8" role="img" aria-label="to"><path d="M0 4h10M7 1l3 3-3 3" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg> {linkTo(l.to)}
             {' '}<span className="muted">{l.label ? <><Text text={l.label} /> · </> : null}{l.kind}</span>
           </li>
         ))}
