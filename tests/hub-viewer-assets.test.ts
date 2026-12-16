@@ -14,7 +14,7 @@ describe('isViewerRequest: what a remote viewer may load', () => {
   it.each([
     ['/'],
     ['/?tower=team-hub'],
-    ['/?doc=team-hub&snap=0'],
+    ['/?doc=team-hub'],
     ['/index.html'],
     ['/@vite/client'],
     ['/@vite/env'],
