@@ -54,6 +54,7 @@ html, body { background: var(--paper); color: var(--ink); margin: 0; }
 
 body {
   font: 10pt/1.5 var(--sans);
+  font-weight: 500;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }

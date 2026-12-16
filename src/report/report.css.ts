@@ -9,25 +9,25 @@ export const REPORT_CSS = `
   size: A4;
   margin: 26mm 14mm 18mm;
   @top-left { font: 800 9pt "Orbitron", sans-serif; letter-spacing: .16em; color: #111827; vertical-align: bottom; padding-bottom: 3mm; border-bottom: .3mm solid #c2410c; }
-  @top-right { font: 600 7pt "Segoe UI", system-ui, sans-serif; letter-spacing: .12em; color: #4b5563; vertical-align: bottom; padding-bottom: 3mm; border-bottom: .3mm solid #c2410c; }
+  @top-right { font: 600 7pt "Rajdhani", sans-serif; letter-spacing: .12em; color: #4b5563; vertical-align: bottom; padding-bottom: 3mm; border-bottom: .3mm solid #c2410c; }
   /* One scheme for the whole document: the page counter is never reset, so the cover's neighbours count on. */
-  @bottom-right { content: counter(page) " / " counter(pages); font: 8.5pt monospace; color: #4b5563; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8.5pt "JetBrains Mono", monospace; color: #4b5563; }
 }
 /* The cover is a named page: it has no margin boxes, so it carries no running header and no page number. */
 @page rs-cover { margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-right { content: none; } }
 
 html, body { background: #ffffff; color: #111827; margin: 0; }
-body { font: 10pt/1.5 "Rajdhani", "Segoe UI", system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 10pt/1.5 "Rajdhani", sans-serif; font-weight: 500; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .rs-doc { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; }
 @media print { .rs-doc { max-width: none; padding: 0; margin: 0; } }
 
-h2, h3, h4 { font-family: "Rajdhani", "Segoe UI", system-ui, sans-serif; color: #c2410c; line-height: 1.25; margin: 0.9em 0 0.4em; }
+h2, h3, h4 { font-family: "Rajdhani", sans-serif; color: #c2410c; line-height: 1.25; margin: 0.9em 0 0.4em; }
 h2 { font-size: 20pt; font-weight: 700; border-bottom: 1.5px solid #c2410c; padding-bottom: 2px; }
 h3 { font-size: 14pt; font-weight: 700; }
 h4 { font-size: 11pt; font-weight: 700; color: #111827; margin: 0; }
 p { margin: 6px 0; overflow-wrap: break-word; }
 a { color: #c2410c; text-decoration: none; }
-code { font-family: monospace; font-size: 0.9em; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 2px; padding: 0 3px; }
+code { font-family: "JetBrains Mono", monospace; font-size: 0.9em; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 2px; padding: 0 3px; }
 ol, ul { padding-left: 18px; }
 
 .rs-muted { color: #4b5563; }
@@ -100,7 +100,7 @@ ol, ul { padding-left: 18px; }
 .rs-finding { break-inside: avoid; border: 1px solid #e5e7eb; border-left: 3px solid var(--sev, #9ca3af); border-radius: 2px; padding: 8px 10px; margin: 10px 0; }
 .rs-finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rs-finding-head h4 { flex: 1 1 100%; margin-top: 2px; }
-.rs-fid, .rs-ref { font-family: monospace; font-size: 8.5pt; color: #4b5563; }
+.rs-fid, .rs-ref { font-family: "JetBrains Mono", monospace; font-size: 8.5pt; color: #4b5563; }
 .rs-finding-line { font-size: 9.5pt; margin: 4px 0 0; }
 /* A closed finding is muted: grey rule and border, lighter text, so the open findings read first. */
 .rs-finding-closed { border-color: #d1d5db; border-left-color: #9ca3af; color: #6b7280; }

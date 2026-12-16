@@ -5,6 +5,7 @@
  */
 
 import { renderBlock } from './blocks.ts';
+import { fontFacesCss } from './fonts.ts';
 import { cssString, esc } from './escape.ts';
 import { REPORT_CSS } from './report.css.ts';
 import { shortHash, type Classification, type ReportDoc, type Section, type Source } from './model.ts';
@@ -36,7 +37,7 @@ export function renderReport(doc: ReportDoc): string {
     '<head>',
     '<meta charset="utf-8">',
     `<title>${esc(doc.title)}</title>`,
-    `<style>${REPORT_CSS}\n${runningHeaderCss(doc)}</style>`,
+    `<style>${fontFacesCss()}${REPORT_CSS}\n${runningHeaderCss(doc)}</style>`,
     '</head>',
     '<body data-rs-ready="1">',
     `<main class="rs-doc">${body}</main>`,

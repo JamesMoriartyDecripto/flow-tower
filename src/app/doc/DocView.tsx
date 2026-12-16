@@ -19,6 +19,12 @@ import { cssString } from './cssString';
 import { loadWorkspace } from './loadWorkspace';
 import { clampLevel, resolveTower } from './resolve';
 import { APP_VERSION } from './version';
+import '@fontsource/rajdhani/500.css';
+import '@fontsource/rajdhani/600.css';
+import '@fontsource/rajdhani/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/700.css';
+import '@fontsource/orbitron/800.css';
 import './doc.css';
 
 interface Built {
