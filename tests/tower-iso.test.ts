@@ -42,6 +42,21 @@ describe('3D view as a vector drawing', () => {
     expect(towerIso(tower, layout)).toBe(svg);
   });
 
+  it('draws every link as a vertical move on screen: the control points share the end x and mirror the end heights', async () => {
+    const { workspace } = await loadLibrary(['examples/dev-squad']);
+    const tower = workspace.towers[workspace.projects[0]];
+    const svg = towerIso(tower, await layoutTower(tower));
+    const paths = [...svg.matchAll(/<path class="iso-link" d="M([^"]+)"/g)].map((m) => m[1]);
+    expect(paths.length).toBeGreaterThan(0);
+    for (const d of paths) {
+      const [x0, y0, x1, y1, x2, y2, x3, y3] = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      expect(Math.abs(x1 - x0)).toBeLessThan(0.01);
+      expect(Math.abs(x2 - x3)).toBeLessThan(0.01);
+      expect(Math.abs((y1 - y0) + (y2 - y3))).toBeLessThan(0.02);
+      expect(Math.abs(y1 - y0)).toBeGreaterThan(0);
+    }
+  });
+
   it('draws a one-layer tower as one layer group with its nodes and no link', async () => {
     const def = TowerSchema.parse({
       name: 'Solo',

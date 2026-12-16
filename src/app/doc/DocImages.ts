@@ -3,6 +3,7 @@ import type { Workspace } from '../../core/types';
 import type { Palette } from '../exportSvg';
 import { towerSvg } from '../exportSvg';
 import type { TowerLayout } from '../layout';
+import { towerIso } from './towerIso';
 
 /**
  * A light palette for paper: the app's dark theme would print as a dark block on every page. Same
@@ -13,21 +14,25 @@ export const PAPER: Palette = {
 };
 
 export interface DocImages {
-  cover?: string;
+  /** Keyed by tower id: the whole-tower map of a cover. */
+  covers: Record<string, string>;
+  /** Keyed by tower id: the 3D view of a chapter. */
+  towers: Record<string, string>;
   /** Keyed by layer id (the layer's document anchor is derived from it). */
   layers: Record<string, string>;
 }
 
-/** The SVG drawings of the document: the whole-tower map for the cover, one drawing per layer. */
+/** The SVG drawings of the document: the cover map, the 3D view of each tower and one drawing per layer. */
 export function docImages(ws: Workspace, doc: TowerDoc, layouts: Record<string, TowerLayout>): DocImages {
-  const out: DocImages = { layers: {} };
+  const out: DocImages = { covers: {}, towers: {}, layers: {} };
   const root = ws.towers[doc.towerId];
   const rootLayout = layouts[doc.towerId];
-  if (root && rootLayout) out.cover = towerSvg(root, rootLayout, { arrange: 'map', palette: PAPER });
+  if (root && rootLayout) out.covers[doc.towerId] = towerSvg(root, rootLayout, { arrange: 'map', palette: PAPER });
   for (const c of doc.chapters) {
     const tower = ws.towers[c.towerId];
     const layout = layouts[c.towerId];
     if (!tower || !layout) continue;
+    out.towers[c.towerId] = towerIso(tower, layout);
     // Bare: the layer heading above the drawing already carries its title, so the drawing does not repeat it.
     for (const l of c.layers) out.layers[l.id] = towerSvg(tower, layout, { layers: [l.index], palette: PAPER, bare: true });
   }

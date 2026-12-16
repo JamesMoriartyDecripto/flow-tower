@@ -81,8 +81,8 @@ export function towerIso(tower: ResolvedTower, layout: TowerLayout): string {
     const linkPaths = links.filter((k) => k.lower === i).map(({ a, b }) => {
       const ya = yOf(a.layer);
       const yb = yOf(b.layer);
-      const lift = Math.abs(ya - yb) / 2;
-      const d = `M${screen([a.box.x, ya, a.box.z])} C${screen([a.box.x, ya + lift, a.box.z])} ${screen([b.box.x, yb + lift, b.box.z])} ${screen([b.box.x, yb, b.box.z])}`;
+      const mid = (ya + yb) / 2;
+      const d = `M${screen([a.box.x, ya, a.box.z])} C${screen([a.box.x, mid, a.box.z])} ${screen([b.box.x, mid, b.box.z])} ${screen([b.box.x, yb, b.box.z])}`;
       return `<path class="iso-link" d="${d}" fill="none" stroke="${LIVE.run}" stroke-opacity="0.7" stroke-width="0.06"/>`;
     });
     return [`<g class="iso-layer" data-layer="${esc(layer.id)}">`, plate, ...labels, ...edges, ...nodes, ...linkPaths, '</g>'];

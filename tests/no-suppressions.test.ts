@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -20,7 +20,7 @@ describe('lint and type suppressions (#507)', () => {
       cwd: root,
       encoding: 'utf8',
     });
-    const files = listed.split('\n').filter((f) => /\.(ts|tsx|mjs|js)$/.test(f));
+    const files = listed.split('\n').filter((f) => /\.(ts|tsx|mjs|js)$/.test(f) && existsSync(join(root, f)));
     const hits = files.flatMap((f) => suppressionsIn(f, readFileSync(join(root, f), 'utf8')));
     expect(hits).toEqual([]);
   });
