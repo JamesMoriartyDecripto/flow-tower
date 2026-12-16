@@ -18,7 +18,7 @@ import { towerDoc } from '../core/doc.ts';
 import { fileKey } from '../core/docFiles.ts';
 import { libraryDoc, libraryProjects } from '../core/docLibrary.ts';
 import { loadLibrary } from '../core/loader.ts';
-import { glMode, launchBrowser } from './browser.ts';
+import { launchChromium } from './browser.ts';
 import { isMainModule } from './main-module.ts';
 
 /** The file-name slug; the app's own copy lives in exportSvg.ts, which Node cannot load here (extensionless imports). */
@@ -179,13 +179,7 @@ async function run(opts: Options, signal: AbortSignal): Promise<number> {
   let browser: Browser | null = null;
   try {
     const { chromium } = await import('@playwright/test');
-    // The 3D figures need WebGL; the shared launcher picks GPU or software from FLOW_TOWER_GL, as the report does.
-    browser = await launchBrowser({
-      webgl: true,
-      launch: (options) => chromium.launch(options),
-      mode: glMode(env.FLOW_TOWER_GL),
-      log: (line) => console.log(line),
-    });
+    browser = await launchChromium((options) => chromium.launch(options));
     if (!browser) { console.error(INSTALL_HINT); return 1; }
     await waitForServer(base, PAGE_TIMEOUT_MS, signal);
     const towerId = await towerIdFor(target);
@@ -196,10 +190,6 @@ async function run(opts: Options, signal: AbortSignal): Promise<number> {
     await page.waitForSelector('html[data-doc-ready="1"], html[data-doc-error]', { timeout: PAGE_TIMEOUT_MS });
     if (signal.aborted) return 130;
     const dom = await page.evaluate(PAGE_FACTS) as DomFacts;
-    // A missing 3D figure is a warning, not a failed check: its placeholder already says so on the page.
-    const snaps = await page.evaluate(() => ({ total: document.querySelectorAll('figure.snap-figure').length, ok: document.querySelectorAll('figure.snap-figure img').length }));
-    console.log(`3D snapshots: ${snaps.ok}/${snaps.total}`);
-    if (snaps.ok < snaps.total) console.warn(`warning: ${snaps.total - snaps.ok} 3D view(s) unavailable: see the placeholder in the document`);
     const facts = await workspaceFacts(target, towerId, opts.level);
     await page.emulateMedia({ media: 'print' });
 
@@ -219,7 +209,7 @@ async function run(opts: Options, signal: AbortSignal): Promise<number> {
     const kb = (statSync(out).size / 1024).toFixed(0);
     const cov = coverage(dom, facts);
     console.log(`towers ${cov.towers[0]}/${cov.towers[1]}, files ${cov.files[0]}/${cov.files[1]}`);
-    console.log(`wrote ${out}: ${pageCount(bytes)} pages, ${kb} KB, 3D snapshots: ${snaps.ok}/${snaps.total}, checks: ${results.length}/${results.length} passed`);
+    console.log(`wrote ${out}: ${pageCount(bytes)} pages, ${kb} KB, checks: ${results.length}/${results.length} passed`);
     return 0;
   } finally {
     await browser?.close();
