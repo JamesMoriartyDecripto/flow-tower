@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Added
 
+- The PDF menu downloads the file (#511). The server prints the document in headless Chromium with the same checks as `flow-tower export` (`GET /api/pdf?doc=&level=`), and the menu shows how long the print has run, with a Cancel button. Each level also has a **Print view** button, which opens the page for the browser's print dialog as before. The menu falls back to it when the server has no browser, and in the static demo. A remote hub viewer always gets the print view, because the server's own browser reads files as a local user (airline-support at level 3: 2.7 s, game-studio at level 3: 9 s).
 - `examples/devops-studio` lights up live while a review runs (#493). The tower's `match:` rules light the scripts, the linters on the drafts, the run's branch and draft PR from the lead's commands (the run folder is now named `devops-studio-<project>-<run date>` so the rules can tell it apart), each expert, the synthesizer and the fact checker from the `DevOps <expert>` description the lead now launches them with, and the cards, facts, scorecard, skills and MCP servers when an expert uses them. Work on the repository lights nothing, and the dev squad's own `security` and `release` runs no longer light the experts of the same name. A test feeds Claude Code hook payloads through the adapter and checks which nodes each one lights.
 
 - `examples/devops-studio` draws the DevOps workflow (#497). The report opens with two Mermaid diagrams of the whole path a change takes, from a commit to production and back (rollback, restore, incident): as it runs today, with every step marked as run by a tool, by a person or missing, and as it should run in production at the project's tier, each step tied to its launch-plan row or draft. `check-grounded.mjs` checks both diagrams are there, every node has a known kind and the target has no missing step.
@@ -28,6 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Fixed
 
+- `flow-tower export --level 4` refused every library. The page check read every project's control table, so the last project's counts replaced the library totals (#511).
 - The tower PDF printed every page at about three quarters of its size: the files appendix had no style, so one long source line made the page wider than A4 and Chromium shrank the whole document to fit (#511).
 - The document page and `flow-tower report` printed in whatever fonts the machine had (LiberationSans, DejaVuSans on Linux): the page now loads Rajdhani, JetBrains Mono and Orbitron, and the report embeds them as `@font-face` data, so the PDF looks the same everywhere (#511).
 - A level-4 library printed the first project's map on every project cover (#511).

@@ -232,7 +232,7 @@ test('the library (level 4) prints every named project with its own cover, and n
   expect(pageCount(path), 'the library PDF has more pages than one project').toBeGreaterThan(2);
 });
 
-test('the PDF button opens the menu, and Overview opens the document in a new page', async ({ page, browserName }) => {
+test('the PDF button opens the menu, and Print view opens the document in a new page', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'the PDF menu is checked in Chromium only');
   // Stop the print dialog: the new page would otherwise call window.print once it is ready.
   await page.context().addInitScript(() => { window.print = () => {}; });
@@ -243,13 +243,64 @@ test('the PDF button opens the menu, and Overview opens the document in a new pa
   const menu = page.getByRole('dialog', { name: 'Documentation as PDF' });
   await expect(menu).toBeVisible();
 
+  const row = menu.locator('.pdf-menu-list > div').filter({ has: page.getByRole('button', { name: /^Overview/ }) });
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    menu.getByRole('button', { name: /^Overview/ }).click(),
+    row.getByRole('button', { name: 'Print view' }).click(),
   ]);
   await popup.waitForLoadState('domcontentloaded');
   const url = new URL(popup.url());
   expect(url.searchParams.get('doc')).toBeTruthy();
   expect(url.searchParams.get('level')).toBe('2');
   await expect(menu).toHaveCount(0);
+});
+
+test('the PDF menu downloads the document', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'the PDF menu is checked in Chromium only');
+  test.setTimeout(150_000);
+  const id = ws.projects.find((p) => p.startsWith('dev-squad/'))!;
+  await openProject(page, id);
+  await page.keyboard.press('d');
+  const menu = page.getByRole('dialog', { name: 'Documentation as PDF' });
+  await expect(menu).toBeVisible();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 120_000 }),
+    menu.getByRole('button', { name: /^Overview/ }).click(),
+  ]);
+  expect(download.suggestedFilename(), 'the file is named by its level').toMatch(/-level2\.pdf$/);
+  const path = await download.path();
+  expect(path, 'the download finished').toBeTruthy();
+  const bytes = readFileSync(path!);
+  expect(bytes.subarray(0, 4).toString('latin1'), 'the file is a PDF').toBe('%PDF');
+  expect(bytes.length, 'the PDF is a real document').toBeGreaterThan(10 * 1024);
+});
+
+test('the PDF menu falls back to the print view when the server cannot print', async ({ page, context, browserName, errors }) => {
+  test.skip(browserName !== 'chromium', 'the PDF menu is checked in Chromium only');
+  await context.addInitScript(() => { window.print = () => {}; });
+  await page.route('**/api/pdf**', (route) => route.fulfill({
+    status: 501,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: 'this server cannot print PDFs', reason: 'no browser', fallback: 'print' }),
+  }));
+  const id = ws.projects.find((p) => p.startsWith('dev-squad/'))!;
+  await openProject(page, id);
+  await page.keyboard.press('d');
+  const menu = page.getByRole('dialog', { name: 'Documentation as PDF' });
+  await expect(menu).toBeVisible();
+
+  const row = menu.locator('.pdf-menu-list > div').filter({ has: page.getByRole('button', { name: /^Overview/ }) });
+  await row.getByRole('button', { name: /^Overview/ }).click();
+  await expect(menu.getByRole('status')).toContainText('cannot print PDFs');
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.includes('status of 501')));
+
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    row.getByRole('button', { name: 'Print view' }).click(),
+  ]);
+  await popup.waitForLoadState('domcontentloaded');
+  const url = new URL(popup.url());
+  expect(url.searchParams.get('level')).toBe('2');
+  expect(url.searchParams.get('print')).toBe('1');
 });

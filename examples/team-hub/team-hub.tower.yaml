@@ -163,6 +163,12 @@ layers:
         runtime: hub
         description: "GET /api/file for a remote viewer (#286): only towers satellites shared (real root under <library>/towers/, a symlink out refused) and only the files such a tower references, never a secret. A file the satellite did not send answers 404 with a hint to share with --files (#289); the hub's own towers stay unreadable remotely."
         files: [src/server/plugin.ts, src/server/files.ts, src/server/hub.ts]
+      - id: pdf-local
+        type: guard
+        label: PDF local only
+        runtime: hub
+        description: "GET /api/pdf (#511) prints the document in the server's own headless Chromium, which reaches the server over loopback and so reads files as a local user. A remote viewer therefore gets 403 with fallback: print, and its menu opens the print view, which reads files through /api/file with the viewer's rules. One print runs at a time (429 with Retry-After)."
+        files: [src/server/pdf.ts, src/server/plugin.ts, src/server/auth.ts]
       - id: authorize
         type: guard
         label: authorize
@@ -189,6 +195,7 @@ layers:
       - "exposure -> hub-guard: remote traffic"
       - "hub-guard -> authorize [call]: ingest route"
       - "hub-guard -> file-scope: viewer reads a file"
+      - "hub-guard -> pdf-local: viewer asks for a PDF"
       - "hub-guard -> viewer-assets [call]: viewer GET outside /api"
       - "authorize -> tokens [data]: sha256 lookup"
       - "token-cli -> tokens [data]: create, revoke"

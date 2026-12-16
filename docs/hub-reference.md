@@ -37,6 +37,9 @@ too). What it may do:
   those only the files the tower points to, never a secret. The hub's own towers and any other project it serves
   stay unreadable remotely. A shared tower carries files only when its satellite ran `share --files`: a file it did
   not send answers 404 `this file was not sent by the satellite: share the tower with --files` (#289);
+- **print from the print view**: `GET /api/pdf` prints in the hub's own browser, which reads files as a local user,
+  so a remote viewer gets 403 with `fallback: 'print'` and the PDF menu opens the print view, whose file reads follow
+  the rules above (#511);
 - **nothing else**. Voice (`/api/voice`), Vite's `/@fs/` and every write are refused for remote requests: they
   act on the machine that runs Flow Tower, not on the sender's.
 
