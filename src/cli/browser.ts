@@ -1,5 +1,3 @@
-/** The one browser launcher of the CLI's printed documents. */
-
 /** The flags that let headless Chromium use a GPU through ANGLE's OpenGL backend (playwright.config.ts reads it). */
 export const GPU_ARGS = ['--enable-gpu', '--use-angle=gl', '--ignore-gpu-blocklist'];
 
