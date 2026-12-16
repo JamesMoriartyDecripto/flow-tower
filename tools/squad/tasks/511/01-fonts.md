@@ -18,4 +18,4 @@ New test file tests/report-fonts.test.ts:
 
 Skills: tests
 
-Files: src/app/doc/DocView.tsx, src/app/doc/doc.css, +src/report/fonts.ts, src/report/html.ts, src/report/report.css.ts, +tests/report-fonts.test.ts
+Files: src/app/doc/DocView.tsx, src/app/doc/doc.css, src/report/fonts.ts+, src/report/html.ts, src/report/report.css.ts, tests/report-fonts.test.ts+
