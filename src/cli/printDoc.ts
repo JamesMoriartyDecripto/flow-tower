@@ -3,6 +3,12 @@ import { towerDoc } from '../core/doc.ts';
 import { fileKey } from '../core/docFiles.ts';
 import { libraryDoc, libraryProjects } from '../core/docLibrary.ts';
 import type { Workspace } from '../core/types.ts';
+import { launchChromium } from './browser.ts';
+
+/** The file-name slug; the app's own copy lives in exportSvg.ts, which Node cannot load here (extensionless imports). */
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'tower';
+
+export const INSTALL_HINT = 'install a browser: npx playwright install chromium';
 
 /** The slice of Playwright's Page the printed document uses; the real Page satisfies it. */
 export interface DocPage {
@@ -105,4 +111,43 @@ export async function printDocument(page: DocPage, url: string, facts: Workspace
   const bytes = await page.pdf({ preferCSSPageSize: true, printBackground: true, outline: true, tagged: true });
   const results = checkDocument(dom, { ...facts, pdfPages: pageCount(bytes) });
   return { bytes, dom, results, failed: failedChecks(results) };
+}
+
+/** The file name a PDF of this document gets: the tower's file name, or `library` for the whole library (level 4). */
+export function pdfFileName(towerId: string, level: 1 | 2 | 3 | 4): string {
+  if (level === 4) return 'library-level4.pdf';
+  return `${slug(towerId.split('/').pop()!.replace(/\.tower\.yaml$/, ''))}-level${level}.pdf`;
+}
+
+export type PrintOutcome =
+  | { kind: 'ok'; bytes: Buffer }
+  | { kind: 'failed'; failed: CheckResult[] }
+  | { kind: 'no-browser'; reason: string };
+
+export type Printer = (url: string, facts: WorkspaceFacts) => Promise<PrintOutcome>;
+
+/** Playwright is loaded only when a print runs, so a server without it still starts; null when it is missing. */
+async function loadChromium() {
+  try {
+    return (await import('@playwright/test')).chromium;
+  } catch {
+    return null;
+  }
+}
+
+/** Prints through headless Chromium and runs the checks; the browser is closed on every path. */
+export function chromiumPrinter(timeoutMs: number): Printer {
+  return async (url, facts) => {
+    const chromium = await loadChromium();
+    if (!chromium) return { kind: 'no-browser', reason: INSTALL_HINT };
+    const browser = await launchChromium((options) => chromium.launch(options));
+    if (!browser) return { kind: 'no-browser', reason: INSTALL_HINT };
+    try {
+      const page = await browser.newPage();
+      const { bytes, failed } = await printDocument(page, url, facts, timeoutMs);
+      return failed.length ? { kind: 'failed', failed } : { kind: 'ok', bytes };
+    } finally {
+      await browser.close();
+    }
+  };
 }

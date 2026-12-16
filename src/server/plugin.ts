@@ -28,6 +28,8 @@ import { createRelaySupervisor, type RelayReading } from './relay-supervisor.ts'
 import { effective, loadConfig } from './config.ts';
 import { allowUpgrade, hubGuard, hubOptionsFromEnv } from './hub.ts';
 import { hubViews } from './hub-views.ts';
+import { pdfHandler } from './pdf.ts';
+import { chromiumPrinter } from '../cli/printDoc.ts';
 import { hubAlerts, startAlertNotifier } from './hub-alerts.ts';
 import { hubAdmin } from './hub-admin.ts';
 import { enrollHandler } from './enroll.ts';
@@ -156,6 +158,12 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
         send(res, 200, state.workspace);
       });
       server.middlewares.use('/api/file', (req, res) => void serveFile(req, res, state, { library, hub: hubOpts.hub }));
+      // The document as a PDF: the same print and checks as `flow-tower export`, answered as a file.
+      server.middlewares.use('/api/pdf', pdfHandler({
+        workspace: () => state?.workspace,
+        origin: () => `http://127.0.0.1:${boundPort(server)}`,
+        print: chromiumPrinter(120_000),
+      }));
 
       // Sharing (#91): reads what a satellite is relaying, and the two local controls — pause and the
       // hub test. state() never carries the token; a local server answers { state: 'off' }.
@@ -322,12 +330,18 @@ export function targetsSelf(url: string, server: ViteDevServer): boolean {
   let parsed: URL;
   try { parsed = new URL(url); } catch { return false; }
   if (!isLoopbackUrl(url)) return false;
-  // The bound port is not in the Vite config: read it from the live http server, if it is already up.
-  const addr = server.httpServer?.address();
-  const port = typeof addr === 'object' && addr ? addr.port : server.config.server.port;
   // An empty port means the scheme default (80 for http, 443 for https), which can still be our port.
   const target = parsed.port !== '' ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
-  return target === port;
+  return target === boundPort(server);
+}
+
+/**
+ * The port this server is bound to. It is not in the Vite config: the live http server has it once it is up,
+ * and the config value is the fallback before that.
+ */
+function boundPort(server: ViteDevServer): number {
+  const addr = server.httpServer?.address();
+  return typeof addr === 'object' && addr ? addr.port : server.config.server.port;
 }
 
 /**
@@ -338,9 +352,7 @@ export function targetsSelf(url: string, server: ViteDevServer): boolean {
 export function hubUrlOf(server: ViteDevServer): string {
   const configured = effective(loadConfig().config).url;
   if (configured) return configured;
-  const addr = server.httpServer?.address();
-  const port = typeof addr === 'object' && addr ? addr.port : server.config.server.port;
-  return `http://127.0.0.1:${port}`;
+  return `http://127.0.0.1:${boundPort(server)}`;
 }
 
 /** Re-exported for callers that only know this module: the payload itself lives with the update check. */

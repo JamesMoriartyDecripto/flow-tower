@@ -17,14 +17,10 @@ import { coverage } from '../core/doc-check.ts';
 import { loadLibrary } from '../core/loader.ts';
 import { launchChromium } from './browser.ts';
 import { isMainModule } from './main-module.ts';
-import { pageCount, printDocument, workspaceFactsOf } from './printDoc.ts';
-
-/** The file-name slug; the app's own copy lives in exportSvg.ts, which Node cannot load here (extensionless imports). */
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'tower';
+import { INSTALL_HINT, pageCount, pdfFileName, printDocument, workspaceFactsOf } from './printDoc.ts';
 
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PAGE_TIMEOUT_MS = 120_000;
-const INSTALL_HINT = 'install a browser: npx playwright install chromium';
 
 /** Level 4 is the library: it needs a directory, since one file is one tower and not a library. */
 interface Options { target: string; level: 1 | 2 | 3 | 4; out?: string; port?: number }
@@ -113,7 +109,7 @@ async function run(opts: Options, signal: AbortSignal): Promise<number> {
     );
     if (signal.aborted) return 130;
 
-    const out = resolve(opts.out ?? `${slug(towerId.split('/').pop()!.replace(/\.tower\.yaml$/, ''))}-level${opts.level}.pdf`);
+    const out = resolve(opts.out ?? pdfFileName(towerId, opts.level));
     if (failed.length) {
       console.error(`export refused: ${failed.length} of ${results.length} checks failed; no file written`);
       for (const f of failed) console.error(`  ✗ ${f.name}: ${f.detail}`);
