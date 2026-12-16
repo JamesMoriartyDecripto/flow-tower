@@ -162,7 +162,7 @@ npm run simulate -- game-studio        # see it without wiring anything
 | **F**, **O** | Live feed, auto-orbit |
 | **V** | Voice commands: start / stop listening (also in the library); see [docs/voice.md](docs/voice.md) |
 | **P**, **X** | Download a ZIP of every layer and the map of the project and its sub-towers: Full HD PNGs (plus the 3D view), or editable SVGs |
-| **D** | Documentation as PDF: the menu picks one of the four levels (below) for the root project |
+| **D** | Documentation as PDF: the menu downloads one of the four levels (below) for the root project, printed by the server with the same checks as `flow-tower export`; **Print view** opens the page for the browser's print dialog instead (the static demo and a remote hub viewer always use it) |
 | **?** | Every keyboard shortcut |
 
 Everything works without a mouse: **Tab** moves between HUD buttons, **Enter / Space** press them.
@@ -214,7 +214,7 @@ Flow Tower runs on your machine: the server listens on `127.0.0.1` only, reads o
 ```
 bin/            CLI: serve, init, validate, library, emit, guide, install-skill
 src/core/       schema (zod), YAML loader, validation, live-event adapters and matching
-src/server/     Vite plugin: /api/workspace, /api/file (read-only, sandboxed), /api/events, /api/voice (speech, agent, spoken replies, journal), live reload
+src/server/     Vite plugin: /api/workspace, /api/file (read-only, sandboxed), /api/pdf (the document as a file), /api/events, /api/voice (speech, agent, spoken replies, journal), live reload
 src/app/        React + three.js app: scene/ (3D) and hud/ (overlay UI)
 src/cli/        TypeScript CLI commands (validate, library)
 schema/         generated JSON Schema
