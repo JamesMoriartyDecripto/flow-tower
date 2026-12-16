@@ -68,7 +68,6 @@ export function App() {
           <Snapshot />
         </Suspense>
       </Canvas>
-      <>
       <div className="scanlines" />
       <LiveChips />
       <div className="hud" data-sheet={sheet ?? ''}>
@@ -96,7 +95,6 @@ export function App() {
       <Tooltip />
       {CHROME && <Library />}
       <VoiceCaption />
-      </>
       {!tower && (
         <div className="boot">
           <div>

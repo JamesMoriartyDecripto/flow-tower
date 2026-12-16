@@ -35,7 +35,7 @@ function edgeColor(kind: EdgeKind, p: Palette) {
 }
 
 /** One layer: title, frame, edges, nodes; its frame is `width` wide with the top-left corner at (x0, y0). */
-function drawLayer(layer: ResolvedLayer, ll: LayerLayout, x0: number, y0: number, width: number, p: Palette, bare = false): string[] {
+function drawLayer(layer: ResolvedLayer, ll: LayerLayout, x0: number, y0: number, width: number, p: Palette, bare = false, idPrefix = ''): string[] {
   // World units back to ELK pixels (the layout was scaled by SCALE).
   const px = (v: number) => v / SCALE;
   const w = px(ll.width);
@@ -60,7 +60,7 @@ function drawLayer(layer: ResolvedLayer, ll: LayerLayout, x0: number, y0: number
     const style = EDGE_STYLE[e.kind];
     const color = edgeColor(e.kind, p);
     const d = e.points.map(([x, z], k) => `${k ? 'L' : 'M'}${X(x).toFixed(1)} ${Y(z).toFixed(1)}`).join(' ');
-    parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="${Math.max(1, style.width).toFixed(1)}"${style.dashed ? ' stroke-dasharray="6 4"' : ''} marker-end="url(#arrow-${e.kind})"/>`);
+    parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="${Math.max(1, style.width).toFixed(1)}"${style.dashed ? ' stroke-dasharray="6 4"' : ''} marker-end="url(#${idPrefix}arrow-${e.kind})"/>`);
     const text = edgeText(e);
     if (text && e.labelAt) {
       parts.push(`<text x="${X(e.labelAt[0]).toFixed(1)}" y="${(Y(e.labelAt[1]) + 3.5).toFixed(1)}" text-anchor="middle" font-family="${MONO}" font-size="10" fill="${p.accent2}">${esc(text)}</text>`);
@@ -104,6 +104,10 @@ export interface SvgOptions {
    * layer title in its own heading and the tower name in its running header, so the drawing repeats neither.
    */
   bare?: boolean;
+  /** No fixed `width` and `height` on the root: the viewBox alone, so CSS sizes the drawing in a page. */
+  fluid?: boolean;
+  /** Prepended to every marker id and to every reference to one, so several drawings can share a page. */
+  idPrefix?: string;
 }
 
 /** Height of a layer cell: title, frame and its padding. */
@@ -111,6 +115,7 @@ const cellH = (ll: LayerLayout) => TITLE_H + ll.depth / SCALE + 12;
 
 export function towerSvg(tower: ResolvedTower, layout: TowerLayout, opts: SvgOptions = {}): string {
   const p = opts.palette ?? DEFAULT_PALETTE;
+  const idPrefix = opts.idPrefix ?? '';
   const drawn = (opts.layers ?? tower.layers.map((l) => l.index))
     .map((i) => ({ layer: tower.layers[i], ll: layout.layers[i] }))
     .filter((d): d is { layer: ResolvedLayer; ll: LayerLayout } => Boolean(d.layer && d.ll));
@@ -125,7 +130,7 @@ export function towerSvg(tower: ResolvedTower, layout: TowerLayout, opts: SvgOpt
     let y = PAD;
     for (let r = 0; r < drawn.length; r += cols) {
       const row = drawn.slice(r, r + cols);
-      row.forEach((d, c) => parts.push(...drawLayer(d.layer, d.ll, PAD + c * (cellW + GAP), y, cellW, p, opts.bare)));
+      row.forEach((d, c) => parts.push(...drawLayer(d.layer, d.ll, PAD + c * (cellW + GAP), y, cellW, p, opts.bare, idPrefix)));
       y += Math.max(...row.map((d) => cellH(d.ll))) + GAP;
     }
     width = PAD * 2 + cols * cellW + (cols - 1) * GAP;
@@ -133,7 +138,7 @@ export function towerSvg(tower: ResolvedTower, layout: TowerLayout, opts: SvgOpt
   } else {
     let y = PAD;
     for (const d of drawn) {
-      parts.push(...drawLayer(d.layer, d.ll, PAD, y, cellW, p, opts.bare));
+      parts.push(...drawLayer(d.layer, d.ll, PAD, y, cellW, p, opts.bare, idPrefix));
       y += cellH(d.ll) + GAP;
     }
     width = cellW + PAD * 2;
@@ -141,14 +146,14 @@ export function towerSvg(tower: ResolvedTower, layout: TowerLayout, opts: SvgOpt
   }
 
   const markers = (Object.keys(EDGE_STYLE) as EdgeKind[]).map((k) =>
-    `<marker id="arrow-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${edgeColor(k, p)}"/></marker>`).join('');
+    `<marker id="${idPrefix}arrow-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${edgeColor(k, p)}"/></marker>`).join('');
   const title = `${tower.name}${drawn.length === 1 ? ` — ${drawn[0].layer.title}` : ''}`;
   const k = opts.scale ?? 1;
   const [W, H] = [width.toFixed(0), height.toFixed(0)];
   // The bare drawing keeps its accessible <title> (the tooltip of an image), so only the visible text goes.
   const caption = opts.bare ? '' : `<text x="${(width - PAD).toFixed(0)}" y="${(height - 10).toFixed(0)}" text-anchor="end" font-family="${MONO}" font-size="10" fill="${p.dim}">${esc(tower.name)} · Flow Tower</text>`;
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${(width * k).toFixed(0)}" height="${(height * k).toFixed(0)}" viewBox="0 0 ${W} ${H}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg"${opts.fluid ? '' : ` width="${(width * k).toFixed(0)}" height="${(height * k).toFixed(0)}"`} viewBox="0 0 ${W} ${H}">`,
     `<title>${esc(title)}</title>`,
     `<defs>${opts.css ? `<style>${opts.css}</style>` : ''}${markers}</defs>`,
     `<rect width="100%" height="100%" fill="${p.bg}"/>`,
