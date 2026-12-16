@@ -88,7 +88,11 @@ layers:
       - id: tower_doc
         type: process
         label: Tower docs
-        description: "The tower PDF of #65 as a type: `flow-tower report tower-documentation <tower>` runs `flow-tower export`."
+        description: >-
+          The tower PDF of #65 as a type: `flow-tower report tower-documentation <tower>` runs `flow-tower export`.
+          Every figure is vector (#511): the layer drawings and the cover map from towerSvg, and the 3D view of each
+          chapter as an axonometric SVG drawn from the same layout as the scene, so no WebGL and no GPU. The same print
+          function serves `GET /api/pdf`, the download of the viewer's PDF menu.
         runtime: laptop
     edges:
       - "types -> tower_doc [call]: tower type"
@@ -206,7 +210,7 @@ layers:
           - output/status.pdf
           - output/postmortem.pdf
           - output/cost.pdf
-          - { path: output/dev-squad.pdf, optional: true, description: "The tower-documentation type on dev-squad: written by the command in the README (3D snapshots, slow without a GPU), not committed." }
+          - { path: output/dev-squad.pdf, optional: true, description: "The tower-documentation type on dev-squad: written by the command in the README (vector figures, no GPU needed), not committed." }
       - id: signoff
         type: human
         label: Sign-off

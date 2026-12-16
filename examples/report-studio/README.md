@@ -30,7 +30,7 @@ node ../../bin/flow-tower.js report security-assessment samples/security.yaml --
 node ../../bin/flow-tower.js report project-status samples/status.yaml --drafts drafts/status.json --out output/status.pdf
 node ../../bin/flow-tower.js report postmortem samples/postmortem.yaml --out output/postmortem.pdf
 node ../../bin/flow-tower.js report cost-review samples/cost.yaml --out output/cost.pdf
-node ../../bin/flow-tower.js report tower-documentation ../dev-squad --level 2 --out output/dev-squad.pdf   # the #65 PDF, slow without a GPU
+node ../../bin/flow-tower.js report tower-documentation ../dev-squad --level 2 --out output/dev-squad.pdf   # the #65 PDF, vector figures (#511)
 ```
 
 `--html file.html` writes the HTML too; `--source file` adds a supporting source (S2, S3…) with its SHA-256.
