@@ -31,6 +31,7 @@ describe('guided tour fixes (#275)', () => {
     caption: (text: string) => { captions.push(text); },
     keepAlive: () => undefined,
     busy: () => false,
+    narrateTower: async () => ({ intro: '', layers: [], cost: 0, fallback: false }),
   });
 
   beforeAll(async () => {

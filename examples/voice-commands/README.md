@@ -37,10 +37,10 @@ noise, and a barge-in stop word.
 ## How a turn runs
 
 1. Every 40 ms the mic compares the 300-3400 Hz spectrum with a per-bin noise floor measured in its first 0.7 s as the per-bin minimum with a ×1.5 margin (speech has gaps between syllables, so words spoken at once are not learned as noise; the margin keeps a fan wobbling just above the minimum quiet): speech is louder than the floor and peaky, a fan is flat once divided by its floor. Settings > Voice > Microphone sensitivity sets how much louder and peakier (Low for noisy laptops).
-2. Half-duplex: a clip recorded while a reply plays, or 700 ms after, is dropped before transcription. **Interrupt by voice** (off by default, for headphones) keeps it. A reply counts as playing from its first sentence until the last one ends: one state for the caption, Esc and this gate. A sentence whose speech takes over 8 s is skipped, and a reply the browser refuses to play ends at once, so the gate never stays shut. A command that starts in the 700 ms tail shows once "Wait a moment after the reply, or press Esc to interrupt it." Esc, V or ✕ always stop a reply; Esc while the reply is still being written mutes the rest of the turn and stops its tool calls (caption "Stopped"), and the journal records it *interrupted*.
+2. **Interrupt by voice** (on by default): a voice over a reply holds it at once, and the transcribed words end it, replace it or let it go on. With it off, or after three false alarms in a minute, the mic is half-duplex: a clip recorded while a reply plays, or 700 ms after, is dropped before transcription. A reply counts as playing from its first sentence until the last one ends: one state for the caption, Esc and this gate. A sentence whose speech takes over 8 s is skipped, and a reply the browser refuses to play ends at once, so the gate never stays shut. A command that starts in the 700 ms tail shows once "Wait a moment after the reply, or press Esc to interrupt it." Esc, V or ✕ always stop a reply; Esc while the reply is still being written mutes the rest of the turn and stops its tool calls (caption "Stopped"), and the journal records it *interrupted*.
 3. The clip is transcribed (`POST /api/voice`). A transcript that repeats the reply it was recorded over is dropped (echo), and so is Whisper's noise text ("Grazie.", "Thank you." alone). With Interrupt by voice on, words recorded while a reply is heard (not during the silent wait for synthesis, where they are a normal command): a stop word stops it, fewer than 3 words are ignored, 3 or more stop it and count as a new request (barge-in).
-4. Accepted aliases replace misheard names ("triaje" becomes "triage"). Then `wantsAgent()` routes: a question or a reference to the screen ("questo", "this", "file", "collegato", "il primo") goes to the agent; the rest to the parser, and what the parser does not understand goes on to the agent.
-5. The agent loop: the prompt, the accepted notes, the last 12 messages, the screen state and the transcript to `POST /api/voice/chat`, streamed; tool calls run in the page and go back; at most 4 steps, the last with `tool_choice: none`.
+4. Accepted aliases replace misheard names ("triaje" becomes "triage"). Then `wantsAgent()` routes: a question or a reference to the screen ("questo", "this", "file", "collegato", "il primo") skips the parser; the rest goes to it first. What the parser does not run goes to a decision model (`POST /api/voice/decide`), which names the action and its target with a probability: sure enough, it runs; otherwise the agent answers ([options/decision-model.md](options/decision-model.md)).
+5. The agent loop: the prompt, the accepted notes, the last 12 messages, the screen state and the transcript to `POST /api/voice/chat`, streamed; tool calls run in the page and go back; at most 6 steps, the last with an "answer now" message and no more tools.
 6. The answer appears in the caption as it is written and, with Spoken replies on, each finished sentence is spoken through `POST /api/voice/speak` and an `<audio>` element while the next one is still being written (synthesized one or two sentences ahead).
 7. With the journal on, the turn is written to it (`POST /api/voice/journal`), and the next words can mark it corrected, undone or interrupted.
 
@@ -81,8 +81,9 @@ Each choice has its page in [`options/`](options); the dashed nodes open theirs.
 | Speech to text: Web Speech API, on-device | [web-speech-local.md](options/web-speech-local.md) | Chrome 139+ only, language pack first |
 | Speech to text: Web Speech API, browser cloud | [web-speech-cloud.md](options/web-speech-cloud.md) | Not in Firefox release; audio to the vendor, no ZDR |
 | Speech to text: Whisper in the browser (transformers.js) | [whisper-browser.md](options/whisper-browser.md) | 41 MB to 564 MB download first; no WebGPU in Firefox on Intel Macs or Linux |
-| Agent model: Gemini 3.1 Flash-Lite (Claude Haiku 5.5 fallback, Mistral Small 4 for EU) | [llm-intent.md](options/llm-intent.md) | **Chosen**; tool calling and ZDR endpoints for all three |
-| Voice: ElevenLabs Flash v2.5 (MAI-Voice-2.1-Flash, Deepgram Aura-2, Flux TTS) | [tts.md](options/tts.md) | **Chosen**: one voice for 32 languages, low latency, $20/M characters, ZDR |
+| Decision model: Gemini Decision 2 (Drex Max v2, d1.3-ultra, Jev 1.16) | [decision-model.md](options/decision-model.md) | **Chosen** (#518): fewest wrong actions with the most right ones |
+| Agent model: Muse Ember 1.1 (DeepSeek V4.1 Flash as the alternative) | [llm-intent.md](options/llm-intent.md) | **Chosen** (#518): first sentence in 0.6 s; tool calling and ZDR endpoints |
+| Voice: Gemini 3.8 Flash-Lite TTS (ElevenLabs Flash v2.5, MAI-Voice-2.1-Flash, Deepgram Aura-2, Flux TTS) | [tts.md](options/tts.md) | **Chosen** (#518): one calm male voice for every language, about a third of the price of ElevenLabs, slower to start |
 
 OpenRouter STT won because it is the fastest and smoothest path **in every browser, Firefox included**: one code path
 (MediaRecorder plus a spectrum analyser), no model download, and about a second per command. The trade-off is that audio
@@ -113,7 +114,7 @@ Single runs on this machine, not benchmarks:
 
 ## Operational fields used
 
-`trigger` (manual), `limits` (8 s per clip, 4 agent steps, 30 s per OpenRouter call, 6 requests at once, 120 s idle
+`trigger` (manual), `limits` (20 s per clip, 4 agent steps, 30 s per OpenRouter call, 6 requests at once, 120 s idle
 stop, 200 entries per review), `data` (the voice clip and the reply audio in memory only; transcript text to ZDR
 endpoints; the journal and the memory as personal data; the key as a secret), `credentials` (service key on the
 server), `approval` (the user accepts or rejects each suggestion), `evals` (the measured numbers above, marked

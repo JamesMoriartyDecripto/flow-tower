@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useLive } from '../live';
 import { chooseView, effectiveScale, resetPrefs, usePrefs, type DefaultView, type Flow, type TextFont, type TitleFont, type Visibility, type VoiceLanguage, type VoiceSensitivity } from '../settings';
+import type { VoicePause } from '../voice/takes';
 import { STATIC } from '../staticData';
 import type { FlowStyle } from '../scene/Particles';
 import { useStore, type Quality } from '../store';
@@ -205,8 +206,11 @@ export function Settings() {
               <Row label="Microphone sensitivity" hint="How readily a sound counts as speech. Low: for noisy laptops (a fan that starts clips by itself); speak a little louder. High: for quiet rooms and soft voices.">
                 <Seg<VoiceSensitivity> value={prefs.voiceSensitivity} options={[['low', 'Low'], ['normal', 'Normal'], ['high', 'High']]} onChange={(voiceSensitivity) => prefs.set({ voiceSensitivity })} />
               </Row>
-              <Row label="Interrupt by voice" hint="Off: while a reply is spoken the microphone ignores what it hears, so laptop speakers cannot make the agent answer itself. On (with headphones): three words or “stop” cut the reply short. V, Esc and ✕ always stop it.">
-                <Toggle on={prefs.voiceBargeIn} onChange={(voiceBargeIn) => prefs.set({ voiceBargeIn })} />
+              <Row label="End-of-speech pause" hint="How long a silence ends what you are saying. Quick: short commands. Long: if you are cut off while you think.">
+                <Seg<VoicePause> value={prefs.voicePause} options={[['quick', 'Quick'], ['normal', 'Normal'], ['long', 'Long']]} onChange={(voicePause) => prefs.set({ voicePause })} />
+              </Row>
+              <Row label="Interrupt by voice" hint="On: start talking and the reply stops at once; a cough or “ok” lets it go on. If the speakers reach the microphone it turns itself off for that session. Off: the microphone ignores what it hears while a reply is spoken. V, Esc and ✕ always stop it.">
+                <Toggle on={prefs.voiceInterrupt} onChange={(voiceInterrupt) => prefs.set({ voiceInterrupt })} />
               </Row>
               <VoiceLearning />
             </section>

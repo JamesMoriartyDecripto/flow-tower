@@ -52,6 +52,13 @@ export function lensTarget(i: number, spacing: number, hovered?: number, view: V
   return { x: 0, y: base + Math.sign(hovered - i) * room, z: 0, s: 1 + (MAGNIFY[dist] ?? 0) };
 }
 
+/** World position where layer `i` comes to rest with nothing hovered: the tower group centers the stack on y. */
+export function layerRest(i: number, explode: number, view: View, n: number, w: number, d: number): { x: number; y: number; z: number } {
+  const t = lensTarget(i, explode, undefined, view, n, w, d);
+  const centering = view === 'tower' ? ((n - 1) * LAYER_GAP * explode) / 2 : 0;
+  return { x: t.x, y: t.y + centering, z: t.z };
+}
+
 /** Eases every layer toward its target; returns true if anything moved. */
 export function stepLens(lens: LensState, targets: (i: number) => Target, dt: number): boolean {
   const k = 1 - Math.exp(-dt * 9);

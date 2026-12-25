@@ -1,3 +1,4 @@
+import { MISHEARD } from '../../core/voice-intents';
 import { runTool, runToolAsync, TOOLS } from './tools';
 import { isEcho as echoOf, playbackOff, playbackOn, type Recorded } from './duplex';
 
@@ -18,10 +19,13 @@ const PROMPT = `You are the voice guide of Flow Tower, an app that shows a softw
 - To answer "what is the difference between X and Y" (or what X and Y have in common), call compare_nodes with both: it returns them side by side with the equal fields and the tools only one has.
 - Be quick: call the tools you need together in one step (for example focus_layer with layer_nodes, or select_node with node_info), then answer.
 - When you talk about a layer or a node, also show it with focus_layer or select_node. A layer's flow is in layer_nodes: explain it in order, from where work enters to where it leaves.
-- Files: node_files lists them; open_file shows one; read_file opens it and gives you its text, to explain what it does, its main parts and its role in the node; close_file hides the viewer and keeps the selection. "this file" / "questo file" is the file open now.
+- Files: node_files lists the files and the links of a node and opens its Files tab. Links are web pages: name them by label, say they open with a click in that tab, and never claim to have read them. open_file shows one; read_file opens it and gives you its text, to explain what it does, its main parts and its role in the node; close_file hides the viewer and keeps the selection. "this file" / "questo file" is the file open now.
 - "this node" / "questo nodo" is the selected node: leave the node argument out. Questions without "this" ("how many MCP servers are there?") are about the whole tower: use search or list_layers, not the selection. "the first" / "il primo" refers to your last list.
+- The user's words come from speech-to-text, which garbles them. ${MISHEARD} A name that matches nothing is usually a node's name misheard: search the closest one, and never discuss the wrong word with the user.
 - "What is happening?", "are there errors?", "who is running?", "cosa sta succedendo?" → call live_status. Say first whether there are errors (and which node), then what is running; if quiet, say nothing happened in the last 10 minutes. Never read event ids or timestamps aloud: use the ago values.
 - "the next one" / "il prossimo" after a search or a layer listing means the next item of that list (screen.list): select it with select_node.
+- When you explain a layer or several nodes, give each node its own short sentence with its exact name: the screen selects it as you say it.
+- Never use a gendered form for yourself (in Italian not "sono sicura" or "sono sicuro": say "confermo").
 - Say an action is done only after its tool succeeded. If a tool returns an error, fix the call once or ask one short question.
 - For anything unrelated to the tower or the app, say in one sentence what you can do.`;
 
@@ -31,7 +35,8 @@ type Message =
   | { role: 'tool'; tool_call_id: string; content: string };
 interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string } }
 
-const MAX_STEPS = 4;
+const MAX_STEPS = 6;
+const ANSWER_NOW = 'This is your last step: no more tool calls. Answer the user now, in their language, with what you already know; if you did not find it, say so.';
 const HISTORY = 12;
 const history: Message[] = [];
 const VOICE_HEADER = 'x-flow-tower-voice';
@@ -88,7 +93,8 @@ export interface TurnEvents {
   /** The reply so far, as it streams. */
   text?(reply: string): void;
   /** A finished sentence, ready to be spoken. */
-  sentence?(sentence: string): void;
+  /** The names of the tools used so far in this turn. */
+  sentence?(sentence: string, tools: string[]): void;
 }
 
 /** A sentence ends at . ! ? … followed by a space: long enough to be worth speaking on its own. */
@@ -111,7 +117,11 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
   let reply = '';
   for (let step = 0; step < MAX_STEPS && !reply; step++) {
     // The last step may not call tools any more: it has to answer with what it has.
-    const r = await post('/chat', { messages, tools: TOOLS, answer: step === MAX_STEPS - 1, stream: true }, signal);
+    const last = step === MAX_STEPS - 1;
+    const r = await post('/chat', {
+      messages: last ? [...messages, { role: 'system', content: ANSWER_NOW }] : messages,
+      tools: TOOLS, answer: last, stream: true,
+    }, signal);
     let content = '';
     let spoken = 0;
     const calls: ToolCall[] = [];
@@ -132,12 +142,12 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
         for (const m of content.slice(base).matchAll(SENTENCE)) {
           const end = base + m.index + m[0].length;
           const sentence = content.slice(spoken, end).trim();
-          if (sentence.length >= 12 || end - spoken > 40) { on.sentence?.(sentence); spoken = end; }
+          if (sentence.length >= 12 || end - spoken > 40) { on.sentence?.(sentence, used); spoken = end; }
         }
       }
     }
     messages.push({ role: 'assistant', content: content || null, ...(calls.length && { tool_calls: calls }) });
-    if (calls.length) {
+    if (calls.length && !last) {
       for (const c of calls) {
         if (signal?.aborted) throw new Error('stopped'); // the mic went off: no more moves on screen
         used.push(c.function.name);
@@ -149,10 +159,10 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
     } else {
       reply = content.trim();
       const rest = content.slice(spoken).trim();
-      if (rest) on.sentence?.(rest);
+      if (rest) on.sentence?.(rest, used);
     }
   }
-  reply ||= '…';
+  if (!reply) throw new Error('the model gave no answer, try asking in another way');
   // Only the words, not the tool traffic, carry over: short context, fast turns.
   history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
   history.splice(0, Math.max(0, history.length - HISTORY));
@@ -178,9 +188,13 @@ interface Sentence {
 }
 const AHEAD = 2;
 let queue: Sentence[] = [];
-let playing: HTMLAudioElement | undefined;
+/** The sentence on the speakers, or held (paused) by holdSpeaking(); moveOn ends it once. */
+let playing: { audio: HTMLAudioElement; moveOn: () => void } | undefined;
+let held = false;
+/** A sentence is being synthesized for playNext(): it is the one that starts next, so resume must not start another. */
+let fetching = false;
 let abort = new AbortController();
-let spokenText = '';
+let lastPlayed: string[] = [];
 /** Told once when the browser refuses to play (autoplay blocked), until a sentence plays again. */
 let blocked: ((message: string) => void) | undefined;
 let blockedTold = false;
@@ -224,7 +238,6 @@ const prefetch = (signal: AbortSignal, n: number) => {
 
 /** `onPlay` runs when this sentence actually starts playing (a tour lights its node then), never when skipped. */
 export function say(sentence: string, onPlay?: () => void) {
-  spokenText += ` ${sentence}`;
   const signal = abort.signal;
   queue.push({ text: sentence, onPlay: () => { firstAnswer.resolve(performance.now()); onPlay?.(); } });
   // One player at a time: set before the first blob arrives, or every sentence would start its own.
@@ -240,6 +253,7 @@ let ahead = 1;
 
 async function playNext(signal: AbortSignal) {
   if (signal.aborted) return; // stopSpeaking() already freed the player: the queue now belongs to the next reply
+  if (held) return; // resumeSpeaking() calls this again
   const next = queue.shift();
   // Nothing left: the reply is over. The first-audio/first-answer deferreds stay pending: they belong
   // to the whole turn (reset by newReply()/stopSpeaking()) and resolving them here would lose the ack's
@@ -249,12 +263,14 @@ async function playNext(signal: AbortSignal) {
   ahead = 1;
   next.blob ??= next.ready ? Promise.resolve(next.ready) : speak(next.text, signal);
   prefetch(signal, ahead);
+  fetching = true;
   const blob = await next.blob;
+  fetching = false;
   if (signal.aborted) return;
+  if (held) { queue.unshift(next); return; } // held while synthesizing: it plays first on resume
   if (!blob) return playNext(signal); // a failed sentence is skipped, not fatal
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
-  playing = audio;
   // Ended, failed to decode, or refused by play(): each moves on once (onerror and a rejected play()
   // can both fire). A sentence left "playing" would keep the reply active and the mic deaf.
   let moved = false;
@@ -263,21 +279,25 @@ async function playNext(signal: AbortSignal) {
     moved = true;
     URL.revokeObjectURL(url);
     playbackOff(performance.now(), 'audible');
-    if (playing === audio) playing = undefined;
+    if (playing?.audio === audio) playing = undefined;
     void playNext(signal);
   };
+  playing = { audio, moveOn };
   audio.onended = moveOn;
   audio.onerror = moveOn;
   try {
     await audio.play();
     playbackOn(performance.now(), 'audible');
     firstPlay.resolve(performance.now()); // only the first call counts: a promise settles once
+    lastPlayed = [...lastPlayed, next.text].slice(-2);
     next.onPlay?.();
     blockedTold = false;
     ahead = AHEAD;
     prefetch(signal, ahead);
+    if (held) { audio.pause(); playbackOff(performance.now(), 'audible'); } // held while play() was pending
   } catch (err) {
     if (signal.aborted) { URL.revokeObjectURL(url); return; } // paused by a barge-in before it started
+    if (held) return; // paused by holdSpeaking() before it started: resumeSpeaking() plays it
     if ((err as Error).name === 'NotAllowedError') {
       // Autoplay blocked: nothing of this reply will play, so it must not hold the half-duplex gate either.
       if (!blockedTold) blocked?.('The browser blocked the spoken reply: click the page or allow sound for this site.');
@@ -309,10 +329,34 @@ export function firstAnswerAudio(maxMs = 10_000): Promise<number | undefined> {
   return Promise.race([firstAnswer.promise, new Promise<undefined>((r) => setTimeout(r, maxMs))]);
 }
 
-/** A new reply: forget what the last one said (the echo filter compares with this reply only). */
+/** A new reply: the echo filter keeps the sentences that last played until the next one starts. */
 export function newReply() {
+  const wasHeld = held;
   stopSpeaking();
-  spokenText = '';
+  held = wasHeld;
+}
+
+/**
+ * Pauses the reply at once (the user talks over it): the sentence on the speakers stops, nothing else
+ * starts, and the reply stays active until resumeSpeaking() or stopSpeaking().
+ */
+export function holdSpeaking() {
+  if (held) return;
+  held = true;
+  if (!playing) return;
+  playing.audio.pause();
+  playbackOff(performance.now(), 'audible');
+}
+
+/** Ends the hold: the paused sentence goes back 300 ms and plays on; a waiting sentence starts. */
+export function resumeSpeaking() {
+  if (!held) return;
+  held = false;
+  if (!playing) { if (!fetching) void playNext(abort.signal); return; }
+  const { audio, moveOn } = playing;
+  audio.currentTime = Math.max(0, audio.currentTime - 0.3);
+  playbackOn(performance.now(), 'audible');
+  audio.play().catch(moveOn); // a sentence that cannot resume is skipped, like one that cannot start
 }
 
 export function stopSpeaking() {
@@ -324,7 +368,8 @@ export function stopSpeaking() {
   abort = new AbortController();
   queue = [];
   draining = false;
-  playing?.pause();
+  held = false;
+  playing?.audio.pause();
   playing = undefined;
   playbackOff();
   settleDrained();
@@ -351,7 +396,7 @@ export function drained(): Promise<void> {
 export const isSpeaking = () => draining;
 
 /** A transcript of our own reply caught by the mic (echo the canceller missed), judged on when it was recorded. */
-export const isEcho = (transcript: string, at: Recorded) => echoOf(transcript, spokenText, at);
+export const isEcho = (transcript: string, at: Recorded) => echoOf(transcript, lastPlayed.join(' '), at);
 
 /** Questions and requests about the screen go to the agent; plain navigation stays with the parser. */
 export function wantsAgent(text: string) {
@@ -367,7 +412,6 @@ export function wantsAgent(text: string) {
  * function is the only way it touches the queue.
  */
 export function enqueueReady(text: string, blob: Blob, onPlay?: () => void) {
-  spokenText += ` ${text}`;
   const signal = abort.signal;
   queue.push({ text, ready: blob, onPlay });
   if (!draining) { draining = true; playbackOn(); void playNext(signal); } else prefetch(signal, ahead);

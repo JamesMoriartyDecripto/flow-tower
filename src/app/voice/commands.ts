@@ -23,7 +23,7 @@ export type VoiceAction =
   | { kind: 'close' }
   | { kind: 'close-file' }
   // "apri il suo file": the numbered one of the selected node's files (index 0-based).
-  | { kind: 'its-file'; index: number }
+  | { kind: 'its-file'; index: number; node?: string }
   // "il prossimo" / "file successivo": one step forward (dir 1) or back (dir -1), through the file
   // viewer, the last list shown, or the nodes of the focused layer (what 'auto').
   | { kind: 'step'; dir: 1 | -1; what: 'auto' | 'file' }
@@ -36,7 +36,7 @@ export type VoiceAction =
   | { kind: 'mic-off' }
   // "fammi una panoramica guidata" / "stop the tour": the guided tour (#275). `said` is the transcript as given.
   // `lang` is set on start only: the language of the phrase that matched, so the narration is written in it.
-  | { kind: 'tour'; op: 'start' | 'details' | 'stop'; said: string; lang?: 'it' | 'en' }
+  | { kind: 'tour'; op: 'start' | 'details' | 'stop'; said: string; lang?: 'it' | 'en'; layer?: number | 'here'; overview?: true }
   | { kind: 'ambiguous'; options: { label: string; action: VoiceAction }[] }
   | { kind: 'unknown' };
 
@@ -214,8 +214,11 @@ export function parseCommand(transcript: string, { ws, tower, library }: VoiceCo
   // so "panoramica guidata" and "spiegami la torre" must be read here first. "stop" alone is a tour stop; "stop
   // listening" was already caught as mic-off above.
   // Split by language, so the narration can be asked in the language the user spoke (the model cannot tell it from two words).
-  if (phrase(text, /^(panoramica guidata|fammi (una|la) panoramica guidata|visita guidata|giro guidato|fammi il giro della torre|facciamo il giro della torre|spiegami (la|tutta la|questa) torre|raccontami la torre)$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'it' };
-  if (phrase(text, /^(guided tour|start the guided tour|give me a guided tour|a tour of the tower|give me a tour of the tower|walk me through (the|this) tower|explain (the|this|the whole) tower)$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'en' };
+  if (phrase(text, /^(spiegami|raccontami) (la|questa|tutta la) torre nodo per nodo$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'it' };
+  if (phrase(text, /^(explain|walk me through) (the|this|the whole) tower node by node$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'en' };
+  if (phrase(text, /^(panoramica guidata|fammi (una|la) panoramica guidata|visita guidata|giro guidato|fammi il giro della torre|facciamo il giro della torre|spiegami (la|tutta la|questa) torre|raccontami la torre)$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'it', overview: true };
+  if (phrase(text, /^(fammi una )?panoramica (della|di questa) torre( e dei livelli)?( e dei nodi)?$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'it', overview: true };
+  if (phrase(text, /^(guided tour|start the guided tour|give me a guided tour|a tour of the tower|give me a tour of the tower|walk me through (the|this) tower|explain (the|this|the whole) tower)$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'en', overview: true };
   if (phrase(text, /^(dettagli|piu dettagli|nel dettaglio|in dettaglio|details|more details|in detail)$/)) return { kind: 'tour', op: 'details', said: transcript };
   if (phrase(text, /^(stop|basta|ferma|fermati|ferma il giro|fine del giro|stop the tour|end the tour)$/)) return { kind: 'tour', op: 'stop', said: transcript };
   if (phrase(text, /\b(panoramica|overview|insieme|tutta la torre|whole tower|tutti i livelli|all layers)\b/)) return { kind: 'overview' };

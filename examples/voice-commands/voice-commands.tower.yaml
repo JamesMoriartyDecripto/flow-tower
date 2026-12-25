@@ -5,7 +5,8 @@ tags: [voice, speech-to-text, text-to-speech, voice-agent, openrouter, whisper, 
 description: >-
   The voice widget of Flow Tower itself (issues #62, #63, #68, #72-#74 and #275), mapped from its code. Press V (or MIC) and
   speak in Italian or English. Navigation ("apri dev squad", "livello 2", "vai al nodo triage") goes to a
-  local parser (no LLM) and runs the same store calls as the keyboard. Questions and references to the
+  local parser (no LLM) and runs the same store calls as the keyboard. What the parser does not know goes to a
+  small decision model, which acts only when it is sure (#518). Questions and references to the
   screen ("cosa c'è nel secondo livello?", "a cosa è collegato questo nodo") go to a conversational agent:
   an OpenRouter chat model with 20 tools that run in the page on the tower on screen, whose short reply is
   streamed into the caption and spoken sentence by sentence. "Panoramica guidata" starts a guided tour: each
@@ -30,7 +31,7 @@ runtimes:
   openrouter:
     kind: saas
     label: OpenRouter
-    description: "Three endpoints: /audio/transcriptions (speech to text), /chat/completions (one agent step) and /audio/speech (the spoken reply), each routed with provider.zdr to providers OpenRouter lists as zero data retention."
+    description: "Four endpoints: /audio/transcriptions (speech to text), /decisions (action and target), /chat/completions (one agent step) and /audio/speech (the spoken reply), each routed with provider.zdr to providers OpenRouter lists as zero data retention."
     provider: openrouter
     url: https://openrouter.ai/docs/guides/overview/multimodal/stt
 
@@ -45,11 +46,11 @@ agents:
       message, as preferences that never override the instructions, tool results or screen. Every LLM step goes through POST /api/voice/chat, streamed; tool calls run in the page.
       Illustrative numbers, measured on the dev-squad tower (commit 86234b9): 1.1-2.9 s and about $0.001 per
       turn. No budget cap in the code.
-    model: google/gemini-3.5-flash-lite
+    model: meta/muse-ember-1.1
     tools: [screen, list_layers, layer_nodes, search, node_info, connections, compare_nodes, live_status, node_files, read_file, focus_layer, select_node, open_file, close_file, scroll_file, hub_panel, filter_nodes, library_filter, open_project, navigate]
     runtime: browser
     files: [src/app/voice/agent.ts, src/app/voice/tools.ts, examples/voice-commands/options/llm-intent.md]
-    limits: { max_iterations: 4, description: "At most 4 LLM steps per turn; the last one is sent with answer: true, so the server asks for tool_choice none and the model must answer with what it has." }
+    limits: { max_iterations: 6, description: "At most 6 LLM steps per turn; the last one adds an answer-now message and is sent with answer: true, so its tool calls are ignored. A turn with no words is an error, never a silent \"…\"." }
     data: { retention: none, description: "Transcript text, the screen state and tool results go to OpenRouter (ZDR endpoints); no audio. The last 12 messages, text only, stay in page memory until the mic turns off." }
     evals:
       - { name: turn time, value: 2.9, unit: s, higher_is_better: false, illustrative: true, description: "1.1-2.9 s per agent turn on dev-squad, measured once (slowest shown)." }
@@ -62,7 +63,7 @@ agents:
       was asked in (set by the start phrase), written from the layer and node descriptions it is given (never from
       guesses). Plain spoken text, one full sentence of at most 20 words per node, nodes in flow order. The same chat model as the voice guide; the next layer is asked for
       while the current one is spoken, so the tour does not pause between layers.
-    model: google/gemini-3.5-flash-lite
+    model: meta/muse-ember-1.1
     tools: [narrate_layer]
     runtime: browser
     files: [src/app/voice/narrate.ts, src/server/voice.ts]
@@ -93,7 +94,7 @@ layers:
         type: memory
         label: Voice settings
         runtime: browser
-        description: "Settings > Voice, saved with the browser's preferences. Microphone sensitivity: Low (for noisy laptops, where a fan opens clips by itself), Normal (default) or High (quiet rooms). Interrupt by voice is off by default, so laptop speakers cannot make the agent answer itself; with headphones, words spoken over a reply can cut it."
+        description: "Settings > Voice, saved in the browser. Microphone sensitivity: Low (noisy laptops, where a fan opens clips by itself), Normal (default) or High (quiet rooms). End-of-speech pause: Quick (0.6 s), Normal (0.9 s, default) or Long (1.4 s). Interrupt by voice is on by default: talking over a reply stops it."
         files: [src/app/settings.ts, src/app/hud/Settings.tsx]
       - id: start
         type: decision
@@ -108,9 +109,10 @@ layers:
         runtime: browser
         description: >-
           Records the microphone with echo cancellation and noise suppression. Recording never stops: when speech ends
-          the recorder is cut and restarted at once, so no syllable is lost. Without speech the recording is discarded
-          every 1.5 s, so a clip holds one command (Whisper invents words in long silences).
-        files: [src/app/voice/mic.ts]
+          the recorder is cut and restarted at once. In silence a second recorder starts after 1.5 s and the first is
+          discarded 0.5 s later, so a word that starts at the change keeps its first syllable. A clip holds one command
+          (Whisper invents words in long silences).
+        files: [src/app/voice/mic.ts, src/app/voice/takes.ts, tests/voice-takes.test.ts]
       - id: floor
         type: memory
         label: Noise floor
@@ -124,7 +126,7 @@ layers:
         description: >-
           Decides on each 40 ms tick whether the 300-3400 Hz band is speech. The band must beat the floor and an
           absolute minimum by the Sensitivity margin, and be peaky once whitened by the floor: a fan or hiss is flat,
-          voiced speech is not. A clip is cut after ~0.6 s of silence or 8 s of speech; under 0.2 s of speech (a click)
+          voiced speech is not. A clip is cut after the End-of-speech pause (0.9 s by default) or 20 s of speech; under 0.2 s of speech (a click)
           is dropped.
         decision: { output: binary, candidates: [speech, noise], fail: closed }
         limits: { timeout: 8s, description: "A clip is cut after at most 8 s of speech." }
@@ -140,7 +142,7 @@ layers:
         type: guard
         label: Half-duplex gate
         runtime: browser
-        description: "Drops the agent's own voice before it is transcribed. A clip recorded while a reply plays, or within 700 ms after it ends, is dropped: it costs nothing and cannot start a loop. With Interrupt by voice on (headphones) it is kept for the barge-in check. A clip from the 700 ms tail shows \"Wait a moment after the reply, or press Esc to interrupt it.\" once per session."
+        description: "Keeps the agent's own voice from being taken for the user. With Interrupt by voice on (default) a voice over a reply holds it at once and the clip goes on to the barge-in check. With it off, or after three false alarms in a minute (the speakers reach the mic), a clip recorded while a reply plays, or within 700 ms after, is dropped."
         files: [src/app/voice/duplex.ts, src/app/voice/voice.ts, tests/voice-duplex.test.ts]
     edges:
       - "hotkey -> start: toggle on"
@@ -148,8 +150,8 @@ layers:
       - "mic -> floor [data]: first 0.7 s"
       - "mic -> detect [data]: spectrum, 40 ms"
       - "floor -> detect [data]: whitening"
-      - "prefs -> detect [data]: sensitivity"
-      - "detect -> clip: speech, ~0.6 s silence"
+      - "prefs -> detect [data]: sensitivity, pause"
+      - "detect -> clip: speech, then the pause"
       - "detect -> floor [data]: noise, the floor follows the room"
       - "clip -> duplex: recording time"
       - "prefs -> duplex [data]: interrupt by voice"
@@ -172,8 +174,8 @@ layers:
         type: process
         label: Upload clip
         runtime: browser
-        description: "transcribe(): base64 of the clip and its format (read from what the browser recorded) as JSON to POST /api/voice. The language set in Settings (Spoken language: Auto, Italiano, English), or none on Auto, where Whisper detects it from the clip. Any error reply or network failure goes to the caption; an empty transcript does nothing."
-        files: [src/app/voice/voice.ts, src/app/hud/Settings.tsx]
+        description: "transcribe(): base64 of the clip and its format (read from what the browser recorded) as JSON to POST /api/voice. The language set in Settings (Spoken language: Auto, Italiano, English), or none on Auto, where Whisper detects it from the clip; a transcript in another script then suggests picking one, once per session. Errors go to the caption; an empty transcript does nothing."
+        files: [src/app/voice/transcribe.ts, src/app/voice/voice.ts, src/app/hud/Settings.tsx]
       - id: stt
         type: tool
         label: OpenRouter STT
@@ -212,7 +214,7 @@ layers:
   # 3 ───────────────────────────────────────────────────────────────
   - id: understanding
     title: Understanding
-    description: "Turn-taking gates, then the route: questions go to the agent, navigation to the local parser, which matches the words against the names on screen instantly and offline."
+    description: "Turn-taking gates, then the route: the local parser runs what it knows, instantly and offline; the rest goes to a decision model, and what that is not sure of, or a real question, to the agent."
     nodes:
       - id: echo
         type: guard
@@ -225,20 +227,20 @@ layers:
         label: Whisper noise
         runtime: browser
         description: "Drops the phantom text Whisper writes for noise or silence, learned from subtitled video: \"Thank you.\", \"you\", a subtitle credit or \"[Musica]\". Such a transcript is dropped before it is handled or journaled. Case, accents and punctuation are ignored, so \"grazie, apri il livello due\" still runs."
-        files: [src/app/voice/noise.ts, src/app/voice/voice.ts, tests/voice-noise.test.ts]
+        files: [src/app/voice/noise.ts, src/app/voice/listen.ts, tests/voice-noise.test.ts]
       - id: bargein
         type: decision
         label: Barge-in?
         runtime: browser
-        description: "Lets the user talk over a reply, and only with Interrupt by voice on, for speech heard from the speakers. A stop word (stop, basta, ferma, zitto, enough...) ends the reply. Under 3 words (a cough, \"ok\") are ignored and the reply goes on; 3 or more stop it and are handled as a new request, the minimum-words rule of Pipecat."
-        decision: { output: choice, candidates: [not during a reply, stop word, under 3 words, 3+ words], fail: closed }
-        files: [src/app/voice/duplex.ts, src/app/voice/voice.ts, tests/voice-duplex.test.ts]
+        description: "The reply is held about a quarter of a second after the user starts to talk; the words then decide. Stop or wait words (stop, basta, aspetta, wait) end it with no answer. Listening words (\"ok\"), a cough or an echo let it go on from where it was. Anything else, even \"no\", ends it and is handled."
+        decision: { output: choice, candidates: [not during a reply, stop or wait, listening words, other words], fail: closed }
+        files: [src/app/voice/interrupt.ts, src/app/voice/listen.ts, src/app/voice/duplex.ts, tests/voice-interrupt.test.ts, tests/voice-interrupt-wire.test.ts]
       - id: route
         type: decision
         label: Agent or parser?
         runtime: browser
-        description: "Chooses between the agent and the local parser. Questions (a question mark or a question word), requests (dimmi, explain) and references to the screen (questo, this, collegato, the first) go to the agent; the rest goes to the parser first. The user's accepted aliases are applied before. With no agent model on the server, everything goes to the parser."
-        decision: { output: binary, candidates: [agent, parser], fail: closed }
+        description: "Chooses between the agent and the local parser. Questions (a question mark or a question word), requests (dimmi, explain) and references to the screen (questo, this, collegato, the first) skip the parser; the rest goes to the parser first. The user's accepted aliases are applied before. With no agent model on the server, everything goes to the parser."
+        decision: { output: binary, candidates: [past the parser, parser], fail: closed }
         files: [src/app/voice/agent.ts, src/app/voice/voice.ts, tests/voice-agent.test.ts]
       - id: pick
         type: decision
@@ -246,7 +248,7 @@ layers:
         runtime: browser
         description: "run(): if the last command offered a numbered choice and this phrase is only a pick (\"one\", \"due\", \"3\"; up to 4), that option is taken without parsing. With the agent on, \"il primo\", \"la prima\", \"il secondo\", \"the first\", \"the second\" match wantsAgent and go to the agent instead, which does not see the parser's numbered list."
         decision: { output: binary, candidates: [pick, parse], fail: closed }
-        files: [src/app/voice/voice.ts]
+        files: [src/app/voice/pick.ts, src/app/voice/voice.ts]
       - id: parser
         type: process
         label: Local parser
@@ -260,22 +262,44 @@ layers:
         type: decision
         label: Ambiguous?
         runtime: browser
-        description: "best(): candidates scoring >= 0.5; those within 0.05 of the top are a tie. One wins: an action. Several: a numbered choice of up to 4. None: \"Not understood\", which goes on to the agent when there is one."
+        description: "best(): candidates scoring >= 0.5; those within 0.05 of the top are a tie. One wins: an action. Several: a numbered choice of up to 4. None: \"Not understood\", which goes on to the decision model, or to the agent without one."
         decision: { output: choice, candidates: [one, several, none], threshold: 0.5, fail: closed }
         files: [src/app/voice/commands.ts, src/app/voice/voice.ts]
+      - id: decide
+        type: decision
+        label: Sure enough?
+        runtime: browser
+        description: >-
+          Asks the decision model which action and which layer or node the user meant (#518). From 0.7 the action runs;
+          "not for the app" needs 0.9, or 0.8 when the last answer goes along as context. A question, a lower score, an
+          error or more than 2.5 s sends the words to the agent. Skipped with no tower on screen or when
+          FLOW_TOWER_DECISION_MODEL=off.
+        decision: { output: choice, candidates: [act, ignore, agent], threshold: 0.7, fail: closed }
+        limits: { timeout: 2.5s }
+        files: [src/app/voice/decide.ts, src/core/voice-intents.ts, src/app/voice/voice.ts, tests/voice-decide.test.ts]
+      - id: decider
+        type: model
+        label: Gemini Decision 2
+        runtime: openrouter
+        model: google/gemini-decision-2
+        description: "One request answers two choice questions with probabilities: the action, and its target. After the parser it got 95% of 200 test phrases right with 1% wrong actions, in 0.3-0.6 s, for about $0.27 per 1000 (2026-12-25, small sample). FLOW_TOWER_DECISION_MODEL and FLOW_TOWER_DECISION_THRESHOLD change it."
+        data: { retention: none, description: "The transcript and the names and short descriptions of the open tower's layers and nodes go to OpenRouter (ZDR endpoints); no audio, no file text." }
+        files: [examples/voice-commands/options/decision-model.md]
     edges:
       - "echo -> noise: not an echo"
       - "noise -> bargein: real words"
-      - "bargein -> route: no reply, or 3+ words"
+      - "bargein -> route: no reply, or other words"
       - "route -> pick: navigation"
       - "pick -> parser: parse"
       - parser -> ambiguous
       - "ambiguous -> pick [return]: several, say 1-4"
+      - "ambiguous -> decide: none"
+      - "route -> decide: question or reference"
 
   # 4 ───────────────────────────────────────────────────────────────
   - id: conversation
     title: Conversation
-    description: "The voice agent (#63): an LLM step on the server, tool calls in the page, at most 4 steps; the short answer is shown and spoken."
+    description: "The voice agent (#63): an LLM step on the server, tool calls in the page, at most 6 steps; the short answer is shown and spoken."
     nodes:
       - id: context
         type: memory
@@ -287,21 +311,21 @@ layers:
       - id: agent
         agent: guide
         label: Voice guide
-        description: "The voice guide: one LLM step after another. Each step posts the conversation to /api/voice/chat and streams the reply into the caption, runs the tool calls it returns and loops, at most 4 steps per turn. A message without tool calls is the answer. A mic stop aborts the turn. No budget cap in the code."
+        description: "The voice guide: one LLM step after another. Each step posts the conversation to /api/voice/chat and streams the reply into the caption, runs the tool calls it returns and loops, at most 6 steps per turn. A message without tool calls is the answer. A mic stop aborts the turn. No budget cap in the code."
       - id: llm
         type: model
-        label: Gemini Flash-Lite
+        label: Muse Ember 1.1
         runtime: openrouter
-        model: google/gemini-3.5-flash-lite
-        description: "Chosen by a six-model benchmark on this tool loop (2026-10-10): first sentence 1.8 s on average, against 2.4 s for Gemini 3.1 Flash-Lite, and every answer right in two steps. One chat completion per step, max_tokens 500 (the tour's narration asks 1200), routed only to zero-retention endpoints that support tools. FLOW_TOWER_AGENT_MODEL picks another (options page); no automatic fallback."
+        model: meta/muse-ember-1.1
+        description: "Chosen by a benchmark on this tool loop (2026-12-25, #518): 65 of 66 answers right, first sentence 0.6 s, against 52 of 66 and 1.7 s for the previous Gemini 3.5 Flash-Lite. One completion per step, minimal reasoning, max_tokens 500 (the tour asks 1200), zero-retention endpoints with tools only. FLOW_TOWER_AGENT_MODEL and FLOW_TOWER_AGENT_EFFORT change them; no automatic fallback."
         files: [examples/voice-commands/options/llm-intent.md, src/server/voice.ts]
       - id: step
         type: decision
         label: Tool calls?
         runtime: browser
-        description: "Tool calls: run them and take another step. None: the content is the answer. Step 4 is sent with answer: true, so it cannot call tools any more."
+        description: "Tool calls: run them and take another step. None: the content is the answer. Step 6 adds an answer-now message and is sent with answer: true: its words are the answer, and a tool call in it is ignored. No words at all: an error in the caption."
         decision: { output: choice, candidates: [tool calls, answer], fail: closed }
-        limits: { max_iterations: 4 }
+        limits: { max_iterations: 6 }
         files: [src/app/voice/agent.ts]
       - id: tools
         type: tool
@@ -310,10 +334,10 @@ layers:
         tools: [screen, list_layers, layer_nodes, search, node_info, connections, compare_nodes, live_status, node_files, read_file, focus_layer, select_node, open_file, close_file, scroll_file, hub_panel, filter_nodes, library_filter, open_project, navigate]
         description: >-
           20 tools run in the page on the tower on screen, so answers match what the user sees. Read tools include
-          screen, layer_nodes, node_info, connections, compare_nodes and read_file, which uses the viewer's file guards.
-          Act tools make the same store calls as the keyboard, such as focus_layer, select_node, open_file and
-          filter_nodes. Errors return as JSON the model can recover from.
-        files: [src/app/voice/tools.ts, tests/voice-tools.test.ts]
+          screen, layer_nodes, connections, node_files (files and links, shown in the Files tab) and read_file, which uses the
+          viewer's file guards. Act tools make the same store calls as the keyboard, such as select_node and open_file.
+          Errors return as JSON the model can recover from.
+        files: [src/app/voice/tools.ts, src/app/voice/node-files.ts, tests/voice-tools.test.ts]
       - id: ack
         type: process
         label: Acknowledgement
@@ -331,18 +355,18 @@ layers:
         files: [src/app/voice/agent.ts, src/app/voice/voice.ts, src/app/hud/Settings.tsx, src/app/settings.ts]
       - id: tts
         type: tool
-        label: ElevenLabs TTS
+        label: Gemini TTS
         runtime: openrouter
-        model: elevenlabs/eleven-flash-v2.5
-        description: "One multilingual voice (alice) for every language, so the reply follows the user's language; mp3, ZDR. FLOW_TOWER_TTS_MODEL and FLOW_TOWER_TTS_VOICE pick others. Alternatives on the options page."
+        model: google/gemini-3.8-flash-lite-tts
+        description: "One calm male voice (Charon) for every language, so the reply follows the user's language; wav, ZDR. The server adds a delivery instruction: calm, confident, friendly. About a third of the price of ElevenLabs Flash, but slower to start; the cached acknowledgement covers the wait. FLOW_TOWER_TTS_MODEL and FLOW_TOWER_TTS_VOICE pick others."
         evals:
-          - { name: speech time, value: 0.7, unit: s, higher_is_better: false, illustrative: true, description: "About 0.7 s for a two-sentence reply, measured once." }
+          - { name: speech time, value: 1.5, unit: s, higher_is_better: false, illustrative: true, description: "About 1.5 s for a short sentence and 2.6 s for two, measured twice on 2026-12-25." }
         files: [examples/voice-commands/options/tts.md, src/server/voice.ts]
     edges:
       - "context -> agent [data]: screen + 12 msgs"
       - "agent -> step: message"
       - "step -> tools [call]: tool calls"
-      - "tools -> agent [return]: results, max 4"
+      - "tools -> agent [return]: results, max 6"
       - "step -> context [data]: words kept"
       - "step -> speak: answer, if on"
       - "ack -> speak [data]: cached phrase"
@@ -363,12 +387,12 @@ layers:
         type: process
         label: Tour driver
         runtime: browser
-        description: "Walks the layers top to bottom: focuses the layer, says its intro, then each node's sentence with that node lit (hover), then the next layer. The next layer's narration is asked for while this one is spoken. The caption shows \"Layer 3 of 8\". Each narration is kept for the tour's life. Mic off, Esc, another command or leaving the tower ends it."
-        files: [src/app/voice/tour.ts, src/app/voice/voice.ts, tests/voice-tour.test.ts, tests/voice-tour-cache.test.ts, tests/voice-tour-fixes.test.ts, e2e/voice-tour.spec.ts]
+        description: "In general: an intro on the whole tower, then one sentence per layer, focusing each. Node by node only when asked: every layer of the tower, or one layer, selecting each node as its sentence plays. The caption shows \"Layer 3 of 8\". Narrations are kept for the tour's life. Mic off, Esc, another command or leaving the tower ends it."
+        files: [src/app/voice/tour.ts, src/app/voice/tour-overview.ts, src/app/voice/voice.ts, tests/voice-tour.test.ts, tests/voice-tour-cache.test.ts, tests/voice-tour-fixes.test.ts, e2e/voice-tour.spec.ts]
       - id: narrator
         agent: narrator
         label: Layer narrator
-        description: "One call per layer, in the language the tour was asked in: an intro sentence and one sentence for each of up to 10 nodes, from the layer's own titles and descriptions; above 10 nodes, the main ones and one sentence for the rest. \"dettagli\" / \"details\" narrates every node of the layer, 10 per call."
+        description: "In the language the tour was asked in, from the tower's own titles and descriptions. In general: one call for the whole tower, an intro and one sentence per layer. Node by node: one call per layer, an intro and up to 10 nodes; \"dettagli\" / \"details\" narrates every node of the layer, 10 per call."
       - id: check
         type: guard
         label: Narration check
@@ -456,7 +480,7 @@ layers:
         type: process
         label: Record turn
         runtime: browser
-        description: "Writes one journal line per turn: parser and pick turns, agent turns and agent errors, with the tower on screen. An agent turn waits at most 10 s for its first spoken sentence, so its timing is recorded. The raw transcript is kept, before aliases, so a review sees what the recognizer heard. Fire and forget; each turn counts toward the next review."
+        description: "Writes one journal line per turn: parser and pick turns, decision turns, agent turns and agent errors, with the tower on screen. An agent turn waits at most 10 s for its first spoken sentence, so its timing is recorded. The raw transcript is kept, before aliases, so a review sees what the recognizer heard. Fire and forget; each turn counts toward the next review."
         files: [src/app/voice/journal.ts, src/app/voice/voice.ts]
       - id: marks
         type: process
@@ -470,7 +494,7 @@ layers:
         runtime: server
         description: >-
           voice-journal.jsonl in the user's folder, outside every repo: one JSON line per turn, with what was heard,
-          the route, the outcome and timings. Marks are applied when read. The file is owner-only (0600), and past
+          the route, the models, the decision and its probability, the outcome and timings. Marks are applied when read. The file is owner-only (0600), and past
           5 MB the older half is dropped. Never audio.
         data: { sensitivity: pii, description: "What the user said and what the app did, as text. Kept on this machine until rotation or Forget everything; the review sends the new part to OpenRouter (ZDR endpoints)." }
         files: [src/server/voice-memory.ts, tests/voice-journal.test.ts]
@@ -554,7 +578,7 @@ layers:
   # 8 ───────────────────────────────────────────────────────────────
   - id: server
     title: Server & Secrets
-    description: "The only part with the key. JSON-only routes on the local server: three that spend the key (speech to text, an agent step, speech) and three for the voice journal, with every rejection a JSON error the caption shows."
+    description: "The only part with the key. JSON-only routes on the local server: four that spend the key (speech to text, a decision, an agent step, speech) and three for the voice journal, with every rejection a JSON error the caption shows."
     nodes:
       - id: secrets
         type: memory
@@ -562,13 +586,13 @@ layers:
         runtime: server
         description: "Loads the key from the dotenv file in the user's folder (~/.config/flow-tower, or FLOW_TOWER_HOME), then the git-ignored file in the flow-tower folder; real environment variables win. No tower can read secret files or the user's folder, and /api/file answers 403. Model overrides and FLOW_TOWER_VOICE_ZDR=0 are listed in meta."
         data: { sensitivity: secret }
-        meta: { secret: OPENROUTER_API_KEY, stt: FLOW_TOWER_VOICE_MODEL, agent: FLOW_TOWER_AGENT_MODEL, tts: "FLOW_TOWER_TTS_MODEL, FLOW_TOWER_TTS_VOICE", zdr: FLOW_TOWER_VOICE_ZDR }
+        meta: { secret: OPENROUTER_API_KEY, stt: FLOW_TOWER_VOICE_MODEL, agent: "FLOW_TOWER_AGENT_MODEL, FLOW_TOWER_AGENT_EFFORT", decision: "FLOW_TOWER_DECISION_MODEL, FLOW_TOWER_DECISION_THRESHOLD", tts: "FLOW_TOWER_TTS_MODEL, FLOW_TOWER_TTS_VOICE", zdr: FLOW_TOWER_VOICE_ZDR }
         files: [src/core/secrets.ts, src/core/loader.ts, src/server/plugin.ts, src/server/home.ts, src/server/files.ts, .gitignore]
       - id: route
         type: process
         label: /api/voice
         runtime: server
-        description: "Mounted by the flowTower plugin under /api/voice. GET / reports whether a key is set (never the key), the models in use and whether the journal routes are mounted. POST / is speech to text, /chat one agent step and /speak the spoken reply. /journal, /memory and /review serve the voice journal."
+        description: "Mounted by the flowTower plugin under /api/voice. GET / reports whether a key is set (never the key), the models in use and whether the journal routes are mounted. POST / is speech to text, /chat one agent step, /decide the decision model and /speak the spoken reply. /journal, /memory and /review serve the voice journal."
         files: [src/server/plugin.ts, src/server/voice.ts]
       - id: guards
         type: guard
@@ -589,15 +613,23 @@ layers:
         type: process
         label: Forward to chat
         runtime: server
-        description: "One agent step, forwarded to OpenRouter with max_tokens 500 (a caller may ask up to 1200) and ZDR-only routing that requires tool support. The reply is streamed through as it arrives. Messages, tools and max_tokens are capped (60, 20, 1200) and checked first."
+        description: "One agent step, forwarded to OpenRouter with max_tokens 500 (a caller may ask up to 1200), the reasoning effort, and ZDR-only routing that requires tool support. The last step sends tool_choice none, or auto for a model that refuses none. The reply is streamed through as it arrives. Messages, tools and max_tokens are capped (60, 20, 1200) and checked first."
         credentials: service
         limits: { timeout: 30s }
         files: [src/server/voice.ts]
+      - id: decision
+        type: process
+        label: Forward decision
+        runtime: server
+        description: "Checks the words (up to 500 characters) and the targets (up to 400, each cut short), adds the fixed list of actions, and asks the decision model with ZDR-only routing. Answers { action, target, p, ms, cost, model }; p is the lower of the two probabilities when the action needs a target."
+        credentials: service
+        limits: { timeout: 30s }
+        files: [src/server/voice.ts, src/core/voice-intents.ts, tests/voice-decide-route.test.ts]
       - id: speech
         type: process
         label: Forward to TTS
         runtime: server
-        description: "Checks a non-empty text (400), then sends model, voice, input (cut at 800 characters), response_format mp3 and provider.zdr. Answers the audio as audio/mpeg, no-store."
+        description: "Checks a non-empty text (400), then sends model, voice, input (cut at 800 characters), response_format, a delivery instruction for Google voices, and provider.zdr. Google voices answer wav, the others mp3; the type follows, no-store."
         credentials: service
         limits: { timeout: 30s }
         files: [src/server/voice.ts]
@@ -624,12 +656,14 @@ layers:
       - "route -> guards: GET, POST"
       - "guards -> forward: / clip"
       - "guards -> chat: /chat"
+      - "guards -> decision: /decide"
       - "guards -> speech: /speak"
       - "guards -> learn: journal routes"
       - "guards -> rejected: 503 no key"
       - "guards -> rejected: 404 405 415 403 429 413 400"
       - "forward -> rejected: 400, 502"
       - "chat -> rejected: 400, 502"
+      - "decision -> rejected: 400, 502, 503 off"
       - "speech -> rejected: 400, 502"
       - "learn -> rejected: 400, 409, 502"
       - "tests -> route [call]: fake fetch"
@@ -655,12 +689,18 @@ links:
   - "capture.esc -> conversation.speak [call]: stopSpeaking"
   - "conversation.speak -> capture.duplex [data]: playback spans"
   - "conversation.speak -> understanding.echo [data]: reply words"
-  - "understanding.route -> conversation.agent: question"
+  - { from: understanding.decide, to: server.route, kind: call, protocol: http, label: POST /decide }
+  - { from: server.decision, to: understanding.decider, kind: call, protocol: http, label: two questions + zdr }
+  - "understanding.decider -> server.decision [return]: choices, probabilities"
+  - "server.decision -> understanding.decide [return]: { action, target, p }"
+  - "understanding.decide -> actions.execute: sure"
+  - "understanding.decide -> actions.caption: not for the app"
+  - "understanding.decide -> conversation.agent: question, or not sure"
+  - "understanding.decide -> learning.record [data]: decision"
   # Parser to action.
   - "understanding.pick -> actions.execute: picked option"
   - "understanding.ambiguous -> actions.execute: one"
   - { from: understanding.ambiguous, to: actions.caption, label: "several: Which one?" }
-  - { from: understanding.ambiguous, to: conversation.agent, label: "none: ask agent" }
   - { from: understanding.ambiguous, to: actions.caption, label: "none, no agent" }
   # The guided tour (#275).
   - "understanding.parser -> tour.start: tour phrase"
@@ -668,7 +708,7 @@ links:
   - "capture.esc -> tour.controls: Esc ends it"
   - "understanding.bargein -> tour.controls: tour word mid-sentence"
   - { from: tour.narrator, to: server.route, kind: call, protocol: http, label: POST /chat }
-  - "tour.driver -> actions.store [call]: focusLayer, hover"
+  - "tour.driver -> actions.store [call]: focusLayer, select"
   - "tour.driver -> actions.idle: re-arm per layer"
   - "tour.pace -> conversation.speak [call]: say"
   - "tour.pace -> actions.caption: Layer 3 of 8"
@@ -685,8 +725,8 @@ links:
   # The spoken reply.
   - { from: conversation.speak, to: server.route, kind: call, protocol: http, label: POST /speak }
   - { from: server.speech, to: conversation.tts, kind: call, protocol: http, label: text + voice }
-  - "conversation.tts -> server.speech [return]: mp3"
-  - "server.speech -> conversation.speak [return]: audio/mpeg"
+  - "conversation.tts -> server.speech [return]: wav"
+  - "server.speech -> conversation.speak [return]: audio"
   - "conversation.speak -> actions.caption: playback blocked"
   - "actions.off -> conversation.speak [call]: stop audio"
   # Learning: turns and outcomes into the journal, through the server.

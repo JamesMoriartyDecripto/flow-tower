@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadLibrary } from '../src/core/loader';
 import { parseCommand } from '../src/app/voice/commands';
+import { tourLanguage } from '../src/app/voice/decide';
 import type { ResolvedTower } from '../src/core/types';
 
 let narrate: typeof import('../src/app/voice/narrate');
@@ -42,5 +43,17 @@ describe('the tour language (#275)', () => {
     const msg = await userMessageOf({ said: 'guided tour' });
     expect(msg).toContain('Language: English');
     expect(msg).not.toContain('Language: Italian');
+  });
+});
+
+describe('the tour language from the words said (#518)', () => {
+  it('does not read the English "I" as Italian', () => {
+    expect(tourLanguage('Can I get a tour of this tower?')).toBe('en');
+    expect(tourLanguage('I want to see every node')).toBe('en');
+  });
+
+  it('still reads the Italian article in plural phrases as it', () => {
+    expect(tourLanguage('Spiegami i livelli')).toBe('it');
+    expect(tourLanguage('Raccontami i nodi')).toBe('it');
   });
 });

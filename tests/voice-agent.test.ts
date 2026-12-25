@@ -260,9 +260,10 @@ describe('the "one moment" acknowledgement', () => {
   });
 
   it('counts for the echo filter: its own words are not the user', async () => {
+    let started = false;
     class FakeAudio {
       onended: (() => void) | null = null;
-      async play() { setTimeout(() => this.onended?.(), 10); }
+      async play() { started = true; setTimeout(() => this.onended?.(), 10); }
       pause() {}
     }
     vi.stubGlobal('Audio', FakeAudio);
@@ -275,6 +276,7 @@ describe('the "one moment" acknowledgement', () => {
     ack.warmAck('it');
     await vi.waitFor(() => expect(ack.ack('it')).toBe(true));
     // The ack's first phrase is our own reply: the echo filter must hear it as ours, not the user's.
+    await vi.waitFor(() => expect(started).toBe(true));
     expect(agent.isEcho('un attimo', { from: performance.now(), to: performance.now() })).toBe(true);
   });
 

@@ -86,7 +86,28 @@ const HALLUCINATIONS = [
   /^sottotitol/, /amara org/, /^(subtitles|captions|sous titres) (by|realises)/, /^(musica|music|applausi|applause)$/,
 ];
 
+/** Lower case, no accents or punctuation, single spaces: how transcripts are compared. */
+export const plainWords = (text: string) =>
+  text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
 export function isHallucination(text: string) {
-  const t = text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const t = plainWords(text);
   return !t || HALLUCINATIONS.some((r) => r.test(t));
+}
+
+/**
+ * Drops a noise sentence at the start or at the end of a transcript while real words remain (#518).
+ * Sentences end at . ! ? or at two spaces. A text that is only noise is returned as it is.
+ */
+export function stripNoise(text: string) {
+  const parts = text.trim().split(/(?<=[.!?])\s+|\s{2,}/);
+  if (parts.every(isHallucination)) return text;
+  let kept = isHallucination(parts[0]) ? parts.slice(1) : parts;
+  if (isHallucination(kept[kept.length - 1])) kept = kept.slice(0, -1);
+  return kept.length === parts.length ? text : kept.join(' ');
+}
+
+/** True when the text has letters and none of them is Latin: a transcript Whisper wrote in another script (#518). */
+export function otherScript(text: string) {
+  return /\p{L}/u.test(text) && !/\p{Script=Latin}/u.test(text);
 }

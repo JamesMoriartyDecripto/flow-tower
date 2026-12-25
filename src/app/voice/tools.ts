@@ -13,6 +13,7 @@ import { SCROLL_EVENT } from './actions';
 import { norm, nodeTypeOf, score } from './commands';
 import { liveStatus } from './live-status';
 import { currentList, setList } from './referents';
+import { filesOf, linksOf, showFilesTab } from './node-files';
 
 /**
  * What the voice agent can read and do. The tools run here, in the page, on the workspace on screen,
@@ -41,7 +42,7 @@ export const TOOLS: ToolDef[] = [
   tool('connections', 'Incoming and outgoing edges of a node: the other node, its layer, the edge kind and label.', { node: NODE }),
   tool('compare_nodes', 'Two nodes side by side, to say what is the same and what differs: label, type, layer, agent, model, runtime, tools, file count and incoming/outgoing edge counts, then "same" (the equal fields) and "only_a"/"only_b" (tools one has and the other has not).', { a: str('First node, named as in node_info.'), b: str('Second node, named as in node_info.') }, ['a', 'b']),
   tool('live_status', 'What is happening now, from the live events of the last 10 minutes: errors (newest first), nodes running, the busiest nodes, and on a hub the machines running or gone silent. quiet=true means nothing happened. It selects the node of the newest error when it is on the tower on screen. Metadata only: no event messages.'),
-  tool('node_files', 'The files and resources a node references, numbered from 1.', { node: NODE }),
+  tool('node_files', 'The files of a node, numbered from 1, and its links (web pages: a label, a kind and a URL). Selects the node and opens its Files tab.', { node: NODE }),
   tool('focus_layer', 'Show one layer on screen.', { layer: LAYER }),
   tool('select_node', 'Select a node: the camera goes to it and its panel opens.', { node: NODE }),
   tool('open_file', 'Open one of a node\'s files in the viewer.', { node: NODE, index: { type: 'integer', description: 'File number from node_files, 1 = first.' } }, ['index']),
@@ -103,7 +104,7 @@ function faceOf(t: ResolvedTower, n: ResolvedNode, edges: ResolvedEdge[]) {
   return {
     label: n.label, type: n.type, layer: layerTitle(t, n.key), agent: n.agent?.name, model: n.model,
     runtime: n.runtime && `${n.runtime.label ?? n.runtime.id} (${n.runtime.kind})`,
-    tools: n.tools, files: n.files.length,
+    tools: n.tools, files: n.files.length, links: linksOf(n).length,
     incoming: edges.filter((e) => e.to === n.key).length,
     outgoing: edges.filter((e) => e.from === n.key).length,
   };
@@ -184,7 +185,7 @@ export function runTool(name: string, args: Args): string {
       return out({
         key: n.key, label: n.label, type: n.type, layer: layerTitle(t, n.key), tower: t.name, status: n.status,
         description: n.description, agent: n.agent?.name, model: n.model, prompt: n.prompt?.source, tools: n.tools.length ? n.tools : undefined,
-        runtime: n.runtime && `${n.runtime.label ?? n.runtime.id} (${n.runtime.kind})`, operations: opsMarks(n.ops), files: n.files.length,
+        runtime: n.runtime && `${n.runtime.label ?? n.runtime.id} (${n.runtime.kind})`, operations: opsMarks(n.ops), files: n.files.length, links: linksOf(n).length,
         sub_tower: n.tower ? ws.towers[n.tower]?.name : undefined,
       });
     }
@@ -239,8 +240,19 @@ export function runTool(name: string, args: Args): string {
     case 'node_files': {
       const hit = nodeOf(ws, tower, args.node);
       if (!hit) return out({ error: 'No such node; nothing is selected either.' });
-      const files = filesOf(hit.n);
-      return out({ node: hit.n.label, files: files.map((f, i) => ({ number: i + 1, path: f })) });
+      const { n, t } = hit;
+      const files = filesOf(n);
+      const links = linksOf(n);
+      // The node on screen is put in front of the user, with its Files tab, when it has anything to show.
+      if (t === tower && (files.length || links.length)) {
+        show(t, n.key);
+        showFilesTab();
+      }
+      return out({
+        node: n.label,
+        files: files.map((f, i) => ({ number: i + 1, path: f, not_generated_yet: n.missingOptional.includes(f) || undefined })),
+        links,
+      });
     }
     case 'focus_layer': {
       if (!tower) return noTower;
@@ -267,7 +279,7 @@ export function runTool(name: string, args: Args): string {
       if (!hit) return out({ error: 'No such node; nothing is selected either.' });
       const files = filesOf(hit.n);
       const i = Number(args.index) - 1;
-      if (!files[i]) return out({ error: `The node has ${files.length} file(s).` });
+      if (!files[i]) return out({ error: noSuchFile(hit.n) });
       show(hit.t, hit.n.key);
       useStore.getState().openFile({ tower: hit.t.id, files, index: i });
       return out({ opened: files[i] });
@@ -356,8 +368,9 @@ export function runTool(name: string, args: Args): string {
   return out({ error: `Unknown tool ${name}` });
 }
 
-/** Files first, then resources with a path: the order node_files numbers them in. */
-const filesOf = (n: ResolvedNode) => [...n.files, ...n.resources.filter((r) => r.path && !n.files.includes(r.path)).map((r) => r.path!)];
+/** The error for a file number the node does not have: its links are named, since they are not files. */
+const noSuchFile = (n: ResolvedNode) =>
+  `The node has ${filesOf(n).length} file(s) and ${linksOf(n).length} link(s). Links open in the browser when the user clicks them in the Files tab.`;
 
 const MAX_FILE_CHARS = 8000;
 
@@ -371,7 +384,7 @@ export async function runToolAsync(name: string, args: Args): Promise<string> {
     if (!hit) return JSON.stringify({ error: 'No file is open and no node is selected: name the node, or open a file first.' });
     const files = filesOf(hit.n);
     const i = Number(args.index ?? 1) - 1;
-    if (!files[i]) return JSON.stringify({ error: `The node has ${files.length} file(s).` });
+    if (!files[i]) return JSON.stringify({ error: noSuchFile(hit.n) });
     show(hit.t, hit.n.key);
     useStore.getState().openFile({ tower: hit.t.id, files, index: i });
     target = { tower: hit.t.id, path: files[i] };

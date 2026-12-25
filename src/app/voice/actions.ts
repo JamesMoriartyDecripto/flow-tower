@@ -84,7 +84,7 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       if (!s.file) return 'No file open';
       s.openFile(undefined);
       return 'File closed';
-    case 'its-file': return runItsFile(a.index);
+    case 'its-file': return runItsFile(a.index, a.node);
     case 'step': return runStep(a.dir, a.what);
     case 'scroll':
       // No file open: the viewer's own listener never mounts, so the action answers here.
@@ -104,7 +104,7 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       return a.only?.length ? `Showing ${a.only.join(', ')}` : 'Showing every type';
     case 'mic-off': setTimeout(stop); return 'Microphone off';
     case 'tour':
-      if (a.op === 'start') return startTour(a.said, tour, a.lang);
+      if (a.op === 'start') return startTour(a.said, tour, a.lang, a.layer, a.overview) ?? NOT_UNDERSTOOD;
       // "dettagli" and "stop" with no tour are plain words: they go on to the agent, as they did before #275.
       if (!isTouring()) return NOT_UNDERSTOOD;
       return tourControl(a.op);

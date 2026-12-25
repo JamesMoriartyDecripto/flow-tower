@@ -7,9 +7,10 @@
  * never leave a reader looking at a half-updated list.
  */
 
-import type { ResolvedNode, ResolvedTower } from '../../core/types';
+import type { ResolvedTower } from '../../core/types';
 import { flowOrder } from '../keynav';
 import { findNode, useStore } from '../store';
+import { filesOf, linksOf, showFilesTab } from './node-files';
 
 export type ListRef = {
   /** Id of the tower the list belongs to: a list from another tower means nothing on screen now. */
@@ -74,9 +75,6 @@ const towerNow = () => {
   return s.workspace?.towers[s.stack[s.stack.length - 1]];
 };
 
-/** Files first, then resources with a path: the order the viewer's file tabs and the agent's tools use. */
-const filesOf = (n: ResolvedNode) => [...n.files, ...n.resources.filter((r) => r.path && !n.files.includes(r.path)).map((r) => r.path!)];
-
 /** Selects a node of `tower` and focuses its layer: the same calls the keyboard and voice selection make. */
 function pick(tower: ResolvedTower, key: string) {
   const s = useStore.getState();
@@ -88,14 +86,21 @@ function pick(tower: ResolvedTower, key: string) {
 /**
  * "apri il suo file" / "open its file" (#130): opens file `index` (0-based) of the selected node in the
  * viewer. Past the end the caption says how many there are instead of opening the wrong file.
+ * With `key`, that node is selected and its layer focused first.
  */
-export function runItsFile(index: number): string {
-  const s = useStore.getState();
+export function runItsFile(index: number, key?: string): string {
   const tower = towerNow();
+  if (tower && key) pick(tower, key);
+  const s = useStore.getState();
   const node = tower && findNode(tower, s.selected);
   if (!tower || !node) return 'No node selected';
   const files = filesOf(node);
-  if (!files.length) return `${node.label} has no files`;
+  if (!files.length) {
+    const links = linksOf(node);
+    if (!links.length) return `${node.label} has no files`;
+    showFilesTab();
+    return `${node.label}: ${links.length} link${links.length === 1 ? '' : 's'} in the Files tab: ${links.map((l) => l.label).join(', ')}`;
+  }
   if (index >= files.length) return `Only ${files.length} files`;
   s.openFile({ tower: tower.id, files, index });
   return files[index];

@@ -10,7 +10,7 @@ import { useStore, useTower } from '../store';
 import { LAYER_GAP, PLATE_PAD } from '../theme';
 import { Ambient, Base, Scanner } from './Environment';
 import { Layer, type Visual } from './Layer';
-import { createLens, lensTarget, mapGrid, stepLens } from './lens';
+import { createLens, layerRest, lensTarget, mapGrid, stepLens } from './lens';
 import { Links } from './Links';
 import { useShiftPan } from './shiftPan';
 import { decorative, keepAlive } from './frameBudget';
@@ -108,7 +108,7 @@ function Stack({ tower, layout }: { tower: NonNullable<ReturnType<typeof useTowe
   useShiftPan(controls);
   useFollow();
   const layerIds = useMemo(() => tower.layers.map((l) => l.id), [tower]);
-  useHudFrame(controls, layout, layerIds);
+  useHudFrame(controls, layout, layerIds, (i) => layerRest(i, explode, view, n, width, depth));
   useChipProjector(layout, layerIds);
   const live = useSceneLive();
   const feedOpen = useLive((s) => s.feedOpen);
