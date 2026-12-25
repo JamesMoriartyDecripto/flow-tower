@@ -6,7 +6,7 @@ Questions and references to the screen ("cosa c'è nel secondo livello?", "a cos
 `converse()` sends the system prompt, the last 12 messages (words only), the screen state and the transcript to `POST /api/voice/chat`.
 The server makes one OpenRouter chat completion with the 19 tools of `src/app/voice/tools.ts`, `provider: { zdr: true, require_parameters: true }` and `max_tokens: 500`.
 Tool calls come back to the page and run there, on the tower on screen: read tools answer from the tower, act tools use the same store calls as the keyboard.
-The loop is capped at 4 steps; the last is sent with `tool_choice: none`, so it must answer.
+The loop is capped at 6 steps; the last adds an "answer now" message and is sent with `tool_choice: none` (`auto` for a model that refuses `none`), so it must answer.
 The answer, one or two sentences in the user's language, appears in the caption and is spoken ([tts.md](tts.md)).
 
 Earlier this page described a planned step: transcript to one JSON command with a strict `json_schema`. #63 replaced it with tools, so the model can read the tower before it answers, act, and say what it did.
@@ -17,8 +17,8 @@ All support tool calling. Prices per million tokens, input / output, on 2026-10-
 
 | Model | Price | ZDR endpoints | Role |
 |---|---|---|---|
-| `google/gemini-3.5-flash-lite` | $0.30 / $2.50 | Google | **Default** (since #70) |
-| `google/gemini-3.1-flash-lite` | $0.25 / $1.50 | Google | Previous default |
+| `google/gemini-3.5-flash-lite` | $0.30 / $2.50 | Google | Previous default (#70 to #518) |
+| `google/gemini-3.1-flash-lite` | $0.25 / $1.50 | Google | Default before #70 |
 | `anthropic/claude-haiku-5.5` | $0.10 / $0.50 | Google, Amazon Bedrock | Fallback |
 | `mistralai/mistral-small-2603` (Mistral Small 4) | $0.15 / $0.60 | Mistral | For EU-only processing |
 
@@ -62,3 +62,19 @@ Checked 2026-10-10.
 - https://openrouter.ai/docs/guides/features/zdr
 - https://developers.openai.com/api/docs/guides/voice-prompting (prompting for speech)
 - https://soniox.com/wiki/voice-agent-latency-budget (latency budget)
+
+## Benchmark of 2026-12-25 (#518)
+
+22 questions in Italian and English on the dev-squad tower, 3 runs each, the real tools, at most 6 steps, zero-retention endpoints. Small sample, purpose-written questions: read close results as ties.
+
+| Model, reasoning effort | Right | First sentence (median) | Whole answer (median) | $ per 1000 turns |
+|---|---|---|---|---|
+| **`meta/muse-ember-1.1`, minimal (default)** | 65/66 | 0.6 s | 2.1 s | 0.25 |
+| `deepseek/deepseek-v4.1-flash-1214`, none | 66/66 | 1.7 s | 2.2 s | 0.23 |
+| `mistralai/mistral-5-flash`, low | 66/66 | 3.2 s | 3.3 s | 0.46 |
+| `openai/gpt-6.1-terra`, none | 66/66 | 2.7 s | 3.3 s | 1.62 |
+| `tencent/hy4.1-flash`, none | 64/66 | 2.5 s | 3.3 s | 0.10 |
+| `anthropic/claude-haiku-5.5`, none | 62/66 | 0.8 s | 2.3 s | 0.41 |
+| `google/gemini-3.5-flash-lite`, minimal | 52/66 | 1.7 s | 2.0 s | 1.65 |
+
+With the old cap of 4 steps several models ran out of steps and answered nothing: the cap and the final "answer now" message matter as much as the model. Muse Ember's first sentence is often a short lead-in ("Cerco chi approva il piano…"), which suits speech. It needs `reasoning.effort` minimal: at low, one of three tour narrations was cut at the token limit.
