@@ -4,6 +4,8 @@
  * RECORDED, compared with when replies were playing, never the time its transcript comes back.
  * Pure (no app imports): unit-tested in tests/voice-duplex.test.ts.
  */
+import { plainWords } from './noise';
+
 /** After a reply stops, the room still rings and the recorder lags a little: the tail counts as playback. */
 export const TAIL_MS = 700;
 
@@ -54,10 +56,36 @@ export function isEcho(transcript: string, said: string, at: Recorded) {
   return [...heard].filter((w) => spoken.has(w)).length / heard.size >= 0.6;
 }
 
-/** Barge-in by voice: real words cut the reply; a cough or "ok" while it talks does not (Pipecat: 3+ words). */
+const STOP_WORDS = [
+  'stop', 'basta', 'ferma', 'fermati', 'zitto', 'silenzio', 'aspetta', 'aspetti', 'attendi', 'un attimo', 'un momento',
+  'scusa', 'enough', 'quiet', 'shut up', 'wait', 'hold on', 'one moment',
+];
+const FILLERS = ['no', 'ok', 'pero', 'but'];
+const LISTENING_WORDS = [
+  'ok', 'okay', 'si', 'mhm', 'mm', 'ah', 'eh', 'uh', 'certo', 'bene', 'va bene', 'capito', 'perfetto', 'yes', 'yeah',
+  'right', 'sure', 'grazie', 'thanks',
+];
+
+/** Are the words exactly a run of these phrases (a phrase may be several words, repeats allowed)? */
+const coveredBy = (words: string[], phrases: string[]): boolean =>
+  words.length === 0 ||
+  phrases.some((p) => {
+    const n = p.split(' ').length;
+    return words.slice(0, n).join(' ') === p && coveredBy(words.slice(n), phrases);
+  });
+
+/**
+ * Barge-in by voice (#518). 'stop': at most 4 words, stop or wait words with "no", "ok", "pero" or "but" beside
+ * them. 'ignore': only listening words ("ok", "sì", "grazie"...), so a cough or a nod does not cut the reply.
+ * Anything else is 'interrupt', even one word.
+ */
 export function bargeIn(transcript: string): 'stop' | 'interrupt' | 'ignore' {
-  if (/^(stop|basta|ferma|fermati|zitto|silenzio|enough|quiet|shut up)\b/i.test(transcript.trim())) return 'stop';
-  return transcript.trim().split(/\s+/).length >= 3 ? 'interrupt' : 'ignore';
+  const plain = plainWords(transcript);
+  const words = plain.split(' ').filter(Boolean);
+  const hasStopWord = STOP_WORDS.some((p) => ` ${plain} `.includes(` ${p} `));
+  if (words.length <= 4 && hasStopWord && coveredBy(words, [...STOP_WORDS, ...FILLERS])) return 'stop';
+  if (coveredBy(words, LISTENING_WORDS)) return 'ignore';
+  return 'interrupt';
 }
 
 /** Tests only: forget the playback history. */
