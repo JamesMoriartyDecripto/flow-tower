@@ -36,7 +36,7 @@ export type VoiceAction =
   | { kind: 'mic-off' }
   // "fammi una panoramica guidata" / "stop the tour": the guided tour (#275). `said` is the transcript as given.
   // `lang` is set on start only: the language of the phrase that matched, so the narration is written in it.
-  | { kind: 'tour'; op: 'start' | 'details' | 'stop'; said: string; lang?: 'it' | 'en' }
+  | { kind: 'tour'; op: 'start' | 'details' | 'stop'; said: string; lang?: 'it' | 'en'; layer?: number | 'here' }
   | { kind: 'ambiguous'; options: { label: string; action: VoiceAction }[] }
   | { kind: 'unknown' };
 

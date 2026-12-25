@@ -104,7 +104,7 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       return a.only?.length ? `Showing ${a.only.join(', ')}` : 'Showing every type';
     case 'mic-off': setTimeout(stop); return 'Microphone off';
     case 'tour':
-      if (a.op === 'start') return startTour(a.said, tour, a.lang);
+      if (a.op === 'start') return startTour(a.said, tour, a.lang, a.layer) ?? NOT_UNDERSTOOD;
       // "dettagli" and "stop" with no tour are plain words: they go on to the agent, as they did before #275.
       if (!isTouring()) return NOT_UNDERSTOOD;
       return tourControl(a.op);

@@ -45,6 +45,8 @@ interface Tour {
   unsub?: () => void;
   /** The layer being walked now, as the controls see it. */
   at: number;
+  /** A tour of one layer, started with a layer: next and previous walk only the neighbouring layer. */
+  oneLayer: boolean;
   /**
    * Set when a layer's speech played nothing (synthesis failed, or autoplay is blocked). Speech is not working
    * then, so the rest of the tour is captions only instead of waiting on drained() for every layer.
@@ -119,18 +121,21 @@ async function captionLayer(t: Tour, at: string, nar: Narration, signal: AbortSi
   if (withIntro && nar.intro) {
     deps.keepAlive();
     useStore.getState().hover(undefined);
+    useStore.getState().select(undefined);
     deps.caption(`${at} · ${nar.intro}`);
     await pause(readTime(nar.intro), signal);
   }
   for (const line of nar.lines) {
     deps.keepAlive();
     useStore.getState().hover(line.key);
+    useStore.getState().select(line.key);
     deps.caption(`${at} · ${line.sentence}`);
     await pause(readTime(line.sentence), signal);
   }
   if (nar.rest) {
     deps.keepAlive();
     useStore.getState().hover(undefined);
+    useStore.getState().select(undefined);
     deps.caption(`${at} · ${nar.rest}`);
     await pause(readTime(nar.rest), signal);
   }
@@ -150,18 +155,30 @@ async function speakLayer(t: Tour, at: string, nar: Narration, signal: AbortSign
     let sent = 0;
     let played = 0;
     const onPlay = () => { played++; };
-    if (withIntro && nar.intro) { deps.keepAlive(); deps.say(nar.intro); }
+    if (withIntro && nar.intro) {
+      deps.keepAlive();
+      deps.say(nar.intro, () => useStore.getState().select(undefined));
+    }
     for (const line of nar.lines) {
       deps.keepAlive();
       sent++;
       deps.say(line.sentence, () => {
         onPlay();
         useStore.getState().hover(line.key);
+        useStore.getState().select(line.key);
         deps.caption(`${at} · ${line.sentence}`);
       });
     }
     // The rest groups the nodes without a line: nothing of them is lit, so the hover is cleared as it plays.
-    if (nar.rest) { deps.keepAlive(); sent++; deps.say(nar.rest, () => { onPlay(); useStore.getState().hover(undefined); }); }
+    if (nar.rest) {
+      deps.keepAlive();
+      sent++;
+      deps.say(nar.rest, () => {
+        onPlay();
+        useStore.getState().hover(undefined);
+        useStore.getState().select(undefined);
+      });
+    }
     await until(deps.drained(), signal);
     // Autoplay blocked or every synthesis failed: nothing played, so no line was lit or captioned. The layer is
     // then shown in captions, and speech is not tried again for the rest of the tour, since it is not working.
@@ -189,16 +206,18 @@ async function speakLayer(t: Tour, at: string, nar: Narration, signal: AbortSign
 async function walk(t: Tour, from: number, details: boolean, signal: AbortSignal) {
   const { tower, deps } = t;
   const n = tower.layers.length;
-  for (let i = from; i < n; i++) {
+  const end = t.oneLayer ? from + 1 : n;
+  for (let i = from; i < end; i++) {
     t.at = i;
     deps.keepAlive();
     useStore.getState().focusLayer(i);
+    useStore.getState().select(undefined);
     const at = `Layer ${i + 1} of ${n}`;
     deps.caption(`${at} · ${tower.layers[i].title}`);
     // The current layer is asked before the next one, so the model answers this layer first. The wait races
     // the loop signal: the summary itself lives as long as the tour, so a jump does not cancel it.
     const current = details && i === from ? undefined : summary(t, i);
-    if (i + 1 < n) summary(t, i + 1);
+    if (i + 1 < end) summary(t, i + 1);
     // newReply() once, before the layer's first sentence: the echo filter compares with this reply only.
     deps.newReply();
     if (current) {
@@ -230,6 +249,7 @@ async function run(t: Tour, from: number, details: boolean) {
     await walk(t, from, details, signal);
     if (signal.aborted) return;
     useStore.getState().hover(undefined);
+    useStore.getState().select(undefined);
     t.deps.caption('Tour finished');
     release(t);
   } catch (err) {
@@ -253,15 +273,32 @@ function restart(t: Tour, from: number, details: boolean) {
   void run(t, from, details);
 }
 
-/** Starts the tour of the tower on screen; the loop runs in the background, the caption is returned. */
-export function startTour(said: string, deps: TourDeps, lang: 'it' | 'en' = 'en'): string {
+const nodeLayer = (tower: ResolvedTower, key: string | undefined) =>
+  tower.layers.findIndex((l) => l.nodes.some((n) => n.key === key));
+
+function layerIndex(tower: ResolvedTower, layer: number | 'here'): number | undefined {
+  const s = useStore.getState();
+  const i = layer === 'here' ? s.focusedLayer ?? nodeLayer(tower, s.selected) : layer;
+  return i !== undefined && i >= 0 && i < tower.layers.length ? i : undefined;
+}
+
+const nodeByNodeCaption = (t: Tour, i: number) =>
+  `Layer ${i + 1} of ${t.tower.layers.length} · ${t.tower.layers[i].title} · node by node`;
+
+/**
+ * Starts the tour of the tower on screen; the loop runs in the background, the caption is returned. With a
+ * layer, only that layer is walked, node by node. Undefined when the layer names nothing on screen.
+ */
+export function startTour(said: string, deps: TourDeps, lang: 'it' | 'en' = 'en', layer?: number | 'here'): string | undefined {
   const tower = onScreen();
   if (!tower) return 'No tower on screen';
+  const from = layer === undefined ? 0 : layerIndex(tower, layer);
+  if (from === undefined) return undefined;
   stopTour();
   const s = useStore.getState();
   if (s.library) s.showLibrary(false);
   s.select(undefined);
-  const t: Tour = { tower, said, lang, deps, ctl: new AbortController(), life: new AbortController(), at: 0, silent: false, narrations: new Map() };
+  const t: Tour = { tower, said, lang, deps, ctl: new AbortController(), life: new AbortController(), at: from, oneLayer: layer !== undefined, silent: false, narrations: new Map() };
   tour = t;
   // Subscribed after the library and selection changes above, which are the tour's own. Any later change of
   // the stack (another project, a sub-tower, going up) or opening the library means the tour's layer numbers
@@ -276,8 +313,8 @@ export function startTour(said: string, deps: TourDeps, lang: 'it' | 'en' = 'en'
     stopTour();
     deps.caption('Tour stopped');
   });
-  void run(t, 0, false);
-  return `Guided tour · ${tower.name} · ${tower.layers.length} layers`;
+  void run(t, from, t.oneLayer);
+  return t.oneLayer ? nodeByNodeCaption(t, from) : `Guided tour · ${tower.name} · ${tower.layers.length} layers`;
 }
 
 /** The voice controls: next and previous jump, details retells the layer, stop ends the tour. */
@@ -289,11 +326,11 @@ export function tourControl(op: TourOp): string {
   switch (op) {
     case 'next':
       if (i >= last) { stopTour(); t.deps.caption('Tour finished'); return 'Tour finished'; }
-      restart(t, i + 1, false);
-      return 'Next layer';
+      restart(t, i + 1, t.oneLayer);
+      return t.oneLayer ? nodeByNodeCaption(t, i + 1) : 'Next layer';
     case 'previous':
-      restart(t, Math.max(0, i - 1), false);
-      return 'Previous layer';
+      restart(t, Math.max(0, i - 1), t.oneLayer);
+      return t.oneLayer ? nodeByNodeCaption(t, Math.max(0, i - 1)) : 'Previous layer';
     case 'details':
       restart(t, i, true);
       return `Layer ${i + 1} in detail`;
