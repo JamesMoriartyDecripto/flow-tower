@@ -70,7 +70,7 @@ describe('decision model (#518)', () => {
       expect(act({ action: 'scroll_up', target: 'none', p: 1 })).toEqual({ kind: 'scroll', to: 'up' });
       expect(act({ action: 'show_all_types', target: 'none', p: 1 })).toEqual({ kind: 'types' });
       expect(act({ action: 'mic_off', target: 'none', p: 1 })).toEqual({ kind: 'mic-off' });
-      expect(act({ action: 'guided_tour', target: 'none', p: 1 }, 'fammi un giro')).toEqual({ kind: 'tour', op: 'start', said: 'fammi un giro', lang: 'it' });
+      expect(act({ action: 'guided_tour', target: 'none', p: 1 }, 'fammi un giro')).toEqual({ kind: 'tour', op: 'start', said: 'fammi un giro', lang: 'it', overview: true });
     });
 
     it('filters to the types named in the words, and to nothing when none is named', () => {

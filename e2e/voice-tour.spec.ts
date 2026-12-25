@@ -14,7 +14,7 @@ const briefOf = (body: { messages: { role: string; content: string }[] }) => {
   return JSON.parse(line.slice('Layer: '.length)) as { nodes: { key: string }[] };
 };
 
-test('voice tour: "panoramica guidata" walks the layers with captions, and avanti / indietro / stop move it', async ({ page }) => {
+test('voice tour: "spiegami la torre nodo per nodo" walks the layers with captions, and avanti / indietro / stop move it', async ({ page }) => {
   const id = ws.projects.find((p) => p.startsWith('dev-squad/'))!;
   let chatCalls = 0;
   await page.route('**/api/voice', (r) => r.fulfill({ json: { cloud: true, model: 'stt', agent: 'test-model', tts: 'test-tts', journal: false } }));
@@ -37,7 +37,7 @@ test('voice tour: "panoramica guidata" walks the layers with captions, and avant
   const hovered = () => page.evaluate(() => (window as unknown as { __flowTower: { store: { getState(): { hovered?: string } } } }).__flowTower.store.getState().hovered);
   const layer1 = new Set(tower(id).layers[0].nodes.map((n) => n.key));
 
-  await hear('panoramica guidata');
+  await hear('spiegami la torre nodo per nodo');
   // The tour is a narration, not an agent turn: no streamed reply, and the first layer is on screen.
   expect((await state(page)).focusedLayer).toBe(0);
   await expect(page.locator('.voice-caption')).toContainText('Layer 1 of');
@@ -80,7 +80,7 @@ test('voice tour: "livello 3" during a tour ends it and leaves layer 3 focused',
   });
   const hear = (text: string) => page.evaluate((t) => (window as unknown as Hear).__flowTower.hear(t), text);
 
-  await hear('panoramica guidata');
+  await hear('spiegami la torre nodo per nodo');
   await expect(page.locator('.voice-caption')).toContainText('Layer 1 of');
   // A layer command is not a tour control: it stops the tour and focuses the layer it names.
   await hear('livello 3');
@@ -108,7 +108,7 @@ test('voice tour: Esc stops the tour, and the focused layer does not change afte
   });
   const hear = (text: string) => page.evaluate((t) => (window as unknown as Hear).__flowTower.hear(t), text);
 
-  await hear('panoramica guidata');
+  await hear('spiegami la torre nodo per nodo');
   await expect(page.locator('.voice-caption')).toContainText('Layer 1 of');
   await page.keyboard.press('Escape');
   await expect(page.locator('.voice-caption')).toContainText('Tour stopped');
@@ -116,4 +116,35 @@ test('voice tour: Esc stops the tour, and the focused layer does not change afte
   // The tour is over: no later narration step moves the layer on its own.
   await page.waitForTimeout(2500);
   expect((await state(page)).focusedLayer).toBe(focused);
+});
+
+test('voice tour: "panoramica guidata" narrates the whole tower by layer, with no node selected', async ({ page }) => {
+  const id = ws.projects.find((p) => p.startsWith('dev-squad/'))!;
+  await page.route('**/api/voice', (r) => r.fulfill({ json: { cloud: true, model: 'stt', agent: 'test-model', tts: 'test-tts', journal: false } }));
+  // The overview is one narrate_tower answer: an intro, then one sentence per layer of the "Tower:" line.
+  await page.route('**/api/voice/chat', (r) => {
+    const user = (r.request().postDataJSON() as { messages: { role: string; content: string }[] }).messages.find((m) => m.role === 'user')!.content;
+    const tower = JSON.parse(user.split('\n').find((l) => l.startsWith('Tower: '))!.slice('Tower: '.length)) as { layers: { layer: number }[] };
+    const layers = tower.layers.map((l) => ({ layer: l.layer, sentence: 'Ok.' }));
+    return r.fulfill({ json: { message: { role: 'assistant', content: null, tool_calls: [{ id: 't1', type: 'function', function: { name: 'narrate_tower', arguments: JSON.stringify({ intro: 'Intro.', layers }) } }] }, ms: 1, cost: 0 } });
+  });
+
+  await openProject(page, id);
+  await page.evaluate(async () => {
+    const { useVoice } = await import(String('/src/app/voice/voice.ts'));
+    const { usePrefs } = await import(String('/src/app/settings.ts'));
+    usePrefs.getState().set({ voiceReplies: false });
+    useVoice.setState({ status: 'listening', agent: true });
+  });
+  const hear = (text: string) => page.evaluate((t) => (window as unknown as Hear).__flowTower.hear(t), text);
+
+  await hear('panoramica guidata');
+  await expect(page.locator('.voice-caption')).toContainText('Layer 1 of');
+  await expect(page.locator('.voice-caption')).toContainText('Layer 2 of');
+  await expect.poll(async () => (await state(page)).focusedLayer).toBe(1);
+  expect((await state(page)).selected).toBeUndefined();
+  // stop ends it, and no node is selected at any point of the overview.
+  await hear('stop');
+  await expect(page.locator('.voice-caption')).toContainText('Tour stopped');
+  expect((await state(page)).selected).toBeUndefined();
 });

@@ -14,6 +14,6 @@ describe('decision model tour language (#518)', () => {
   it('starts a guided tour in the language the user spoke', () => {
     const tower = {} as ResolvedTower;
     const said = 'Portami in giro per la torre, raccontandomela.';
-    expect(toAction({ action: 'guided_tour', p: 1 } as never, said, tower)).toEqual({ kind: 'tour', op: 'start', said, lang: 'it' });
+    expect(toAction({ action: 'guided_tour', p: 1 } as never, said, tower)).toEqual({ kind: 'tour', op: 'start', said, lang: 'it', overview: true });
   });
 });

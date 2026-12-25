@@ -79,7 +79,8 @@ export function toAction(d: Decision, text: string, tower: ResolvedTower): Voice
     case 'scroll_up': return { kind: 'scroll', to: 'up' };
     case 'filter_types': return typesIn(text);
     case 'show_all_types': return { kind: 'types' };
-    case 'guided_tour': return { kind: 'tour', op: 'start', said: text, lang: tourLanguage(text) };
+    case 'guided_tour': return { kind: 'tour', op: 'start', said: text, lang: tourLanguage(text), overview: true };
+    case 'tour_every_node': return { kind: 'tour', op: 'start', said: text, lang: tourLanguage(text) };
     case 'explain_layer': return { kind: 'tour', op: 'start', said: text, lang: tourLanguage(text), layer: layerOf(d.target, tower) };
     case 'mic_off': return { kind: 'mic-off' };
     case 'ask_agent':
