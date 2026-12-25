@@ -94,7 +94,7 @@ layers:
         type: memory
         label: Voice settings
         runtime: browser
-        description: "Settings > Voice, saved in the browser. Microphone sensitivity: Low (noisy laptops, where a fan opens clips by itself), Normal (default) or High (quiet rooms). End-of-speech pause: Quick (0.6 s), Normal (0.9 s, default) or Long (1.4 s). Interrupt by voice is off by default, so laptop speakers cannot make the agent answer itself; with headphones, words spoken over a reply can cut it."
+        description: "Settings > Voice, saved in the browser. Microphone sensitivity: Low (noisy laptops, where a fan opens clips by itself), Normal (default) or High (quiet rooms). End-of-speech pause: Quick (0.6 s), Normal (0.9 s, default) or Long (1.4 s). Interrupt by voice is on by default: talking over a reply stops it."
         files: [src/app/settings.ts, src/app/hud/Settings.tsx]
       - id: start
         type: decision
@@ -142,7 +142,7 @@ layers:
         type: guard
         label: Half-duplex gate
         runtime: browser
-        description: "Drops the agent's own voice before it is transcribed. A clip recorded while a reply plays, or within 700 ms after it ends, is dropped: it costs nothing and cannot start a loop. With Interrupt by voice on (headphones) it is kept for the barge-in check. A clip from the 700 ms tail shows \"Wait a moment after the reply, or press Esc to interrupt it.\" once per session."
+        description: "Keeps the agent's own voice from being taken for the user. With Interrupt by voice on (default) a voice over a reply holds it at once and the clip goes on to the barge-in check. With it off, or after three false alarms in a minute (the speakers reach the mic), a clip recorded while a reply plays, or within 700 ms after, is dropped."
         files: [src/app/voice/duplex.ts, src/app/voice/voice.ts, tests/voice-duplex.test.ts]
     edges:
       - "hotkey -> start: toggle on"
@@ -232,8 +232,8 @@ layers:
         type: decision
         label: Barge-in?
         runtime: browser
-        description: "Lets the user talk over a reply, and only with Interrupt by voice on, for speech heard from the speakers. A stop word (stop, basta, ferma, zitto, enough...) ends the reply. Under 3 words (a cough, \"ok\") are ignored and the reply goes on; 3 or more stop it and are handled as a new request, the minimum-words rule of Pipecat."
-        decision: { output: choice, candidates: [not during a reply, stop word, under 3 words, 3+ words], fail: closed }
+        description: "The reply is held about a quarter of a second after the user starts to talk; the words then decide. Stop or wait words (stop, basta, aspetta, wait) end it with no answer. Listening words (\"ok\"), a cough or an echo let it go on from where it was. Anything else, even \"no\", ends it and is handled."
+        decision: { output: choice, candidates: [not during a reply, stop or wait, listening words, other words], fail: closed }
         files: [src/app/voice/duplex.ts, src/app/voice/voice.ts, tests/voice-duplex.test.ts]
       - id: route
         type: decision
@@ -288,7 +288,7 @@ layers:
     edges:
       - "echo -> noise: not an echo"
       - "noise -> bargein: real words"
-      - "bargein -> route: no reply, or 3+ words"
+      - "bargein -> route: no reply, or other words"
       - "route -> pick: navigation"
       - "pick -> parser: parse"
       - parser -> ambiguous

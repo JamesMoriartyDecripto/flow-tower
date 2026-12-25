@@ -1,0 +1,17 @@
+# 518g-04: the general tour flows without silences when the user can talk over it
+
+Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines (tour.ts may stay a little over if it already is); never empty an existing test file, change only what this task changes on purpose.
+Read src/app/voice/tour.ts (the overview loop, TourDeps), src/app/voice/agent.ts (say, playNext, spokenText, isEcho), src/app/voice/voice.ts (tourDeps, "interrupting"), src/app/voice/duplex.ts (isEcho), tests/voice-tour-overview.test.ts.
+Verify: `run typecheck` and `run test` on tests/voice-overview-flow.test.ts, tests/voice-hold.test.ts and every tests/voice-tour*.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish: do not run it yourself.
+
+Why (#518): measured live, each layer of the general tour takes about 13 s, 4 of them silent: the pause where the mic could hear a command, then the synthesis of the next sentence. Talking over a reply now stops it at once, so that pause is only needed when interrupting is off.
+
+1. TourDeps gets an optional `interruptible?: () => boolean`; voice.ts passes "interrupting" (setting on and interrupter enabled).
+2. Overview tour, spoken, with interruptible() true: the intro and the sentences of all the remaining layers are queued in one go, each sentence's onPlay doing what it does today (focusLayer, select(undefined), caption, t.at), then one drained(). keepAlive runs as each sentence starts to play. Otherwise (interruptible false or missing, captions only, silent) it works as today. next / previous / details / stop work the same in both.
+3. agent.ts isEcho: compare the clip only with the last two sentences that started to play, not with the whole reply: against nine sentences a real question shares most of its words and would be dropped as an echo. newReply() and stopSpeaking() keep them until the next sentence plays, because a clip may arrive just after a stop.
+
+New test file tests/voice-overview-flow.test.ts: with interruptible the intro and every layer's sentence are said before the first drained() resolves, and layers follow onPlay; without it, one drained() per layer as before; 'next' in the flowing tour restarts from the layer that was playing plus one; isEcho is true for words of the sentence playing, false for words said only by a sentence three back.
+
+Skills: tests
+
+Files: src/app/voice/tour.ts, src/app/voice/agent.ts, src/app/voice/voice.ts, tests/voice-overview-flow.test.ts+, tests/voice-tour-overview.test.ts (optional), tests/voice-agent.test.ts (optional)
