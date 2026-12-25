@@ -36,8 +36,7 @@ test('panel corners: the list panels scroll an inner element, not the frame', as
   const scroller = list.locator('.panel-scroll');
   const overflows = await scroller.evaluate((el) => el.scrollHeight > el.clientHeight);
   expect(overflows).toBe(true);
-  await scroller.evaluate((el) => { el.scrollTop = 200; });
-  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => scroller.evaluate((el) => { el.scrollTop = 200; return el.scrollTop; })).toBeGreaterThan(0);
   // The frame stays put while its rows scroll.
   expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
 });
