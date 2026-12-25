@@ -31,7 +31,7 @@ describe('/api/voice/speak format (#518)', () => {
     expect(r.headers.get('content-type')).toBe('audio/wav');
     const sent = upstreamBodies.at(-1)!;
     expect(sent).toMatchObject({
-      model: 'google/gemini-3.8-flash-lite-tts', voice: 'Algieba', response_format: 'wav', provider: { zdr: true },
+      model: 'google/gemini-3.8-flash-lite-tts', voice: 'Charon', response_format: 'wav', provider: { zdr: true },
     });
     expect(typeof sent.instructions).toBe('string');
     expect((sent.instructions as string).length).toBeGreaterThan(0);

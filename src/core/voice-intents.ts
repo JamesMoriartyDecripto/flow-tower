@@ -48,7 +48,7 @@ export function targetsOf(tower: ResolvedTower): Record<string, string> {
 /** The two questions a decision model answers about one heard utterance: which action, and which target. */
 export function decisionQuestions(heard: string, targets: Record<string, string>) {
   return {
-    state: `Heard: "${heard}"`,
+    state: `Heard: "${heard.replace(/"/g, "'").replace(/[\s\p{Cc}]+/gu, ' ')}"`,
     questions: {
       action: { type: 'choice', instructions: `${SAY} Which action does the user want?`, criteria: INTENTS },
       target: { type: 'choice', instructions: `${SAY} Which layer or node does the user name or describe?`, criteria: targets },

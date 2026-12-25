@@ -14,7 +14,7 @@ export const VOICE_DEFAULTS = {
   effort: 'minimal',
   tts: 'google/gemini-3.8-flash-lite-tts',
   /** A calm male Google voice; it speaks every language the model knows, so the reply follows the user's language. */
-  voice: 'Algieba',
+  voice: 'Charon',
   decision: 'google/gemini-decision-2',
   threshold: 0.7,
 };
@@ -28,7 +28,7 @@ const MAX_IN_FLIGHT = 6;
 const LIMITS = { stt: 2_000_000, chat: 256_000, speak: 8_000, decide: 128_000 } as const;
 const MAX_REPLY_CHARS = 800;
 /** Google speech models take their delivery in `instructions`, and answer only in wav or pcm (not mp3). */
-const SPEECH_STYLE = 'Calm, soft and warm, at a natural conversational pace, like a quiet guide speaking to one person.';
+const SPEECH_STYLE = 'Calm, confident and friendly, at a natural pace.';
 const MAX_TARGET_CHARS = 200;
 /** A chat step answers in a few sentences by default; a caller that writes more (the tour's narration) asks up to the cap. */
 const CHAT_MAX_TOKENS = 500;
