@@ -82,7 +82,7 @@ Each choice has its page in [`options/`](options); the dashed nodes open theirs.
 | Speech to text: Web Speech API, browser cloud | [web-speech-cloud.md](options/web-speech-cloud.md) | Not in Firefox release; audio to the vendor, no ZDR |
 | Speech to text: Whisper in the browser (transformers.js) | [whisper-browser.md](options/whisper-browser.md) | 41 MB to 564 MB download first; no WebGPU in Firefox on Intel Macs or Linux |
 | Agent model: Gemini 3.1 Flash-Lite (Claude Haiku 5.5 fallback, Mistral Small 4 for EU) | [llm-intent.md](options/llm-intent.md) | **Chosen**; tool calling and ZDR endpoints for all three |
-| Voice: ElevenLabs Flash v2.5 (MAI-Voice-2.1-Flash, Deepgram Aura-2, Flux TTS) | [tts.md](options/tts.md) | **Chosen**: one voice for 32 languages, low latency, $20/M characters, ZDR |
+| Voice: Gemini 3.8 Flash-Lite TTS (ElevenLabs Flash v2.5, MAI-Voice-2.1-Flash, Deepgram Aura-2, Flux TTS) | [tts.md](options/tts.md) | **Chosen** (#518): one calm male voice for every language, about a third of the price of ElevenLabs, slower to start |
 
 OpenRouter STT won because it is the fastest and smoothest path **in every browser, Firefox included**: one code path
 (MediaRecorder plus a spectrum analyser), no model download, and about a second per command. The trade-off is that audio

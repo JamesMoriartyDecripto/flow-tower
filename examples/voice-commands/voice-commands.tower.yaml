@@ -112,7 +112,7 @@ layers:
           the recorder is cut and restarted at once. In silence a second recorder starts after 1.5 s and the first is
           discarded 0.5 s later, so a word that starts at the change keeps its first syllable. A clip holds one command
           (Whisper invents words in long silences).
-        files: [src/app/voice/mic.ts]
+        files: [src/app/voice/mic.ts, src/app/voice/takes.ts, tests/voice-takes.test.ts]
       - id: floor
         type: memory
         label: Noise floor
@@ -248,7 +248,7 @@ layers:
         runtime: browser
         description: "run(): if the last command offered a numbered choice and this phrase is only a pick (\"one\", \"due\", \"3\"; up to 4), that option is taken without parsing. With the agent on, \"il primo\", \"la prima\", \"il secondo\", \"the first\", \"the second\" match wantsAgent and go to the agent instead, which does not see the parser's numbered list."
         decision: { output: binary, candidates: [pick, parse], fail: closed }
-        files: [src/app/voice/voice.ts]
+        files: [src/app/voice/pick.ts, src/app/voice/voice.ts]
       - id: parser
         type: process
         label: Local parser
@@ -276,7 +276,7 @@ layers:
           when FLOW_TOWER_DECISION_MODEL=off.
         decision: { output: choice, candidates: [act, ignore, agent], threshold: 0.7, fail: closed }
         limits: { timeout: 2.5s }
-        files: [src/app/voice/voice.ts]
+        files: [src/app/voice/decide.ts, src/core/voice-intents.ts, src/app/voice/voice.ts, tests/voice-decide.test.ts]
       - id: decider
         type: model
         label: Gemini Decision 2
@@ -355,12 +355,12 @@ layers:
         files: [src/app/voice/agent.ts, src/app/voice/voice.ts, src/app/hud/Settings.tsx, src/app/settings.ts]
       - id: tts
         type: tool
-        label: ElevenLabs TTS
+        label: Gemini TTS
         runtime: openrouter
-        model: elevenlabs/eleven-flash-v2.5
-        description: "One multilingual voice (alice) for every language, so the reply follows the user's language; mp3, ZDR. FLOW_TOWER_TTS_MODEL and FLOW_TOWER_TTS_VOICE pick others. Alternatives on the options page."
+        model: google/gemini-3.8-flash-lite-tts
+        description: "One calm male voice (Algieba) for every language, so the reply follows the user's language; wav, ZDR. The server adds a delivery instruction: calm, soft, warm. About a third of the price of ElevenLabs Flash, but slower to start; the cached acknowledgement covers the wait. FLOW_TOWER_TTS_MODEL and FLOW_TOWER_TTS_VOICE pick others."
         evals:
-          - { name: speech time, value: 0.7, unit: s, higher_is_better: false, illustrative: true, description: "About 0.7 s for a two-sentence reply, measured once." }
+          - { name: speech time, value: 1.5, unit: s, higher_is_better: false, illustrative: true, description: "About 1.5 s for a short sentence and 2.6 s for two, measured twice on 2026-12-25." }
         files: [examples/voice-commands/options/tts.md, src/server/voice.ts]
     edges:
       - "context -> agent [data]: screen + 12 msgs"
@@ -624,12 +624,12 @@ layers:
         description: "Checks the words (up to 500 characters) and the targets (up to 400, each cut short), adds the fixed list of actions, and asks the decision model with ZDR-only routing. Answers { action, target, p, ms, cost, model }; p is the lower of the two probabilities when the action needs a target."
         credentials: service
         limits: { timeout: 30s }
-        files: [src/server/voice.ts]
+        files: [src/server/voice.ts, src/core/voice-intents.ts, tests/voice-decide-route.test.ts]
       - id: speech
         type: process
         label: Forward to TTS
         runtime: server
-        description: "Checks a non-empty text (400), then sends model, voice, input (cut at 800 characters), response_format mp3 and provider.zdr. Answers the audio as audio/mpeg, no-store."
+        description: "Checks a non-empty text (400), then sends model, voice, input (cut at 800 characters), response_format, a delivery instruction for Google voices, and provider.zdr. Google voices answer wav, the others mp3; the type follows, no-store."
         credentials: service
         limits: { timeout: 30s }
         files: [src/server/voice.ts]
@@ -725,8 +725,8 @@ links:
   # The spoken reply.
   - { from: conversation.speak, to: server.route, kind: call, protocol: http, label: POST /speak }
   - { from: server.speech, to: conversation.tts, kind: call, protocol: http, label: text + voice }
-  - "conversation.tts -> server.speech [return]: mp3"
-  - "server.speech -> conversation.speak [return]: audio/mpeg"
+  - "conversation.tts -> server.speech [return]: wav"
+  - "server.speech -> conversation.speak [return]: audio"
   - "conversation.speak -> actions.caption: playback blocked"
   - "actions.off -> conversation.speak [call]: stop audio"
   # Learning: turns and outcomes into the journal, through the server.

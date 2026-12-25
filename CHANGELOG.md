@@ -5,6 +5,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+
+- Voice commands in your own words (#518). A decision model (`google/gemini-decision-2`) settles what the local parser does not know: a sure action runs in about half a second, speech not meant for the app is ignored, the rest goes to the voice agent. `FLOW_TOWER_DECISION_MODEL` (`off` removes it) and `FLOW_TOWER_DECISION_THRESHOLD`. It sends the words and the open tower's layer and node names to OpenRouter, with zero data retention.
+- Settings > Voice > End-of-speech pause: Quick, Normal or Long (#518).
+- The voice journal, still off by default, also records who handled each turn, the models, the decision and its probability (#518).
+
+### Changed
+
+- The voice agent uses `meta/muse-ember-1.1` with minimal reasoning (65 of 66 benchmark answers right, against 52 for the previous default; illustrative) and up to 6 steps. `FLOW_TOWER_AGENT_EFFORT` sets the reasoning (#518).
+- Spoken replies use a calm male Google voice (`google/gemini-3.8-flash-lite-tts`, `Algieba`), about a third of the previous price and about 1 s slower to start (#518).
+- A command ends after 0.9 s of silence instead of 0.6 s (#518).
+
+### Fixed
+
+- The voice agent no longer answers "…" when it runs out of steps (#518).
+- A word spoken while the microphone changes recorder keeps its first syllable (#518).
+
 ## [0.21.0] - 2026-12-16
 
 ### Added

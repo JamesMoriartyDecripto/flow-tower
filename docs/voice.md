@@ -2,7 +2,7 @@
 
 Voice commands, the voice agent, learning from sessions, and where your personal data, keys and tokens live (the user folder, `FLOW_TOWER_HOME`). Read it to use or change voice; for keyboard controls see the [README](../README.md#controls), for hub config see [command-center.md](command-center.md#configuration-file).
 
-Press **V** or the **MIC** button (top bar or library header) and say where to go. When you stop speaking (about 0.6 s of silence), the browser sends the clip to the local server, which has it transcribed; the command is then matched in the page. A caption under the top bar shows what it heard and what it did.
+Press **V** or the **MIC** button (top bar or library header) and say where to go. When you stop speaking (0.9 s of silence by default), the browser sends the clip to the local server, which has it transcribed; the command is then matched in the page. A caption under the top bar shows what it heard and what it did.
 
 **Setup.** Voice needs an [OpenRouter](https://openrouter.ai) API key. Put `OPENROUTER_API_KEY=...` in `~/.config/flow-tower/.env`, your own folder outside every repo (see [where your data lives](#where-your-data-lives)), or export it in your shell, then restart Flow Tower. The `.env` file in the flow-tower folder (git-ignored) still works as a fallback. The environment wins, then the user folder, then the repo folder. The key stays on the local server and never reaches the page. The online demo has no server, so it has no voice. On a remote view of a hub (another machine over the tailnet) voice is off and the MIC is hidden: voice runs on the machine that serves the page, so open the tower in your own Flow Tower and use voice there.
 
@@ -32,9 +32,13 @@ A name alone works too ("triage"). Names come from what is on screen: projects, 
 
 "apri il suo file" / "open its file", "il prossimo" / "next", "il precedente" / "previous", "file successivo" / "next file", the scroll, hub and "mostra solo …" / "show only …" phrases are whole fixed phrases: they are handled by the local parser even when the voice agent is on, so "chiudi il file" closes the viewer, "il prossimo" steps through files, lists or layer nodes, and "mostra solo gli agenti" filters without a model call.
 
+**Commands in your own words (#518).** When the parser does not know a phrase ("portami dove si decide il merge", "chiudi il documento"), a small decision model picks the action and the layer or node, with a probability. At 0.7 or more the action runs, in about half a second. Speech it is at least 90% sure was not for the app is ignored, and the caption says so. Everything else goes to the voice agent. `FLOW_TOWER_DECISION_MODEL` and `FLOW_TOWER_DECISION_THRESHOLD` (0 to 1) change the model and how sure it must be; how it was chosen: [decision-model.md](../examples/voice-commands/options/decision-model.md).
+
+**Pauses and language.** **Settings → Voice → End-of-speech pause** sets how long a silence ends what you are saying: Quick (0.6 s), Normal (0.9 s) or Long (1.4 s, if you are cut off while you think). If short commands are written in another language, pick yours in **Spoken language**: on Auto the caption suggests it once when it sees another alphabet.
+
 **Noise.** The microphone tells a voice from a fan by the shape of the sound, not only its loudness, after measuring the room in its first 0.7 s. If a laptop fan still starts clips by itself, set **Settings → Voice → Microphone sensitivity** to Low and speak a little louder; High suits quiet rooms and soft voices. A transcript that is only "Grazie." or "Thank you." is what the recognizer writes for noise, so it is ignored.
 
-**Privacy.** Only clips with speech are sent (silence is dropped), only while the microphone is on. They go to OpenRouter (`openai/whisper-large-v3-turbo`), routed only to providers with zero data retention (`provider.zdr`). Commands are matched locally; no tower content is sent. Nothing else leaves your machine. `FLOW_TOWER_VOICE_MODEL` picks another model; `FLOW_TOWER_VOICE_ZDR=0` drops the zero-retention requirement.
+**Privacy.** Only clips with speech are sent (silence is dropped), only while the microphone is on. They go to OpenRouter (`openai/whisper-large-v3-turbo`), routed only to providers with zero data retention (`provider.zdr`). A command the local parser knows sends no tower content. For the rest, the words and the names and short descriptions of the open tower's layers and nodes go to a decision model, then maybe to the voice agent (below), with the same zero-retention rule. `FLOW_TOWER_DECISION_MODEL=off` removes the decision model. `FLOW_TOWER_VOICE_MODEL` picks another model; `FLOW_TOWER_VOICE_ZDR=0` drops the zero-retention requirement.
 
 **Cost.** OpenRouter bills speech-to-text per second of audio. A command is a second or two, a fraction of a cent. Measured once (illustrative): an Italian command was transcribed in about 1.2 s for about $0.000005.
 
@@ -63,10 +67,11 @@ The agent reads the tower on screen through its tools (layers, nodes, connection
 
 **Interrupting.** While it answers, and for 0.7 s after, the microphone ignores what it hears, so laptop speakers cannot make the agent answer itself. If you speak in that moment just after a reply, the caption says once "Wait a moment after the reply, or press Esc to interrupt it." Stop a reply with **Esc** (the microphone stays on), **V** or **✕** (both turn it off). Esc while the reply is still being written silences the rest of it and stops its tool calls too (the caption says "Stopped"). With headphones, turn on **Settings → Voice → Interrupt by voice**: three words or "stop" then cut the reply short while it is heard; before its first sentence plays, what you say is a normal command.
 
-- **Models** (OpenRouter, zero data retention): `google/gemini-3.5-flash-lite` for the answers and `elevenlabs/eleven-flash-v2.5` for the voice, one voice for every language. Change them with `FLOW_TOWER_AGENT_MODEL`, `FLOW_TOWER_TTS_MODEL` and `FLOW_TOWER_TTS_VOICE`.
+- **Models** (OpenRouter, zero data retention): `meta/muse-ember-1.1` for the answers, with minimal reasoning, and `google/gemini-3.8-flash-lite-tts` for the voice: one calm male voice (`Algieba`) for every language. Change them with `FLOW_TOWER_AGENT_MODEL`, `FLOW_TOWER_AGENT_EFFORT` (none, minimal, low, medium, high), `FLOW_TOWER_TTS_MODEL` and `FLOW_TOWER_TTS_VOICE`.
 - **Settings → Voice → Spoken replies**: off shows the answers in the caption only.
 - **Faster first audio (#70).** If the agent has not started its answer 600 ms after you stop speaking, a short cached phrase ("One moment.", "Un attimo.") plays first; first audio drops from 1.9–2.9 s to about 0.6 s.
-- **Cost and speed** (measured once on dev-squad, illustrative): an answer took 1.1–2.9 s and about $0.001, and speaking it about 0.7 s more. Plain commands never reach the agent and stay instant.
+- **Cost and speed** (dev-squad, illustrative): an answer took about 2 s and $0.0003, its first sentence 0.6 s. Speaking a short sentence starts 1.5 s later and costs about $0.0007; the next sentences are prepared meanwhile. Plain commands never reach the agent.
+- **Always an answer.** A turn has up to 6 steps, and the last one must answer. If the model still says nothing, the caption says so.
 - **Privacy:** the transcript, what is on screen and the tool results go to the model; no audio is kept. Nothing is logged unless you turn on the journal below.
 
 ## Guided tour
@@ -93,7 +98,7 @@ Say **"panoramica guidata"** (or "spiegami la torre", "fammi il giro della torre
 
 Voice can learn from how you use it. It is off by default: turn it on in **Settings → Voice → Learn from my sessions**.
 
-- **What is recorded.** Text only, never audio. One line per turn: what was heard, what happened, and how it went.
+- **What is recorded.** Text only, never audio. One line per turn: what was heard, what happened, how it went, who handled it (parser, decision model or agent), the models, how sure the decision model was, times and cost.
 - **Outcome marks.** The outcome is corrected from what you do next: "no, the other one" marks the last turn *corrected*, "back" right after marks it *undone*, stopping a reply (Esc, or by voice) marks it *interrupted*.
 - **Review.** After 20 new turns, a review runs when the microphone turns off. It costs about a cent with the default model. One runs at a time, and a failed one waits for 20 more turns. **Review now** runs one at any time.
 - **Suggestions.** The review proposes aliases for names the recognizer mishears ("triaje" → triage), rules for the agent, and reply style. They change nothing until you accept them in Settings. The caption shows how many are waiting. Accepted rules and style notes are capped at 20 and 2000 characters in all (remove one to accept another), and the agent treats them as preferences: they never override its instructions, the tool results or what is on screen.
