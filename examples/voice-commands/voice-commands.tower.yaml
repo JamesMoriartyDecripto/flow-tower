@@ -358,7 +358,7 @@ layers:
         label: Gemini TTS
         runtime: openrouter
         model: google/gemini-3.8-flash-lite-tts
-        description: "One calm male voice (Algieba) for every language, so the reply follows the user's language; wav, ZDR. The server adds a delivery instruction: calm, soft, warm. About a third of the price of ElevenLabs Flash, but slower to start; the cached acknowledgement covers the wait. FLOW_TOWER_TTS_MODEL and FLOW_TOWER_TTS_VOICE pick others."
+        description: "One calm male voice (Charon) for every language, so the reply follows the user's language; wav, ZDR. The server adds a delivery instruction: calm, confident, friendly. About a third of the price of ElevenLabs Flash, but slower to start; the cached acknowledgement covers the wait. FLOW_TOWER_TTS_MODEL and FLOW_TOWER_TTS_VOICE pick others."
         evals:
           - { name: speech time, value: 1.5, unit: s, higher_is_better: false, illustrative: true, description: "About 1.5 s for a short sentence and 2.6 s for two, measured twice on 2026-12-25." }
         files: [examples/voice-commands/options/tts.md, src/server/voice.ts]

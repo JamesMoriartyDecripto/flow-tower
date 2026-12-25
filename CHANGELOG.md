@@ -14,7 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Changed
 
 - The voice agent uses `meta/muse-ember-1.1` with minimal reasoning (65 of 66 benchmark answers right, against 52 for the previous default; illustrative) and up to 6 steps. `FLOW_TOWER_AGENT_EFFORT` sets the reasoning (#518).
-- Spoken replies use a calm male Google voice (`google/gemini-3.8-flash-lite-tts`, `Algieba`), about a third of the previous price and about 1 s slower to start (#518).
+- Spoken replies use a calm male Google voice (`google/gemini-3.8-flash-lite-tts`, `Charon`), about a third of the previous price and about 1 s slower to start (#518).
 - A command ends after 0.9 s of silence instead of 0.6 s (#518).
 
 ### Fixed
