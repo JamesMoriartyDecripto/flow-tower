@@ -1,6 +1,6 @@
 import type { Recorded } from './duplex';
 import { dbToPower, flatness, isSpeech, updateFloor, VOICE_BAND, type Sensitivity } from './noise';
-import { idleStep, PAUSE_MS, type VoicePause } from './takes';
+import { idleStep, onset, ONSET_WINDOW, PAUSE_MS, type VoicePause } from './takes';
 
 /**
  * Microphone with end-of-speech detection, in every browser. A MediaRecorder runs all the time;
@@ -28,6 +28,8 @@ const CALIBRATE_MS = 700;
 export interface Mic { close(): void }
 export interface MicEvents {
   speaking(on: boolean): void;
+  /** The user's voice started while speaking (takes.ts onset): once per utterance. */
+  voice?(): void;
   /** A finished command; `at` is when its speech started and when the clip was cut (recording time). */
   clip(audio: Blob, format: string, at: Recorded): void;
   /** The device went away (unplugged, taken by another app) or the recorder failed. */
@@ -99,8 +101,10 @@ export async function openMic(
     const opened = performance.now();
     let minimum = false;
     let speaking = false;
+    let voiced = false;
     let start = 0;
     let lastLoud = 0;
+    const recent: boolean[] = []; // the last ONSET_WINDOW ticks, loud or not
     const timer = setInterval(() => {
       analyser.getFloatFrequencyData(spectrum);
       const now = performance.now();
@@ -121,10 +125,13 @@ export async function openMic(
       const settled = now - opened >= 200;
       updateFloor(floor, band, !calibrating ? (speaking ? 0.002 : 0.05) : settled && minimum ? 'min' : 'seed');
       if (settled) minimum = true;
+      recent.push(loud);
+      if (recent.length > ONSET_WINDOW) recent.shift();
       if (loud) {
         lastLoud = now;
-        if (!speaking) { speaking = true; start = now; on.speaking(true); }
+        if (!speaking) { speaking = true; voiced = false; start = now; on.speaking(true); }
       }
+      if (speaking && !voiced && onset(recent)) { voiced = true; on.voice?.(); }
       if (speaking && (now - lastLoud > PAUSE_MS[pause()] || now - start > MAX_SPEECH_MS)) {
         speaking = false;
         on.speaking(false);

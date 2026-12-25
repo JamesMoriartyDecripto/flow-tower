@@ -186,7 +186,11 @@ interface Sentence {
 }
 const AHEAD = 2;
 let queue: Sentence[] = [];
-let playing: HTMLAudioElement | undefined;
+/** The sentence on the speakers, or held (paused) by holdSpeaking(); moveOn ends it once. */
+let playing: { audio: HTMLAudioElement; moveOn: () => void } | undefined;
+let held = false;
+/** A sentence is being synthesized for playNext(): it is the one that starts next, so resume must not start another. */
+let fetching = false;
 let abort = new AbortController();
 let spokenText = '';
 /** Told once when the browser refuses to play (autoplay blocked), until a sentence plays again. */
@@ -248,6 +252,7 @@ let ahead = 1;
 
 async function playNext(signal: AbortSignal) {
   if (signal.aborted) return; // stopSpeaking() already freed the player: the queue now belongs to the next reply
+  if (held) return; // resumeSpeaking() calls this again
   const next = queue.shift();
   // Nothing left: the reply is over. The first-audio/first-answer deferreds stay pending: they belong
   // to the whole turn (reset by newReply()/stopSpeaking()) and resolving them here would lose the ack's
@@ -257,12 +262,14 @@ async function playNext(signal: AbortSignal) {
   ahead = 1;
   next.blob ??= next.ready ? Promise.resolve(next.ready) : speak(next.text, signal);
   prefetch(signal, ahead);
+  fetching = true;
   const blob = await next.blob;
+  fetching = false;
   if (signal.aborted) return;
+  if (held) { queue.unshift(next); return; } // held while synthesizing: it plays first on resume
   if (!blob) return playNext(signal); // a failed sentence is skipped, not fatal
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
-  playing = audio;
   // Ended, failed to decode, or refused by play(): each moves on once (onerror and a rejected play()
   // can both fire). A sentence left "playing" would keep the reply active and the mic deaf.
   let moved = false;
@@ -271,9 +278,10 @@ async function playNext(signal: AbortSignal) {
     moved = true;
     URL.revokeObjectURL(url);
     playbackOff(performance.now(), 'audible');
-    if (playing === audio) playing = undefined;
+    if (playing?.audio === audio) playing = undefined;
     void playNext(signal);
   };
+  playing = { audio, moveOn };
   audio.onended = moveOn;
   audio.onerror = moveOn;
   try {
@@ -284,8 +292,10 @@ async function playNext(signal: AbortSignal) {
     blockedTold = false;
     ahead = AHEAD;
     prefetch(signal, ahead);
+    if (held) { audio.pause(); playbackOff(performance.now(), 'audible'); } // held while play() was pending
   } catch (err) {
     if (signal.aborted) { URL.revokeObjectURL(url); return; } // paused by a barge-in before it started
+    if (held) return; // paused by holdSpeaking() before it started: resumeSpeaking() plays it
     if ((err as Error).name === 'NotAllowedError') {
       // Autoplay blocked: nothing of this reply will play, so it must not hold the half-duplex gate either.
       if (!blockedTold) blocked?.('The browser blocked the spoken reply: click the page or allow sound for this site.');
@@ -323,6 +333,29 @@ export function newReply() {
   spokenText = '';
 }
 
+/**
+ * Pauses the reply at once (the user talks over it): the sentence on the speakers stops, nothing else
+ * starts, and the reply stays active until resumeSpeaking() or stopSpeaking().
+ */
+export function holdSpeaking() {
+  if (held) return;
+  held = true;
+  if (!playing) return;
+  playing.audio.pause();
+  playbackOff(performance.now(), 'audible');
+}
+
+/** Ends the hold: the paused sentence goes back 300 ms and plays on; a waiting sentence starts. */
+export function resumeSpeaking() {
+  if (!held) return;
+  held = false;
+  if (!playing) { if (!fetching) void playNext(abort.signal); return; }
+  const { audio, moveOn } = playing;
+  audio.currentTime = Math.max(0, audio.currentTime - 0.3);
+  playbackOn(performance.now(), 'audible');
+  audio.play().catch(moveOn); // a sentence that cannot resume is skipped, like one that cannot start
+}
+
 export function stopSpeaking() {
   firstPlay.resolve(undefined);
   firstPlay = deferred();
@@ -332,7 +365,8 @@ export function stopSpeaking() {
   abort = new AbortController();
   queue = [];
   draining = false;
-  playing?.pause();
+  held = false;
+  playing?.audio.pause();
   playing = undefined;
   playbackOff();
   settleDrained();
