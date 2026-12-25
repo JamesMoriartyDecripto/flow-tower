@@ -28,6 +28,7 @@ describe('tour words outside a tour (#275 M2)', () => {
     caption: (text: string) => { captions.push(text); },
     keepAlive: () => undefined,
     busy: () => false,
+    narrateTower: async () => ({ intro: '', layers: [], cost: 0, fallback: false }),
   });
 
   const deps = () => ({ stop: () => undefined, tour: tourDeps() });

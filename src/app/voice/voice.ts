@@ -10,6 +10,7 @@ import { openMic, type Mic } from './mic';
 import { ackLanguage, armAck, warmAck } from './ack';
 import { drained, firstAnswerAudio, firstAudio, converse, forget, isEcho, isSpeaking, newReply, onPlaybackBlocked, say, stopSpeaking, wantsAgent } from './agent';
 import { narrateLayer } from './narrate';
+import { narrateTower } from './narrate-tower';
 import { isTourCommand, isTouring, stopTour, tourControl, type TourDeps } from './tour';
 import { clearAgentSearch } from './tools';
 import { voiceUnavailable } from './unavailable';
@@ -94,6 +95,7 @@ const tourDeps: TourDeps = {
   caption: (did) => useVoice.setState({ did }),
   keepAlive: armIdle,
   busy: () => speaking || pending > 0,
+  narrateTower,
 };
 
 /**

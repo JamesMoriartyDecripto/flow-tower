@@ -30,6 +30,7 @@ describe('guided tour summary cache (#275)', () => {
     caption: () => undefined,
     keepAlive: () => undefined,
     busy: () => false,
+    narrateTower: async () => ({ intro: '', layers: [], cost: 0, fallback: false }),
   });
 
   /** The summary asks only, so a part of a details retelling is not counted here. */
