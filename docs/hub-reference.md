@@ -191,6 +191,9 @@ Hub mode changes what the server accepts; this is the one place it is stated:
   own Host header means the server is reachable through that proxy) is refused too: the CLI exits 1 and says
   to add `--hub`. With `--hub` it still runs on `127.0.0.1` and is reached only through `tailscale serve`
   (TLS on the tailnet). Never Funnel.
+- **Other sites.** With or without `--hub`, a page of another site may link to the app, but not load its modules
+  or files: outside `/api` and `/v1`, which make their own check, a cross-site request gets 403 unless it opens
+  `/` or `/index.html` (#521).
 - **Only a proxy that says so.** The hub tells a remote request from a local one by the socket and by the
   proxy headers (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `Tailscale-User-Login`). `tailscale serve` sets
   them. Never put a forwarder that adds none in front of the hub port (`ssh -L`/`-R`, `socat`, a proxy told

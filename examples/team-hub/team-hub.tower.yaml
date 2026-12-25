@@ -151,6 +151,12 @@ layers:
         runtime: hub
         description: "Remote requests may ingest with a token; a listed viewer may also view the UI and read the referenced files of a shared tower (#286). The tailscale viewer header is trusted only from a loopback socket. Voice and /@fs are always 403 remote; WebSocket upgrades are gated the same way. A viewer's GET outside /api must also pass the viewer assets check (#287)."
         files: [src/server/hub.ts, src/server/guard.ts]
+      - id: site-guard
+        type: guard
+        label: Site guard
+        runtime: hub
+        description: "Hub or not (#521): a page of another site may open the app at / or /index.html, but every other path outside /api and /v1 answers it 403, Vite's modules and the project's files included. Same-origin requests and tools that are not browsers pass. The API routes make their own cross-site check."
+        files: [src/server/guard.ts, src/server/plugin.ts]
       - id: viewer-assets
         type: guard
         label: Viewer assets
@@ -197,6 +203,7 @@ layers:
       - "hub-guard -> file-scope: viewer reads a file"
       - "hub-guard -> pdf-local: viewer asks for a PDF"
       - "hub-guard -> viewer-assets [call]: viewer GET outside /api"
+      - "hub-guard -> site-guard: request let through"
       - "authorize -> tokens [data]: sha256 lookup"
       - "token-cli -> tokens [data]: create, revoke"
 

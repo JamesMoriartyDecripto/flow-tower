@@ -30,6 +30,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - The voice agent no longer answers "…" when it runs out of steps (#518).
 - A word spoken while the microphone changes recorder keeps its first syllable (#518).
 
+### Security
+
+- Vite 8.3.8 and parse5 8.1.1 close GHSA-p4f5-76q4-ffq7 and GHSA-wp8c-jm64-5g84. After updating a checkout, run `npm ci` and restart every server, hubs included (#521).
+- The server refuses requests from other sites for its modules and files; opening the app from a link still works (#521).
+
 ## [0.21.0] - 2026-12-16
 
 ### Added
