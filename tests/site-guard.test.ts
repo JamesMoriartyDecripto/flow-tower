@@ -110,6 +110,9 @@ describe('site guard on a real dev server (#521)', () => {
       }
       expect((await fetch(base)).status).toBe(200);
       expect((await fetch(base, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status).toBe(403);
+      const version = `http://127.0.0.1:${port}/api/version`;
+      expect((await fetch(version, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status).toBe(403);
+      expect((await fetch(version)).status).toBe(200);
     } finally {
       child.kill();
     }

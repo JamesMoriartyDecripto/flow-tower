@@ -29,9 +29,7 @@ export function crossSite(req: IncomingMessage): boolean {
   }
 }
 
-/** The routes that check cross-site requests themselves (/api/..., /v1/...). */
-const SELF_CHECKED = /^\/(api|v1)(\/|$)/;
-/** The app page a browser opens by typing or following a link: a navigation, not a script or a module. */
+const SELF_CHECKED_ROUTES = /^\/(api|v1)(\/|$)/;
 const APP_PAGE = /^\/(index\.html)?$/;
 
 const refuseCrossSite = (res: ServerResponse) => {
@@ -54,7 +52,7 @@ export function siteGuard() {
     } catch {
       return refuseCrossSite(res);
     }
-    if (SELF_CHECKED.test(path)) return next();
+    if (SELF_CHECKED_ROUTES.test(path)) return next();
     const navigation = (req.method === 'GET' || req.method === 'HEAD') && req.headers['sec-fetch-mode'] === 'navigate';
     if (navigation && APP_PAGE.test(path)) return next();
     refuseCrossSite(res);
