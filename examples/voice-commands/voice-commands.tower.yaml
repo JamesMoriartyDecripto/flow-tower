@@ -271,7 +271,7 @@ layers:
         runtime: browser
         description: >-
           Asks the decision model which action and which layer or node the user meant (#518). At or above the
-          threshold (0.7) the action runs at once; "not for the app" needs 0.9. A question, a lower score, an error or
+          threshold (0.7) the action runs at once; "not for the app" needs 0.9. The last answer goes along for two minutes, so an objection to it is not taken for noise. A question, a lower score, an error or
           more than 2.5 s sends the words to the agent, as before. Skipped in the library, with no tower on screen, or
           when FLOW_TOWER_DECISION_MODEL=off.
         decision: { output: choice, candidates: [act, ignore, agent], threshold: 0.7, fail: closed }
@@ -336,8 +336,8 @@ layers:
           20 tools run in the page on the tower on screen, so answers match what the user sees. Read tools include
           screen, layer_nodes, node_info, connections, compare_nodes and read_file, which uses the viewer's file guards.
           Act tools make the same store calls as the keyboard, such as focus_layer, select_node, open_file and
-          filter_nodes. Errors return as JSON the model can recover from.
-        files: [src/app/voice/tools.ts, tests/voice-tools.test.ts]
+          filter_nodes. node_files lists files and links and opens the Files tab. Errors return as JSON the model can recover from.
+        files: [src/app/voice/tools.ts, src/app/voice/node-files.ts, tests/voice-tools.test.ts]
       - id: ack
         type: process
         label: Acknowledgement
@@ -387,7 +387,7 @@ layers:
         type: process
         label: Tour driver
         runtime: browser
-        description: "Walks the layers top to bottom: focuses the layer, says its intro, then each node's sentence with that node lit (hover), then the next layer. The next layer's narration is asked for while this one is spoken. The caption shows \"Layer 3 of 8\". Each narration is kept for the tour's life. Mic off, Esc, another command or leaving the tower ends it."
+        description: "Walks the layers top to bottom: focuses the layer, says its intro, then selects each node as its sentence plays, so the camera moves to it and its panel opens, then the next layer. Asked about one layer, it walks only that one, every node of it. The next layer's narration is asked for while this one is spoken. The caption shows \"Layer 3 of 8\". Each narration is kept for the tour's life. Mic off, Esc, another command or leaving the tower ends it."
         files: [src/app/voice/tour.ts, src/app/voice/voice.ts, tests/voice-tour.test.ts, tests/voice-tour-cache.test.ts, tests/voice-tour-fixes.test.ts, e2e/voice-tour.spec.ts]
       - id: narrator
         agent: narrator
@@ -708,7 +708,7 @@ links:
   - "capture.esc -> tour.controls: Esc ends it"
   - "understanding.bargein -> tour.controls: tour word mid-sentence"
   - { from: tour.narrator, to: server.route, kind: call, protocol: http, label: POST /chat }
-  - "tour.driver -> actions.store [call]: focusLayer, hover"
+  - "tour.driver -> actions.store [call]: focusLayer, select"
   - "tour.driver -> actions.idle: re-arm per layer"
   - "tour.pace -> conversation.speak [call]: say"
   - "tour.pace -> actions.caption: Layer 3 of 8"
