@@ -215,6 +215,7 @@ export function parseCommand(transcript: string, { ws, tower, library }: VoiceCo
   // listening" was already caught as mic-off above.
   // Split by language, so the narration can be asked in the language the user spoke (the model cannot tell it from two words).
   if (phrase(text, /^(panoramica guidata|fammi (una|la) panoramica guidata|visita guidata|giro guidato|fammi il giro della torre|facciamo il giro della torre|spiegami (la|tutta la|questa) torre|raccontami la torre)$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'it' };
+  if (phrase(text, /^(fammi una )?panoramica (della|di questa) torre( e dei livelli)?( e dei nodi)?$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'it' };
   if (phrase(text, /^(guided tour|start the guided tour|give me a guided tour|a tour of the tower|give me a tour of the tower|walk me through (the|this) tower|explain (the|this|the whole) tower)$/)) return { kind: 'tour', op: 'start', said: transcript, lang: 'en' };
   if (phrase(text, /^(dettagli|piu dettagli|nel dettaglio|in dettaglio|details|more details|in detail)$/)) return { kind: 'tour', op: 'details', said: transcript };
   if (phrase(text, /^(stop|basta|ferma|fermati|ferma il giro|fine del giro|stop the tour|end the tour)$/)) return { kind: 'tour', op: 'stop', said: transcript };

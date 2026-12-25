@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { usePrefs } from '../settings';
 import { useStore } from '../store';
 import { isFixed, parseCommand, type VoiceAction } from './commands';
-import { decide, type Verdict } from './decide';
+import { decide, rememberReply, type Verdict } from './decide';
 import { pickOf } from './pick';
 import { execute, NOT_UNDERSTOOD } from './actions';
 import { openMic, type Mic } from './mic';
@@ -415,6 +415,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   }
   if (mine !== session) { if (turnNow === t) turnNow = undefined; disarmAck(); return; }
   useVoice.setState({ did: turn.reply });
+  rememberReply(turn.reply);
   armIdle();
   // Time to first audio: what the user waits in silence (the ack counts, and it is the number the
   // caption's "first audio" has always meant). The last sentence may still be on its way to the speech

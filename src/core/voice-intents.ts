@@ -8,7 +8,7 @@ export const INTENTS = {
   map_view: 'Switch to the 2D map view',
   tower_view: 'Switch to the 3D tower view',
   library: 'Open the library of projects',
-  open_node_file: 'Open a file of the selected node',
+  open_node_file: 'Open or show the files, links or Files tab of the selected node',
   close_file: 'Close the file that is open',
   next: 'Go to the next item',
   previous: 'Go to the previous item',
@@ -16,9 +16,10 @@ export const INTENTS = {
   scroll_up: 'Scroll up in the open file',
   filter_types: 'Show only some types of node',
   show_all_types: 'Show all node types again',
-  guided_tour: 'Start a spoken guided tour of the tower',
+  guided_tour: 'Explain, present or walk through the whole tower, all its layers',
+  explain_layer: 'Explain, present or walk through one whole layer, or the nodes of a layer one by one',
   mic_off: 'Turn the microphone off',
-  ask_agent: 'A question, an explanation, a comparison, or a request with several parts: needs a written answer',
+  ask_agent: 'A question, a comparison, an explanation of one node or file, an objection to what the app just said, or a request with several parts: needs a written answer',
   ignore: 'Noise, thanks, video subtitles, or speech not addressed to the app',
 } as const;
 
@@ -26,6 +27,7 @@ export type Intent = keyof typeof INTENTS;
 
 export const MAX_TARGETS = 400;
 export const MAX_HEARD = 500;
+export const MAX_LAST = 300;
 export const NO_TARGET = 'none';
 
 const SAY = 'The state is what the microphone heard from a user of Flow Tower, an app that shows a system as a 3D tower of layers and nodes. Speech-to-text often garbles words. The user speaks Italian or English.';
@@ -45,10 +47,17 @@ export function targetsOf(tower: ResolvedTower): Record<string, string> {
   return out;
 }
 
-/** The two questions a decision model answers about one heard utterance: which action, and which target. */
-export function decisionQuestions(heard: string, targets: Record<string, string>) {
+/** A text as the decision model reads it: double quotes become single, and runs of whitespace one space. */
+const quoted = (text: string) => text.replace(/"/g, "'").replace(/[\s\p{Cc}]+/gu, ' ');
+
+/**
+ * The two questions a decision model answers about one heard utterance: which action, and which target.
+ * `last` is what the app said just before, so an objection to it reads as one.
+ */
+export function decisionQuestions(heard: string, targets: Record<string, string>, last?: string) {
+  const heardState = `Heard: "${quoted(heard)}"`;
   return {
-    state: `Heard: "${heard.replace(/"/g, "'").replace(/[\s\p{Cc}]+/gu, ' ')}"`,
+    state: last ? `The app just said: "${quoted(last)}"\n${heardState}` : heardState,
     questions: {
       action: { type: 'choice', instructions: `${SAY} Which action does the user want?`, criteria: INTENTS },
       target: { type: 'choice', instructions: `${SAY} Which layer or node does the user name or describe?`, criteria: targets },

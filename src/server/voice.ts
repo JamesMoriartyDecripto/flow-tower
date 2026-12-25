@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { crossSite, isJson } from './guard.ts';
 import { learningRoutes, type LearningDeps } from './voice-learning.ts';
-import { decisionQuestions, MAX_HEARD, MAX_TARGETS, readDecision } from '../core/voice-intents.ts';
+import { decisionQuestions, MAX_HEARD, MAX_LAST, MAX_TARGETS, readDecision } from '../core/voice-intents.ts';
 
 export const OPENROUTER = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_STT = `${OPENROUTER}/audio/transcriptions`;
@@ -159,14 +159,17 @@ export function voiceHandler(cfg: VoiceConfig) {
     },
     '/decide': {
       limit: LIMITS.decide,
-      async run(res, { heard, targets }) {
+      async run(res, { heard, targets, last }) {
         if (!decisionModel) return json(res, 503, { error: 'the decision model is off' });
         const texts = readTargets(targets);
         if (typeof heard !== 'string' || !heard || heard.length > MAX_HEARD || !texts) {
-          return json(res, 400, { error: `send { heard: text (1 to ${MAX_HEARD} characters), targets: { key: text } (1 to ${MAX_TARGETS} entries) }` });
+          return json(res, 400, { error: `send { heard: text (1 to ${MAX_HEARD} characters), targets: { key: text } (1 to ${MAX_TARGETS} entries), last?: text (up to ${MAX_LAST} characters) }` });
+        }
+        if (last !== undefined && (typeof last !== 'string' || last.length > MAX_LAST)) {
+          return json(res, 400, { error: `last must be text of up to ${MAX_LAST} characters` });
         }
         const started = Date.now();
-        const r = await upstream('/decisions', { model: decisionModel, ...decisionQuestions(heard, texts), ...(provider && { provider }) });
+        const r = await upstream('/decisions', { model: decisionModel, ...decisionQuestions(heard, texts, last as string | undefined), ...(provider && { provider }) });
         if (!r.ok) return failed(res, r);
         const out = (await r.json()) as { answers?: unknown; usage?: { cost?: number } };
         const decision = readDecision(out.answers);
