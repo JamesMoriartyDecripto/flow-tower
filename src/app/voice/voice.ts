@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { usePrefs } from '../settings';
 import { useStore } from '../store';
-import { isFixed, norm, parseCommand, type VoiceAction } from './commands';
+import { isFixed, parseCommand, type VoiceAction } from './commands';
+import { decide, type Verdict } from './decide';
+import { pickOf } from './pick';
 import { execute, NOT_UNDERSTOOD } from './actions';
 import { openMic, type Mic } from './mic';
 import { ackLanguage, armAck, warmAck } from './ack';
@@ -22,6 +24,8 @@ interface VoiceState {
   cloud?: boolean;
   /** The server has an agent model: questions and unknown commands get a spoken answer (#63). */
   agent?: boolean;
+  /** The threshold a decision needs to act (#518); undefined when the server has no decision model. */
+  decideAt?: number;
   heard?: string;
   did?: string;
   error?: string;
@@ -42,13 +46,9 @@ interface VoiceState {
 const VOICE_HEADER = 'x-flow-tower-voice';
 /** Listening stops by itself after this long without an understood command (privacy, battery). */
 const IDLE_OFF_MS = 120_000;
-const PICK: Record<string, number> = {
-  primo: 0, prima: 0, uno: 0, first: 0, one: 0, secondo: 1, seconda: 1, due: 1, second: 1, two: 1,
-  terzo: 2, terza: 2, tre: 2, third: 2, three: 2, quarto: 3, quarta: 3, quattro: 3, fourth: 3, four: 3,
-};
-const FILLER = new Set(['il', 'la', 'l', 'lo', 'the', 'quello', 'quella', 'that', 'number', 'numero']);
-
 let mic: Mic | undefined;
+/** The chat and speech-to-text model names, from GET /api/voice: the journal records them with each turn. */
+let models: { chat?: string; stt?: string } = {};
 /** Bumped by every start and stop: a start or a transcription that outlives its session drops its result. */
 let session = 0;
 let queue = Promise.resolve();
@@ -64,13 +64,6 @@ let tailHinted = false;
 let turnAbort = new AbortController();
 /** Cancels the pending "one moment" arming of the agent turn in flight (#70). */
 let cancelAck: (() => void) | undefined;
-
-/** "il secondo", "two", "3": a short answer that is only a pick. "livello tre" is a command, not a pick. */
-function pickOf(text: string): number | undefined {
-  const words = norm(text).split(' ').filter((w) => w && !FILLER.has(w));
-  if (words.length !== 1) return undefined;
-  return PICK[words[0]] ?? (/^[1-4]$/.test(words[0]) ? Number(words[0]) - 1 : undefined);
-}
 
 /**
  * The parser action for a transcript, from the store as it is now: a pending choice answers it, otherwise
@@ -113,6 +106,13 @@ function tourRoute(a: VoiceAction): string | undefined {
   return undefined;
 }
 
+/** Runs an action on the screen and shows what it did; returns that text (NOT_UNDERSTOOD when nothing applied). */
+function act(text: string, action: VoiceAction): string {
+  const did = tourRoute(action) ?? execute(action, { stop, tour: tourDeps });
+  useVoice.setState({ heard: text, did, options: action.kind === 'ambiguous' ? action.options : undefined, error: undefined });
+  return did;
+}
+
 export const useVoice = create<VoiceState>((set, get) => ({
   status: 'off',
   toggle() {
@@ -122,9 +122,7 @@ export const useVoice = create<VoiceState>((set, get) => ({
   run(text) {
     const action = parseNow(text);
     if (!action) return '';
-    const did = tourRoute(action) ?? execute(action, { stop, tour: tourDeps });
-    set({ heard: text, did, options: action.kind === 'ambiguous' ? action.options : undefined, error: undefined });
-    return did;
+    return act(text, action);
   },
   hear: (text) => handle(text, session),
   dismiss() {
@@ -183,9 +181,11 @@ async function start() {
   clearTimeout(hideError);
   set({ status: 'starting', error: undefined, did: undefined, heard: undefined });
   const res = await fetch('/api/voice').catch(() => undefined);
-  const config = (res?.ok ? await res.json().catch(() => undefined) : undefined) as { cloud: boolean; agent?: string } | undefined;
+  const config = (res?.ok ? await res.json().catch(() => undefined) : undefined) as
+    { cloud: boolean; agent?: string; decision?: string; threshold?: number; model?: string } | undefined;
   if (mine !== session) return; // stopped while asking
-  set({ cloud: config?.cloud, agent: !!config?.agent });
+  models = { chat: config?.agent, stt: config?.model };
+  set({ cloud: config?.cloud, agent: !!config?.agent, decideAt: config?.decision ? config.threshold : undefined });
   // What the user accepted from past reviews: aliases for the parser, notes for the agent.
   void loadMemory().then((m) => m && set({ suggestions: m.memory.pending.length || undefined }));
   if (!config) return fail(voiceUnavailable(res?.status));
@@ -326,8 +326,9 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   const context = {
     heard, tower, ...stt, language: lang,
     ...(layer && { layer }), ...(tower && s.selected && { node: s.selected }),
+    ...(stt.sttMs !== undefined && { sttModel: models.stt }),
   };
-  const { agent, options } = useVoice.getState();
+  const { agent, options, decideAt } = useVoice.getState();
   // A numbered choice is waiting: "il primo" / "the second" answer it, not the agent.
   const picking = !!options && pickOf(text) !== undefined;
   // A whole fixed phrase the parser knows ("chiudi il file") is a command, not a question: it must stay
@@ -339,6 +340,27 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     if (did !== NOT_UNDERSTOOD) return armIdle();
     if (!agent) return;
   }
+  // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
+  const onScreen = tower ? s.workspace?.towers[tower] : undefined;
+  let verdict: Verdict | undefined;
+  if (decideAt !== undefined && !picking && onScreen) {
+    useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
+    verdict = await decide(text, onScreen, decideAt);
+    if (mine !== session) return;
+    if (verdict.ignore) {
+      useVoice.setState({ did: 'Not for me, I think: say it again if it was' });
+      record({ ...context, route: 'decision', did: 'ignored', outcome: 'done', decision: verdict.log });
+      return;
+    }
+    if (verdict.act) {
+      const did = act(text, verdict.act);
+      if (did !== NOT_UNDERSTOOD) {
+        record({ ...context, route: 'decision', did, outcome: 'done', decision: verdict.log });
+        return armIdle();
+      }
+    }
+  }
+  const agentContext = { ...context, model: models.chat, decision: verdict?.log };
   // A question sent to the agent while a tour runs ends the tour first: the agent's reply must not talk over it.
   stopTour();
   useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
@@ -375,12 +397,12 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     if (turnNow === t) turnNow = undefined;
     if (t.muted && mine === session) { // Esc while it was still being written
       useVoice.setState({ did: 'Stopped' });
-      record({ ...context, route: 'agent', did: 'stopped (Esc)', outcome: 'interrupted' });
+      record({ ...agentContext, route: 'agent', did: 'stopped (Esc)', outcome: 'interrupted' });
       return;
     }
     if (mine === session) {
       useVoice.setState({ did: `No answer: ${(err as Error).message}` });
-      record({ ...context, route: 'agent', did: (err as Error).message, outcome: 'error' });
+      record({ ...agentContext, route: 'agent', did: (err as Error).message, outcome: 'error' });
     }
     return;
   }
@@ -396,7 +418,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   if (turnNow === t) turnNow = undefined;
   disarmAck();
   record({
-    ...context, route: 'agent', did: turn.reply, outcome: t.muted ? 'interrupted' : 'done', tools: turn.tools, ms: turn.ms, cost: turn.cost,
+    ...agentContext, route: 'agent', did: turn.reply, outcome: t.muted ? 'interrupted' : 'done', tools: turn.tools, ms: turn.ms, cost: turn.cost,
     ...(audioAt !== undefined && { firstAudioMs: Math.round(audioAt - heardAt) }),
     ...(answerAt !== undefined && { firstAnswerMs: Math.round(answerAt - heardAt) }),
     ...(acked ? { ack: true } : {}),
