@@ -76,7 +76,9 @@ The agent reads the tower on screen through its tools (layers, nodes, connection
 
 ## Guided tour
 
-Say **"panoramica guidata"** (or "spiegami la torre", "fammi il giro della torre", "visita guidata") or **"guided tour"** (or "walk me through the tower", "explain the tower") and the tower on screen is explained layer by layer, from the top: each layer is focused, an intro says what it does, then one sentence per node while that node is selected: the camera moves to it and its panel opens. The caption shows where you are ("Layer 3 of 14"). "Panoramica" alone still just shows the whole tower.
+Say **"panoramica guidata"** (or "spiegami la torre", "fammi il giro della torre", "visita guidata") or **"guided tour"** (or "walk me through the tower", "explain the tower") and the tower on screen is explained in general: an intro on what the whole system does, then one sentence per layer, from the top, with that layer on screen. The caption shows where you are ("Layer 3 of 14"). "Panoramica" alone still just shows the whole tower.
+
+For every node of the tower say **"spiegami la torre nodo per nodo"** or "explain the tower node by node": each layer gets an intro, then one sentence per node while that node is selected, so the camera moves to it and its panel opens.
 
 For one layer say **"spiegami questo livello nodo per nodo"**, "spiegami il livello tre" or "explain this layer": the same tour, on that layer only, with every node. Without a decision model the voice agent answers instead, and the screen follows the nodes it names.
 
@@ -87,11 +89,11 @@ For one layer say **"spiegami questo livello nodo per nodo"**, "spiegami il live
 | "dettagli", "nel dettaglio" / "details", "in detail" | This layer again, every node |
 | "stop", "basta", "fine del giro" / "stop the tour" | Ends the tour; the node being explained stays selected, so "spiegami questo nodo" works next |
 
-- **When to speak.** While the tour talks, the microphone does not listen, so the speakers cannot drive it. After each layer there is a short pause, about 1.5 s: say the command then. If you are still speaking when it ends, the next layer waits for you. With headphones, turn on **Settings → Voice → Interrupt by voice** and the commands above work mid-sentence too, even one word. **Esc** stops the tour at any time.
+- **When to speak.** While the tour talks, the microphone does not listen, so the speakers cannot drive it. After each layer there is a short pause, about a second in the general tour and 1.5 s node by node: say the command then. If you are still speaking when it ends, the next layer waits for you. With headphones, turn on **Settings → Voice → Interrupt by voice** and the commands above work mid-sentence too, even one word. **Esc** stops the tour at any time.
 - **What ends it.** Esc, mic off, another command ("livello 3", a question) or leaving the tower (another project, a sub-tower, the library).
-- **Big layers.** Up to 10 nodes are named one by one; past 10, the main ones are named and the rest grouped in one sentence. "dettagli" retells the layer with every node.
+- **Big layers** (node by node). Up to 10 nodes are named one by one; past 10, the main ones are named and the rest grouped in one sentence. "dettagli" retells the layer with every node.
 - **Language.** The tour speaks the language of the phrase you used: Italian for "panoramica guidata", English for "guided tour".
-- **Text.** The voice agent's model writes the sentences from the tower's own descriptions, never from guesses; each line is checked against the layer's real nodes. If the model fails twice on a layer, the tower's own text is read instead. The next layer is prepared while this one plays, and each layer is asked once per tour, so going back is instant.
+- **Text.** The voice agent's model writes the sentences from the tower's own descriptions, never from guesses; each line is checked against the layer's real nodes. If the model fails twice on a layer, the tower's own text is read instead. The next layer is prepared while this one plays, and each layer is asked once per tour, so going back is instant. The general tour is written in one request for the whole tower.
 - **Spoken replies off**: the tour runs in the caption, each sentence for its reading time (about 15 characters a second, at least 2 s).
 - **Cost** (measured once on game-studio, illustrative): about $0.001 per layer, so about 1.5 cents for 14 layers.
 - **Privacy:** each layer's titles and descriptions go to the model (zero data retention), as the agent's tool results do; no files are read.

@@ -16,7 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 - The voice agent uses `meta/muse-ember-1.1` with minimal reasoning (65 of 66 benchmark answers right, against 52 for the previous default; illustrative) and up to 6 steps. `FLOW_TOWER_AGENT_EFFORT` sets the reasoning (#518).
 - Spoken replies use a calm male Google voice (`google/gemini-3.8-flash-lite-tts`, `Charon`), about a third of the previous price and about 1 s slower to start (#518).
-- The guided tour selects each node while it explains it, so the camera moves and the panel opens; an agent explanation of layers does the same (#518).
+- "Spiegami la torre" / "explain the tower" explains the tower in general: an intro, then one sentence per layer. "Nodo per nodo" / "node by node" walks every node, and selects each one while it explains it; an agent explanation of layers does the same (#518).
 - A command ends after 0.9 s of silence instead of 0.6 s (#518).
 
 ### Fixed

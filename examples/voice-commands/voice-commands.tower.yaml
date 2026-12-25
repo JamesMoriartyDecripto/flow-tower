@@ -387,12 +387,12 @@ layers:
         type: process
         label: Tour driver
         runtime: browser
-        description: "Walks the layers top to bottom: focuses the layer, says its intro, then selects each node as its sentence plays, so the camera moves to it. Asked about one layer, it walks only that one. The next layer's narration is asked for while this one is spoken. The caption shows \"Layer 3 of 8\". Each narration is kept for the tour's life. Mic off, Esc, another command or leaving the tower ends it."
+        description: "In general: an intro on the whole tower, then one sentence per layer, focusing each. Node by node only when asked: every layer of the tower, or one layer, selecting each node as its sentence plays. The caption shows \"Layer 3 of 8\". Narrations are kept for the tour's life. Mic off, Esc, another command or leaving the tower ends it."
         files: [src/app/voice/tour.ts, src/app/voice/voice.ts, tests/voice-tour.test.ts, tests/voice-tour-cache.test.ts, tests/voice-tour-fixes.test.ts, e2e/voice-tour.spec.ts]
       - id: narrator
         agent: narrator
         label: Layer narrator
-        description: "One call per layer, in the language the tour was asked in: an intro sentence and one sentence for each of up to 10 nodes, from the layer's own titles and descriptions; above 10 nodes, the main ones and one sentence for the rest. \"dettagli\" / \"details\" narrates every node of the layer, 10 per call."
+        description: "In the language the tour was asked in, from the tower's own titles and descriptions. In general: one call for the whole tower, an intro and one sentence per layer. Node by node: one call per layer, an intro and up to 10 nodes; \"dettagli\" / \"details\" narrates every node of the layer, 10 per call."
       - id: check
         type: guard
         label: Narration check
