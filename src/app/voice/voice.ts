@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { isFixed, parseCommand, type VoiceAction } from './commands';
 import { decide, rememberReply, type Verdict } from './decide';
 import { pickOf } from './pick';
+import { followSentence } from './follow';
 import { execute, NOT_UNDERSTOOD } from './actions';
 import { openMic, type Mic } from './mic';
 import { ackLanguage, armAck, warmAck } from './ack';
@@ -397,7 +398,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     turn = await converse(text, {
       step: live,
       text: live,
-      sentence: (s) => { if (voice && mine === session && !t.muted) { disarmAck(); t.spoke = true; say(s); } },
+      sentence: (s, tools) => { if (voice && mine === session && !t.muted) { disarmAck(); t.spoke = true; say(s, () => followSentence(s, tools)); } },
     }, turnAbort.signal, notesForAgent());
   } catch (err) {
     disarmAck();

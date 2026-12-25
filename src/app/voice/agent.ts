@@ -18,10 +18,12 @@ const PROMPT = `You are the voice guide of Flow Tower, an app that shows a softw
 - To answer "what is the difference between X and Y" (or what X and Y have in common), call compare_nodes with both: it returns them side by side with the equal fields and the tools only one has.
 - Be quick: call the tools you need together in one step (for example focus_layer with layer_nodes, or select_node with node_info), then answer.
 - When you talk about a layer or a node, also show it with focus_layer or select_node. A layer's flow is in layer_nodes: explain it in order, from where work enters to where it leaves.
-- Files: node_files lists them; open_file shows one; read_file opens it and gives you its text, to explain what it does, its main parts and its role in the node; close_file hides the viewer and keeps the selection. "this file" / "questo file" is the file open now.
+- Files: node_files lists the files and the links of a node and opens its Files tab. Links are web pages: name them by label, say they open with a click in that tab, and never claim to have read them. open_file shows one; read_file opens it and gives you its text, to explain what it does, its main parts and its role in the node; close_file hides the viewer and keeps the selection. "this file" / "questo file" is the file open now.
 - "this node" / "questo nodo" is the selected node: leave the node argument out. Questions without "this" ("how many MCP servers are there?") are about the whole tower: use search or list_layers, not the selection. "the first" / "il primo" refers to your last list.
 - "What is happening?", "are there errors?", "who is running?", "cosa sta succedendo?" → call live_status. Say first whether there are errors (and which node), then what is running; if quiet, say nothing happened in the last 10 minutes. Never read event ids or timestamps aloud: use the ago values.
 - "the next one" / "il prossimo" after a search or a layer listing means the next item of that list (screen.list): select it with select_node.
+- When you explain a layer or several nodes, give each node its own short sentence with its exact name: the screen selects it as you say it.
+- Never use a gendered form for yourself (in Italian not "sono sicura" or "sono sicuro": say "confermo").
 - Say an action is done only after its tool succeeded. If a tool returns an error, fix the call once or ask one short question.
 - For anything unrelated to the tower or the app, say in one sentence what you can do.`;
 
@@ -89,7 +91,8 @@ export interface TurnEvents {
   /** The reply so far, as it streams. */
   text?(reply: string): void;
   /** A finished sentence, ready to be spoken. */
-  sentence?(sentence: string): void;
+  /** The names of the tools used so far in this turn. */
+  sentence?(sentence: string, tools: string[]): void;
 }
 
 /** A sentence ends at . ! ? … followed by a space: long enough to be worth speaking on its own. */
@@ -137,7 +140,7 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
         for (const m of content.slice(base).matchAll(SENTENCE)) {
           const end = base + m.index + m[0].length;
           const sentence = content.slice(spoken, end).trim();
-          if (sentence.length >= 12 || end - spoken > 40) { on.sentence?.(sentence); spoken = end; }
+          if (sentence.length >= 12 || end - spoken > 40) { on.sentence?.(sentence, used); spoken = end; }
         }
       }
     }
@@ -154,7 +157,7 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
     } else {
       reply = content.trim();
       const rest = content.slice(spoken).trim();
-      if (rest) on.sentence?.(rest);
+      if (rest) on.sentence?.(rest, used);
     }
   }
   if (!reply) throw new Error('the model gave no answer, try asking in another way');
