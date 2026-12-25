@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-25
+
 ### Added
 
 - Voice commands in your own words (#518). A decision model (`google/gemini-decision-2`) settles what the local parser does not know: a sure action runs in about half a second, speech not meant for the app is ignored, the rest goes to the voice agent. `FLOW_TOWER_DECISION_MODEL` (`off` removes it) and `FLOW_TOWER_DECISION_THRESHOLD`. It sends the words and the open tower's layer and node names to OpenRouter, with zero data retention.
@@ -712,7 +714,8 @@ First release.
 - Live mode update loop (useSyncExternalStore tearing on an in-place-mutated store) and a dashed line that recompiled its shader on every render.
 - Inspector and HUD text overlaps: chips under the close button, long table keys, validation panel over the inspector, layer list over the legend.
 
-[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.18.0...v0.19.0
