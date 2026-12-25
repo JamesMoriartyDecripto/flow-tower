@@ -8,16 +8,15 @@ import { followSentence } from './follow';
 import { execute, NOT_UNDERSTOOD } from './actions';
 import { openMic, type Mic } from './mic';
 import { ackLanguage, armAck, warmAck } from './ack';
-import { drained, firstAnswerAudio, firstAudio, converse, forget, holdSpeaking, isEcho, isSpeaking, newReply, onPlaybackBlocked, resumeSpeaking, say, stopSpeaking, wantsAgent } from './agent';
+import { drained, firstAnswerAudio, firstAudio, converse, forget, holdSpeaking, isSpeaking, newReply, onPlaybackBlocked, resumeSpeaking, say, stopSpeaking, wantsAgent } from './agent';
 import { narrateLayer } from './narrate';
 import { narrateTower } from './narrate-tower';
-import { isTourCommand, isTouring, stopTour, tourControl, type TourDeps } from './tour';
+import { isTouring, stopTour, tourControl, type TourDeps } from './tour';
 import { clearAgentSearch } from './tools';
 import { voiceUnavailable } from './unavailable';
-import { bargeIn, keepClip, playedDuring, type Recorded } from './duplex';
+import { keepClip, playedDuring } from './duplex';
 import { createInterrupter } from './interrupt';
-import { isHallucination, otherScript, stripNoise } from './noise';
-import { transcribe as upload, type Transcript } from './transcribe';
+import { listen } from './listen';
 import { applyAliases, interrupted, judgeLast, loadMemory, notesForAgent, record, reviewIfDue } from './journal';
 
 export type VoiceStatus = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking';
@@ -239,7 +238,20 @@ async function start() {
         pending++;
         set({ status: status() });
         // The upload starts at once; only what comes after the text waits its turn in the queue.
-        const text = listen(audio, format, mine, at);
+        const text = listen(audio, format, at, {
+          live: () => mine === session,
+          interrupting,
+          settle: interrupter.settle,
+          parse: parseNow,
+          cutReply,
+          stopped: () => useVoice.setState({ did: 'Stopped' }),
+          flash,
+          hintLanguage: () => {
+            if (languageHinted) return;
+            languageHinted = true;
+            flash('Heard another language? Pick yours in Settings > Voice > Spoken language.');
+          },
+        });
         queue = queue.then(async () => {
           const got = await text;
           if (!got) return;
@@ -298,60 +310,14 @@ function armIdle() {
   idle = setTimeout(stop, IDLE_OFF_MS);
 }
 
-/**
- * Uploads a clip and judges its text as soon as it is back: noise is dropped, a words-over-reply cut stops the
- * reply here, and what remains is returned for handle(). Never rejects: the caller queues the result.
- */
-async function listen(audio: Blob, format: string, mine: number, at: Recorded): Promise<{ text: string; out: Transcript; settleAfter?: true } | undefined> {
-  try {
-    const out = await upload(audio, format);
-    if (mine !== session) return undefined; // stopped while transcribing: the command no longer applies
-    const text = stripNoise(out.text);
-    // Our own reply caught by the mic, or what Whisper writes for noise ("Grazie.", "Thank you."): dropped
-    // before anything handles or journals it.
-    if (!text || isEcho(text, at) || isHallucination(text)) { interrupter.settle('nothing'); return undefined; }
-    if (usePrefs.getState().voiceLanguage === 'auto' && !languageHinted && otherScript(text)) {
-      languageHinted = true;
-      flash('Heard another language? Pick yours in Settings > Voice > Spoken language.');
-    }
-    // Over a reply: the speakers played it, or the reply is speaking while the user talks (with interrupting on).
-    if (playedDuring(at, 0) || (isSpeaking() && interrupting())) {
-      // A tour command ("avanti", "dettagli") interrupts the narration even though one word is no barge-in:
-      // the tour is walked by these words, so they must land mid-sentence. Handled as any transcript after.
-      const action = isTouring() ? parseNow(text) : undefined;
-      // The reply stays held until handle() has run the tour command: tourControl() restarts the speech itself.
-      if (action && isTourCommand(action)) return { text, out, settleAfter: true };
-      // Real words stop the reply; a cough or "ok" does not. A turn still being written has not spoken: it is not cut.
-      const kind = bargeIn(text);
-      if (kind === 'ignore') { interrupter.settle('ignore'); return undefined; }
-      stopTour();
-      if (isSpeaking()) cutReply();
-      // "basta" over a tour's narration ends the tour too, not just the reply.
-      if (kind === 'stop') {
-        useVoice.setState({ did: 'Stopped' });
-        interrupter.settle('real');
-        return undefined;
-      }
-      interrupter.settle('real');
-      return { text, out };
-    }
-    interrupter.settle('real');
-    return { text, out };
-  } catch (err) {
-    interrupter.settle('ignore');
-    if (mine === session) flash((err as Error).message);
-    return undefined;
-  }
-}
+/** What the journal keeps of a transcription (all optional: hear() passes none). */
+interface Heard { sttMs?: number; sttCost?: number; language?: string }
 
 /**
  * Questions go to the agent; navigation the parser understands stays instant, and what it does not
  * understand goes to the agent too. Whisper writes something even for noise ("Grazie.", "Thank you."):
  * those name nothing, and only an understood command or an answer keeps the mic alive.
  */
-/** What the journal keeps of a transcription (all optional: hear() passes none). */
-interface Heard { sttMs?: number; sttCost?: number; language?: string }
-
 async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?: number) {
   const heardAt = performance.now();
   judgeLast(heard); // "no, the other one" or "back" right after: the last turn was wrong
