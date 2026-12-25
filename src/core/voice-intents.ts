@@ -1,0 +1,86 @@
+import type { ResolvedTower } from './types.ts';
+
+export const INTENTS = {
+  go_to_layer: 'Move to one layer of the tower, by number, name or description',
+  go_to_node: 'Move to or open one node, by name (often misspelled) or description',
+  overview: 'Show the whole tower',
+  back: 'Go back one step',
+  map_view: 'Switch to the 2D map view',
+  tower_view: 'Switch to the 3D tower view',
+  library: 'Open the library of projects',
+  open_node_file: 'Open a file of the selected node',
+  close_file: 'Close the file that is open',
+  next: 'Go to the next item',
+  previous: 'Go to the previous item',
+  scroll_down: 'Scroll down in the open file',
+  scroll_up: 'Scroll up in the open file',
+  filter_types: 'Show only some types of node',
+  show_all_types: 'Show all node types again',
+  guided_tour: 'Start a spoken guided tour of the tower',
+  mic_off: 'Turn the microphone off',
+  ask_agent: 'A question, an explanation, a comparison, or a request with several parts: needs a written answer',
+  ignore: 'Noise, thanks, video subtitles, or speech not addressed to the app',
+} as const;
+
+export type Intent = keyof typeof INTENTS;
+
+export const MAX_TARGETS = 400;
+export const MAX_HEARD = 500;
+export const NO_TARGET = 'none';
+
+const SAY = 'The state is what the microphone heard from a user of Flow Tower, an app that shows a system as a 3D tower of layers and nodes. Speech-to-text often garbles words. The user speaks Italian or English.';
+const DESCRIPTION_CHARS = 70;
+
+/** Every layer and node a user can name, keyed the way a decision answers: `none`, `layer_<n>`, or a node key. */
+export function targetsOf(tower: ResolvedTower): Record<string, string> {
+  const out: Record<string, string> = { [NO_TARGET]: 'No layer or node is named or described' };
+  tower.layers.forEach((layer, i) => {
+    const n = i + 1;
+    out[`layer_${n}`] = `Layer ${n}: ${layer.title}`;
+    for (const node of layer.nodes) {
+      const detail = (node.description || node.agent?.name || '').slice(0, DESCRIPTION_CHARS);
+      out[node.key] = `Node "${node.label}" (${node.type}) in layer ${n}.${detail ? ` ${detail}` : ''}`;
+    }
+  });
+  return out;
+}
+
+/** The two questions a decision model answers about one heard utterance: which action, and which target. */
+export function decisionQuestions(heard: string, targets: Record<string, string>) {
+  return {
+    state: `Heard: "${heard}"`,
+    questions: {
+      action: { type: 'choice', instructions: `${SAY} Which action does the user want?`, criteria: INTENTS },
+      target: { type: 'choice', instructions: `${SAY} Which layer or node does the user name or describe?`, criteria: targets },
+    },
+  };
+}
+
+export interface Decision {
+  action: Intent;
+  target: string;
+  p: number;
+}
+
+/** Reads the model's answers; undefined when one is missing, the action is unknown, or a probability is not 0 to 1. */
+export function readDecision(answers: unknown): Decision | undefined {
+  const action = readAnswer(answers, 'action');
+  const target = readAnswer(answers, 'target');
+  if (!action || !target || !isIntent(action.choice)) return undefined;
+  const bothNeeded = action.choice === 'go_to_layer' || action.choice === 'go_to_node';
+  return { action: action.choice, target: target.choice, p: bothNeeded ? Math.min(action.p, target.p) : action.p };
+}
+
+function readAnswer(answers: unknown, key: string): { choice: string; p: number } | undefined {
+  const answer = (answers as Record<string, unknown> | null | undefined)?.[key];
+  if (!answer || typeof answer !== 'object') return undefined;
+  const { choice, probabilities, confidence } = answer as { choice?: unknown; probabilities?: Record<string, unknown>; confidence?: unknown };
+  if (typeof choice !== 'string') return undefined;
+  const p = probabilities?.[choice] ?? confidence;
+  if (typeof p !== 'number' || !Number.isFinite(p) || p < 0 || p > 1) return undefined;
+  return { choice, p };
+}
+
+function isIntent(choice: string): choice is Intent {
+  return Object.hasOwn(INTENTS, choice);
+}

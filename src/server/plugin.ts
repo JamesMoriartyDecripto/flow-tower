@@ -258,6 +258,8 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
         chatEffort: env.FLOW_TOWER_AGENT_EFFORT,
         ttsModel: env.FLOW_TOWER_TTS_MODEL,
         voice: env.FLOW_TOWER_TTS_VOICE,
+        decisionModel: env.FLOW_TOWER_DECISION_MODEL,
+        decisionThreshold: env.FLOW_TOWER_DECISION_THRESHOLD ? Number(env.FLOW_TOWER_DECISION_THRESHOLD) : undefined,
         zdr: env.FLOW_TOWER_VOICE_ZDR !== '0',
         // The journal lives in ~/.config/flow-tower; the page writes to it only when the user turned it on.
         learning: { store: voiceStore(USER_HOME), names: (ids) => namesOf(state, ids) },

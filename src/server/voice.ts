@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { crossSite, isJson } from './guard.ts';
 import { learningRoutes, type LearningDeps } from './voice-learning.ts';
+import { decisionQuestions, MAX_HEARD, MAX_TARGETS, readDecision } from '../core/voice-intents.ts';
 
 export const OPENROUTER = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_STT = `${OPENROUTER}/audio/transcriptions`;
@@ -14,6 +15,8 @@ export const VOICE_DEFAULTS = {
   tts: 'elevenlabs/eleven-flash-v2.5',
   /** One voice that speaks every language the model knows: the reply follows the user's language. */
   voice: 'alice',
+  decision: 'google/gemini-decision-2',
+  threshold: 0.7,
 };
 export const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high'] as const;
 const FORMATS = new Set(['webm', 'ogg', 'm4a', 'wav', 'mp3']);
@@ -22,8 +25,9 @@ export const VOICE_HEADER = 'x-flow-tower-voice';
 /** Upstream calls at once (a turn overlaps transcription, a streamed chat and a few sentences of speech): a loop cannot run up the bill. */
 const MAX_IN_FLIGHT = 6;
 /** Per route: a spoken command is ~10 KB of Opus; a conversation a few KB of JSON; a reply a few sentences. */
-const LIMITS = { stt: 2_000_000, chat: 256_000, speak: 8_000 } as const;
+const LIMITS = { stt: 2_000_000, chat: 256_000, speak: 8_000, decide: 128_000 } as const;
 const MAX_REPLY_CHARS = 800;
+const MAX_TARGET_CHARS = 200;
 /** A chat step answers in a few sentences by default; a caller that writes more (the tour's narration) asks up to the cap. */
 const CHAT_MAX_TOKENS = 500;
 const CHAT_MAX_TOKENS_LIMIT = 1200;
@@ -39,6 +43,9 @@ export interface VoiceConfig {
   voice?: string;
   /** Route only to providers that keep no data (OpenRouter `provider.zdr`). */
   zdr: boolean;
+  /** The decision model that picks an action and a target; 'off' turns it down. */
+  decisionModel?: string;
+  decisionThreshold?: number;
   fetch?: typeof fetch;
   /** The voice journal and memory (#68); without it, those routes are not mounted. */
   learning?: Pick<LearningDeps, 'store' | 'names'>;
@@ -58,6 +65,7 @@ interface Route {
  * - POST /api/voice        { audio: base64, format, language? } → { text, ms, cost }   speech to text;
  * - POST /api/voice/chat   { messages, tools, answer?, stream? } → { message, ms, cost } one LLM step, or its SSE stream;
  * - POST /api/voice/speak  { text }                             → audio/mpeg            the spoken reply;
+ * - POST /api/voice/decide { heard, targets }                   → { action, target, p, ms, cost, model } the decision model's pick;
  * - /api/voice/journal, /memory, /review: the voice journal and what it learned (voice-learning.ts).
  * Each call spends the user's key, so only this app's page gets through: exact JSON content type,
  * no cross-site Origin, and the custom VOICE_HEADER (src/server/guard.ts).
@@ -70,6 +78,8 @@ export function voiceHandler(cfg: VoiceConfig) {
   const effort = chosenEffort ?? (chatModel === VOICE_DEFAULTS.chat ? VOICE_DEFAULTS.effort : undefined);
   const ttsModel = cfg.ttsModel ?? VOICE_DEFAULTS.tts;
   const voice = cfg.voice ?? VOICE_DEFAULTS.voice;
+  const decisionModel = cfg.decisionModel === 'off' ? undefined : (cfg.decisionModel ?? VOICE_DEFAULTS.decision);
+  const decisionThreshold = isUnitNumber(cfg.decisionThreshold) ? cfg.decisionThreshold : VOICE_DEFAULTS.threshold;
   const provider = cfg.zdr ? { zdr: true } : undefined;
   // Prompt caching is opt-in per request and only Claude models honour it here: cache reads cost 0.1x, writes 1.25x.
   const cacheControl = (model: string) => (model.startsWith('anthropic/') ? { cache_control: { type: 'ephemeral' } } : {});
@@ -144,6 +154,23 @@ export function voiceHandler(cfg: VoiceConfig) {
         json(res, 200, { message: out.choices?.[0]?.message ?? { role: 'assistant', content: '' }, ms: Date.now() - started, cost: out.usage?.cost });
       },
     },
+    '/decide': {
+      limit: LIMITS.decide,
+      async run(res, { heard, targets }) {
+        if (!decisionModel) return json(res, 503, { error: 'the decision model is off' });
+        const texts = readTargets(targets);
+        if (typeof heard !== 'string' || !heard || heard.length > MAX_HEARD || !texts) {
+          return json(res, 400, { error: `send { heard: text (1 to ${MAX_HEARD} characters), targets: { key: text } (1 to ${MAX_TARGETS} entries) }` });
+        }
+        const started = Date.now();
+        const r = await upstream('/decisions', { model: decisionModel, ...decisionQuestions(heard, texts), ...(provider && { provider }) });
+        if (!r.ok) return failed(res, r);
+        const out = (await r.json()) as { answers?: unknown; usage?: { cost?: number } };
+        const decision = readDecision(out.answers);
+        if (!decision) return json(res, 502, { error: 'the decision model sent no readable answer' });
+        json(res, 200, { ...decision, ms: Date.now() - started, cost: out.usage?.cost, model: decisionModel });
+      },
+    },
     '/speak': {
       limit: LIMITS.speak,
       async run(res, { text }) {
@@ -170,7 +197,7 @@ export function voiceHandler(cfg: VoiceConfig) {
     if (!route) return json(res, 404, { error: 'unknown voice route' });
     // Reads are personal too (memory, stats): only this page, like the other read endpoints.
     if (req.method === 'GET' && crossSite(req)) return json(res, 403, { error: 'cross-site requests are refused' });
-    if (req.method === 'GET') return route.get ? route.get(res) : json(res, 200, { cloud: !!cfg.key, model: cfg.model, agent: chatModel, effort, tts: ttsModel, journal: !!cfg.learning });
+    if (req.method === 'GET') return route.get ? route.get(res) : json(res, 200, { cloud: !!cfg.key, model: cfg.model, agent: chatModel, effort, tts: ttsModel, journal: !!cfg.learning, decision: decisionModel, threshold: decisionThreshold });
     if (req.method !== 'POST') return json(res, 405, { error: 'use GET or POST' });
     if (!isJson(req)) return json(res, 415, { error: 'content-type must be application/json' });
     if (crossSite(req) || req.headers[VOICE_HEADER] !== '1') return json(res, 403, { error: 'only the Flow Tower page can use /api/voice' });
@@ -193,6 +220,23 @@ export function voiceHandler(cfg: VoiceConfig) {
       inFlight--;
     }
   };
+}
+
+function isUnitNumber(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+}
+
+/** The target texts, each cut to MAX_TARGET_CHARS; undefined unless there are 1 to MAX_TARGETS entries and all are strings. */
+function readTargets(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const entries = Object.entries(v);
+  if (!entries.length || entries.length > MAX_TARGETS) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, text] of entries) {
+    if (typeof text !== 'string') return undefined;
+    out[key] = text.slice(0, MAX_TARGET_CHARS);
+  }
+  return out;
 }
 
 function readBody(req: IncomingMessage, max: number): Promise<string> {
