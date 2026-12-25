@@ -234,7 +234,7 @@ layers:
         runtime: browser
         description: "The reply is held about a quarter of a second after the user starts to talk; the words then decide. Stop or wait words (stop, basta, aspetta, wait) end it with no answer. Listening words (\"ok\"), a cough or an echo let it go on from where it was. Anything else, even \"no\", ends it and is handled."
         decision: { output: choice, candidates: [not during a reply, stop or wait, listening words, other words], fail: closed }
-        files: [src/app/voice/duplex.ts, src/app/voice/voice.ts, tests/voice-duplex.test.ts]
+        files: [src/app/voice/interrupt.ts, src/app/voice/duplex.ts, src/app/voice/voice.ts, tests/voice-interrupt.test.ts, tests/voice-interrupt-wire.test.ts]
       - id: route
         type: decision
         label: Agent or parser?
