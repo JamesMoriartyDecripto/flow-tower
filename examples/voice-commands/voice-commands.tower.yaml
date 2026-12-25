@@ -126,7 +126,7 @@ layers:
         description: >-
           Decides on each 40 ms tick whether the 300-3400 Hz band is speech. The band must beat the floor and an
           absolute minimum by the Sensitivity margin, and be peaky once whitened by the floor: a fan or hiss is flat,
-          voiced speech is not. A clip is cut after the End-of-speech pause (0.9 s by default) or 8 s of speech; under 0.2 s of speech (a click)
+          voiced speech is not. A clip is cut after the End-of-speech pause (0.9 s by default) or 20 s of speech; under 0.2 s of speech (a click)
           is dropped.
         decision: { output: binary, candidates: [speech, noise], fail: closed }
         limits: { timeout: 8s, description: "A clip is cut after at most 8 s of speech." }

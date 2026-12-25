@@ -25,6 +25,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - Voice sees the links of a node, not only its local files: it said "no files" where the Files tab showed some (#518).
 - An objection to the last answer is no longer close to being ignored as background speech (#518).
 - "Grazie." that the transcription adds around real words is removed (#518).
+- Coming back from a nested tower, the camera lands on the node that opened it instead of a point far below it (#518).
+- "Nodo" transcribed as "video", "mondo" or "questionare" is read as the node, a sentence can last 20 s instead of 8, and asking for the files of a named node selects it first (#518).
 - The voice agent no longer answers "…" when it runs out of steps (#518).
 - A word spoken while the microphone changes recorder keeps its first syllable (#518).
 
