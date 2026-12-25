@@ -227,14 +227,14 @@ layers:
         label: Whisper noise
         runtime: browser
         description: "Drops the phantom text Whisper writes for noise or silence, learned from subtitled video: \"Thank you.\", \"you\", a subtitle credit or \"[Musica]\". Such a transcript is dropped before it is handled or journaled. Case, accents and punctuation are ignored, so \"grazie, apri il livello due\" still runs."
-        files: [src/app/voice/noise.ts, src/app/voice/voice.ts, tests/voice-noise.test.ts]
+        files: [src/app/voice/noise.ts, src/app/voice/listen.ts, tests/voice-noise.test.ts]
       - id: bargein
         type: decision
         label: Barge-in?
         runtime: browser
         description: "The reply is held about a quarter of a second after the user starts to talk; the words then decide. Stop or wait words (stop, basta, aspetta, wait) end it with no answer. Listening words (\"ok\"), a cough or an echo let it go on from where it was. Anything else, even \"no\", ends it and is handled."
         decision: { output: choice, candidates: [not during a reply, stop or wait, listening words, other words], fail: closed }
-        files: [src/app/voice/interrupt.ts, src/app/voice/duplex.ts, src/app/voice/voice.ts, tests/voice-interrupt.test.ts, tests/voice-interrupt-wire.test.ts]
+        files: [src/app/voice/interrupt.ts, src/app/voice/listen.ts, src/app/voice/duplex.ts, tests/voice-interrupt.test.ts, tests/voice-interrupt-wire.test.ts]
       - id: route
         type: decision
         label: Agent or parser?
@@ -388,7 +388,7 @@ layers:
         label: Tour driver
         runtime: browser
         description: "In general: an intro on the whole tower, then one sentence per layer, focusing each. Node by node only when asked: every layer of the tower, or one layer, selecting each node as its sentence plays. The caption shows \"Layer 3 of 8\". Narrations are kept for the tour's life. Mic off, Esc, another command or leaving the tower ends it."
-        files: [src/app/voice/tour.ts, src/app/voice/voice.ts, tests/voice-tour.test.ts, tests/voice-tour-cache.test.ts, tests/voice-tour-fixes.test.ts, e2e/voice-tour.spec.ts]
+        files: [src/app/voice/tour.ts, src/app/voice/tour-overview.ts, src/app/voice/voice.ts, tests/voice-tour.test.ts, tests/voice-tour-cache.test.ts, tests/voice-tour-fixes.test.ts, e2e/voice-tour.spec.ts]
       - id: narrator
         agent: narrator
         label: Layer narrator
