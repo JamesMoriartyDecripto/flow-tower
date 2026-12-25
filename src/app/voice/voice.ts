@@ -13,7 +13,7 @@ import { isTourCommand, isTouring, stopTour, tourControl, type TourDeps } from '
 import { clearAgentSearch } from './tools';
 import { voiceUnavailable } from './unavailable';
 import { bargeIn, keepClip, playedDuring, type Recorded } from './duplex';
-import { isHallucination } from './noise';
+import { isHallucination, otherScript } from './noise';
 import { applyAliases, interrupted, judgeLast, loadMemory, notesForAgent, record, reviewIfDue } from './journal';
 
 export type VoiceStatus = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking';
@@ -60,6 +60,8 @@ let hideError: ReturnType<typeof setTimeout> | undefined;
 let turnNow: { muted: boolean; spoke: boolean } | undefined;
 /** The "wait after the reply" hint is shown once per listening session. */
 let tailHinted = false;
+/** The "pick your language" hint is shown once per listening session (#518). */
+let languageHinted = false;
 /** Cancels the agent turn in flight: stopping the mic stops its tools from moving the view. */
 let turnAbort = new AbortController();
 /** Cancels the pending "one moment" arming of the agent turn in flight (#70). */
@@ -178,6 +180,7 @@ async function start() {
   pending = 0;
   queue = Promise.resolve();
   tailHinted = false;
+  languageHinted = false;
   clearTimeout(hideError);
   set({ status: 'starting', error: undefined, did: undefined, heard: undefined });
   const res = await fetch('/api/voice').catch(() => undefined);
@@ -279,6 +282,10 @@ async function transcribe(audio: Blob, format: string, mine: number, at: Recorde
     // Our own reply caught by the mic, or what Whisper writes for noise ("Grazie.", "Thank you."): dropped
     // before anything handles or journals it.
     if (!text || isEcho(text, at) || isHallucination(text)) return;
+    if (language === 'auto' && !languageHinted && otherScript(text)) {
+      languageHinted = true;
+      flash('Heard another language? Pick yours in Settings > Voice > Spoken language.');
+    }
     if (playedDuring(at, 0, 'audible')) {
       // A tour command ("avanti", "dettagli") interrupts the narration even though one word is no barge-in:
       // the tour is walked by these words, so they must land mid-sentence. Handled as any transcript after.

@@ -90,3 +90,8 @@ export function isHallucination(text: string) {
   const t = text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   return !t || HALLUCINATIONS.some((r) => r.test(t));
 }
+
+/** True when the text has letters and none of them is Latin: a transcript Whisper wrote in another script (#518). */
+export function otherScript(text: string) {
+  return /\p{L}/u.test(text) && !/\p{Script=Latin}/u.test(text);
+}
