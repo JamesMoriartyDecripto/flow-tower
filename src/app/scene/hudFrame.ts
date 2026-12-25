@@ -83,7 +83,7 @@ function contentExtent(camera: PerspectiveCamera, size: { width: number; height:
   return x1 > x0 ? { w: x1 - x0, h: y1 - y0 } : undefined;
 }
 
-export function useHudFrame(controls: React.RefObject<CameraControls | null>, layout: TowerLayout, layerIds: string[]) {
+export function useHudFrame(controls: React.RefObject<CameraControls | null>, layout: TowerLayout, layerIds: string[], restOf: (i: number) => { x: number; y: number; z: number }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
@@ -168,11 +168,13 @@ export function useHudFrame(controls: React.RefObject<CameraControls | null>, la
     if (!selected || !ctl) return;
     const t = setTimeout(() => {
       const layerId = selected.slice(0, selected.indexOf('.'));
+      const index = layerIds.indexOf(layerId);
       const group = layerGroups.get(layerId);
-      const box = layout.layers[layerIds.indexOf(layerId)]?.nodes[selected];
+      const box = layout.layers[index]?.nodes[selected];
       if (!group?.visible || !box) return;
       const r = freeRect(size.width, size.height);
-      world.set(box.x, 0.2, box.z).applyMatrix4(group.matrixWorld);
+      const rest = restOf(index);
+      world.set(rest.x + box.x, rest.y + 0.2, rest.z + box.z);
       // Where the camera is going, not where it is mid-flight (a layer focus may have just started).
       ctl.getTarget(target, true);
       const offset = ctl.getPosition(position, true).sub(target);

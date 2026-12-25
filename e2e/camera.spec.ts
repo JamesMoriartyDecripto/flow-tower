@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
-import { expect, openProject, pressUntil, test, ws } from './fixtures.ts';
+import { expect, openProject, pressUntil, state, test, ws } from './fixtures.ts';
 
 /** Camera distance and target through react-three-fiber's live state (CameraControls is the default controls). */
 const camera = (page: Page) => page.evaluate(() => {
-  const c = (window as unknown as { __flowTower: { three: { get(): { controls: { distance: number; getTarget(v: object): { x: number } } } } } })
+  const c = (window as unknown as { __flowTower: { three: { get(): { controls: { distance: number; getTarget(v: object): { x: number; y: number; z: number } } } } } })
     .__flowTower.three.get().controls;
-  return { distance: c.distance, x: c.getTarget({ x: 0, y: 0, z: 0 }).x };
+  const t = c.getTarget({ x: 0, y: 0, z: 0 });
+  return { distance: c.distance, x: t.x, y: t.y, z: t.z };
 });
 const distance = async (page: Page) => (await camera(page)).distance;
 const targetX = async (page: Page) => (await camera(page)).x;
@@ -45,4 +46,30 @@ test('zoom is kept when moving to the next node of the same layer', async ({ pag
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(1500);
   expect(Math.abs((await distance(page)) - zoomed), 'camera distance after selecting the neighbour').toBeLessThan(0.5);
+});
+
+test('coming back from a nested tower aims at the node that opened it', async ({ page }) => {
+  await openProject(page, DEV);
+  const layers = ws.towers[DEV].layers;
+  const middle = (layers.length - 1) / 2;
+  const index = layers
+    .map((l, i) => ({ i, nested: l.nodes.find((n) => n.tower) }))
+    .filter((c) => c.nested)
+    .reduce((far, c) => (Math.abs(c.i - middle) > Math.abs(far - middle) ? c.i : far), -1);
+  const node = layers[index].nodes.find((n) => n.tower)!;
+  await pressUntil(page, 'PageDown', (s) => s.focusedLayer === index);
+  await page.evaluate((key) => (window as unknown as { __flowTower: { store: { getState(): { select(k: string): void } } } })
+    .__flowTower.store.getState().select(key), node.key);
+  await page.waitForTimeout(2500);
+  const opened = await camera(page);
+  await page.evaluate((id) => (window as unknown as { __flowTower: { store: { getState(): { enterTower(t: string): void } } } })
+    .__flowTower.store.getState().enterTower(id), node.tower!);
+  await page.waitForTimeout(2500);
+  await page.keyboard.press('Backspace');
+  await page.waitForTimeout(2500);
+  const back = await camera(page);
+  expect(Math.abs(back.x - opened.x), 'target x after coming back').toBeLessThan(0.5);
+  expect(Math.abs(back.y - opened.y), 'target y after coming back').toBeLessThan(0.5);
+  expect(Math.abs(back.z - opened.z), 'target z after coming back').toBeLessThan(0.5);
+  expect((await state(page)).selected, 'the node that opened the tower is selected').toBe(node.key);
 });
