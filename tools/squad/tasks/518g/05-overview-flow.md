@@ -1,4 +1,4 @@
-# 518g-04: the general tour flows without silences when the user can talk over it
+# 518g-05: the general tour flows without silences when the user can talk over it
 
 Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines (tour.ts may stay a little over if it already is); never empty an existing test file, change only what this task changes on purpose.
 Read src/app/voice/tour.ts (the overview loop, TourDeps), src/app/voice/agent.ts (say, playNext, spokenText, isEcho), src/app/voice/voice.ts (tourDeps, "interrupting"), src/app/voice/duplex.ts (isEcho), tests/voice-tour-overview.test.ts.
