@@ -8,10 +8,12 @@ Why (#518): toAction returns `{ kind: 'tour', op: 'start', said: text }` with no
 
 1. src/app/voice/decide.ts: a pure exported `tourLanguage(text: string): 'it' | 'en'`: 'it' when any word of norm(text) is one of il, lo, la, le, gli, un, una, per, di, del, della, nella, mi, fammi, fai, portami, raccontami, raccontandomela, spiegami, giro, torre, visita, panoramica, tutta, questa; else 'en'. The guided_tour case passes lang: tourLanguage(text).
 
+2. tests/voice-decide.test.ts already exists: change only its guided_tour expectation (around line 73) to include `lang` with the value tourLanguage gives for that phrase. Item 1 and the new test file are already done in the working tree: keep that work.
+
 New test file tests/voice-decide-tour.test.ts:
 - tourLanguage: 'Portami in giro per la torre, raccontandomela.' and 'Facciamo una visita' → 'it'; 'Take me around the tower' and 'Show me around, please' → 'en';
 - toAction with action guided_tour and the first phrase gives { kind: 'tour', op: 'start', said, lang: 'it' }.
 
 Skills: tests
 
-Files: src/app/voice/decide.ts, tests/voice-decide-tour.test.ts+
+Files: src/app/voice/decide.ts, tests/voice-decide-tour.test.ts+, tests/voice-decide.test.ts
