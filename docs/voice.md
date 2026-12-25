@@ -52,7 +52,7 @@ Questions, and anything the commands above do not cover, go to a voice agent tha
 |---|---|
 | "cosa c'è nel secondo livello?" | the layer's nodes, and focuses it |
 | "a cosa è collegato il triage?" | its incoming and outgoing edges, and selects it |
-| "fammi vedere i file di questo nodo" → "apri il primo" | how many files there are, and opens the first in the viewer |
+| "fammi vedere i file di questo nodo" → "apri il primo" | its files and links, in the Files tab, then opens the first file in the viewer. Links are web pages: it names them, and a click opens them |
 | "how many MCP servers are there?" | the count and names, highlighted on screen |
 | "what does the fresh verifier do?" | its role, model and tools |
 
@@ -76,14 +76,16 @@ The agent reads the tower on screen through its tools (layers, nodes, connection
 
 ## Guided tour
 
-Say **"panoramica guidata"** (or "spiegami la torre", "fammi il giro della torre", "visita guidata") or **"guided tour"** (or "walk me through the tower", "explain the tower") and the tower on screen is explained layer by layer, from the top: each layer is focused, an intro says what it does, then one sentence per node while that node lights up. The caption shows where you are ("Layer 3 of 14"). "Panoramica" alone still just shows the whole tower.
+Say **"panoramica guidata"** (or "spiegami la torre", "fammi il giro della torre", "visita guidata") or **"guided tour"** (or "walk me through the tower", "explain the tower") and the tower on screen is explained layer by layer, from the top: each layer is focused, an intro says what it does, then one sentence per node while that node is selected: the camera moves to it and its panel opens. The caption shows where you are ("Layer 3 of 14"). "Panoramica" alone still just shows the whole tower.
+
+For one layer say **"spiegami questo livello nodo per nodo"**, "spiegami il livello tre" or "explain this layer": the same tour, on that layer only, with every node. Without a decision model the voice agent answers instead, and the screen follows the nodes it names.
 
 | Say | Does |
 |---|---|
 | "avanti", "il prossimo" / "next" | The next layer |
 | "indietro" / "previous" | The layer before |
 | "dettagli", "nel dettaglio" / "details", "in detail" | This layer again, every node |
-| "stop", "basta", "fine del giro" / "stop the tour" | Ends the tour; the view stays where it is |
+| "stop", "basta", "fine del giro" / "stop the tour" | Ends the tour; the node being explained stays selected, so "spiegami questo nodo" works next |
 
 - **When to speak.** While the tour talks, the microphone does not listen, so the speakers cannot drive it. After each layer there is a short pause, about 1.5 s: say the command then. If you are still speaking when it ends, the next layer waits for you. With headphones, turn on **Settings → Voice → Interrupt by voice** and the commands above work mid-sentence too, even one word. **Esc** stops the tour at any time.
 - **What ends it.** Esc, mic off, another command ("livello 3", a question) or leaving the tower (another project, a sub-tower, the library).

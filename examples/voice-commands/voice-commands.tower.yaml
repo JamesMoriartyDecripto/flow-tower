@@ -270,10 +270,10 @@ layers:
         label: Sure enough?
         runtime: browser
         description: >-
-          Asks the decision model which action and which layer or node the user meant (#518). At or above the
-          threshold (0.7) the action runs at once; "not for the app" needs 0.9. The last answer goes along for two minutes, so an objection to it is not taken for noise. A question, a lower score, an error or
-          more than 2.5 s sends the words to the agent, as before. Skipped in the library, with no tower on screen, or
-          when FLOW_TOWER_DECISION_MODEL=off.
+          Asks the decision model which action and which layer or node the user meant (#518), with the last answer
+          as context for two minutes. From 0.7 the action runs at once; "not for the app" needs 0.9, or 0.8 with that
+          context. A question, a lower score, an error or more than 2.5 s sends the words to the agent. Skipped with no
+          tower on screen or when FLOW_TOWER_DECISION_MODEL=off.
         decision: { output: choice, candidates: [act, ignore, agent], threshold: 0.7, fail: closed }
         limits: { timeout: 2.5s }
         files: [src/app/voice/decide.ts, src/core/voice-intents.ts, src/app/voice/voice.ts, tests/voice-decide.test.ts]
