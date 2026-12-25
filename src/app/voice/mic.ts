@@ -1,12 +1,15 @@
 import type { Recorded } from './duplex';
 import { dbToPower, flatness, isSpeech, updateFloor, VOICE_BAND, type Sensitivity } from './noise';
+import { idleStep, PAUSE_MS, type VoicePause } from './takes';
 
 /**
  * Microphone with end-of-speech detection, in every browser. A MediaRecorder runs all the time;
- * an AnalyserNode watches the spectrum. When speech is followed by ~0.6 s of silence the recorder is
- * cut and its clip handed over, and a new one starts at once, so the next command loses no syllable.
- * Silence is thrown away every 1.5 s, so a clip holds the command and little else: it is billed per
- * second, and Whisper invents words in long silences. Clips stay compressed (Opus or AAC).
+ * an AnalyserNode watches the spectrum. When speech is followed by a pause (a setting: 0.6, 0.9 or
+ * 1.4 s of silence) the recorder is cut and its clip handed over, and a new one starts at once, so the
+ * next command loses no syllable. In silence two recorders overlap for half a second and the older
+ * one is dropped, so a word starting at the rollover keeps its first syllable. Silence is thrown away
+ * so a clip holds the command and little else: it is billed per second, and Whisper invents words in
+ * long silences. Clips stay compressed (Opus or AAC).
  * Speech is told from noise on the voice band (noise.ts): louder than its floor and peaky, not flat
  * like a fan, so a laptop fan spinning up no longer opens clips.
  */
@@ -17,10 +20,8 @@ const TYPES: [mime: string, format: string][] = [
   ['audio/mp4', 'm4a'], // Safari
 ];
 const TICK_MS = 40;
-const END_SILENCE_MS = 600;
 const MIN_SPEECH_MS = 200;
 const MAX_SPEECH_MS = 8000;
-const IDLE_CUT_MS = 1500;
 /** The noise floor is measured first: no speech is accepted while it is (the user rarely talks this soon). */
 const CALIBRATE_MS = 700;
 
@@ -33,8 +34,12 @@ export interface MicEvents {
   ended(): void;
 }
 
-/** `sensitivity` is read at every tick: a change in Settings applies without restarting the mic. */
-export async function openMic(on: MicEvents, sensitivity: () => Sensitivity = () => 'normal'): Promise<Mic> {
+/** `sensitivity` and `pause` are read at every tick: a change in Settings applies without restarting the mic. */
+export async function openMic(
+  on: MicEvents,
+  sensitivity: () => Sensitivity = () => 'normal',
+  pause: () => VoicePause = () => 'normal',
+): Promise<Mic> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
   });
@@ -71,8 +76,15 @@ export async function openMic(on: MicEvents, sensitivity: () => Sensitivity = ()
       rec.start();
       return { rec, clip };
     };
+    type Take = ReturnType<typeof record>;
     let current = record();
+    let next: Take | undefined; // opened in silence, overlapping the current one (takes.ts)
+    const discard = (take: Take) => {
+      take.clip.keep = false;
+      if (take.rec.state !== 'inactive') take.rec.stop(); // a failed recorder is already inactive
+    };
     const cut = (keep: boolean, speech?: Recorded) => {
+      if (next) { discard(next); next = undefined; }
       current.clip.keep = keep;
       if (speech) current.clip.speech = speech;
       if (current.rec.state !== 'inactive') current.rec.stop(); // a failed recorder is already inactive
@@ -113,12 +125,15 @@ export async function openMic(on: MicEvents, sensitivity: () => Sensitivity = ()
         lastLoud = now;
         if (!speaking) { speaking = true; start = now; on.speaking(true); }
       }
-      if (speaking && (now - lastLoud > END_SILENCE_MS || now - start > MAX_SPEECH_MS)) {
+      if (speaking && (now - lastLoud > PAUSE_MS[pause()] || now - start > MAX_SPEECH_MS)) {
         speaking = false;
         on.speaking(false);
         cut(lastLoud - start >= MIN_SPEECH_MS, { from: start, to: now }); // a click or a cough is not a command
-      } else if (!speaking && now - current.clip.at > IDLE_CUT_MS) {
-        cut(false);
+      } else {
+        const step = idleStep(now, current.clip.at, next?.clip.at, speaking);
+        if (step === 'open') next = record();
+        else if (step === 'swap' && next) { discard(current); current = next; next = undefined; }
+        else if (step === 'drop' && next) { discard(next); next = undefined; }
       }
     }, TICK_MS);
 
@@ -126,8 +141,8 @@ export async function openMic(on: MicEvents, sensitivity: () => Sensitivity = ()
       close() {
         closed = true;
         clearInterval(timer);
-        current.clip.keep = false;
-        if (current.rec.state !== 'inactive') current.rec.stop();
+        discard(current);
+        if (next) discard(next);
         stream.getTracks().forEach((t) => t.stop());
         void ctx?.close();
       },

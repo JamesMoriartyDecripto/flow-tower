@@ -223,7 +223,7 @@ async function start() {
         stop();
         fail('The microphone stopped (unplugged, or taken by another app).');
       },
-    }, () => usePrefs.getState().voiceSensitivity);
+    }, () => usePrefs.getState().voiceSensitivity, () => usePrefs.getState().voicePause);
     if (mine !== session) return opened.close(); // stopped while the permission prompt was open
     mic = opened;
     set({ status: 'listening' });
