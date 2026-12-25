@@ -31,7 +31,8 @@ type Message =
   | { role: 'tool'; tool_call_id: string; content: string };
 interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string } }
 
-const MAX_STEPS = 4;
+const MAX_STEPS = 6;
+const ANSWER_NOW = 'This is your last step: no more tool calls. Answer the user now, in their language, with what you already know; if you did not find it, say so.';
 const HISTORY = 12;
 const history: Message[] = [];
 const VOICE_HEADER = 'x-flow-tower-voice';
@@ -111,7 +112,11 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
   let reply = '';
   for (let step = 0; step < MAX_STEPS && !reply; step++) {
     // The last step may not call tools any more: it has to answer with what it has.
-    const r = await post('/chat', { messages, tools: TOOLS, answer: step === MAX_STEPS - 1, stream: true }, signal);
+    const last = step === MAX_STEPS - 1;
+    const r = await post('/chat', {
+      messages: last ? [...messages, { role: 'system', content: ANSWER_NOW }] : messages,
+      tools: TOOLS, answer: last, stream: true,
+    }, signal);
     let content = '';
     let spoken = 0;
     const calls: ToolCall[] = [];
@@ -137,7 +142,7 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
       }
     }
     messages.push({ role: 'assistant', content: content || null, ...(calls.length && { tool_calls: calls }) });
-    if (calls.length) {
+    if (calls.length && !last) {
       for (const c of calls) {
         if (signal?.aborted) throw new Error('stopped'); // the mic went off: no more moves on screen
         used.push(c.function.name);
@@ -152,7 +157,7 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
       if (rest) on.sentence?.(rest);
     }
   }
-  reply ||= '…';
+  if (!reply) throw new Error('the model gave no answer, try asking in another way');
   // Only the words, not the tool traffic, carry over: short context, fast turns.
   history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
   history.splice(0, Math.max(0, history.length - HISTORY));
