@@ -31,7 +31,10 @@ export const MAX_HEARD = 500;
 export const MAX_LAST = 300;
 export const NO_TARGET = 'none';
 
-const SAY = 'The state is what the microphone heard from a user of Flow Tower, an app that shows a system as a 3D tower of layers and nodes. Speech-to-text often garbles words. The user speaks Italian or English.';
+/** The words speech-to-text garbles for the node, so a decision reads them as the node (#518). */
+export const MISHEARD = 'The word "nodo" is often misheard as "video", "mondo", "modo", "ruolo" or "nuovo", and "questo nodo" as "questionare": read those as the node when that makes sense.';
+
+const SAY = `The state is what the microphone heard from a user of Flow Tower, an app that shows a system as a 3D tower of layers and nodes. Speech-to-text often garbles words. ${MISHEARD} The user speaks Italian or English.`;
 const DESCRIPTION_CHARS = 70;
 
 /** Every layer and node a user can name, keyed the way a decision answers: `none`, `layer_<n>`, or a node key. */

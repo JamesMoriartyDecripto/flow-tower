@@ -86,10 +86,12 @@ function pick(tower: ResolvedTower, key: string) {
 /**
  * "apri il suo file" / "open its file" (#130): opens file `index` (0-based) of the selected node in the
  * viewer. Past the end the caption says how many there are instead of opening the wrong file.
+ * With `key`, that node is selected and its layer focused first.
  */
-export function runItsFile(index: number): string {
-  const s = useStore.getState();
+export function runItsFile(index: number, key?: string): string {
   const tower = towerNow();
+  if (tower && key) pick(tower, key);
+  const s = useStore.getState();
   const node = tower && findNode(tower, s.selected);
   if (!tower || !node) return 'No node selected';
   const files = filesOf(node);

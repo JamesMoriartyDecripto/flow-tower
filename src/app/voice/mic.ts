@@ -21,7 +21,7 @@ const TYPES: [mime: string, format: string][] = [
 ];
 const TICK_MS = 40;
 const MIN_SPEECH_MS = 200;
-const MAX_SPEECH_MS = 8000;
+const MAX_SPEECH_MS = 20_000;
 /** The noise floor is measured first: no speech is accepted while it is (the user rarely talks this soon). */
 const CALIBRATE_MS = 700;
 
@@ -97,7 +97,7 @@ export async function openMic(
     // Adaptive floor, per bin (noise.ts updateFloor): seeded at once, calibrated as the per-bin minimum
     // during the first CALIBRATE_MS, then following the room (a fan spinning up raises it instead of
     // counting as speech). It adapts slowly while "speaking" too, so steady noise does not keep cutting
-    // 8 s clips; one tick can raise it 4× at most.
+    // 20 s clips; one tick can raise it 4× at most.
     const opened = performance.now();
     let minimum = false;
     let speaking = false;

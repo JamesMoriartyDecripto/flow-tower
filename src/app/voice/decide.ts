@@ -71,7 +71,10 @@ export function toAction(d: Decision, text: string, tower: ResolvedTower): Voice
     case 'library': return { kind: 'library' };
     case 'map_view': return { kind: 'view', view: 'map' };
     case 'tower_view': return { kind: 'view', view: 'tower' };
-    case 'open_node_file': return { kind: 'its-file', index: 0 };
+    case 'open_node_file': {
+      const target = targetAction(d.target, tower);
+      return target?.kind === 'node' ? { kind: 'its-file', index: 0, node: target.key } : { kind: 'its-file', index: 0 };
+    }
     case 'close_file': return { kind: 'close-file' };
     case 'next': return { kind: 'step', dir: 1, what: 'auto' };
     case 'previous': return { kind: 'step', dir: -1, what: 'auto' };

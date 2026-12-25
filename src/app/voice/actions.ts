@@ -84,7 +84,7 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       if (!s.file) return 'No file open';
       s.openFile(undefined);
       return 'File closed';
-    case 'its-file': return runItsFile(a.index);
+    case 'its-file': return runItsFile(a.index, a.node);
     case 'step': return runStep(a.dir, a.what);
     case 'scroll':
       // No file open: the viewer's own listener never mounts, so the action answers here.

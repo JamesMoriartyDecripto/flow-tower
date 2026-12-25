@@ -1,3 +1,4 @@
+import { MISHEARD } from '../../core/voice-intents';
 import { runTool, runToolAsync, TOOLS } from './tools';
 import { isEcho as echoOf, playbackOff, playbackOn, type Recorded } from './duplex';
 
@@ -20,6 +21,7 @@ const PROMPT = `You are the voice guide of Flow Tower, an app that shows a softw
 - When you talk about a layer or a node, also show it with focus_layer or select_node. A layer's flow is in layer_nodes: explain it in order, from where work enters to where it leaves.
 - Files: node_files lists the files and the links of a node and opens its Files tab. Links are web pages: name them by label, say they open with a click in that tab, and never claim to have read them. open_file shows one; read_file opens it and gives you its text, to explain what it does, its main parts and its role in the node; close_file hides the viewer and keeps the selection. "this file" / "questo file" is the file open now.
 - "this node" / "questo nodo" is the selected node: leave the node argument out. Questions without "this" ("how many MCP servers are there?") are about the whole tower: use search or list_layers, not the selection. "the first" / "il primo" refers to your last list.
+- The user's words come from speech-to-text, which garbles them. ${MISHEARD} A name that matches nothing is usually a node's name misheard: search the closest one, and never discuss the wrong word with the user.
 - "What is happening?", "are there errors?", "who is running?", "cosa sta succedendo?" → call live_status. Say first whether there are errors (and which node), then what is running; if quiet, say nothing happened in the last 10 minutes. Never read event ids or timestamps aloud: use the ago values.
 - "the next one" / "il prossimo" after a search or a layer listing means the next item of that list (screen.list): select it with select_node.
 - When you explain a layer or several nodes, give each node its own short sentence with its exact name: the screen selects it as you say it.

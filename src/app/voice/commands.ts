@@ -23,7 +23,7 @@ export type VoiceAction =
   | { kind: 'close' }
   | { kind: 'close-file' }
   // "apri il suo file": the numbered one of the selected node's files (index 0-based).
-  | { kind: 'its-file'; index: number }
+  | { kind: 'its-file'; index: number; node?: string }
   // "il prossimo" / "file successivo": one step forward (dir 1) or back (dir -1), through the file
   // viewer, the last list shown, or the nodes of the focused layer (what 'auto').
   | { kind: 'step'; dir: 1 | -1; what: 'auto' | 'file' }
