@@ -175,7 +175,7 @@ layers:
         label: Upload clip
         runtime: browser
         description: "transcribe(): base64 of the clip and its format (read from what the browser recorded) as JSON to POST /api/voice. The language set in Settings (Spoken language: Auto, Italiano, English), or none on Auto, where Whisper detects it from the clip; a transcript in another script then suggests picking one, once per session. Errors go to the caption; an empty transcript does nothing."
-        files: [src/app/voice/voice.ts, src/app/hud/Settings.tsx]
+        files: [src/app/voice/transcribe.ts, src/app/voice/voice.ts, src/app/hud/Settings.tsx]
       - id: stt
         type: tool
         label: OpenRouter STT
