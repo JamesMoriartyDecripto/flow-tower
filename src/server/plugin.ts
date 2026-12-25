@@ -16,7 +16,7 @@ import { voiceStore } from './voice-memory.ts';
 import { userHome, warnIfInRepo } from './home.ts';
 import { libraryOrigins, minePaths } from './origins.ts';
 import { projectSharedAt, projectSources, sharedProjectOf } from './sources.ts';
-import { crossSite } from './guard.ts';
+import { crossSite, siteGuard } from './guard.ts';
 import { stopOnClose } from './lifecycle.ts';
 import { isLoopbackUrl } from '../../bin/identity.js';
 import { isRemote } from './auth.ts';
@@ -122,6 +122,7 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
       // proxy headers alone, so no endpoint is reached (not even the static UI) before that decision.
       const hubOpts = hubOptionsFromEnv();
       if (hubOpts.hub || hubOpts.ingestOnly) server.middlewares.use(hubGuard(hubOpts));
+      server.middlewares.use(siteGuard());
 
       // WebSocket upgrades (#83) never reach the middlewares: Vite answers HMR/ws itself on the http
       // server's 'upgrade' event. A remote stranger could open the socket and then receive the live event
