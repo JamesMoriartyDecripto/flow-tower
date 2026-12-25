@@ -12,9 +12,9 @@ export const VOICE_DEFAULTS = {
   stt: 'openai/whisper-large-v3-turbo',
   chat: 'meta/muse-ember-1.1',
   effort: 'minimal',
-  tts: 'elevenlabs/eleven-flash-v2.5',
-  /** One voice that speaks every language the model knows: the reply follows the user's language. */
-  voice: 'alice',
+  tts: 'google/gemini-3.8-flash-lite-tts',
+  /** A calm male Google voice; it speaks every language the model knows, so the reply follows the user's language. */
+  voice: 'Algieba',
   decision: 'google/gemini-decision-2',
   threshold: 0.7,
 };
@@ -27,6 +27,8 @@ const MAX_IN_FLIGHT = 6;
 /** Per route: a spoken command is ~10 KB of Opus; a conversation a few KB of JSON; a reply a few sentences. */
 const LIMITS = { stt: 2_000_000, chat: 256_000, speak: 8_000, decide: 128_000 } as const;
 const MAX_REPLY_CHARS = 800;
+/** Google speech models take their delivery in `instructions`, and answer only in wav or pcm (not mp3). */
+const SPEECH_STYLE = 'Calm, soft and warm, at a natural conversational pace, like a quiet guide speaking to one person.';
 const MAX_TARGET_CHARS = 200;
 /** A chat step answers in a few sentences by default; a caller that writes more (the tour's narration) asks up to the cap. */
 const CHAT_MAX_TOKENS = 500;
@@ -64,7 +66,7 @@ interface Route {
  * - GET  /api/voice        → { cloud, model, agent, tts }: what is configured (never the key);
  * - POST /api/voice        { audio: base64, format, language? } → { text, ms, cost }   speech to text;
  * - POST /api/voice/chat   { messages, tools, answer?, stream? } → { message, ms, cost } one LLM step, or its SSE stream;
- * - POST /api/voice/speak  { text }                             → audio/mpeg            the spoken reply;
+ * - POST /api/voice/speak  { text }                             → audio                 the spoken reply;
  * - POST /api/voice/decide { heard, targets }                   → { action, target, p, ms, cost, model } the decision model's pick;
  * - /api/voice/journal, /memory, /review: the voice journal and what it learned (voice-learning.ts).
  * Each call spends the user's key, so only this app's page gets through: exact JSON content type,
@@ -77,7 +79,8 @@ export function voiceHandler(cfg: VoiceConfig) {
   const chosenEffort = EFFORTS.find((e) => e === cfg.chatEffort);
   const effort = chosenEffort ?? (chatModel === VOICE_DEFAULTS.chat ? VOICE_DEFAULTS.effort : undefined);
   const ttsModel = cfg.ttsModel ?? VOICE_DEFAULTS.tts;
-  const voice = cfg.voice ?? VOICE_DEFAULTS.voice;
+  // The default voice exists only on the default model: an ElevenLabs model needs its own voice.
+  const voice = cfg.voice ?? (cfg.ttsModel?.startsWith('elevenlabs/') ? 'alice' : VOICE_DEFAULTS.voice);
   const decisionModel = cfg.decisionModel === 'off' ? undefined : (cfg.decisionModel ?? VOICE_DEFAULTS.decision);
   const decisionThreshold = isUnitNumber(cfg.decisionThreshold) ? cfg.decisionThreshold : VOICE_DEFAULTS.threshold;
   const provider = cfg.zdr ? { zdr: true } : undefined;
@@ -175,12 +178,15 @@ export function voiceHandler(cfg: VoiceConfig) {
       limit: LIMITS.speak,
       async run(res, { text }) {
         if (typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'send { text }' });
+        const google = ttsModel.startsWith('google/');
         const r = await upstream('/audio/speech', {
-          model: ttsModel, voice, input: text.slice(0, MAX_REPLY_CHARS), response_format: 'mp3', ...(provider && { provider }),
+          model: ttsModel, voice, input: text.slice(0, MAX_REPLY_CHARS),
+          ...(google ? { response_format: 'wav', instructions: SPEECH_STYLE } : { response_format: 'mp3' }),
+          ...(provider && { provider }),
         });
         if (!r.ok) return failed(res, r);
         res.statusCode = 200;
-        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Content-Type', google ? 'audio/wav' : 'audio/mpeg');
         res.setHeader('Cache-Control', 'no-store');
         res.end(Buffer.from(await r.arrayBuffer()));
       },
