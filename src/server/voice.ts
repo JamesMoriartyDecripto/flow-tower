@@ -32,7 +32,7 @@ const SPEECH_STYLE = 'Calm, confident and friendly, at a natural pace.';
 const MAX_TARGET_CHARS = 200;
 /** A chat step answers in a few sentences by default; a caller that writes more (the tour's narration) asks up to the cap. */
 const CHAT_MAX_TOKENS = 500;
-const CHAT_MAX_TOKENS_LIMIT = 1200;
+const CHAT_MAX_TOKENS_LIMIT = 2400;
 
 export interface VoiceConfig {
   /** OPENROUTER_API_KEY. It stays on this server: the browser never sees it. */

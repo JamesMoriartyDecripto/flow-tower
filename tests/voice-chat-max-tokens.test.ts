@@ -31,16 +31,16 @@ describe('/api/voice/chat max_tokens (#275)', () => {
     expect(upstreamBodies.at(-1)).toMatchObject({ max_tokens: 500 });
   });
 
-  it('passes an allowed max_tokens (the tour narrates with 1200) upstream', async () => {
+  it('passes an allowed max_tokens (the tower narration asks for 2400) upstream', async () => {
     const url = await start();
-    expect((await chat(url, { max_tokens: 1200 })).status).toBe(200);
-    expect(upstreamBodies.at(-1)).toMatchObject({ max_tokens: 1200 });
+    expect((await chat(url, { max_tokens: 2400 })).status).toBe(200);
+    expect(upstreamBodies.at(-1)).toMatchObject({ max_tokens: 2400 });
   });
 
-  it('refuses a max_tokens outside 1 to 1200, or not a whole number, with 400 and no upstream call', async () => {
+  it('refuses a max_tokens outside 1 to 2400, or not a whole number, with 400 and no upstream call', async () => {
     const url = await start();
     const before = upstreamBodies.length;
-    for (const bad of [0, 5000, 'x', 1.5, null]) {
+    for (const bad of [0, 2401, 'x', 1.5, null]) {
       expect((await chat(url, { max_tokens: bad })).status).toBe(400);
     }
     expect(upstreamBodies.length).toBe(before);

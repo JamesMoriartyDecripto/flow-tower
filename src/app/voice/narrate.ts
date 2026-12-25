@@ -23,7 +23,7 @@ const cut = (text?: string) => (text ? text.slice(0, DESCRIPTION_MAX) : undefine
  */
 const SPOKEN_MAX = 300;
 /** Cuts at the last word boundary inside the limit, so the speech does not end mid-word. */
-const capSpoken = (text: string) => {
+export const capSpoken = (text: string) => {
   if (text.length <= SPOKEN_MAX) return text;
   const head = text.slice(0, SPOKEN_MAX);
   const space = head.lastIndexOf(' ');
@@ -31,7 +31,7 @@ const capSpoken = (text: string) => {
 };
 
 /** The first sentence of a text: up to the first . ! ? or … that ends a word, or the whole text. */
-const firstSentence = (text?: string) => {
+export const firstSentence = (text?: string) => {
   const t = (text ?? '').trim();
   // A stop followed by a space or the end: "v1.2" and "e.g.x" stay inside the sentence.
   const m = /^[\s\S]*?[.!?…](?=\s|$)/.exec(t);
@@ -167,54 +167,55 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * One call and its reading. The narration is undefined when the answer is unusable or the request failed;
- * `retry` says whether asking again can help: a 503 (no key) or another 4xx never will. Only an abort throws,
- * so the caller can stop instead of retrying.
+ * Asks the voice chat for one tool call and reads its arguments with `read`, which returns undefined for an
+ * unusable answer. A failed, empty or unusable answer is asked again once (the same messages) after a pause;
+ * the value is undefined when both asks fail. The cost is the sum of every call made. Only an abort throws,
+ * so the caller can stop instead of falling back. A 503 (no key) or another 4xx is not retried: it never passes.
  */
-async function ask(
-  messages: { role: string; content: string }[], keys: string[], signal?: AbortSignal,
-): Promise<{ narration?: Narration; cost: number; retry: boolean }> {
+export async function askTool<T>(
+  messages: { role: string; content: string }[], tool: ToolDef, maxTokens: number,
+  read: (args: unknown) => T | undefined, signal?: AbortSignal,
+): Promise<{ value?: T; cost: number }> {
+  // A stopped tour never starts a call: the same error the request would raise when aborted mid-flight.
+  if (signal?.aborted) throw stopped();
   let cost = 0;
-  try {
-    // Its own request, not agent.ts's post(): that one drops the status, and the retry depends on it.
-    const r = await fetch('/api/voice/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-flow-tower-voice': '1' },
-      body: JSON.stringify({ messages, tools: [NARRATE_TOOL], max_tokens: NARRATE_MAX_TOKENS }),
-      signal,
-    });
-    if (!r.ok) {
-      // A 429 or a 5xx other than 503 may pass; a 503 (no key) or any other 4xx will not.
-      const retry = r.status === 429 || (r.status >= 500 && r.status !== 503);
-      return { cost, retry };
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (attempt > 0) await pause(RETRY_WAIT_MS, signal);
+    let retry = true;
+    try {
+      // Its own request, not agent.ts's post(): that one drops the status, and the retry depends on it.
+      const r = await fetch('/api/voice/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-flow-tower-voice': '1' },
+        body: JSON.stringify({ messages, tools: [tool], max_tokens: maxTokens }),
+        signal,
+      });
+      if (!r.ok) {
+        // A 429 or a 5xx other than 503 may pass; a 503 (no key) or any other 4xx will not.
+        retry = r.status === 429 || (r.status >= 500 && r.status !== 503);
+      } else {
+        const json = (await r.json()) as {
+          message?: { tool_calls?: { function: { arguments: string } }[] }; cost?: number;
+        };
+        cost += typeof json.cost === 'number' ? json.cost : 0;
+        // Content without a tool call is a failure too: the model did not follow the shape it was given.
+        const call = json.message?.tool_calls?.[0];
+        const value = call ? read(JSON.parse(call.function.arguments)) : undefined;
+        if (value !== undefined) return { value, cost };
+      }
+    } catch (err) {
+      // A stopped tour is not a failure to narrate around: the caller must see it.
+      if (signal?.aborted || (err as Error).name === 'AbortError') throw err;
+      // A network error or an unreadable answer: worth one more ask.
     }
-    const json = (await r.json()) as {
-      message?: { tool_calls?: { function: { arguments: string } }[] }; cost?: number;
-    };
-    cost = typeof json.cost === 'number' ? json.cost : 0;
-    // Content without a tool call is a failure too: the model did not follow the shape it was given.
-    const call = json.message?.tool_calls?.[0];
-    if (call) {
-      const args = JSON.parse(call.function.arguments) as {
-        intro?: unknown; lines?: { node?: unknown; sentence?: unknown }[]; rest?: unknown;
-      };
-      const lines = Array.isArray(args.lines) ? args.lines.map((l) => ({ key: l?.node, sentence: l?.sentence })) : undefined;
-      const narration = checkNarration({ intro: args.intro, lines, rest: args.rest }, keys);
-      if (narration) return { narration, cost, retry: false };
-    }
-    return { cost, retry: true };
-  } catch (err) {
-    // A stopped tour is not a failure to narrate around: the caller must see it.
-    if (signal?.aborted || (err as Error).name === 'AbortError') throw err;
-    // A network error or an unreadable answer: worth one more ask.
-    return { cost, retry: true };
+    if (!retry) break;
   }
+  return { cost };
 }
 
 /**
  * One layer (summary), or one slice of PER_CALL nodes (details). Never throws except on abort: a failed,
- * empty or invalid answer is asked again once (the same messages), then gives the tower's own text, with
- * fallback true. The cost is the sum of every call made.
+ * empty or invalid answer is asked again once, then gives the tower's own text, with fallback true.
  */
 export async function narrateLayer(
   tower: ResolvedTower, index: number, opts: { said: string; language?: 'it' | 'en'; details?: boolean; part?: number }, signal?: AbortSignal,
@@ -230,15 +231,11 @@ export async function narrateLayer(
     { role: 'system', content: NARRATOR },
     { role: 'user', content: [`Request: ${opts.said}`, `Language: ${language}`, `Layer: ${JSON.stringify(brief)}`, note].filter(Boolean).join('\n') },
   ];
-  // A stopped tour never starts a call: the same error the request would raise when aborted mid-flight.
-  if (signal?.aborted) throw stopped();
-  let cost = 0;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    if (attempt > 0) await pause(RETRY_WAIT_MS, signal);
-    const got = await ask(messages, keys, signal);
-    cost += got.cost;
-    if (got.narration) return { ...got.narration, cost, fallback: false };
-    if (!got.retry) break;
-  }
-  return { ...towerNarration(tower, index, details, part), cost, fallback: true };
+  const got = await askTool<Narration>(messages, NARRATE_TOOL, NARRATE_MAX_TOKENS, (args) => {
+    const a = args as { intro?: unknown; lines?: { node?: unknown; sentence?: unknown }[]; rest?: unknown };
+    const lines = Array.isArray(a.lines) ? a.lines.map((l) => ({ key: l?.node, sentence: l?.sentence })) : undefined;
+    return checkNarration({ intro: a.intro, lines, rest: a.rest }, keys);
+  }, signal);
+  if (got.value) return { ...got.value, cost: got.cost, fallback: false };
+  return { ...towerNarration(tower, index, details, part), cost: got.cost, fallback: true };
 }
