@@ -86,8 +86,10 @@ let last: { ts: number; at: number; acted: boolean } | undefined;
 const CORRECTION = /^(no([\s,.!?]|$)|non (quell|quest|è|e |era)|not (that|this|it)\b|wrong|sbagliato|ho detto|i said|intendevo|i meant)/;
 
 export interface Turn {
-  heard: string; route: 'parser' | 'agent' | 'pick'; did: string; outcome: Outcome; tower?: string; tools?: string[];
+  heard: string; route: 'parser' | 'agent' | 'pick' | 'decision'; did: string; outcome: Outcome; tower?: string; tools?: string[];
   ms?: number; cost?: number; firstAudioMs?: number; sttMs?: number; sttCost?: number; language?: string; layer?: string; node?: string;
+  sttModel?: string; model?: string;
+  decision?: { model: string; action: string; target?: string; p: number; ms?: number; cost?: number; threshold?: number };
   /** Agent turns: from the end of the transcript to the first REAL spoken sentence (the ack excluded). */
   firstAnswerMs?: number;
   ack?: boolean;

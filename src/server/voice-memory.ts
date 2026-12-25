@@ -19,7 +19,7 @@ export type Outcome = (typeof OUTCOMES)[number];
 export interface JournalEntry {
   ts: number;
   heard: string;
-  route: 'parser' | 'agent' | 'pick';
+  route: 'parser' | 'agent' | 'pick' | 'decision';
   did: string;
   outcome: Outcome;
   tower?: string;
@@ -33,9 +33,14 @@ export interface JournalEntry {
   firstAnswerMs?: number;
   /** Agent turns: the short "one moment" acknowledgement actually started playing before the first sentence (#70). */
   ack?: boolean;
-  /** Speech to text: how long the transcription took, and what it cost. */
+  /** Speech to text: how long the transcription took, what it cost, and which model did it. */
   sttMs?: number;
   sttCost?: number;
+  sttModel?: string;
+  /** Agent turns: the chat model that answered. */
+  model?: string;
+  /** What the decision model chose for this turn, kept also when the turn went on to the agent. */
+  decision?: { model: string; action: string; target?: string; p: number; ms?: number; cost?: number; threshold?: number };
   /** Where the user was when they spoke: the focused layer and the selected node (ids). */
   layer?: string;
   node?: string;
@@ -60,6 +65,17 @@ const turnTime = (ts: unknown, now = Date.now()) => {
 const list = <T>(v: unknown, ok: (x: T) => boolean): T[] => (Array.isArray(v) ? (v as T[]).filter((x) => !!x && typeof x === 'object' && ok(x)) : []);
 /** A duration from the page: a finite number of ms, at least 0, rounded; anything else is left out. */
 const ms = (key: string, v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? { [key]: Math.round(v) } : {});
+const count = (key: string, v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? { [key]: v } : {});
+const decisionOf = (v: unknown): JournalEntry['decision'] => {
+  const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  if (typeof d.model !== 'string' || typeof d.action !== 'string' || typeof d.p !== 'number' || !(d.p >= 0 && d.p <= 1)) return undefined;
+  return {
+    model: clean(d.model, 80), action: clean(d.action, 80), p: d.p,
+    ...(typeof d.target === 'string' && d.target ? { target: clean(d.target, 120) } : {}),
+    ...ms('ms', d.ms), ...count('cost', d.cost), ...count('threshold', d.threshold),
+  };
+};
+const spend = (t: JournalEntry) => (t.cost ?? 0) + (t.sttCost ?? 0) + (t.decision?.cost ?? 0);
 const empty = (): Memory => ({ aliases: [], notes: [], pending: [], reviewedUpTo: 0 });
 const clean = (s: unknown, max = 300) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, max);
 
@@ -122,7 +138,8 @@ export function voiceStore(dir = userHome()) {
     dir,
     append(raw: Record<string, unknown>) {
       const outcome = OUTCOMES.includes(raw.outcome as Outcome) ? raw.outcome as Outcome : 'done';
-      const route = raw.route === 'agent' || raw.route === 'pick' ? raw.route : 'parser';
+      const route = raw.route === 'agent' || raw.route === 'pick' || raw.route === 'decision' ? raw.route : 'parser';
+      const decision = decisionOf(raw.decision);
       const entry: JournalEntry = {
         ts: turnTime(raw.ts), heard: clean(raw.heard), route, did: clean(raw.did, 600), outcome,
         ...(raw.tower ? { tower: clean(raw.tower, 120) } : {}),
@@ -135,6 +152,9 @@ export function voiceStore(dir = userHome()) {
         ...(Number.isFinite(raw.sttCost) && Number(raw.sttCost) >= 0 ? { sttCost: Number(raw.sttCost) } : {}),
         ...(typeof raw.layer === 'string' && raw.layer ? { layer: clean(raw.layer, 80) } : {}),
         ...(typeof raw.node === 'string' && raw.node ? { node: clean(raw.node, 80) } : {}),
+        ...(typeof raw.sttModel === 'string' && raw.sttModel ? { sttModel: clean(raw.sttModel, 80) } : {}),
+        ...(typeof raw.model === 'string' && raw.model ? { model: clean(raw.model, 80) } : {}),
+        ...(decision ? { decision } : {}),
       };
       if (!entry.heard) return undefined;
       write(journal, `${JSON.stringify(entry)}\n`, true);
@@ -207,8 +227,8 @@ export function voiceStore(dir = userHome()) {
         firstAnswerMs: average(turns.flatMap((t) => (t.firstAnswerMs === undefined ? [] : [t.firstAnswerMs]))),
         sttMs: average(turns.flatMap((t) => (t.sttMs === undefined ? [] : [t.sttMs]))),
         // Every stage a turn paid for: transcription and the agent (speech synthesis reports no cost).
-        cost: Number(turns.reduce((a, t) => a + (t.cost ?? 0) + (t.sttCost ?? 0), 0).toFixed(5)),
-        costPerTurn: turns.length ? Number((turns.reduce((a, t) => a + (t.cost ?? 0) + (t.sttCost ?? 0), 0) / turns.length).toFixed(6)) : 0,
+        cost: Number(turns.reduce((a, t) => a + spend(t), 0).toFixed(5)),
+        costPerTurn: turns.length ? Number((turns.reduce((a, t) => a + spend(t), 0) / turns.length).toFixed(6)) : 0,
         reviews: reviews.length,
         reviewCost: Number(reviews.reduce((a, r) => a + (r.cost ?? 0), 0).toFixed(5)),
       };
