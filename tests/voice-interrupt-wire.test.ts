@@ -143,3 +143,44 @@ describe('talking over a reply (#518)', () => {
     expect(audio.paused).toBe(false);
   });
 });
+
+describe('talking over a flowing general tour (#518)', () => {
+  /** Starts the overview on the open tower and lets its intro end, so the first layer's sentence is playing. */
+  const startTour = async () => {
+    useVoice.getState().run('panoramica guidata');
+    await vi.waitFor(() => expect(page.made.at(-1)?.paused).toBe(false));
+    page.made.at(-1)!.onended?.();
+    const { useStore } = await import('../src/app/store');
+    await vi.waitFor(() => expect(useStore.getState().focusedLayer).toBe(0));
+    return useStore;
+  };
+  /** The user speaks a clip: its words arrive as the transcript, after the reply was held and resumed or cut. */
+  const say = async (words: string) => {
+    mic.events!.voice!();
+    mic.events!.speaking(false);
+    page.heard = words;
+    clip();
+  };
+
+  it('a question keeps the tour running in place: no "Tour finished", the focused layer does not move', async () => {
+    await listen();
+    const useStore = await startTour();
+    const before = useStore.getState().focusedLayer;
+    const shown: string[] = [];
+    const unsub = useVoice.subscribe((s) => shown.push(s.did ?? ''));
+    await say('Dimmi di più sul livello');
+    await vi.waitFor(() => expect(useVoice.getState().did).toBe('Ecco.'));
+    unsub();
+    expect(shown).not.toContain('Tour finished');
+    expect(useStore.getState().focusedLayer).toBe(before);
+  });
+
+  it('"avanti" over the flowing tour goes to the next layer, and the tour is still running', async () => {
+    await listen();
+    const useStore = await startTour();
+    await say('avanti');
+    const tour = await import('../src/app/voice/tour');
+    await vi.waitFor(() => expect(useStore.getState().focusedLayer).toBe(1));
+    expect(tour.isTouring()).toBe(true);
+  });
+});

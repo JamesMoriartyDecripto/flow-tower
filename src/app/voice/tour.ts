@@ -21,6 +21,8 @@ export interface TourDeps {
   stopSpeaking(): void;
   /** Settings > Voice > Spoken replies. */
   spoken(): boolean;
+  /** Talking over a reply stops it at once (Settings > Voice > Interrupt by voice), so no pause between sentences is needed. */
+  interruptible?: () => boolean;
   /** The voice caption's "did" line. */
   caption(text: string): void;
   /** Re-arms the 2-minute idle stop of the mic, so a long tour does not turn it off. */
@@ -225,6 +227,33 @@ async function speakOverview(t: Tour, i: number, nar: TowerNarration, signal: Ab
 }
 
 /**
+ * Says the overview from layer `from` to the last in one queue: the intro and every sentence, each layer
+ * focused as its sentence plays. Only when talking over a reply stops it, so no pause is needed between them.
+ */
+async function speakFlowing(t: Tour, from: number, nar: TowerNarration, signal: AbortSignal, withIntro: boolean) {
+  const { deps } = t;
+  let played = false;
+  let sent = 0;
+  if (withIntro) {
+    sent++;
+    deps.say(nar.intro, () => { played = true; deps.keepAlive(); deps.caption(nar.intro); });
+  }
+  for (let i = from; i < nar.layers.length; i++) {
+    sent++;
+    deps.say(nar.layers[i], () => {
+      played = true;
+      deps.keepAlive();
+      showLayer(t, i, nar.layers[i]);
+    });
+  }
+  await until(deps.drained(), signal);
+  if (sent > 0 && !played) {
+    t.silent = true;
+    for (let i = from; i < nar.layers.length; i++) await captionOverview(t, i, nar, signal, withIntro && i === from);
+  }
+}
+
+/**
  * The overview (#518): the intro, then one sentence per layer. A details request walks that layer node by
  * node first, and the overview goes on from the next layer.
  */
@@ -237,7 +266,11 @@ async function walkOverview(t: Tour, from: number, details: boolean, intro: bool
     await walk(t, i, true, signal, i + 1);
     i++;
   }
-  for (; i < tower.layers.length; i++) await speakOverview(t, i, nar, signal, intro && i === from);
+  if (deps.spoken() && !t.silent && deps.interruptible?.()) {
+    await speakFlowing(t, i, nar, signal, intro && i === from);
+  } else {
+    for (; i < tower.layers.length; i++) await speakOverview(t, i, nar, signal, intro && i === from);
+  }
 }
 
 /**

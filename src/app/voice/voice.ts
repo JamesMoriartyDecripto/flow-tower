@@ -100,6 +100,7 @@ const tourDeps: TourDeps = {
   newReply,
   stopSpeaking,
   spoken: () => usePrefs.getState().voiceReplies,
+  interruptible: interrupting,
   caption: (did) => useVoice.setState({ did }),
   keepAlive: armIdle,
   busy: () => speaking || pending > 0,
@@ -241,7 +242,12 @@ async function start() {
         const text = listen(audio, format, mine, at);
         queue = queue.then(async () => {
           const got = await text;
-          if (got) await handle(got.text, mine, { sttMs: got.out.ms, sttCost: got.out.cost, language: got.out.language }, at.to);
+          if (!got) return;
+          try {
+            await handle(got.text, mine, { sttMs: got.out.ms, sttCost: got.out.cost, language: got.out.language }, at.to);
+          } finally {
+            if (got.settleAfter) interrupter.settle('real');
+          }
         }).catch((err) => { if (mine === session) flash((err as Error).message); }).finally(() => {
           if (mine !== session) return;
           pending--;
@@ -296,7 +302,7 @@ function armIdle() {
  * Uploads a clip and judges its text as soon as it is back: noise is dropped, a words-over-reply cut stops the
  * reply here, and what remains is returned for handle(). Never rejects: the caller queues the result.
  */
-async function listen(audio: Blob, format: string, mine: number, at: Recorded): Promise<{ text: string; out: Transcript } | undefined> {
+async function listen(audio: Blob, format: string, mine: number, at: Recorded): Promise<{ text: string; out: Transcript; settleAfter?: true } | undefined> {
   try {
     const out = await upload(audio, format);
     if (mine !== session) return undefined; // stopped while transcribing: the command no longer applies
@@ -313,18 +319,15 @@ async function listen(audio: Blob, format: string, mine: number, at: Recorded): 
       // A tour command ("avanti", "dettagli") interrupts the narration even though one word is no barge-in:
       // the tour is walked by these words, so they must land mid-sentence. Handled as any transcript after.
       const action = isTouring() ? parseNow(text) : undefined;
-      if (action && isTourCommand(action)) {
-        stopSpeaking();
-        interrupter.settle('real');
-        return { text, out };
-      }
+      // The reply stays held until handle() has run the tour command: tourControl() restarts the speech itself.
+      if (action && isTourCommand(action)) return { text, out, settleAfter: true };
       // Real words stop the reply; a cough or "ok" does not. A turn still being written has not spoken: it is not cut.
       const kind = bargeIn(text);
       if (kind === 'ignore') { interrupter.settle('ignore'); return undefined; }
+      stopTour();
       if (isSpeaking()) cutReply();
       // "basta" over a tour's narration ends the tour too, not just the reply.
       if (kind === 'stop') {
-        stopTour();
         useVoice.setState({ did: 'Stopped' });
         interrupter.settle('real');
         return undefined;

@@ -192,7 +192,7 @@ let held = false;
 /** A sentence is being synthesized for playNext(): it is the one that starts next, so resume must not start another. */
 let fetching = false;
 let abort = new AbortController();
-let spokenText = '';
+let lastPlayed: string[] = [];
 /** Told once when the browser refuses to play (autoplay blocked), until a sentence plays again. */
 let blocked: ((message: string) => void) | undefined;
 let blockedTold = false;
@@ -236,7 +236,6 @@ const prefetch = (signal: AbortSignal, n: number) => {
 
 /** `onPlay` runs when this sentence actually starts playing (a tour lights its node then), never when skipped. */
 export function say(sentence: string, onPlay?: () => void) {
-  spokenText += ` ${sentence}`;
   const signal = abort.signal;
   queue.push({ text: sentence, onPlay: () => { firstAnswer.resolve(performance.now()); onPlay?.(); } });
   // One player at a time: set before the first blob arrives, or every sentence would start its own.
@@ -288,6 +287,7 @@ async function playNext(signal: AbortSignal) {
     await audio.play();
     playbackOn(performance.now(), 'audible');
     firstPlay.resolve(performance.now()); // only the first call counts: a promise settles once
+    lastPlayed = [...lastPlayed, next.text].slice(-2);
     next.onPlay?.();
     blockedTold = false;
     ahead = AHEAD;
@@ -327,12 +327,11 @@ export function firstAnswerAudio(maxMs = 10_000): Promise<number | undefined> {
   return Promise.race([firstAnswer.promise, new Promise<undefined>((r) => setTimeout(r, maxMs))]);
 }
 
-/** A new reply: forget what the last one said (the echo filter compares with this reply only). */
+/** A new reply: the echo filter keeps the sentences that last played until the next one starts. */
 export function newReply() {
   const wasHeld = held;
   stopSpeaking();
   held = wasHeld;
-  spokenText = '';
 }
 
 /**
@@ -395,7 +394,7 @@ export function drained(): Promise<void> {
 export const isSpeaking = () => draining;
 
 /** A transcript of our own reply caught by the mic (echo the canceller missed), judged on when it was recorded. */
-export const isEcho = (transcript: string, at: Recorded) => echoOf(transcript, spokenText, at);
+export const isEcho = (transcript: string, at: Recorded) => echoOf(transcript, lastPlayed.join(' '), at);
 
 /** Questions and requests about the screen go to the agent; plain navigation stays with the parser. */
 export function wantsAgent(text: string) {
@@ -411,7 +410,6 @@ export function wantsAgent(text: string) {
  * function is the only way it touches the queue.
  */
 export function enqueueReady(text: string, blob: Blob, onPlay?: () => void) {
-  spokenText += ` ${text}`;
   const signal = abort.signal;
   queue.push({ text, ready: blob, onPlay });
   if (!draining) { draining = true; playbackOn(); void playNext(signal); } else prefetch(signal, ahead);

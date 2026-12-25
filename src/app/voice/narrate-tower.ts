@@ -19,7 +19,7 @@ export const TOWER_TOOL: ToolDef = {
     parameters: {
       type: 'object',
       properties: {
-        intro: { type: 'string', description: 'One or two short sentences on what the whole system does.' },
+        intro: { type: 'string', description: 'One spoken sentence, at most 20 words, on what the whole system does.' },
         layers: {
           type: 'array',
           description: 'One line per layer, in the order given.',
@@ -27,7 +27,7 @@ export const TOWER_TOOL: ToolDef = {
             type: 'object',
             properties: {
               layer: { type: 'integer', description: 'The layer number, as given.' },
-              sentence: { type: 'string', description: 'One spoken sentence, at most 25 words, on what the layer is for.' },
+              sentence: { type: 'string', description: 'One spoken sentence, at most 18 words, on what the layer is for.' },
             },
             required: ['layer', 'sentence'],
             additionalProperties: false,
@@ -40,7 +40,7 @@ export const TOWER_TOOL: ToolDef = {
   },
 };
 
-const NARRATOR = `You explain a whole Flow Tower aloud, in general. Call narrate_tower once. Write in the language named by the Language line, whatever the language of the brief. Plain spoken text, no markdown, lists or code. Use only the brief: never guess, never add a fact that is not in it. intro: one or two short sentences on what the whole system does and for whom, not how many layers it has. layers: exactly one line per layer, in the order given, with its number and one spoken sentence of at most 25 words on what that layer is for and how it follows from the one before. Tell one story from the first layer to the last. Do not list or name single nodes, commands or files. Do not say the layer's number or read its title aloud as a heading.`;
+const NARRATOR = `You explain a whole Flow Tower aloud, in general. Call narrate_tower once. Write in the language named by the Language line, whatever the language of the brief. Plain spoken text, no markdown, lists or code. Use only the brief: never guess, never add a fact that is not in it. intro: one spoken sentence of at most 20 words on what the whole system does and for whom, not how many layers it has. layers: exactly one line per layer, in the order given, with its number and one spoken sentence of at most 18 words on what that layer is for and how it follows from the one before. Tell one story from the first layer to the last. Do not list or name single nodes, commands or files. Do not say the layer's number or read its title aloud as a heading.`;
 
 /** The tower's own text for one layer: its title and the first sentence of its description. */
 const ownLayerText = (title: string, description?: string) => {
