@@ -8,15 +8,16 @@ import { followSentence } from './follow';
 import { execute, NOT_UNDERSTOOD } from './actions';
 import { openMic, type Mic } from './mic';
 import { ackLanguage, armAck, warmAck } from './ack';
-import { drained, firstAnswerAudio, firstAudio, converse, forget, isEcho, isSpeaking, newReply, onPlaybackBlocked, say, stopSpeaking, wantsAgent } from './agent';
+import { drained, firstAnswerAudio, firstAudio, converse, forget, holdSpeaking, isEcho, isSpeaking, newReply, onPlaybackBlocked, resumeSpeaking, say, stopSpeaking, wantsAgent } from './agent';
 import { narrateLayer } from './narrate';
 import { narrateTower } from './narrate-tower';
 import { isTourCommand, isTouring, stopTour, tourControl, type TourDeps } from './tour';
 import { clearAgentSearch } from './tools';
 import { voiceUnavailable } from './unavailable';
 import { bargeIn, keepClip, playedDuring, type Recorded } from './duplex';
-import { isHallucination, otherScript } from './noise';
-import { transcribe as upload } from './transcribe';
+import { createInterrupter } from './interrupt';
+import { isHallucination, otherScript, stripNoise } from './noise';
+import { transcribe as upload, type Transcript } from './transcribe';
 import { applyAliases, interrupted, judgeLast, loadMemory, notesForAgent, record, reviewIfDue } from './journal';
 
 export type VoiceStatus = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking';
@@ -67,6 +68,14 @@ let languageHinted = false;
 let turnAbort = new AbortController();
 /** Cancels the pending "one moment" arming of the agent turn in flight (#70). */
 let cancelAck: (() => void) | undefined;
+/** Talking over a reply (#518): the reply is held while the clip is judged, then resumed or cut. */
+const interrupter = createInterrupter({
+  hold: holdSpeaking,
+  resume: resumeSpeaking,
+  speaking: isSpeaking,
+  tooNoisy: () => flash('The speakers reach the microphone, so talking over a reply is off for now: lower the volume or use headphones. Esc stops a reply.'),
+});
+const interrupting = () => usePrefs.getState().voiceInterrupt && interrupter.enabled();
 
 /**
  * The parser action for a transcript, from the store as it is now: a pending choice answers it, otherwise
@@ -138,14 +147,21 @@ export const useVoice = create<VoiceState>((set, get) => ({
     if (isTouring()) { stopTour(); set({ did: 'Tour stopped' }); return true; }
     const t = turnNow;
     if (!isSpeaking() && !(t?.spoke && !t.muted)) return false;
-    stopSpeaking();
-    // The turn still streaming: say nothing more of it, stop its stream (no later tool call may move the
-    // view after Esc), and record it as interrupted. A turn already recorded (its reply still playing) is
-    // marked instead.
-    if (t) { t.muted = true; turnAbort.abort(); } else interrupted();
+    cutReply();
     return true;
   },
 }));
+
+/**
+ * Cuts the reply at once: the sound stops, and the turn still streaming says nothing more of it and stops its
+ * stream (no later tool call may move the view), recorded as interrupted. A turn already recorded (its reply
+ * still playing) is marked instead.
+ */
+function cutReply() {
+  stopSpeaking();
+  const t = turnNow;
+  if (t) { t.muted = true; turnAbort.abort(); } else interrupted();
+}
 
 // A pending choice belongs to what was on screen when it was offered: moving anywhere else drops it.
 useStore.subscribe((s, prev) => {
@@ -181,6 +197,7 @@ async function start() {
   // A fresh session: no count or queue left over from a stopped one (its fetch may still be in flight).
   pending = 0;
   queue = Promise.resolve();
+  interrupter.reset();
   tailHinted = false;
   languageHinted = false;
   clearTimeout(hideError);
@@ -197,16 +214,18 @@ async function start() {
   if (!config.cloud) return fail('Voice commands need OPENROUTER_API_KEY in ~/.config/flow-tower/.env (or the git-ignored .env in the flow-tower folder), then a restart.');
   try {
     const opened = await openMic({
+      voice: () => { if (interrupting()) interrupter.voice(); },
       speaking: (on) => {
         // Half-duplex: our own reply in the speakers is not the user speaking.
-        speaking = on && (usePrefs.getState().voiceInterrupt || !isSpeaking());
+        speaking = on && (interrupting() || !isSpeaking());
+        if (!on) interrupter.speechEnd();
         if (mine === session) set({ status: status() });
       },
       clip: (audio, format, at) => {
         if (mine !== session) return; // the recorder's last clip can land just after a stop
         // Decided on when it was recorded, not when it would be transcribed: a clip recorded while the
         // reply played is the reply itself (laptop speakers), unless the user turned on interrupting by voice.
-        if (!keepClip(at, usePrefs.getState().voiceInterrupt)) {
+        if (!keepClip(at, interrupting())) {
           // Started just after the reply ended (not during it): the user was quick, tell them why it was missed.
           // During a tour the words that matter are the pause between layers, so the hint names that instead.
           if (!playedDuring(at, 0) && !tailHinted) {
@@ -215,9 +234,15 @@ async function start() {
           }
           return;
         }
+        interrupter.clip();
         pending++;
         set({ status: status() });
-        queue = queue.then(() => transcribe(audio, format, mine, at)).finally(() => {
+        // The upload starts at once; only what comes after the text waits its turn in the queue.
+        const text = listen(audio, format, mine, at);
+        queue = queue.then(async () => {
+          const got = await text;
+          if (got) await handle(got.text, mine, { sttMs: got.out.ms, sttCost: got.out.cost, language: got.out.language }, at.to);
+        }).catch((err) => { if (mine === session) flash((err as Error).message); }).finally(() => {
           if (mine !== session) return;
           pending--;
           set({ status: status() });
@@ -256,6 +281,7 @@ function stop() {
   mic?.close();
   mic = undefined;
   speaking = false;
+  interrupter.reset();
   clearTimeout(idle);
   clearTimeout(hideError);
   useVoice.setState({ status: 'off', options: undefined, error: undefined });
@@ -266,42 +292,52 @@ function armIdle() {
   idle = setTimeout(stop, IDLE_OFF_MS);
 }
 
-async function transcribe(audio: Blob, format: string, mine: number, at: Recorded) {
-  if (mine !== session) return;
-  const language = usePrefs.getState().voiceLanguage;
+/**
+ * Uploads a clip and judges its text as soon as it is back: noise is dropped, a words-over-reply cut stops the
+ * reply here, and what remains is returned for handle(). Never rejects: the caller queues the result.
+ */
+async function listen(audio: Blob, format: string, mine: number, at: Recorded): Promise<{ text: string; out: Transcript } | undefined> {
   try {
     const out = await upload(audio, format);
-    if (mine !== session) return; // stopped while transcribing: the command no longer applies
-    const text = out.text;
+    if (mine !== session) return undefined; // stopped while transcribing: the command no longer applies
+    const text = stripNoise(out.text);
     // Our own reply caught by the mic, or what Whisper writes for noise ("Grazie.", "Thank you."): dropped
     // before anything handles or journals it.
-    if (!text || isEcho(text, at) || isHallucination(text)) return;
-    if (language === 'auto' && !languageHinted && otherScript(text)) {
+    if (!text || isEcho(text, at) || isHallucination(text)) { interrupter.settle('nothing'); return undefined; }
+    if (usePrefs.getState().voiceLanguage === 'auto' && !languageHinted && otherScript(text)) {
       languageHinted = true;
       flash('Heard another language? Pick yours in Settings > Voice > Spoken language.');
     }
-    if (playedDuring(at, 0, 'audible')) {
+    // Over a reply: the speakers played it, or the reply is speaking while the user talks (with interrupting on).
+    if (playedDuring(at, 0) || (isSpeaking() && interrupting())) {
       // A tour command ("avanti", "dettagli") interrupts the narration even though one word is no barge-in:
       // the tour is walked by these words, so they must land mid-sentence. Handled as any transcript after.
       const action = isTouring() ? parseNow(text) : undefined;
       if (action && isTourCommand(action)) {
         stopSpeaking();
-        await handle(text, mine, { sttMs: out.ms, sttCost: out.cost, language: out.language }, at.to);
-        return;
+        interrupter.settle('real');
+        return { text, out };
       }
-      // Barge-in (only with "Interrupt by voice" on), for clips over the reply actually coming out of the
-      // speakers (not its tail, not the silent wait for synthesis): real words stop it; a cough or "ok" does not.
+      // Real words stop the reply; a cough or "ok" does not. A turn still being written has not spoken: it is not cut.
       const kind = bargeIn(text);
-      if (kind === 'ignore') return;
-      if (isSpeaking()) { stopSpeaking(); interrupted(); }
+      if (kind === 'ignore') { interrupter.settle('ignore'); return undefined; }
+      if (isSpeaking()) cutReply();
       // "basta" over a tour's narration ends the tour too, not just the reply.
-      if (kind === 'stop') { stopTour(); return; }
+      if (kind === 'stop') {
+        stopTour();
+        useVoice.setState({ did: 'Stopped' });
+        interrupter.settle('real');
+        return undefined;
+      }
+      interrupter.settle('real');
+      return { text, out };
     }
-    // What this stage took and cost, the language, and when the speech ended: journaled with the turn,
-    // and the end of speech is what the acknowledgement timer counts from (#70).
-    await handle(text, mine, { sttMs: out.ms, sttCost: out.cost, language: out.language }, at.to);
+    interrupter.settle('real');
+    return { text, out };
   } catch (err) {
+    interrupter.settle('ignore');
     if (mine === session) flash((err as Error).message);
+    return undefined;
   }
 }
 
