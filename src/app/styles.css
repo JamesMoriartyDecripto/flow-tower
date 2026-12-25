@@ -538,6 +538,9 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); bo
 .voice-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--live-run); animation: pulse 1.2s infinite; }
 .voice-caption.off .voice-state { color: var(--dim); }
 .voice-caption.off .voice-state i { background: var(--dim); animation: none; }
+@media (min-width: 1100px) {
+  body:has(.inspector) .voice-caption { left: 268px; right: 448px; width: fit-content; margin-inline: auto; transform: none; }
+}
 .voice-heard { font: 500 15px var(--ui); }
 .voice-heard b { color: var(--orange); font-weight: 600; }
 .voice-error { color: var(--error); font-size: 13px; }
