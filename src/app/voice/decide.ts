@@ -32,6 +32,13 @@ function typesIn(text: string): VoiceAction | undefined {
   return only.length ? { kind: 'types', only } : undefined;
 }
 
+const ITALIAN_WORDS = new Set(['il', 'lo', 'la', 'le', 'gli', 'un', 'una', 'per', 'di', 'del', 'della', 'nella', 'mi', 'fammi', 'fai', 'portami', 'raccontami', 'raccontandomela', 'spiegami', 'giro', 'torre', 'visita', 'panoramica', 'tutta', 'questa']);
+
+/** The language of a tour the decision model started: Italian when any word of the transcript is one of its words. */
+export function tourLanguage(text: string): 'it' | 'en' {
+  return norm(text).split(' ').some((w) => ITALIAN_WORDS.has(w)) ? 'it' : 'en';
+}
+
 /** The parser action a decision stands for; undefined when it names nothing the app can do. */
 export function toAction(d: Decision, text: string, tower: ResolvedTower): VoiceAction | undefined {
   switch (d.action) {
@@ -50,7 +57,7 @@ export function toAction(d: Decision, text: string, tower: ResolvedTower): Voice
     case 'scroll_up': return { kind: 'scroll', to: 'up' };
     case 'filter_types': return typesIn(text);
     case 'show_all_types': return { kind: 'types' };
-    case 'guided_tour': return { kind: 'tour', op: 'start', said: text };
+    case 'guided_tour': return { kind: 'tour', op: 'start', said: text, lang: tourLanguage(text) };
     case 'mic_off': return { kind: 'mic-off' };
     case 'ask_agent':
     case 'ignore': return undefined;
