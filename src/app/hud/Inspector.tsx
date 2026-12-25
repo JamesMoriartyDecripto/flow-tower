@@ -34,8 +34,14 @@ export function Inspector() {
     const onTab = (e: Event) => {
       if (!node) return;
       const open: Tab[] = ['overview', ...(node.prompt ? ['prompt' as const] : []), ...(node.tools.length ? ['tools' as const] : []), ...(node.files.length + node.resources.length ? ['files' as const] : [])];
+      const detail = (e as CustomEvent<number | Tab>).detail;
+      // A tab name opens that tab when the node has it; a number steps through the open tabs.
+      if (typeof detail === 'string') {
+        if (open.includes(detail)) setTab(detail);
+        return;
+      }
       refocus.current = !!document.activeElement?.closest('.inspector .tabs');
-      setTab((cur) => open[(open.indexOf(cur) + (e as CustomEvent<number>).detail + open.length) % open.length]);
+      setTab((cur) => open[(open.indexOf(cur) + detail + open.length) % open.length]);
     };
     window.addEventListener('flow-tower:tab', onTab);
     return () => window.removeEventListener('flow-tower:tab', onTab);
