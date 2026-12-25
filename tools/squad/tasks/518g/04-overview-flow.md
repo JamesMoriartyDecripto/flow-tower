@@ -10,8 +10,10 @@ Why (#518): measured live, each layer of the general tour takes about 13 s, 4 of
 2. Overview tour, spoken, with interruptible() true: the intro and the sentences of all the remaining layers are queued in one go, each sentence's onPlay doing what it does today (focusLayer, select(undefined), caption, t.at), then one drained(). keepAlive runs as each sentence starts to play. Otherwise (interruptible false or missing, captions only, silent) it works as today. next / previous / details / stop work the same in both.
 3. agent.ts isEcho: compare the clip only with the last two sentences that started to play, not with the whole reply: against nine sentences a real question shares most of its words and would be dropped as an echo. newReply() and stopSpeaking() keep them until the next sentence plays, because a clip may arrive just after a stop.
 
+4. narrate-tower.ts: the intro took 20 s to say. In the system message `intro: one or two short sentences on what the whole system does and for whom, not how many layers it has.` becomes `intro: one spoken sentence of at most 20 words on what the whole system does and for whom, not how many layers it has.`, and `one spoken sentence of at most 25 words` becomes `one spoken sentence of at most 18 words`. The tool descriptions say the same: 'One spoken sentence, at most 20 words, on what the whole system does.' and 'One spoken sentence, at most 18 words, on what the layer is for.'
+
 New test file tests/voice-overview-flow.test.ts: with interruptible the intro and every layer's sentence are said before the first drained() resolves, and layers follow onPlay; without it, one drained() per layer as before; 'next' in the flowing tour restarts from the layer that was playing plus one; isEcho is true for words of the sentence playing, false for words said only by a sentence three back.
 
 Skills: tests
 
-Files: src/app/voice/tour.ts, src/app/voice/agent.ts, src/app/voice/voice.ts, tests/voice-overview-flow.test.ts+, tests/voice-tour-overview.test.ts (optional), tests/voice-agent.test.ts (optional)
+Files: src/app/voice/narrate-tower.ts, tests/voice-narrate-tower.test.ts (optional), src/app/voice/tour.ts, src/app/voice/agent.ts, src/app/voice/voice.ts, tests/voice-overview-flow.test.ts+, tests/voice-tour-overview.test.ts (optional), tests/voice-agent.test.ts (optional)
