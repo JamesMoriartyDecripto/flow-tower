@@ -329,7 +329,9 @@ export function firstAnswerAudio(maxMs = 10_000): Promise<number | undefined> {
 
 /** A new reply: forget what the last one said (the echo filter compares with this reply only). */
 export function newReply() {
+  const wasHeld = held;
   stopSpeaking();
+  held = wasHeld;
   spokenText = '';
 }
 

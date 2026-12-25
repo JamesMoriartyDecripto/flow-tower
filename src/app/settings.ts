@@ -57,8 +57,8 @@ interface Prefs {
   voiceReplies: boolean;
   /** Keep a local journal of voice turns and learn from it (#68). Off by default: consent first. */
   voiceJournal: boolean;
-  /** Words heard while a reply plays cut it short. Off (default): laptop speakers leak into the mic. */
-  voiceBargeIn: boolean;
+  /** Words heard while a reply plays cut it short. Off: the mic ignores what it hears while a reply plays. */
+  voiceInterrupt: boolean;
   /** How readily the mic takes a sound for speech (voice/noise.ts). Low for noisy laptops (fans). */
   voiceSensitivity: VoiceSensitivity;
   /** Silence that ends a command (voice/takes.ts). Quick for short commands, long for thinking pauses. */
@@ -79,7 +79,7 @@ interface Prefs {
 const KEY = 'flow-tower:prefs';
 
 interface Saved {
-  theme?: string; bloom?: number; plateOpacity?: number; flowNodes?: Partial<Flow>; flowLayers?: Partial<Flow>; show?: Partial<Visibility>; chips?: boolean; hints?: boolean; towerInfo?: boolean; viewerWrap?: boolean; markdownSource?: boolean; defaultView?: DefaultView; voiceLanguage?: VoiceLanguage; voiceReplies?: boolean; voiceJournal?: boolean; voiceBargeIn?: boolean; voiceSensitivity?: VoiceSensitivity; voicePause?: VoicePause; uiScale?: number; textFont?: TextFont; titleFont?: TitleFont;
+  theme?: string; bloom?: number; plateOpacity?: number; flowNodes?: Partial<Flow>; flowLayers?: Partial<Flow>; show?: Partial<Visibility>; chips?: boolean; hints?: boolean; towerInfo?: boolean; viewerWrap?: boolean; markdownSource?: boolean; defaultView?: DefaultView; voiceLanguage?: VoiceLanguage; voiceReplies?: boolean; voiceJournal?: boolean; voiceInterrupt?: boolean; voiceSensitivity?: VoiceSensitivity; voicePause?: VoicePause; uiScale?: number; textFont?: TextFont; titleFont?: TitleFont;
   quality?: Quality; animations?: boolean; particles?: boolean; explode?: number; spotlight?: boolean; follow?: boolean;
 }
 
@@ -111,7 +111,7 @@ export const usePrefs = create<Prefs>()((set, get) => ({
   voiceLanguage: saved.voiceLanguage ?? 'auto',
   voiceReplies: saved.voiceReplies ?? true,
   voiceJournal: saved.voiceJournal ?? false,
-  voiceBargeIn: saved.voiceBargeIn ?? false,
+  voiceInterrupt: saved.voiceInterrupt ?? true,
   voiceSensitivity: saved.voiceSensitivity ?? 'normal',
   voicePause: saved.voicePause ?? 'normal',
   uiScale: saved.uiScale ?? 1,
@@ -165,7 +165,7 @@ export function initPrefs() {
     const ui = useStore.getState();
     const live = useLive.getState();
     const data: Saved = {
-      theme: p.theme, bloom: p.bloom, plateOpacity: p.plateOpacity, flowNodes: p.flowNodes, flowLayers: p.flowLayers, show: p.show, chips: p.chips, hints: p.hints, towerInfo: p.towerInfo, viewerWrap: p.viewerWrap, markdownSource: p.markdownSource, defaultView: p.defaultView, voiceLanguage: p.voiceLanguage, voiceReplies: p.voiceReplies, voiceJournal: p.voiceJournal, voiceBargeIn: p.voiceBargeIn, voiceSensitivity: p.voiceSensitivity, voicePause: p.voicePause, uiScale: p.uiScale, textFont: p.textFont, titleFont: p.titleFont,
+      theme: p.theme, bloom: p.bloom, plateOpacity: p.plateOpacity, flowNodes: p.flowNodes, flowLayers: p.flowLayers, show: p.show, chips: p.chips, hints: p.hints, towerInfo: p.towerInfo, viewerWrap: p.viewerWrap, markdownSource: p.markdownSource, defaultView: p.defaultView, voiceLanguage: p.voiceLanguage, voiceReplies: p.voiceReplies, voiceJournal: p.voiceJournal, voiceInterrupt: p.voiceInterrupt, voiceSensitivity: p.voiceSensitivity, voicePause: p.voicePause, uiScale: p.uiScale, textFont: p.textFont, titleFont: p.titleFont,
       quality: qualityToSave(qualityChosen, ui.quality), animations: ui.animations, particles: ui.particles, explode: ui.explode,
       spotlight: live.spotlight, follow: live.follow,
     };

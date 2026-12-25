@@ -30,6 +30,8 @@ export function createInterrupter(deps: InterrupterDeps) {
   let enabled = true;
   let clips = 0;
   let replyWasSpeaking = false;
+  let held = false;
+  let userSpeaking = false;
   let alarms: number[] = [];
   let cancelClick: (() => void) | undefined;
   let cancelLimit: (() => void) | undefined;
@@ -38,6 +40,8 @@ export function createInterrupter(deps: InterrupterDeps) {
     cancelLimit?.();
     cancelLimit = undefined;
     clips = 0;
+    held = false;
+    userSpeaking = false;
     replyWasSpeaking = false;
     deps.resume();
   }
@@ -54,8 +58,8 @@ export function createInterrupter(deps: InterrupterDeps) {
   function settle(verdict: Verdict) {
     if (clips > 0) clips -= 1;
     if (verdict === 'nothing' && replyWasSpeaking) falseAlarm();
-    if (clips > 0) return;
-    if (verdict === 'real' || !deps.speaking()) release();
+    if (clips > 0 || userSpeaking) return;
+    release();
   }
 
   return {
@@ -63,12 +67,16 @@ export function createInterrupter(deps: InterrupterDeps) {
 
     voice() {
       if (!enabled) return;
+      held = true;
+      userSpeaking = true;
       replyWasSpeaking ||= deps.speaking();
       deps.hold();
       cancelLimit ??= later(release, HOLD_MAX_MS);
     },
 
     speechEnd() {
+      if (!held) return;
+      userSpeaking = false;
       cancelClick = later(() => {
         cancelClick = undefined;
         if (clips === 0) settle('nothing');

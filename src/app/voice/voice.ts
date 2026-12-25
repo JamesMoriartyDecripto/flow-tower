@@ -16,6 +16,7 @@ import { clearAgentSearch } from './tools';
 import { voiceUnavailable } from './unavailable';
 import { bargeIn, keepClip, playedDuring, type Recorded } from './duplex';
 import { isHallucination, otherScript } from './noise';
+import { transcribe as upload } from './transcribe';
 import { applyAliases, interrupted, judgeLast, loadMemory, notesForAgent, record, reviewIfDue } from './journal';
 
 export type VoiceStatus = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking';
@@ -44,8 +45,6 @@ interface VoiceState {
   hush(): boolean;
 }
 
-/** Proves a request comes from this page: src/server/voice.ts refuses POSTs without it. */
-const VOICE_HEADER = 'x-flow-tower-voice';
 /** Listening stops by itself after this long without an understood command (privacy, battery). */
 const IDLE_OFF_MS = 120_000;
 let mic: Mic | undefined;
@@ -200,14 +199,14 @@ async function start() {
     const opened = await openMic({
       speaking: (on) => {
         // Half-duplex: our own reply in the speakers is not the user speaking.
-        speaking = on && (usePrefs.getState().voiceBargeIn || !isSpeaking());
+        speaking = on && (usePrefs.getState().voiceInterrupt || !isSpeaking());
         if (mine === session) set({ status: status() });
       },
       clip: (audio, format, at) => {
         if (mine !== session) return; // the recorder's last clip can land just after a stop
         // Decided on when it was recorded, not when it would be transcribed: a clip recorded while the
         // reply played is the reply itself (laptop speakers), unless the user turned on interrupting by voice.
-        if (!keepClip(at, usePrefs.getState().voiceBargeIn)) {
+        if (!keepClip(at, usePrefs.getState().voiceInterrupt)) {
           // Started just after the reply ended (not during it): the user was quick, tell them why it was missed.
           // During a tour the words that matter are the pause between layers, so the hint names that instead.
           if (!playedDuring(at, 0) && !tailHinted) {
@@ -271,17 +270,9 @@ async function transcribe(audio: Blob, format: string, mine: number, at: Recorde
   if (mine !== session) return;
   const language = usePrefs.getState().voiceLanguage;
   try {
-    const r = await fetch('/api/voice', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', [VOICE_HEADER]: '1' },
-      // The language set in Settings (Voice), or none: the browser's UI language is not the speaker's, and Whisper
-      // detects it from the clip. A hint helps short commands.
-      body: JSON.stringify({ audio: await base64(audio), format, ...(language !== 'auto' && { language }) }),
-    });
-    const out = (await r.json()) as { text?: string; error?: string; ms?: number; cost?: number; language?: string };
+    const out = await upload(audio, format);
     if (mine !== session) return; // stopped while transcribing: the command no longer applies
-    if (!r.ok) throw new Error(out.error ?? `HTTP ${r.status}`);
-    const text = out.text?.trim();
+    const text = out.text;
     // Our own reply caught by the mic, or what Whisper writes for noise ("Grazie.", "Thank you."): dropped
     // before anything handles or journals it.
     if (!text || isEcho(text, at) || isHallucination(text)) return;
@@ -436,9 +427,3 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   });
 }
 
-const base64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-  reader.onerror = () => reject(reader.error);
-  reader.readAsDataURL(blob);
-});

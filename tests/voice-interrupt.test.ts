@@ -72,24 +72,43 @@ function falseAlarm(m: ReturnType<typeof createInterrupter>, advance: (ms: numbe
 }
 
 describe('interrupter', () => {
-  it('holds on a voice and resumes on nothing or ignore', () => {
-    const w = fakeWorld(false);
+  it('holds on a voice and resumes on nothing or ignore, while the reply is still speaking', () => {
+    const w = fakeWorld(true);
     const m = createInterrupter(w.deps);
     m.voice();
     expect(w.deps.hold).toHaveBeenCalledTimes(1);
+    m.speechEnd();
     m.clip();
     m.settle('nothing');
     expect(w.deps.resume).toHaveBeenCalledTimes(1);
+    m.speechEnd();
     m.voice();
+    m.speechEnd();
     m.clip();
     m.settle('ignore');
     expect(w.deps.resume).toHaveBeenCalledTimes(2);
   });
 
-  it('waits for the second verdict when two clips are transcribed', () => {
-    const w = fakeWorld(false);
+  it('does not resume on a verdict that arrives while the user speaks again, but does on the next one', () => {
+    const w = fakeWorld(true);
     const m = createInterrupter(w.deps);
     m.voice();
+    m.clip();
+    m.speechEnd();
+    m.voice();
+    m.settle('ignore');
+    expect(w.deps.resume).not.toHaveBeenCalled();
+    m.speechEnd();
+    m.clip();
+    m.settle('ignore');
+    expect(w.deps.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the second verdict when two clips are transcribed', () => {
+    const w = fakeWorld(true);
+    const m = createInterrupter(w.deps);
+    m.voice();
+    m.speechEnd();
     m.clip();
     m.clip();
     m.settle('ignore');
@@ -99,7 +118,7 @@ describe('interrupter', () => {
   });
 
   it('resumes a click 200 ms after its end, but not when a clip follows', () => {
-    const w = fakeWorld(false);
+    const w = fakeWorld(true);
     const m = createInterrupter(w.deps);
     m.voice();
     m.speechEnd();

@@ -87,6 +87,21 @@ describe('holding a reply while the user talks', () => {
     agent.stopSpeaking();
   });
 
+  it('newReply() keeps a hold: the next reply waits for resumeSpeaking()', async () => {
+    const made = fakePage();
+    agent.newReply();
+    agent.say('Una frase lunga.');
+    await vi.waitFor(() => expect(made).toHaveLength(1));
+    agent.holdSpeaking();
+    agent.newReply();
+    agent.say('Nuova risposta.');
+    await pause(20);
+    expect(made).toHaveLength(1);
+    agent.resumeSpeaking();
+    await vi.waitFor(() => expect(made).toHaveLength(2));
+    agent.stopSpeaking();
+  });
+
   it('drained() waits through a hold and resolves when the sentence ends after resume', async () => {
     const made = fakePage();
     agent.newReply();
