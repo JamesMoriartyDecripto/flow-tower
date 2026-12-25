@@ -55,7 +55,9 @@ test('coming back from a nested tower aims at the node that opened it', async ({
   const index = layers
     .map((l, i) => ({ i, nested: l.nodes.find((n) => n.tower) }))
     .filter((c) => c.nested)
-    .reduce((far, c) => (Math.abs(c.i - middle) > Math.abs(far - middle) ? c.i : far), -1);
+    .map((c) => c.i)
+    .sort((a, b) => Math.abs(b - middle) - Math.abs(a - middle))[0];
+  expect(index, 'dev-squad has a node with a nested tower').toBeDefined();
   const node = layers[index].nodes.find((n) => n.tower)!;
   await pressUntil(page, 'PageDown', (s) => s.focusedLayer === index);
   await page.evaluate((key) => (window as unknown as { __flowTower: { store: { getState(): { select(k: string): void } } } })
