@@ -5,16 +5,17 @@ import { learningRoutes, type LearningDeps } from './voice-learning.ts';
 export const OPENROUTER = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_STT = `${OPENROUTER}/audio/transcriptions`;
 /**
- * Defaults picked on 2026-10-10 (examples/voice-commands/options): fast, cheap, multilingual, zero data retention.
- * The agent model won a benchmark of six on the real tool loop: first real sentence 1.8 s, always right, two steps.
+ * Defaults picked on 2026-12-25 (examples/voice-commands/options/llm-intent.md): fast, cheap, multilingual, zero data retention.
  */
 export const VOICE_DEFAULTS = {
   stt: 'openai/whisper-large-v3-turbo',
-  chat: 'google/gemini-3.5-flash-lite',
+  chat: 'meta/muse-ember-1.1',
+  effort: 'minimal',
   tts: 'elevenlabs/eleven-flash-v2.5',
   /** One voice that speaks every language the model knows: the reply follows the user's language. */
   voice: 'alice',
 };
+export const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high'] as const;
 const FORMATS = new Set(['webm', 'ogg', 'm4a', 'wav', 'mp3']);
 /** Sent by the app's own page. No simple (preflight-free) request can carry a custom header. */
 export const VOICE_HEADER = 'x-flow-tower-voice';
@@ -33,6 +34,7 @@ export interface VoiceConfig {
   /** Speech-to-text model (kept as `model` for the transcription-only callers). */
   model: string;
   chatModel?: string;
+  chatEffort?: string;
   ttsModel?: string;
   voice?: string;
   /** Route only to providers that keep no data (OpenRouter `provider.zdr`). */
@@ -63,6 +65,9 @@ interface Route {
 export function voiceHandler(cfg: VoiceConfig) {
   const call = cfg.fetch ?? fetch;
   const chatModel = cfg.chatModel ?? VOICE_DEFAULTS.chat;
+  // A model other than the default keeps its own reasoning effort unless the config names one it accepts.
+  const chosenEffort = EFFORTS.find((e) => e === cfg.chatEffort);
+  const effort = chosenEffort ?? (chatModel === VOICE_DEFAULTS.chat ? VOICE_DEFAULTS.effort : undefined);
   const ttsModel = cfg.ttsModel ?? VOICE_DEFAULTS.tts;
   const voice = cfg.voice ?? VOICE_DEFAULTS.voice;
   const provider = cfg.zdr ? { zdr: true } : undefined;
@@ -117,10 +122,11 @@ export function voiceHandler(cfg: VoiceConfig) {
         const started = Date.now();
         const r = await upstream('/chat/completions', {
           model: chatModel, messages, tools, max_tokens: max_tokens ?? CHAT_MAX_TOKENS,
+          ...(effort && { reasoning: { effort } }),
           // The breakpoint trails the last cacheable block and moves forward as the conversation grows (https://openrouter.ai/docs/guides/best-practices/prompt-caching).
           ...cacheControl(chatModel),
-          // The last step of a turn must answer with what it has: no more tool calls.
-          tool_choice: answer === true ? 'none' : 'auto',
+          // The last step of a turn must answer with what it has: no more tool calls. The meta/ endpoint refuses 'none', so it gets 'auto' (the page ignores a call on the last step).
+          tool_choice: answer === true && !chatModel.startsWith('meta/') ? 'none' : 'auto',
           // Only providers that support every parameter sent (tools above all), and keep no data.
           provider: { ...provider, require_parameters: true },
           // Streamed: the page shows the reply as it is written and speaks its first sentence early.
@@ -155,7 +161,7 @@ export function voiceHandler(cfg: VoiceConfig) {
     ...(cfg.learning && learningRoutes({
       ...cfg.learning,
       send: json,
-      complete: (body) => upstream('/chat/completions', { model: chatModel, ...body, provider: { ...provider, require_parameters: true } }),
+      complete: (body) => upstream('/chat/completions', { model: chatModel, ...(effort && { reasoning: { effort } }), ...body, provider: { ...provider, require_parameters: true } }),
     })),
   };
 
@@ -164,7 +170,7 @@ export function voiceHandler(cfg: VoiceConfig) {
     if (!route) return json(res, 404, { error: 'unknown voice route' });
     // Reads are personal too (memory, stats): only this page, like the other read endpoints.
     if (req.method === 'GET' && crossSite(req)) return json(res, 403, { error: 'cross-site requests are refused' });
-    if (req.method === 'GET') return route.get ? route.get(res) : json(res, 200, { cloud: !!cfg.key, model: cfg.model, agent: chatModel, tts: ttsModel, journal: !!cfg.learning });
+    if (req.method === 'GET') return route.get ? route.get(res) : json(res, 200, { cloud: !!cfg.key, model: cfg.model, agent: chatModel, effort, tts: ttsModel, journal: !!cfg.learning });
     if (req.method !== 'POST') return json(res, 405, { error: 'use GET or POST' });
     if (!isJson(req)) return json(res, 415, { error: 'content-type must be application/json' });
     if (crossSite(req) || req.headers[VOICE_HEADER] !== '1') return json(res, 403, { error: 'only the Flow Tower page can use /api/voice' });

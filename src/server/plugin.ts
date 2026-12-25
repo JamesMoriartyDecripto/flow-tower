@@ -255,6 +255,7 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
         key: env.OPENROUTER_API_KEY,
         model: env.FLOW_TOWER_VOICE_MODEL ?? VOICE_DEFAULTS.stt,
         chatModel: env.FLOW_TOWER_AGENT_MODEL,
+        chatEffort: env.FLOW_TOWER_AGENT_EFFORT,
         ttsModel: env.FLOW_TOWER_TTS_MODEL,
         voice: env.FLOW_TOWER_TTS_VOICE,
         zdr: env.FLOW_TOWER_VOICE_ZDR !== '0',
