@@ -54,7 +54,7 @@ function typesIn(text: string): VoiceAction | undefined {
   return only.length ? { kind: 'types', only } : undefined;
 }
 
-const ITALIAN_WORDS = new Set(['il', 'lo', 'la', 'le', 'gli', 'un', 'una', 'per', 'di', 'del', 'della', 'nella', 'mi', 'fammi', 'fai', 'portami', 'raccontami', 'raccontandomela', 'spiegami', 'giro', 'torre', 'visita', 'panoramica', 'tutta', 'questa', 'livello', 'livelli', 'nodo', 'nodi', 'i', 'spiega', 'spieghi', 'raccontaci']);
+const ITALIAN_WORDS = new Set(['il', 'lo', 'la', 'le', 'gli', 'un', 'una', 'per', 'di', 'del', 'della', 'nella', 'mi', 'fammi', 'fai', 'portami', 'raccontami', 'raccontandomela', 'spiegami', 'giro', 'torre', 'visita', 'panoramica', 'tutta', 'questa', 'livello', 'livelli', 'nodo', 'nodi', 'spiega', 'spieghi', 'raccontaci']);
 
 /** The language of a tour the decision model started: Italian when any word of the transcript is one of its words. */
 export function tourLanguage(text: string): 'it' | 'en' {
