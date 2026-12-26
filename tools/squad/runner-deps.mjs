@@ -139,7 +139,7 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   // The lead's decisions on the review findings go to the trace store as 'decision' events. Off tracing records
   // nothing, and openTrace never rejects, so a failed record never stops the issue.
   async function decide(path, issue, decisions) {
-    const trace = await openTrace(env, { project: projectOf(path), issue: issue.number });
+    const trace = await openTrace(env, { project: projectOf(path), job: issue.number });
     for (const d of decisions) {
       trace.event({ kind: 'decision', name: d.finding, status: d.outcome, started: now(), ended: now(), data: { reason: d.reason, commit: d.commit } });
     }

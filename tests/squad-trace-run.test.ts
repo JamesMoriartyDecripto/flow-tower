@@ -123,7 +123,7 @@ describe('a traced role run writes its own runs.db row', () => {
     const [row] = onlyRun(t);
     expect(r.stdout).toContain(` · run ${row.id} · log `);
     expect(row).toMatchObject({
-      role: 'coder', model: 'vendor-a/model-x', node: 'specialists.coder', commit_sha: t.commit,
+      agent: 'coder', model: 'vendor-a/model-x', node: 'specialists.coder', commit_sha: t.commit,
       outcome: 'finish', mode: 'loop', cost: 0.002, prompt_tokens: 100, cached_tokens: 40, output_tokens: 20,
     });
   });
@@ -315,5 +315,29 @@ describe('a finished run records its report as one event after its last call', (
     expect(reports[0]).toMatchObject({ name: 'coder', output: 'Done.\n\nKnown gaps: none' });
     const calls = events.filter((e) => e.kind === 'call');
     expect(reports[0].started).toBeGreaterThanOrEqual(calls[calls.length - 1].ended);
+  });
+});
+
+describe('a run row says what it sent and which run started it', () => {
+  it('two runs of the same task and model have one config_hash; a run with another model has another', SPAWN, async () => {
+    const t = setup('finish', true);
+    const other = ['--model', 'vendor-b/model-y', '--node', 'specialists.coder', '--task', t.task, '--role', 'coder', '--loop', '--repo', t.repo];
+    expect((await runSeq(t, [FINISH_REPLY], 'finish', loopArgs(t)).done).code).toBe(0);
+    expect((await runSeq(t, [FINISH_REPLY], 'finish', loopArgs(t)).done).code).toBe(0);
+    expect((await runSeq(t, [FINISH_REPLY], 'finish', other).done).code).toBe(0);
+    const [first, second, third] = onlyRun(t) as { config_hash: string }[];
+    expect(first.config_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(second.config_hash).toBe(first.config_hash);
+    expect(third.config_hash).not.toBe(first.config_hash);
+  });
+
+  it('a run started with SQUAD_PARENT_RUN stores that id as its parent_id, and a first run stores none', SPAWN, async () => {
+    const t = setup('finish', true);
+    expect((await runSeq(t, [FINISH_REPLY], 'finish', loopArgs(t)).done).code).toBe(0);
+    t.env.SQUAD_PARENT_RUN = 'lead-42';
+    expect((await runSeq(t, [FINISH_REPLY], 'finish', loopArgs(t)).done).code).toBe(0);
+    const [first, child] = onlyRun(t) as { parent_id: string | null }[];
+    expect(first.parent_id).toBeNull();
+    expect(child.parent_id).toBe('lead-42');
   });
 });

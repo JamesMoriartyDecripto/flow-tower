@@ -6,7 +6,7 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { issueOf, projectOf } from './ledger.mjs';
 import { openStore } from './trace-store.mjs';
-import { tracePath, tracingOn } from './trace.mjs';
+import { SOURCE, tracePath, tracingOn } from './trace.mjs';
 
 const USAGE = 'usage: node tools/squad/decide.mjs --issue <n> [--repo <path>] | --finding <id> --outcome fixed|dropped|postponed --reason "<text>" [--commit <rev>] [--issue <n>] [--repo <path>]';
 const OUTCOMES = ['fixed', 'dropped', 'postponed'];
@@ -66,7 +66,7 @@ async function main(args) {
   }
   try {
     const project = projectOf(repo);
-    const events = store.events({ project, issue });
+    const events = store.events({ source: SOURCE, project, job: issue });
     if (finding === undefined) {
       const findings = events.filter((e) => e.kind === 'finding');
       if (findings.length === 0) return console.log(`no objections recorded for #${issue}`);
@@ -78,7 +78,7 @@ async function main(args) {
       return refuse(2, `no finding ${finding} for #${issue}`);
     }
     const now = Date.now();
-    store.addEvent({ kind: 'decision', name: finding, status: outcome, started: now, ended: now, project, issue, data: { reason, commit: sha } });
+    store.addEvent({ source: SOURCE, kind: 'decision', name: finding, status: outcome, started: now, ended: now, project, job: issue, data: { reason, commit: sha } });
     console.log(`${finding}: ${outcome}`);
   } finally {
     store.close();

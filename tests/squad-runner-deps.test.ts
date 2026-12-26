@@ -437,7 +437,7 @@ describe('run ids and decisions (#525)', () => {
         { finding: 'reviewer-1-aaa.2', outcome: 'fixed', reason: 'real', commit: 'abc123' },
       ]);
       const store = await openStore(tracePath(process.env));
-      const rows = store.events({ project: 'flow-tower', issue: 7 });
+      const rows = store.events({ source: 'dev-squad', project: 'flow-tower', job: 7 });
       store.close();
       expect(rows.map((r: { kind: string; name: string; status: string; data: unknown }) => [r.kind, r.name, r.status, r.data])).toEqual([
         ['decision', 'reviewer-1-aaa.1', 'dropped', { reason: 'harmless', commit: null }],

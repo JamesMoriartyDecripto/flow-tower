@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { openTrace, tracePath, tracingOn } from '../tools/squad/trace.mjs';
+import { SOURCE, openTrace, tracePath, tracingOn } from '../tools/squad/trace.mjs';
 import { openStore } from '../tools/squad/trace-store.mjs';
 
 /** A user folder for the squad: FLOW_TOWER_HOME is a temp folder, so no test reads or writes the real one. */
@@ -13,7 +13,7 @@ function home(config?: string) {
   return { dir, env: { FLOW_TOWER_HOME: dir } as NodeJS.ProcessEnv };
 }
 
-const base = { project: 'demo', issue: '525', step: 'coder' };
+const base = { project: 'demo', job: '525', phase: 'coder' };
 const now = Date.now();
 const event = { kind: 'call', name: 'read', started: now, ended: now + 1, input: 'hello' };
 
@@ -34,7 +34,7 @@ describe('tracing switch', () => {
     expect(tracingOn(env)).toBe(true);
   });
 
-  it('writes an event that reads back with the base project, issue and step', async () => {
+  it('writes an event that reads back with the base project, job and phase, and the squad source', async () => {
     const { env } = home('{ "tracing": true }');
     const trace = await openTrace(env, base, () => {});
     expect(trace.on).toBe(true);
@@ -43,9 +43,9 @@ describe('tracing switch', () => {
     trace.close();
 
     const store = await openStore(tracePath(env));
-    const [row] = store.events({ project: 'demo', issue: '525' });
+    const [row] = store.events({ source: SOURCE, project: 'demo', job: '525' });
     store.close();
-    expect(row).toMatchObject({ id, project: 'demo', issue: '525', step: 'coder', kind: 'call', name: 'read', input: 'hello' });
+    expect(row).toMatchObject({ id, source: 'dev-squad', project: 'demo', job: '525', phase: 'coder', kind: 'call', name: 'read', input: 'hello' });
   });
 
   it('warns once and records nothing when runs.db is a folder', async () => {
@@ -85,7 +85,7 @@ describe('tracing switch', () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatch(/^tracing incomplete/);
     const store = await openStore(tracePath(env));
-    const rows = store.events({ project: 'demo', issue: '525' });
+    const rows = store.events({ source: SOURCE, project: 'demo', job: '525' });
     store.close();
     expect(rows.map((r: { input: string }) => r.input)).toEqual(['after']);
   });

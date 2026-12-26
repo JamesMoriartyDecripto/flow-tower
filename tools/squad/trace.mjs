@@ -2,11 +2,19 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { ledgerPath, projectOf } from './ledger.mjs';
 import { openStore } from './trace-store.mjs';
 
+/** The system name every row of this recorder carries, so a trace store shared with other systems reads apart. */
+export const SOURCE = 'dev-squad';
 const OFF = { on: false, startRun() {}, endRun() {}, event() {}, close() {} };
 const userHome = (env) => env.FLOW_TOWER_HOME || join(homedir(), '.config', 'flow-tower');
+
+/** The sha256 of the model, the system text and the tools a run sends: equal for runs that sent the same three. */
+export function configHash({ model, system, tools }) {
+  return createHash('sha256').update(JSON.stringify({ model, system, tools })).digest('hex');
+}
 
 // One pass over JSONC. A string is matched first, so a `//` or a comma inside it is kept.
 const JSONC = /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g;
@@ -62,18 +70,19 @@ export async function openTrace(env, base, warn = console.error) {
       return undefined;
     }
   };
+  const scope = { ...base, source: SOURCE };
   return {
     on: true,
-    startRun: guard((run) => store.startRun({ ...run, ...base })),
+    startRun: guard((run) => store.startRun({ ...run, ...scope })),
     endRun: guard((id, fields) => store.endRun(id, fields)),
-    event: guard((e) => store.addEvent({ ...e, ...base })),
+    event: guard((e) => store.addEvent({ ...e, ...scope })),
     close: guard(() => store.close()),
   };
 }
 
 // ---- command line ----
 // steps.sh calls `add` after each check and commit. The call never fails the chain: it exits 0 on every path.
-const USAGE = 'usage: node tools/squad/trace.mjs add --repo <path> --issue <n> --kind check|commit --name <text> --status ok|error [--started <ms>] [--step <step>] [--output-file <path>] [--commit <sha>]';
+const USAGE = 'usage: node tools/squad/trace.mjs add --repo <path> --job <n> --kind check|commit --name <text> --status ok|error [--started <ms>] [--phase <phase>] [--output-file <path>] [--commit <sha>]';
 const KINDS = ['check', 'commit'];
 const STATUSES = ['ok', 'error'];
 const OUTPUT_MAX = 40_000;
@@ -88,10 +97,10 @@ function parseAdd(args) {
   if (args[0] !== 'add') return null;
   const get = (name) => argOf(args, name);
   const started = get('started') === undefined ? Date.now() : Number(get('started'));
-  const parsed = { repo: get('repo'), issue: get('issue'), kind: get('kind'), name: get('name'), status: get('status'), started };
-  if (!parsed.repo || !parsed.issue || !parsed.name) return null;
+  const parsed = { repo: get('repo'), job: get('job'), kind: get('kind'), name: get('name'), status: get('status'), started };
+  if (!parsed.repo || !parsed.job || !parsed.name) return null;
   if (!KINDS.includes(parsed.kind) || !STATUSES.includes(parsed.status) || !Number.isFinite(started)) return null;
-  return { ...parsed, step: get('step'), outputFile: get('output-file'), commit: get('commit') };
+  return { ...parsed, phase: get('phase'), outputFile: get('output-file'), commit: get('commit') };
 }
 
 // The last OUTPUT_MAX characters of the file, or undefined when it cannot be read: the event then has no output.
@@ -110,7 +119,7 @@ async function addEvent(args) {
     return;
   }
   if (!tracingOn(process.env)) return;
-  const trace = await openTrace(process.env, { project: projectOf(a.repo), issue: a.issue, step: a.step });
+  const trace = await openTrace(process.env, { project: projectOf(a.repo), job: a.job, phase: a.phase });
   trace.event({
     kind: a.kind,
     name: a.name,

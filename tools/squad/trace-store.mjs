@@ -12,12 +12,13 @@ const SCHEMA_VERSION = 1;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS texts (hash TEXT PRIMARY KEY, body TEXT NOT NULL, seen INTEGER NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, project TEXT, issue TEXT, step TEXT, role TEXT, model TEXT, node TEXT, commit_sha TEXT,
-    started INTEGER NOT NULL, ended INTEGER, outcome TEXT, mode TEXT, cost REAL, prompt_tokens INTEGER, cached_tokens INTEGER, output_tokens INTEGER)`,
-  `CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, run_id TEXT, project TEXT, issue TEXT, step TEXT, kind TEXT NOT NULL, name TEXT,
-    started INTEGER NOT NULL, ended INTEGER NOT NULL, status TEXT, data TEXT, input TEXT, output TEXT)`,
-  `CREATE INDEX IF NOT EXISTS runs_by_issue ON runs(project, issue, started)`,
-  `CREATE INDEX IF NOT EXISTS events_by_issue ON events(project, issue, started)`,
+  `CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, source TEXT NOT NULL, project TEXT, job TEXT, phase TEXT, agent TEXT, model TEXT, node TEXT,
+    commit_sha TEXT, parent_id TEXT, config_hash TEXT, started INTEGER NOT NULL, ended INTEGER, outcome TEXT, mode TEXT, cost REAL,
+    prompt_tokens INTEGER, cached_tokens INTEGER, output_tokens INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, source TEXT NOT NULL, run_id TEXT, project TEXT, job TEXT, phase TEXT, kind TEXT NOT NULL,
+    name TEXT, started INTEGER NOT NULL, ended INTEGER NOT NULL, status TEXT, data TEXT, input TEXT, output TEXT)`,
+  `CREATE INDEX IF NOT EXISTS runs_by_job ON runs(source, project, job, started)`,
+  `CREATE INDEX IF NOT EXISTS events_by_job ON events(source, project, job, started)`,
   `CREATE INDEX IF NOT EXISTS events_by_started ON events(started)`,
   `CREATE INDEX IF NOT EXISTS texts_by_seen ON texts(seen)`,
 ];
@@ -50,11 +51,15 @@ async function loadSqlite() {
 }
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
-const issueText = (issue) => (issue === undefined || issue === null ? null : String(issue));
+const asText = (value) => (value === undefined || value === null ? null : String(value));
 
 /**
  * Opens (creating if needed) the trace store at `path` and returns it. Refuses a file with a newer schema.
  * Prunes rows and texts past KEEP relative to `now`.
+ *
+ * A runs row is one run of an agent: one model session, with the id of the run that started it (parentId) when it
+ * has one. An events row is one step of a run, or of a job with no run: a model call, a tool call, an input, a check,
+ * a finding or a decision. Every row names its source, the system that wrote it, and its job within that source.
  */
 export async function openStore(path, now = Date.now()) {
   const { DatabaseSync } = await loadSqlite();
@@ -100,20 +105,24 @@ function putText(db, text, seen) {
 }
 
 function storeOf(db) {
-  const startRunStmt = db.prepare(`INSERT INTO runs (id, project, issue, step, role, model, node, commit_sha, started)
-    VALUES (@id, @project, @issue, @step, @role, @model, @node, @commit, @started)`);
+  const startRunStmt = db.prepare(`INSERT INTO runs (id, source, project, job, phase, agent, model, node, commit_sha, parent_id, config_hash, started)
+    VALUES (@id, @source, @project, @job, @phase, @agent, @model, @node, @commit, @parentId, @configHash, @started)`);
   const endRunStmt = db.prepare(`UPDATE runs SET ended = @ended, outcome = @outcome, mode = @mode, cost = @cost,
     prompt_tokens = @promptTokens, cached_tokens = @cachedTokens, output_tokens = @outputTokens WHERE id = @id`);
-  const addEventStmt = db.prepare(`INSERT INTO events (id, run_id, project, issue, step, kind, name, started, ended, status, data, input, output)
-    VALUES (@id, @runId, @project, @issue, @step, @kind, @name, @started, @ended, @status, @data, @input, @output)`);
+  const addEventStmt = db.prepare(`INSERT INTO events (id, source, run_id, project, job, phase, kind, name, started, ended, status, data, input, output)
+    VALUES (@id, @source, @runId, @project, @job, @phase, @kind, @name, @started, @ended, @status, @data, @input, @output)`);
   const runStmt = db.prepare('SELECT * FROM runs WHERE id = ?');
-  const eventsStmt = db.prepare('SELECT * FROM events WHERE project IS ? AND issue IS ? ORDER BY started, rowid');
+  const runsStmt = db.prepare('SELECT * FROM runs WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
+  const eventsStmt = db.prepare('SELECT * FROM events WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
   const textStmt = db.prepare('SELECT body FROM texts WHERE hash = ?');
   const textOf = (hash) => (hash === null ? null : textStmt.get(hash)?.body ?? null);
 
   return {
     startRun(r) {
-      startRunStmt.run(redactAll({ ...r, issue: issueText(r.issue), commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null }));
+      startRunStmt.run(redactAll({
+        ...r, job: asText(r.job), commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null,
+        parentId: r.parentId ?? null, configHash: r.configHash ?? null,
+      }));
     },
     endRun(id, r) {
       endRunStmt.run({
@@ -123,7 +132,7 @@ function storeOf(db) {
     },
     addEvent(e) {
       const row = redactAll({
-        id: e.id ?? randomUUID(), runId: e.runId ?? null, project: e.project ?? null, issue: issueText(e.issue), step: e.step ?? null,
+        id: e.id ?? randomUUID(), source: e.source, runId: e.runId ?? null, project: e.project ?? null, job: asText(e.job), phase: e.phase ?? null,
         kind: e.kind, name: e.name ?? null, started: e.started, ended: e.ended, status: e.status ?? null, data: e.data ?? null,
       });
       db.exec('BEGIN');
@@ -143,8 +152,11 @@ function storeOf(db) {
     run(id) {
       return runStmt.get(id);
     },
-    events({ project, issue }) {
-      return eventsStmt.all(project ?? null, issueText(issue)).map((row) => ({
+    runs({ source, project, job }) {
+      return runsStmt.all(source ?? null, project ?? null, asText(job));
+    },
+    events({ source, project, job }) {
+      return eventsStmt.all(source ?? null, project ?? null, asText(job)).map((row) => ({
         ...row,
         data: row.data === null ? null : JSON.parse(row.data),
         input: textOf(row.input),

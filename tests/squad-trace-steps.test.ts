@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openStore } from '../tools/squad/trace-store.mjs';
-import { tracePath } from '../tools/squad/trace.mjs';
+import { SOURCE, tracePath } from '../tools/squad/trace.mjs';
 
 const squad = fileURLToPath(new URL('../tools/squad/', import.meta.url));
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
@@ -24,10 +24,10 @@ function traceEnv(tracing: boolean): Record<string, string> {
 
 // The start time is now: the store prunes rows older than its keep period when it opens.
 function addArgs(repo: string, kind: string, extra: string[] = []): string[] {
-  return ['add', '--repo', repo, '--issue', '525', '--kind', kind, '--name', 'project check', '--status', 'ok', '--started', String(Date.now()), ...extra];
+  return ['add', '--repo', repo, '--job', '525', '--kind', kind, '--name', 'project check', '--status', 'ok', '--started', String(Date.now()), ...extra];
 }
 
-type Row = { kind: string; name: string; step: string; status: string; output?: string; data: unknown; started: number; ended: number };
+type Row = { kind: string; name: string; phase: string; status: string; output?: string; data: unknown; started: number; ended: number };
 
 describe('trace.mjs add (#525)', () => {
   it('writes the check it is given to the store, with its output file text', async () => {
@@ -36,27 +36,27 @@ describe('trace.mjs add (#525)', () => {
     const log = join(tmp, 'check.log');
     writeFileSync(log, 'all tests passed\n');
     const env = traceEnv(true);
-    const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...addArgs(repo, 'check', ['--step', '01-one', '--output-file', log])], { encoding: 'utf8', env });
+    const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...addArgs(repo, 'check', ['--phase', '01-one', '--output-file', log])], { encoding: 'utf8', env });
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
     const store = await openStore(tracePath(env));
-    const rows: Row[] = store.events({ project: 'repo', issue: '525' });
+    const rows: Row[] = store.events({ source: SOURCE, project: 'repo', job: '525' });
     store.close();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ kind: 'check', name: 'project check', status: 'ok', step: '01-one', output: 'all tests passed\n' });
+    expect(rows[0]).toMatchObject({ kind: 'check', name: 'project check', status: 'ok', phase: '01-one', output: 'all tests passed\n' });
   });
 
   it('without --started, writes an event whose start and end fall within the call', async () => {
     const repo = join(tmp, 'repo');
     mkdirSync(repo);
     const env = traceEnv(true);
-    const args = ['add', '--repo', repo, '--issue', '525', '--kind', 'commit', '--name', 'project check', '--status', 'ok'];
+    const args = ['add', '--repo', repo, '--job', '525', '--kind', 'commit', '--name', 'project check', '--status', 'ok'];
     const before = Date.now();
     const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...args], { encoding: 'utf8', env });
     const after = Date.now();
     expect(r.status).toBe(0);
     const store = await openStore(tracePath(env));
-    const rows: Row[] = store.events({ project: 'repo', issue: '525' });
+    const rows: Row[] = store.events({ source: SOURCE, project: 'repo', job: '525' });
     store.close();
     expect(rows).toHaveLength(1);
     expect(rows[0].started).toBeGreaterThanOrEqual(before);
@@ -117,7 +117,7 @@ describe('steps.sh records its checks and commits (#525)', () => {
     });
     const events = async (): Promise<Row[]> => {
       const store = await openStore(tracePath(env));
-      const rows: Row[] = store.events({ project: 'repo', issue: '525' });
+      const rows: Row[] = store.events({ source: SOURCE, project: 'repo', job: '525' });
       store.close();
       return rows;
     };
@@ -130,7 +130,7 @@ describe('steps.sh records its checks and commits (#525)', () => {
     expect(r.status).toBe(0);
     const head = git(repo, 'rev-parse', 'HEAD');
     const rows = await events();
-    expect(rows.map((x) => [x.kind, x.name, x.step, x.status])).toEqual([
+    expect(rows.map((x) => [x.kind, x.name, x.phase, x.status])).toEqual([
       ['check', 'project check', '01-one', 'ok'],
       ['commit', 'Feature title, step 01-one (#525)', '01-one', 'ok'],
     ]);
@@ -142,7 +142,7 @@ describe('steps.sh records its checks and commits (#525)', () => {
     const r = steps();
     expect(r.status).toBe(1);
     const rows = await events();
-    expect(rows.map((x) => [x.kind, x.name, x.step, x.status])).toEqual([
+    expect(rows.map((x) => [x.kind, x.name, x.phase, x.status])).toEqual([
       ['check', 'project check', '01-one', 'error'],
     ]);
     expect(readFileSync(join(tmp, 'tasks', '01-one.md'), 'utf8')).toContain('Add the feature.');

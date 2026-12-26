@@ -23,7 +23,7 @@ import { pruneLogs } from './log-prune.mjs';
 import { ONESHOT_TIMEOUT_MS, budgetCut, emptyReport, httpFailure, loopBody, oneshotBody, oneshotSystem, withBudget } from './oneshot.mjs';
 import { STEP_DEFAULT, appendReminder, incompleteText, parseSteps } from './step-limit.mjs';
 import { toolSchema } from './tool-schema.mjs';
-import { callData, openTrace } from './trace.mjs';
+import { callData, configHash, openTrace } from './trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
@@ -293,7 +293,7 @@ let costUnknown = false;
 let promptTokens = 0, cachedTokens = 0, outputTokens = 0;
 // A failed run still cost money, so every exit writes its line; steps counts the model calls that completed.
 let recorded = false, stepsDone = 0, recordedOutcome = 'crash';
-const trace = await openTrace(env, { project: projectOf(REPO), issue, step: env.SQUAD_STEP || null });
+const trace = await openTrace(env, { project: projectOf(REPO), job: issue, phase: env.SQUAD_STEP || null });
 const runId = `${role}-${Date.now()}-${randomBytes(3).toString('hex')}`;
 const commit = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(); } catch { return null; } })();
 const record = (outcome, steps) => {
@@ -310,7 +310,11 @@ const record = (outcome, steps) => {
 // The same handler closes a started role: a refused request, a cut answer, a crash or a signal all end here as error.
 // Normal exits already ended it with ok or error, so agentEnd is then a no-op.
 process.on('exit', () => { if (!recorded) record('crash', stepsDone); agentEnd('error', `${role} on ${model}: ${recordedOutcome}`); });
-trace.startRun({ id: runId, role, model, node, commit, started: Date.now() });
+const systemText = mode === 'loop' ? messages[0].content : oneshotSystem(role, REPO, config, skills);
+trace.startRun({
+  id: runId, agent: role, model, node, commit, started: Date.now(), parentId: env.SQUAD_PARENT_RUN || null,
+  configHash: configHash({ model, system: systemText, tools: mode === 'loop' ? TOOLS : undefined }),
+});
 const inputAt = Date.now();
 const traceInput = (name, input) => trace.event({ kind: 'input', name, input, runId, started: inputAt, ended: inputAt });
 // The loop's first message ends with the skills, so they are cut off it; the one-request system text is built without them.

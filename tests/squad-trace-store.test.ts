@@ -38,14 +38,14 @@ function countTexts(path: string): number {
 describe('trace store', () => {
   it('reads a run and its events back in order, with their texts', async () => {
     const store = await openStore(tempPath(), T0);
-    store.startRun({ id: 'r1', project: 'p', issue: 7, step: 's1', role: 'coder', model: 'm', node: 'n', commit: 'abc', started: T0 });
-    store.addEvent({ id: 'late', runId: 'r1', project: 'p', issue: 7, kind: 'tool', name: 'b', started: T0 + 20, ended: T0 + 21, input: 'in-b', output: 'out-b' });
-    store.addEvent({ id: 'first', runId: 'r1', project: 'p', issue: 7, kind: 'tool', name: 'a', started: T0 + 10, ended: T0 + 11, data: { n: 1 }, input: 'in-a', output: null });
+    store.startRun({ id: 'r1', source: 'squad', project: 'p', job: 7, phase: 's1', agent: 'coder', model: 'm', node: 'n', commit: 'abc', started: T0 });
+    store.addEvent({ id: 'late', source: 'squad', runId: 'r1', project: 'p', job: 7, kind: 'tool', name: 'b', started: T0 + 20, ended: T0 + 21, input: 'in-b', output: 'out-b' });
+    store.addEvent({ id: 'first', source: 'squad', runId: 'r1', project: 'p', job: 7, kind: 'tool', name: 'a', started: T0 + 10, ended: T0 + 11, data: { n: 1 }, input: 'in-a', output: null });
     store.endRun('r1', { ended: T0 + 30, outcome: 'pass', mode: 'loop', cost: null, promptTokens: 1, cachedTokens: 0, outputTokens: 2 });
 
-    expect(store.run('r1')).toMatchObject({ id: 'r1', issue: '7', role: 'coder', commit_sha: 'abc', outcome: 'pass', cost: null, output_tokens: 2 });
+    expect(store.run('r1')).toMatchObject({ id: 'r1', job: '7', agent: 'coder', commit_sha: 'abc', outcome: 'pass', cost: null, output_tokens: 2 });
     expect(store.run('missing')).toBeUndefined();
-    expect(store.events({ project: 'p', issue: 7 }).map((e: StoredEvent) => [e.id, e.data, e.input, e.output])).toEqual([
+    expect(store.events({ source: 'squad', project: 'p', job: 7 }).map((e: StoredEvent) => [e.id, e.data, e.input, e.output])).toEqual([
       ['first', { n: 1 }, 'in-a', null],
       ['late', null, 'in-b', 'out-b'],
     ]);
@@ -55,8 +55,8 @@ describe('trace store', () => {
   it('stores the same input on two events as one text row', async () => {
     const path = tempPath();
     const store = await openStore(path, T0);
-    store.addEvent({ project: 'p', issue: 1, kind: 'a', started: T0, ended: T0, input: 'same text' });
-    store.addEvent({ project: 'p', issue: 1, kind: 'b', started: T0, ended: T0, input: 'same text' });
+    store.addEvent({ source: 'squad', project: 'p', job: 1, kind: 'a', started: T0, ended: T0, input: 'same text' });
+    store.addEvent({ source: 'squad', project: 'p', job: 1, kind: 'b', started: T0, ended: T0, input: 'same text' });
     store.close();
     expect(countTexts(path)).toBe(1);
   });
@@ -64,8 +64,8 @@ describe('trace store', () => {
   it('writes a redacted key from input, name and data as [redacted] in the file bytes', async () => {
     const path = tempPath();
     const store = await openStore(path, T0);
-    store.addEvent({ project: 'p', issue: 2, kind: 'tool', name: SECRET, started: T0, ended: T0, data: { note: SECRET }, input: `key ${SECRET}` });
-    store.addEvent({ project: 'p', issue: 2, kind: 'tool', started: T0 + 1, ended: T0 + 1, output: 'second write' });
+    store.addEvent({ source: 'squad', project: 'p', job: 2, kind: 'tool', name: SECRET, started: T0, ended: T0, data: { note: SECRET }, input: `key ${SECRET}` });
+    store.addEvent({ source: 'squad', project: 'p', job: 2, kind: 'tool', started: T0 + 1, ended: T0 + 1, output: 'second write' });
     store.close();
     const bytes = [path, `${path}-wal`].filter(existsSync).map((f) => readFileSync(f).toString('latin1')).join('\n');
     expect(bytes).not.toContain(K);
@@ -76,7 +76,7 @@ describe('trace store', () => {
     if (process.platform === 'win32') return;
     const path = tempPath();
     const store = await openStore(path, T0);
-    store.addEvent({ project: 'p', issue: 3, kind: 'tool', started: T0, ended: T0, input: 'x' });
+    store.addEvent({ source: 'squad', project: 'p', job: 3, kind: 'tool', started: T0, ended: T0, input: 'x' });
     for (const f of [path, `${path}-wal`, `${path}-shm`]) {
       expect(existsSync(f), f).toBe(true);
       expect(statSync(f).mode & 0o777, f).toBe(0o600);
@@ -84,17 +84,17 @@ describe('trace store', () => {
     store.close();
   });
 
-  it('finds an event written with issue 7 when asked with issue "7"', async () => {
+  it('finds an event written with job 7 when asked with job "7"', async () => {
     const store = await openStore(tempPath(), T0);
-    store.addEvent({ id: 'n7', project: 'p', issue: 7, kind: 'tool', started: T0, ended: T0 });
-    expect(store.events({ project: 'p', issue: '7' }).map((e: StoredEvent) => e.id)).toEqual(['n7']);
+    store.addEvent({ id: 'n7', source: 'squad', project: 'p', job: 7, kind: 'tool', started: T0, ended: T0 });
+    expect(store.events({ source: 'squad', project: 'p', job: '7' }).map((e: StoredEvent) => e.id)).toEqual(['n7']);
     store.close();
   });
 
-  it('reads a run step given as a key back as [redacted]', async () => {
+  it('reads a run phase given as a key back as [redacted]', async () => {
     const store = await openStore(tempPath(), T0);
-    store.startRun({ id: 'r2', project: 'p', issue: 8, step: SECRET, started: T0 });
-    expect(store.run('r2')).toMatchObject({ step: '[redacted]' });
+    store.startRun({ id: 'r2', source: 'squad', project: 'p', job: 8, phase: SECRET, started: T0 });
+    expect(store.run('r2')).toMatchObject({ phase: '[redacted]' });
     store.close();
   });
 
@@ -104,7 +104,7 @@ describe('trace store', () => {
       const { openStore } = await import(process.env.STORE_URL);
       const store = await openStore(process.env.STORE_PATH, ${T0});
       for (let i = 0; i < 50; i++) {
-        store.addEvent({ project: 'p', issue: 9, kind: process.env.STORE_TAG, started: ${T0} + i, ended: ${T0} + i });
+        store.addEvent({ source: 'squad', project: 'p', job: 9, kind: process.env.STORE_TAG, started: ${T0} + i, ended: ${T0} + i });
       }
       store.close();
     `;
@@ -115,35 +115,35 @@ describe('trace store', () => {
     });
     expect(await Promise.all([runChild('a'), runChild('b')])).toEqual([0, 0]);
     const store = await openStore(path, T0);
-    expect(store.events({ project: 'p', issue: 9 })).toHaveLength(100);
+    expect(store.events({ source: 'squad', project: 'p', job: 9 })).toHaveLength(100);
     store.close();
   });
 
   it('keeps a text at 14 days and reads it null at 15 days, while the event stays', async () => {
     const path = tempPath();
     const first = await openStore(path, T0);
-    first.addEvent({ id: 'e', project: 'p', issue: 4, kind: 'tool', started: T0, ended: T0, input: 'kept until day 14' });
+    first.addEvent({ id: 'e', source: 'squad', project: 'p', job: 4, kind: 'tool', started: T0, ended: T0, input: 'kept until day 14' });
     first.close();
 
     const at14 = await openStore(path, T0 + 14 * DAY);
-    expect(at14.events({ project: 'p', issue: 4 })[0].input).toBe('kept until day 14');
+    expect(at14.events({ source: 'squad', project: 'p', job: 4 })[0].input).toBe('kept until day 14');
     at14.close();
 
     const at15 = await openStore(path, T0 + 15 * DAY);
-    expect(at15.events({ project: 'p', issue: 4 })).toMatchObject([{ id: 'e', input: null }]);
+    expect(at15.events({ source: 'squad', project: 'p', job: 4 })).toMatchObject([{ id: 'e', input: null }]);
     at15.close();
   });
 
   it('deletes a run and its events at 396 days', async () => {
     const path = tempPath();
     const first = await openStore(path, T0);
-    first.startRun({ id: 'old', project: 'p', issue: 5, started: T0 });
-    first.addEvent({ project: 'p', issue: 5, kind: 'tool', started: T0, ended: T0 });
+    first.startRun({ id: 'old', source: 'squad', project: 'p', job: 5, started: T0 });
+    first.addEvent({ source: 'squad', project: 'p', job: 5, kind: 'tool', started: T0, ended: T0 });
     first.close();
 
     const later = await openStore(path, T0 + 396 * DAY);
     expect(later.run('old')).toBeUndefined();
-    expect(later.events({ project: 'p', issue: 5 })).toEqual([]);
+    expect(later.events({ source: 'squad', project: 'p', job: 5 })).toEqual([]);
     later.close();
   });
 
@@ -151,9 +151,9 @@ describe('trace store', () => {
     const path = tempPath();
     const a = await openStore(path, T0);
     const b = await openStore(path, T0);
-    a.addEvent({ project: 'p', issue: 6, kind: 'a', started: T0, ended: T0 });
-    b.addEvent({ project: 'p', issue: 6, kind: 'b', started: T0 + 1, ended: T0 + 1 });
-    expect(a.events({ project: 'p', issue: 6 }).map((e: StoredEvent) => e.kind)).toEqual(['a', 'b']);
+    a.addEvent({ source: 'squad', project: 'p', job: 6, kind: 'a', started: T0, ended: T0 });
+    b.addEvent({ source: 'squad', project: 'p', job: 6, kind: 'b', started: T0 + 1, ended: T0 + 1 });
+    expect(a.events({ source: 'squad', project: 'p', job: 6 }).map((e: StoredEvent) => e.kind)).toEqual(['a', 'b']);
     a.close();
     b.close();
   });
@@ -165,5 +165,44 @@ describe('trace store', () => {
     db.exec('PRAGMA user_version = 99');
     db.close();
     await expect(openStore(path, T0)).rejects.toThrow(/schema version 99/);
+  });
+
+  it('rebuilds a run with two child runs, one with a child of its own, as a tree from parent_id', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.startRun({ id: 'lead', source: 'sys-a', project: 'p', job: 1, agent: 'lead', started: T0 });
+    store.startRun({ id: 'c1', source: 'sys-a', project: 'p', job: 1, agent: 'research', parentId: 'lead', started: T0 + 1 });
+    store.startRun({ id: 'c2', source: 'sys-a', project: 'p', job: 1, agent: 'writer', parentId: 'lead', started: T0 + 2 });
+    store.startRun({ id: 'g1', source: 'sys-a', project: 'p', job: 1, agent: 'checker', parentId: 'c1', started: T0 + 3 });
+
+    type Node = { id: string; children: Node[] };
+    const rows = store.runs({ source: 'sys-a', project: 'p', job: 1 }) as { id: string; parent_id: string | null }[];
+    const nodes = new Map<string, Node>(rows.map((r) => [r.id, { id: r.id, children: [] }]));
+    let root: Node | undefined;
+    for (const r of rows) {
+      if (r.parent_id === null) root = nodes.get(r.id);
+      else nodes.get(r.parent_id)?.children.push(nodes.get(r.id)!);
+    }
+    store.close();
+    expect(root).toEqual({
+      id: 'lead',
+      children: [
+        { id: 'c1', children: [{ id: 'g1', children: [] }] },
+        { id: 'c2', children: [] },
+      ],
+    });
+  });
+
+  it('reads apart the same project and job written by two sources', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.startRun({ id: 'a1', source: 'sys-a', project: 'p', job: 2, agent: 'coder', started: T0 });
+    store.startRun({ id: 'b1', source: 'sys-b', project: 'p', job: 2, agent: 'reviewer', started: T0 });
+    store.addEvent({ id: 'ea', source: 'sys-a', project: 'p', job: 2, kind: 'call', started: T0, ended: T0 });
+    store.addEvent({ id: 'eb', source: 'sys-b', project: 'p', job: 2, kind: 'call', started: T0, ended: T0 });
+
+    expect(store.runs({ source: 'sys-a', project: 'p', job: 2 }).map((r: { id: string }) => r.id)).toEqual(['a1']);
+    expect(store.runs({ source: 'sys-b', project: 'p', job: 2 }).map((r: { id: string }) => r.id)).toEqual(['b1']);
+    expect(store.events({ source: 'sys-a', project: 'p', job: 2 }).map((e: StoredEvent) => e.id)).toEqual(['ea']);
+    expect(store.events({ source: 'sys-b', project: 'p', job: 2 }).map((e: StoredEvent) => e.id)).toEqual(['eb']);
+    store.close();
   });
 });

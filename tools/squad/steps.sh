@@ -96,7 +96,7 @@ for f in "$dir"/*.md; do
   # The check's start time comes from node, the only clock that is portable here (date +%N is missing on macOS).
   checkStarted=$("$NODE" -e 'console.log(Date.now())' 2>/dev/null)
   if ("$NODE" "$H/config.mjs" check "$R" > "$OUT/check-$step.log" 2>&1); then checkStatus=ok; else checkStatus=error; fi
-  "$NODE" "$H/trace.mjs" add --repo "$R" --issue "$issue" --kind check --name "project check" --status "$checkStatus" --started "$checkStarted" --step "$step" --output-file "$OUT/check-$step.log" >/dev/null 2>&1 || true
+  "$NODE" "$H/trace.mjs" add --repo "$R" --job "$issue" --kind check --name "project check" --status "$checkStatus" --started "$checkStarted" --phase "$step" --output-file "$OUT/check-$step.log" >/dev/null 2>&1 || true
   if [ "$checkStatus" = error ]; then
     echo "RED after step $step: see $OUT/check-$step.log"; grep -E "error TS|FAIL|✗|×" "$OUT/check-$step.log" | head -8; exit 1
   fi
@@ -149,7 +149,7 @@ for f in "$dir"/*.md; do
     env -u OPENROUTER_API_KEY git commit -s -q -m "$title, step $step (#$issue)
 
 Coder: $CODER.${trailerPara}" -- "${stagedPaths[@]}" && git log --oneline -1 || exit 1
-    "$NODE" "$H/trace.mjs" add --repo "$R" --issue "$issue" --kind commit --name "$title, step $step (#$issue)" --status ok --step "$step" --commit "$(git rev-parse HEAD)" >/dev/null 2>&1 || true
+    "$NODE" "$H/trace.mjs" add --repo "$R" --job "$issue" --kind commit --name "$title, step $step (#$issue)" --status ok --phase "$step" --commit "$(git rev-parse HEAD)" >/dev/null 2>&1 || true
   ) || { echo "RED after step $step: commit failed"; exit 1; }
 done
 unset SQUAD_STEP

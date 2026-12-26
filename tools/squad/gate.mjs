@@ -246,7 +246,7 @@ async function main() {
   }
   const text = `${lines.join('\n')}\n`;
   stdout.write(text);
-  const trace = await openTrace(process.env, { project: projectOf(repo), issue: issueOf(undefined, run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repo).trim()) });
+  const trace = await openTrace(process.env, { project: projectOf(repo), job: issueOf(undefined, run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repo).trim()) });
   trace.event({
     kind: 'gate',
     name: `PR #${n}`,

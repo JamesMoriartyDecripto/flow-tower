@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openStore } from '../tools/squad/trace-store.mjs';
-import { tracePath } from '../tools/squad/trace.mjs';
+import { SOURCE, tracePath } from '../tools/squad/trace.mjs';
 
 const decide = fileURLToPath(new URL('../tools/squad/decide.mjs', import.meta.url));
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
@@ -37,7 +37,7 @@ async function seed(texts: { severity: string; what: string }[]) {
   const store = await openStore(tracePath(env));
   const now = Date.now();
   texts.forEach((f, i) => store.addEvent({
-    id: `run7.${i + 1}`, kind: 'finding', name: 'src/a.ts', status: null, project: 'repo', issue: '525',
+    id: `run7.${i + 1}`, source: SOURCE, kind: 'finding', name: 'src/a.ts', status: null, project: 'repo', job: '525',
     started: now, ended: now, data: { severity: f.severity, what: f.what },
   }));
   store.close();
@@ -45,7 +45,7 @@ async function seed(texts: { severity: string; what: string }[]) {
 
 async function rows(): Promise<Row[]> {
   const store = await openStore(tracePath(env));
-  const out: Row[] = store.events({ project: 'repo', issue: '525' });
+  const out: Row[] = store.events({ source: SOURCE, project: 'repo', job: '525' });
   store.close();
   return out;
 }
@@ -117,7 +117,7 @@ describe('decide.mjs lists and records objections (#525)', () => {
     const store = await openStore(tracePath(env));
     const now = Date.now();
     store.addEvent({
-      id: 'run7.1', kind: 'finding', name: 'src\u001b[2J/a.ts', status: null, project: 'repo', issue: '525',
+      id: 'run7.1', source: SOURCE, kind: 'finding', name: 'src\u001b[2J/a.ts', status: null, project: 'repo', job: '525',
       started: now, ended: now, data: { what: 'cleared' },
     });
     store.close();

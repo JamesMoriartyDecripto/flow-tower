@@ -433,7 +433,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { tracePath } from '../tools/squad/trace.mjs';
+import { SOURCE, tracePath } from '../tools/squad/trace.mjs';
 import { openStore } from '../tools/squad/trace-store.mjs';
 
 describe('gate records its answer to the trace (#525)', () => {
@@ -480,7 +480,7 @@ describe('gate records its answer to the trace (#525)', () => {
     const { r, head, home } = setup(true);
     expect(r.status).toBe(1);
     const store = await openStore(tracePath({ FLOW_TOWER_HOME: home }));
-    const events = store.events({ project: 'repo', issue: '525' });
+    const events = store.events({ source: SOURCE, project: 'repo', job: '525' });
     store.close();
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
