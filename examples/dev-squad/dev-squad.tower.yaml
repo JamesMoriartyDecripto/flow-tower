@@ -438,25 +438,22 @@ layers:
       - id: tracing
         runtime: laptop
         type: decision
-        status: planned
         label: Tracing on?
-        description: "#525. A switch in the user folder's config.json, off by default. Off: nothing is written and the squad runs as today. A Node without node:sqlite counts as off, with one line saying so."
+        description: "'tracing' in the user folder's config.json, off by default. Off: nothing is written and the squad runs as today. A Node without node:sqlite counts as off, with one line saying so."
         decision: { output: binary, candidates: ["on", "off"], fail: closed }
         files: [README.md]
       - id: runs_db
         runtime: laptop
         type: memory
-        status: planned
         label: Run records
-        description: "#525. runs.db beside the cost ledger, owner-only, apart from history.db (which never holds content) and never read by a hub. One row per role run and one per input part, model call, tool call, objection, check, step commit, gate answer and decision, with start and end. Long texts are stored once. Known kinds of secrets are removed before writing; a failed write never fails the run."
-        meta: { retention: "Prompts, inputs and results expire after 14 days (proposed); times, costs, verdicts and decisions stay longer." }
+        description: "What every run did, in runs.db beside the cost ledger: its inputs, calls, tools, report and objections, plus each check, step commit, gate answer and decision, with start and end. Owner-only, never sent to a hub, never in history.db. Known kinds of secrets are removed first; a failed write never fails the run."
+        meta: { tables: "runs, events, texts; neutral words (source, job, phase, agent, parent run, configuration hash)", retention: "Texts 14 days after their last use, rows 395 days" }
         files: [README.md]
       - id: decide
         runtime: laptop
         type: tool
-        status: planned
         label: Record an outcome
-        description: "#525. One command lists the objections of an issue that have no outcome and records one: fixed (with the commit), dropped or postponed, always with a reason. Nothing recorded means unknown, never fixed; the merge gate does not check it."
+        description: "One command lists the objections of an issue that have no outcome and records one: fixed (with the commit), dropped or postponed, always with a reason. Nothing recorded means unknown, never fixed; the merge gate does not check it."
         files: [README.md]
       - id: trace_view
         runtime: laptop

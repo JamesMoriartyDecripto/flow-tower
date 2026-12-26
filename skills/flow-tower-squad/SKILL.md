@@ -130,7 +130,9 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
    Both answer in one request with the packed code (the default) and only with the JSON verdict: an answer without
    one fails the run (`no JSON verdict`); rerun it once. `--loop` gives a pass tools to read files you did not pack.
    Every finding quotes its line. Verify each one in the code: keep the real ones, say why the others do not apply.
-9. **Fix steps** for the kept findings (same format, new folder), then verify again.
+9. **Fix steps** for the kept findings (same format, new folder), then verify again. With `"tracing": true` in the user's
+   `config.json`, record what became of each one: `node tools/squad/decide.mjs --issue <n>` lists the open ones,
+   `--finding <id> --outcome fixed|dropped|postponed --reason "…" [--commit <rev>]` closes one.
 10. **Merge gate**: push, open the pull request, wait for CI, then
     `node tools/squad/gate.mjs --pr <PR> --review /tmp/<n>-review.out --security /tmp/<n>-security.out --repo ../wt-<n>`.
     A script, no model: READY only when every CI check passed, the pull request is mergeable and not a draft, the

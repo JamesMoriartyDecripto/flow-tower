@@ -408,6 +408,39 @@ node tools/squad/cost.mjs 156          # Markdown block; --json for the raw summ
 
 The lead posts that table on the issue when it closes.
 
+## Run records (off by default)
+
+The ledger says what a run cost. To keep what it did and why, set `"tracing": true` in `config.json` of the user folder
+(`~/.config/flow-tower`, or `FLOW_TOWER_HOME`). From then on every run writes to `runs.db` beside the cost ledger, on this
+machine only: nothing is sent to a hub, and nothing goes in the repository.
+
+| Table | One row is |
+|---|---|
+| `runs` | one agent run: `source`, `project`, `job` (the issue), `phase` (the step), `agent` (the role), model, node, commit, `parent_id` (the run that started it), `config_hash` (same model, instructions and tools: same hash), start, end, outcome, cost, tokens |
+| `events` | one thing that happened, with start and end: `input`, `call` (a model request), `tool`, `report`, `finding`, `check`, `commit`, `gate`, `decision` |
+| `texts` | one distinct long text (a prompt, an answer, a tool result), stored once and pointed to by the events |
+
+The words are not the squad's, so another system can write the same rows under its own `source`.
+
+What became of each objection is recorded by hand, or by the unattended lead for its own runs:
+
+```bash
+node tools/squad/decide.mjs --issue 12                     # objections without an outcome
+node tools/squad/decide.mjs --issue 12 --finding <id> --outcome fixed --commit HEAD --reason "…"
+```
+
+`fixed` needs the commit; `dropped` and `postponed` need only the reason. Nothing recorded means unknown, never fixed, and the
+merge gate does not look at it.
+
+- **Privacy.** The file is owner-only (0600). Known kinds of keys and the home folder's name are taken out before writing
+  (`redact.mjs`), but no filter knows every secret: treat the file as private.
+- **How long.** Texts go 14 days after their last use, rows after 395 days. This happens when the file is next opened.
+- **Never in the way.** A write that fails is skipped with one line on stderr, and the run goes on. A Node without
+  `node:sqlite` (before 22.13) runs with tracing off. Off again: set the key to `false`; to erase everything, delete `runs.db`,
+  `runs.db-wal` and `runs.db-shm`.
+
+`SQUAD_PARENT_RUN=<run id>` names the run that started this one, for a system that nests agents.
+
 ## Where else to look
 
 - In flow-tower: [`src/server/plugin.ts`](https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/src/server/plugin.ts) and [`src/core/secrets.ts`](https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/src/core/secrets.ts), how the key file and the user folder are found and guarded.

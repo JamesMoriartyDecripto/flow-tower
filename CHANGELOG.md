@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+
+- Dev squad run records, off by default (#525): with `"tracing": true` in the user folder's `config.json`, each role run writes its inputs, model calls, tool calls, report and objections, and each step its check and commit, to a private `runs.db` on this machine. Texts expire after 14 days. The tables are neutral (`source`, `job`, `phase`, `agent`, `parent_id`), so other systems can write them.
+- `tools/squad/decide.mjs` records what became of a review objection: fixed, dropped or postponed, with the reason (#525).
+
+### Security
+
+- The GitHub Actions example of the hub ran `npm i -g flow-tower`, a name that is not registered on npm: anyone could have published it and run code in that job. It now uses a tagged checkout, the optimize skill no longer suggests `npx flow-tower`, and a test refuses both. If you copied `integrations/hub/github-actions.yml`, copy it again.
+
 ## [0.22.0] - 2026-12-25
 
 ### Added
