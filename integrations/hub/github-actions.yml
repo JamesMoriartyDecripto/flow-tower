@@ -21,12 +21,19 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           tags: tag:ci
 
+      # The package is not on npm, so the CLI comes from a tagged checkout, never from the registry.
+      - uses: actions/checkout@v4
+        with:
+          repository: JamesMoriartyDecripto/flow-tower
+          ref: v0.22.0
+          path: flow-tower
+          persist-credentials: false
+
       - name: Tell the tower the run finished
         env:
           FLOW_TOWER_URL: ${{ secrets.FLOW_TOWER_URL }} # e.g. https://hub.tailnet-xyz.ts.net
           FLOW_TOWER_TOKEN: ${{ secrets.FLOW_TOWER_TOKEN }} # ft_ci_…
         run: |
-          npm i -g flow-tower || true # not on npm: vendor or cache the checkout instead
-          flow-tower emit --kind tool.end --source github-actions \
+          node flow-tower/bin/flow-tower.js emit --kind tool.end --source github-actions \
             --agent ci --tool build --status ${{ job.status }} \
             -m "run ${{ github.run_id }} on ${{ github.ref_name }}"
