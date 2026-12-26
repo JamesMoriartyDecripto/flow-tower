@@ -10,7 +10,8 @@ import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
 import { ROLES } from './roles.mjs';
 import { slugOf } from './runner-plan.mjs';
-import { ledgerPath, readRuns, summarize } from './ledger.mjs';
+import { ledgerPath, projectOf, readRuns, summarize } from './ledger.mjs';
+import { openTrace } from './trace.mjs';
 
 const TASK_NAME = /^[\w.-]+$/;
 
@@ -39,6 +40,13 @@ export function reportOf(stdout) {
     if (end > head && lines[end - 1] === '') end--;
   }
   return lines.slice(head, end).join('\n');
+}
+
+// The run id run.mjs writes in its footer (" · run <id>") when tracing is on, or null. Only the footer line counts.
+function runIdOf(stdout) {
+  const footer = String(stdout ?? '').trimEnd().split('\n').pop();
+  if (!footer.startsWith('--- ')) return null;
+  return / · run (.+?)(?= · |$)/.exec(footer)?.[1] ?? null;
 }
 
 // The reviewer's verdict, or null when the answer has none: a verdict that is not JSON counts as no verdict.
@@ -123,7 +131,19 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     const coder = modelFor(loadConfig(repo), 'coder');
     const r = await stage('bash', [join(runner, 'steps.sh'), String(issue.number), dir, '', `squad #${issue.number}`],
       { env: { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder } });
-    return { ok: r.status === 0, tail: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+    const ok = r.status === 0;
+    const commit = ok ? String(git(['-C', path, 'rev-parse', 'HEAD']).stdout ?? '').trim() || null : null;
+    return { ok, tail: `${r.stdout ?? ''}${r.stderr ?? ''}`, commit };
+  }
+
+  // The lead's decisions on the review findings go to the trace store as 'decision' events. Off tracing records
+  // nothing, and openTrace never rejects, so a failed record never stops the issue.
+  async function decide(path, issue, decisions) {
+    const trace = await openTrace(env, { project: projectOf(path), issue: issue.number });
+    for (const d of decisions) {
+      trace.event({ kind: 'decision', name: d.finding, status: d.outcome, started: now(), ended: now(), data: { reason: d.reason, commit: d.commit } });
+    }
+    trace.close();
   }
 
   // One review pass: the pack is written to a task file, then run. Returns { text } with the run's text, which holds the
@@ -164,8 +184,9 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     writeFileSync(join(outDir, `${n}-review.out`), reviewText);
     writeFileSync(join(outDir, `${n}-security.out`), securityText);
     const ok = review !== null && security !== null;
+    const runs = { reviewer: runIdOf(reviewText), security: runIdOf(securityText) };
     const missing = [review === null && 'reviewer', security === null && 'security'].filter(Boolean);
-    return ok ? { ok, review, security } : { ok, review, security, error: `no verdict from ${missing.join(' and ')}` };
+    return ok ? { ok, review, security, runs } : { ok, review, security, runs, error: `no verdict from ${missing.join(' and ')}` };
   }
 
   // A rerun recreates the branch from origin/main, so a plain push of a branch already on origin is rejected. The
@@ -203,5 +224,5 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return summarize(readRuns(ledgerPath({ ...env, FLOW_TOWER_HOME: home })), n).total.cost;
   }
 
-  return { gh, role, worktree, writeTasks, steps, quality, push, gate, spent, now };
+  return { gh, role, worktree, writeTasks, steps, quality, push, gate, spent, decide, now };
 }

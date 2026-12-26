@@ -174,10 +174,27 @@ async function judge(deps, findings, brief, path, n) {
   return stop('lead-judge gave no usable answer');
 }
 
-// Runs the steps; a red step stops the issue with the end of its output, which is where the failure shows.
+// Runs the steps and returns the HEAD commit after them; a red step stops the issue with the end of its output, which is
+// where the failure shows.
 async function runSteps(deps, path, taskDir, issue) {
   const r = await deps.steps(path, taskDir, issue);
   if (!r.ok) stop(`a step went red\n\`\`\`\n${lastLines(r.tail, 20)}\n\`\`\``);
+  return r.commit;
+}
+
+// The id run.mjs recorded for a finding: its role's run id, then the finding's place in that role's verdict (R2 is the
+// second reviewer finding). Null when that run named no id, so the finding gets no decision.
+function recordedId(f, runs) {
+  const run = runs?.[f.role];
+  return run ? `${run}.${f.id.slice(1)}` : null;
+}
+
+// One decision per finding that has a recorded id. Each finding passed in carries the judge's reason.
+function decisionsFor(findings, runs, outcome, commit = null) {
+  return findings.flatMap((f) => {
+    const finding = recordedId(f, runs);
+    return finding ? [{ finding, outcome, reason: f.reason, commit }] : [];
+  });
 }
 
 // The sensitive-area rule applied to the plan's own words: a plan can name an auth file the issue never mentioned.
@@ -281,6 +298,8 @@ export async function workIssue(issue, deps, limits) {
       const j = await judge(deps, findings, evidence(issue, plan), wt.path, n);
       for (const d of j.drop) dropped.push({ id: d.id, file: byId.get(d.id).file, reason: d.reason });
       if (j.drop.length) await gh.comment(n, droppedComment(j.drop, byId));
+      const drops = j.drop.map((d) => ({ ...byId.get(d.id), reason: d.reason }));
+      await deps.decide(wt.path, issue, decisionsFor(drops, q.runs, 'dropped'));
       const keepReason = new Map(j.keep.map((k) => [k.id, k.reason]));
       const kept = findings.filter((f) => keepReason.has(f.id)).map((f) => ({ ...f, reason: keepReason.get(f.id) }));
       if (!kept.length) break;
@@ -291,6 +310,7 @@ export async function workIssue(issue, deps, limits) {
         const blocking = kept.some((f) => f.role === 'security' && !/^(medium|low)$/i.test(String(f.severity ?? '').trim()));
         if (blocking) stop(`findings still open after ${limits.fixRounds} fix rounds`);
         open = kept.map((f) => ({ id: f.id, file: f.file, what: f.what }));
+        await deps.decide(wt.path, issue, decisionsFor(kept, q.runs, 'postponed'));
         break;
       }
       // The fix round edits files the plan never named, so the sensitive-area rule is checked on the kept findings too.
@@ -307,7 +327,10 @@ export async function workIssue(issue, deps, limits) {
       const fix = fixTask(kept, { issue: n, round, supportingFiles: [...new Set(supportingFiles)], rules: limits.rules });
       if (!fix) stop('kept findings name no safe file inside the repository');
       const fixDir = await deps.writeTasks(wt.path, n, [fix]);
-      await runSteps(deps, wt.path, fixDir, issue);
+      const commit = await runSteps(deps, wt.path, fixDir, issue);
+      // Only a finding inside the repository reaches the coder (fixTask leaves the others out), so only those count as fixed.
+      const inRepo = kept.filter((f) => fixPaths([f]).length > 0);
+      await deps.decide(wt.path, issue, decisionsFor(inRepo, q.runs, 'fixed', commit));
     }
 
     // Verifier: the change must be a PASS against the criteria; a HOLD, or no clear PASS, stops it.

@@ -399,6 +399,79 @@ describe('stage routing', () => {
   });
 });
 
+describe('run ids and decisions (#525)', () => {
+  const footer = (id: string | null) => `--- m · 1 step · $0.0010 · cache 0% of 9 prompt tokens${id ? ` · run ${id}` : ''} · log x`;
+
+  it('quality reads the run id of each role from its footer', async () => {
+    const { deps } = setup((c) => (c.args[0].endsWith('pack.mjs')
+      ? { status: 0, stdout: 'packed' }
+      : { status: 0, stdout: `${VERDICT('approve')}\n\n${footer(c.args[c.args.indexOf('--role') + 1] === 'reviewer' ? 'reviewer-1-aaa' : 'security-2-bbb')}` }));
+    const q = await deps.quality('/repo', { number: 7 });
+    expect(q.ok).toBe(true);
+    expect(q.runs).toEqual({ reviewer: 'reviewer-1-aaa', security: 'security-2-bbb' });
+  });
+
+  it('quality gives a null run id for a footer that names none', async () => {
+    const { deps } = setup((c) => (c.args[0].endsWith('pack.mjs')
+      ? { status: 0, stdout: 'packed' }
+      : { status: 0, stdout: `${VERDICT('approve')}\n\n${footer(null)}` }));
+    const q = await deps.quality('/repo', { number: 7 });
+    expect(q.runs).toEqual({ reviewer: null, security: null });
+  });
+
+  it('decide writes one decision event per item and reads them back under the issue and project', async () => {
+    const { openStore } = await import('../tools/squad/trace-store.mjs');
+    const { tracePath } = await import('../tools/squad/trace.mjs');
+    const home = tmp();
+    const ledger = join(tmp(), 'costs.jsonl');
+    writeFileSync(join(home, 'config.json'), '{"tracing": true}');
+    const before = { home: env.FLOW_TOWER_HOME, ledger: env.SQUAD_LEDGER };
+    process.env.FLOW_TOWER_HOME = home;
+    process.env.SQUAD_LEDGER = ledger;
+    try {
+      const repo = join(tmp(), 'flow-tower');
+      mkdirSync(repo, { recursive: true });
+      const deps = makeDeps({ repo, home, exec: fakeExec().exec, runner: '/runner', gh: FAKE_GH });
+      await deps.decide(repo, { number: 7 }, [
+        { finding: 'reviewer-1-aaa.1', outcome: 'dropped', reason: 'harmless', commit: null },
+        { finding: 'reviewer-1-aaa.2', outcome: 'fixed', reason: 'real', commit: 'abc123' },
+      ]);
+      const store = await openStore(tracePath(process.env));
+      const rows = store.events({ project: 'flow-tower', issue: 7 });
+      store.close();
+      expect(rows.map((r: { kind: string; name: string; status: string; data: unknown }) => [r.kind, r.name, r.status, r.data])).toEqual([
+        ['decision', 'reviewer-1-aaa.1', 'dropped', { reason: 'harmless', commit: null }],
+        ['decision', 'reviewer-1-aaa.2', 'fixed', { reason: 'real', commit: 'abc123' }],
+      ]);
+    } finally {
+      if (before.home === undefined) delete process.env.FLOW_TOWER_HOME;
+      else process.env.FLOW_TOWER_HOME = before.home;
+      if (before.ledger === undefined) delete process.env.SQUAD_LEDGER;
+      else process.env.SQUAD_LEDGER = before.ledger;
+    }
+  });
+
+  it('decide writes nothing when tracing is off', async () => {
+    const home = tmp();
+    const ledger = join(tmp(), 'costs.jsonl');
+    const before = { home: env.FLOW_TOWER_HOME, ledger: env.SQUAD_LEDGER };
+    process.env.FLOW_TOWER_HOME = home;
+    process.env.SQUAD_LEDGER = ledger;
+    try {
+      const repo = join(tmp(), 'flow-tower');
+      mkdirSync(repo, { recursive: true });
+      const deps = makeDeps({ repo, home, exec: fakeExec().exec, runner: '/runner', gh: FAKE_GH });
+      await expect(deps.decide(repo, { number: 7 }, [{ finding: 'r.1', outcome: 'dropped', reason: 'x', commit: null }])).resolves.toBeUndefined();
+      expect(existsSync(join(dirname(ledger), 'runs.db'))).toBe(false);
+    } finally {
+      if (before.home === undefined) delete process.env.FLOW_TOWER_HOME;
+      else process.env.FLOW_TOWER_HOME = before.home;
+      if (before.ledger === undefined) delete process.env.SQUAD_LEDGER;
+      else process.env.SQUAD_LEDGER = before.ledger;
+    }
+  });
+});
+
 describe('models from the main checkout', () => {
   it('takes the role, reviewer and coder models from the main checkout, not the worktree copy', async () => {
     const home = tmp();

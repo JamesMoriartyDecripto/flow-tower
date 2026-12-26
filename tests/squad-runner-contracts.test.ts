@@ -32,6 +32,7 @@ function fakeDeps(answer: (name: string) => { ok: boolean; text: string }, revie
     steps: async () => ({ ok: true, tail: '' }),
     quality: async () => ({ ok: true, review: review ?? { findings: [] }, security: { findings: [] } }),
     push: async () => {},
+    decide: async () => {},
     gate: async () => ({ ready: true, text: 'READY: #320' }),
     spent: async () => 0,
     now: () => 0,
