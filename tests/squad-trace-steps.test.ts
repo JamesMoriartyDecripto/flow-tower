@@ -85,6 +85,25 @@ describe('trace.mjs add (#525)', () => {
   });
 });
 
+describe('trace.mjs add with an empty --started (#525)', () => {
+  it('writes an event that starts within the call, not at 1970', async () => {
+    const repo = join(tmp, 'repo');
+    mkdirSync(repo);
+    const env = traceEnv(true);
+    const args = ['add', '--repo', repo, '--job', '525', '--kind', 'check', '--name', 'project check', '--status', 'ok', '--started', ''];
+    const before = Date.now();
+    const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...args], { encoding: 'utf8', env });
+    const after = Date.now();
+    expect(r.status).toBe(0);
+    const store = await openStore(tracePath(env));
+    const rows: Row[] = store.events({ source: SOURCE, project: 'repo', job: '525' });
+    store.close();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].started).toBeGreaterThanOrEqual(before);
+    expect(rows[0].started).toBeLessThanOrEqual(after);
+  });
+});
+
 describe('steps.sh records its checks and commits (#525)', () => {
   // A copy of the squad folder whose run.mjs is a fake coder: it writes one file in the repo's src folder.
   function setup(checkCommand: string) {

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: JamesMoriartyDecripto/flow-tower
-          ref: v0.22.0
+          ref: 2e50f0759006b3dc5c3c7a888367a599c9dd42ac # v0.22.0
           path: flow-tower
           persist-credentials: false
 

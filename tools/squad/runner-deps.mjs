@@ -42,7 +42,6 @@ export function reportOf(stdout) {
   return lines.slice(head, end).join('\n');
 }
 
-// The run id run.mjs writes in its footer (" · run <id>") when tracing is on, or null. Only the footer line counts.
 function runIdOf(stdout) {
   const footer = String(stdout ?? '').trimEnd().split('\n').pop();
   if (!footer.startsWith('--- ')) return null;

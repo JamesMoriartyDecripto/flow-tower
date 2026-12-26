@@ -11,6 +11,9 @@ export const SOURCE = 'dev-squad';
 const OFF = { on: false, startRun() {}, endRun() {}, event() {}, close() {} };
 const userHome = (env) => env.FLOW_TOWER_HOME || join(homedir(), '.config', 'flow-tower');
 
+/** The id of a finding: the run that gave the verdict, then the finding's place in it, counted from 1. */
+export const findingId = (runId, place) => `${runId}.${place}`;
+
 /** The sha256 of the model, the system text and the tools a run sends: equal for runs that sent the same three. */
 export function configHash({ model, system, tools }) {
   return createHash('sha256').update(JSON.stringify({ model, system, tools })).digest('hex');
@@ -96,7 +99,7 @@ function argOf(args, name) {
 function parseAdd(args) {
   if (args[0] !== 'add') return null;
   const get = (name) => argOf(args, name);
-  const started = get('started') === undefined ? Date.now() : Number(get('started'));
+  const started = get('started') ? Number(get('started')) : Date.now();
   const parsed = { repo: get('repo'), job: get('job'), kind: get('kind'), name: get('name'), status: get('status'), started };
   if (!parsed.repo || !parsed.job || !parsed.name) return null;
   if (!KINDS.includes(parsed.kind) || !STATUSES.includes(parsed.status) || !Number.isFinite(started)) return null;

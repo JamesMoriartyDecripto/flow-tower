@@ -36,6 +36,30 @@ describe('redact', () => {
   });
 });
 
+describe('redact unquoted passwords (#525)', () => {
+  it.each([
+    ['colon form', 'password: hunter2hunter2', 'password: [redacted]'],
+    ['equals form', 'password = hunter2hunter2', 'password = [redacted]'],
+  ])('removes an unquoted value in the %s', (_, text, expected) => {
+    expect(redact(text)).toBe(expected);
+  });
+
+  it.each([
+    'password: string',
+    'password: process.env.PASSWORD',
+    'password field: required',
+  ])('keeps a password line with no secret value: %s', (text) => {
+    expect(redact(text)).toBe(text);
+  });
+
+  it('returns a long repeated password line in time', () => {
+    const text = 'password: '.repeat(30_000);
+    const started = performance.now();
+    redact(text);
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+});
+
 describe('redactAll', () => {
   it('redacts strings inside arrays and plain objects and keeps other values', () => {
     expect(redactAll({ a: ['/home/ada/x', 3, null], b: { c: `ghp_${K}` } })).toEqual({

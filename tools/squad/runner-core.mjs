@@ -10,6 +10,7 @@ import { firstAccepted, fixPaths, fixTask, judgePrompt, numberFindings, parseJud
 import { parsePlan, taskFiles } from './runner-plan.mjs';
 import { matchesEntry } from './files-check.mjs';
 import { dirOf } from './step-scope.mjs';
+import { findingId } from './trace.mjs';
 
 // An area named here needs a human to sign off the plan before any code is written. It is tested on the issue text and
 // the plan's words, so naming a word in prose is enough. The control files are a separate rule (CONTROL_FILE): they are
@@ -182,11 +183,9 @@ async function runSteps(deps, path, taskDir, issue) {
   return r.commit;
 }
 
-// The id run.mjs recorded for a finding: its role's run id, then the finding's place in that role's verdict (R2 is the
-// second reviewer finding). Null when that run named no id, so the finding gets no decision.
 function recordedId(f, runs) {
   const run = runs?.[f.role];
-  return run ? `${run}.${f.id.slice(1)}` : null;
+  return run ? findingId(run, Number(f.id.slice(1))) : null;
 }
 
 // One decision per finding that has a recorded id. Each finding passed in carries the judge's reason.

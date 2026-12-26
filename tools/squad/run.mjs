@@ -23,7 +23,7 @@ import { pruneLogs } from './log-prune.mjs';
 import { ONESHOT_TIMEOUT_MS, budgetCut, emptyReport, httpFailure, loopBody, oneshotBody, oneshotSystem, withBudget } from './oneshot.mjs';
 import { STEP_DEFAULT, appendReminder, incompleteText, parseSteps } from './step-limit.mjs';
 import { toolSchema } from './tool-schema.mjs';
-import { callData, configHash, openTrace } from './trace.mjs';
+import { callData, configHash, findingId, openTrace } from './trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
@@ -324,7 +324,7 @@ traceInput('task', task);
 const traceCall = (started, status, data, output) => trace.event({ kind: 'call', name: model, runId, started, ended: Date.now(), status, data, output });
 const traceFindings = (text) => {
   const at = Date.now();
-  parseVerdict(text).findings.forEach((f, i) => trace.event({ kind: 'finding', id: `${runId}.${i + 1}`, name: f?.file, runId, started: at, ended: at, data: f }));
+  parseVerdict(text).findings.forEach((f, i) => trace.event({ kind: 'finding', id: findingId(runId, i + 1), name: f?.file, runId, started: at, ended: at, data: f }));
 };
 const errorText = (e) => String(e?.message ?? e).slice(0, 300);
 // A default-handled SIGINT or SIGTERM kills the process without emitting 'exit', so a run stopped with Ctrl-C
