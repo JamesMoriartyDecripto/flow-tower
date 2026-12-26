@@ -162,3 +162,107 @@ describe('a traced role run writes its own runs.db row', () => {
     expect(r.stdout).not.toContain(' · run ');
   });
 });
+
+// A fake model that answers from a list of replies, one per request: the reply index is the request count so far.
+const FIXTURE_SEQ = `
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+globalThis.fetch = async (url, init) => {
+  const file = process.env.SQUAD_MOCK_REQUESTS;
+  const n = existsSync(file) ? readFileSync(file, 'utf8').split('\\n').filter(Boolean).length : 0;
+  appendFileSync(file, JSON.stringify({ messages: JSON.parse(init.body).messages }) + '\\n');
+  if (process.env.SQUAD_MOCK_MODE === 'http') return new Response(JSON.stringify({ error: { message: 'refused' } }), { status: 402, headers: { 'Content-Type': 'application/json' } });
+  const replies = JSON.parse(process.env.SQUAD_MOCK_REPLIES);
+  const usage = { cost: 0.002, prompt_tokens: 100, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 40 } };
+  return new Response(JSON.stringify({ choices: [{ message: replies[Math.min(n, replies.length - 1)], finish_reason: 'stop' }], usage }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+};
+`;
+
+const READ_CALL = { role: 'assistant', content: null, tool_calls: [{ id: 'r1', type: 'function', function: { name: 'read_file', arguments: JSON.stringify({ path: 'notes.txt' }) } }] };
+const MISSING_CALL = { role: 'assistant', content: null, tool_calls: [{ id: 'm1', type: 'function', function: { name: 'read_file', arguments: JSON.stringify({ path: 'missing.txt' }) } }] };
+const VERDICT = { role: 'assistant', content: JSON.stringify({ verdict: 'approve', findings: [] }) };
+
+// Runs the runner with the sequenced fake model; `args` replaces the default coder arguments.
+function runSeq(t: Setup, replies: unknown[], mode: string, args: string[]): { child: ChildProcess; done: Promise<Result> } {
+  writeFileSync(join(t.dir, 'mock-seq.mjs'), FIXTURE_SEQ);
+  const { SQUAD_PACE: _pace, FLOW_TOWER_CLI: _cli, ...host } = process.env;
+  const env = { ...host, ...t.env, SQUAD_MOCK_MODE: mode, SQUAD_MOCK_REPLIES: JSON.stringify(replies) };
+  const child = spawn('node', ['--import', pathToFileURL(join(t.dir, 'mock-seq.mjs')).href, RUN, ...args], { env: env as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.add(child);
+  const timer = setTimeout(() => child.kill('SIGKILL'), SPAWN.timeout);
+  let stdout = '', stderr = '';
+  child.stdout?.on('data', (c: Buffer) => { stdout += c; });
+  child.stderr?.on('data', (c: Buffer) => { stderr += c; });
+  const done = new Promise<Result>((resolve) => {
+    const finish = (code: number) => {
+      if (!children.delete(child)) return;
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr });
+    };
+    child.on('error', () => finish(-1));
+    child.on('close', (code) => finish(code ?? -1));
+  });
+  return { child, done };
+}
+
+// The coder's loop arguments for a task in the test's repo.
+const loopArgs = (t: Setup) => ['--model', 'vendor-a/model-x', '--node', 'specialists.coder', '--task', t.task, '--role', 'coder', '--loop', '--repo', t.repo];
+const oneshotArgs = (t: Setup) => ['--model', 'vendor-a/model-x', '--node', 'specialists.reviewer', '--task', t.task, '--role', 'reviewer', '--oneshot', '--repo', t.repo];
+
+type Ev = { kind: string; name: string; status: string | null; started: number; ended: number; data: Record<string, unknown> | null; input: string | null; output: string | null };
+
+// The events of the test's one run, in time order, with their texts read from the store.
+function eventsOf(t: Setup): Ev[] {
+  const [run] = onlyRun(t) as { id: string }[];
+  const db = new DatabaseSync(tracePath({ FLOW_TOWER_HOME: t.dir, SQUAD_LEDGER: t.env.SQUAD_LEDGER }), { readOnly: true });
+  try {
+    const rows = db.prepare(`SELECT e.kind, e.name, e.status, e.started, e.ended, e.data, ti.body AS input, tw.body AS output
+      FROM events e LEFT JOIN texts ti ON ti.hash = e.input LEFT JOIN texts tw ON tw.hash = e.output
+      WHERE e.run_id = ? ORDER BY e.started, e.rowid`).all(run.id) as Record<string, unknown>[];
+    return rows.map((r) => ({ ...r, data: r.data === null ? null : JSON.parse(String(r.data)) })) as unknown as Ev[];
+  } finally {
+    db.close();
+  }
+}
+
+describe('a run records its inputs, its model calls and its tool calls', () => {
+  it('a coder run that reads a file then finishes records input role, input task, call, tool, call in order', SPAWN, async () => {
+    const t = setup('finish', true);
+    writeFileSync(join(t.repo, 'notes.txt'), 'hello trace\n');
+    const { done } = runSeq(t, [READ_CALL, { role: 'assistant', content: null, tool_calls: FINISH_REPLY.tool_calls }], 'finish', loopArgs(t));
+    expect((await done).code).toBe(0);
+    const events = eventsOf(t);
+    expect(events.map((e) => `${e.kind}${e.kind === 'input' ? ` ${e.name}` : ''}`)).toEqual(['input role', 'input task', 'call', 'tool', 'call']);
+    const [, task, first, tool, last] = events;
+    expect(task.input).toBe('Check the trace row.');
+    expect(first).toMatchObject({ name: 'vendor-a/model-x', status: 'ok', data: { cost: 0.002, promptTokens: 100, cachedTokens: 40, outputTokens: 20, finishReason: 'stop' } });
+    expect(tool).toMatchObject({ name: 'read_file', status: 'ok', data: { target: 'notes.txt' } });
+    expect(tool.output).toContain('hello trace');
+    expect(last.status).toBe('ok');
+    for (const e of events) expect(e.ended).toBeGreaterThanOrEqual(e.started);
+  });
+
+  it('a read_file of a missing path records its tool event with status error', SPAWN, async () => {
+    const t = setup('finish', true);
+    const { done } = runSeq(t, [MISSING_CALL, { role: 'assistant', content: null, tool_calls: FINISH_REPLY.tool_calls }], 'finish', loopArgs(t));
+    expect((await done).code).toBe(0);
+    expect(eventsOf(t).find((e) => e.kind === 'tool')).toMatchObject({ name: 'read_file', status: 'error', data: { target: 'missing.txt' } });
+  });
+
+  it('an HTTP error leaves one call event with status error', SPAWN, async () => {
+    const t = setup('finish', true);
+    const { done } = runSeq(t, [FINISH_REPLY], 'http', loopArgs(t));
+    expect((await done).code).toBe(1);
+    const calls = eventsOf(t).filter((e) => e.kind === 'call');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ status: 'error', data: { error: 'HTTP 402' } });
+  });
+
+  it('a reviewer run in one request records its input role, input task and one call with the verdict as output', SPAWN, async () => {
+    const t = setup('finish', true);
+    const { done } = runSeq(t, [VERDICT], 'finish', oneshotArgs(t));
+    expect((await done).code).toBe(0);
+    const events = eventsOf(t);
+    expect(events.map((e) => e.kind === 'input' ? `input ${e.name}` : e.kind)).toEqual(['input role', 'input task', 'call']);
+    expect(events[2]).toMatchObject({ status: 'ok', output: JSON.stringify({ verdict: 'approve', findings: [] }) });
+  });
+});

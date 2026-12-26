@@ -23,7 +23,7 @@ import { pruneLogs } from './log-prune.mjs';
 import { ONESHOT_TIMEOUT_MS, budgetCut, emptyReport, httpFailure, loopBody, oneshotBody, oneshotSystem, withBudget } from './oneshot.mjs';
 import { STEP_DEFAULT, appendReminder, incompleteText, parseSteps } from './step-limit.mjs';
 import { toolSchema } from './tool-schema.mjs';
-import { openTrace } from './trace.mjs';
+import { callData, openTrace } from './trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
@@ -312,6 +312,16 @@ const record = (outcome, steps) => {
 // Normal exits already ended it with ok or error, so agentEnd is then a no-op.
 process.on('exit', () => { if (!recorded) record('crash', stepsDone); agentEnd('error', `${role} on ${model}: ${recordedOutcome}`); });
 trace.startRun({ id: runId, role, model, node, commit, started: Date.now() });
+// The inputs of the run: what the model was given, one event per part (#525).
+const inputAt = Date.now();
+const traceInput = (name, input) => trace.event({ kind: 'input', name, input, runId, started: inputAt, ended: inputAt });
+// The loop's first message ends with the skills, so they are cut off it; the one-request system text is built without them.
+traceInput('role', mode === 'loop' ? messages[0].content.slice(0, messages[0].content.length - skills.length) : oneshotSystem(role, REPO, config));
+if (skills) traceInput('skills', skills);
+traceInput('task', task);
+// One event per request to the model: started before it is sent, ended after its answer is read (#525).
+const traceCall = (started, status, data, output) => trace.event({ kind: 'call', name: model, runId, started, ended: Date.now(), status, data, output });
+const errorText = (e) => String(e?.message ?? e).slice(0, 300);
 // A default-handled SIGINT or SIGTERM kills the process without emitting 'exit', so a run stopped with Ctrl-C
 // (the usual answer to a stuck model call) left no ledger line. Listening here records it; exit() then sets the code.
 // A pending batch is deleted first: exit() skips batchOne's finally, and a batch is kept 30 days otherwise.
@@ -332,14 +342,16 @@ process.on('SIGTERM', () => { onInterrupt(143); });
 // One request with no tools, shared by --oneshot and by a batch that fell back. No retry on the 10 min cap:
 // one long answer, the failure is the answer.
 async function oneshotCall(body) {
+  const started = Date.now();
   const r = await fetch(chatUrl(), {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower dev-squad' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(ONESHOT_TIMEOUT_MS),
-  });
-  if (!r.ok) { const f = await httpFailure(r); note(f); record('http-error', 0); console.log(f); exit(1); }
+  }).catch((e) => { traceCall(started, 'error', { error: errorText(e) }); throw e; });
+  if (!r.ok) { const f = await httpFailure(r); traceCall(started, 'error', { error: f.slice(0, 300) }); note(f); record('http-error', 0); console.log(f); exit(1); }
   const out = await r.json();
+  traceCall(started, 'ok', callData(out), out.choices?.[0]?.message?.content);
   return { content: out.choices?.[0]?.message?.content, usage: out.usage ?? {}, finishReason: out.choices?.[0]?.finish_reason, generationId: out.id };
 }
 // One session per run: OpenRouter keeps it on the provider that holds its prompt cache (cached input: DeepSeek 0.1x, Z.ai ~0.2x).
@@ -355,8 +367,11 @@ if (mode !== 'loop') {
     // The batch is slower but about half the price; BATCH_NOTE says where the inputs stay meanwhile.
     console.log(BATCH_NOTE);
     const progress = (line) => { console.log(line); emit('log', node, line.slice(0, 120)); };
+    const batchStarted = Date.now();
     const res = await batchOne({ key: env.OPENROUTER_API_KEY, body, log: progress, onCreated: (id) => { pendingBatch = id; } });
     pendingBatch = undefined;
+    if (res.ok) traceCall(batchStarted, 'ok', callData({ usage: res.usage, choices: [{ finish_reason: res.finishReason }] }), res.content);
+    else traceCall(batchStarted, 'error', { error: String(res.error).slice(0, 300) });
     if (res.noBatch) {
       // Not every model has a batch endpoint: the review still runs, at full price, and the ledger says so.
       console.log(`${model} has no batch endpoint: falling back to --oneshot (full price)`);
@@ -423,16 +438,22 @@ for (let step = 0; step < maxSteps; step++) {
   // The reminder is for the last two calls only; appendReminder keeps the tool results paired and the roles alternating.
   appendReminder(messages, maxSteps - step);
   // A call stuck for minutes (GLM once sat 7 min on one) is retried once, then the run stops.
-  const ask = () => fetch(chatUrl(), {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower dev-squad' },
-    body: JSON.stringify(loopBody({ model, messages, tools: TOOLS, session })),
-    signal: AbortSignal.timeout(180_000),
-  });
+  // Each attempt is its own call event, so a retried request shows both.
+  let callStart;
+  const ask = () => {
+    callStart = Date.now();
+    return fetch(chatUrl(), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower dev-squad' },
+      body: JSON.stringify(loopBody({ model, messages, tools: TOOLS, session })),
+      signal: AbortSignal.timeout(180_000),
+    }).catch((e) => { traceCall(callStart, 'error', { error: errorText(e) }); throw e; });
+  };
   let r;
   try { r = await ask(); } catch { emit('log', node, `step ${step + 1}: no answer in 3 min, retrying`, 'error'); r = await ask(); }
-  if (!r.ok) { const f = await httpFailure(r); note(f); record('http-error', step); console.log(f); exit(1); }
+  if (!r.ok) { const f = await httpFailure(r); traceCall(callStart, 'error', { error: f.slice(0, 300) }); note(f); record('http-error', step); console.log(f); exit(1); }
   const out = await r.json();
+  traceCall(callStart, 'ok', callData(out), out.choices?.[0]?.message?.content);
   stepsDone++;
   cost += out.usage?.cost ?? 0;
   promptTokens += out.usage?.prompt_tokens ?? 0;
@@ -479,12 +500,15 @@ for (let step = 0; step < maxSteps; step++) {
       console.log(`${a.report}\n\n--- ${model} · ${step + 1} steps · $${cost.toFixed(4)} · cache ${cached}% of ${promptTokens} prompt tokens${trace.on ? ` · run ${runId}` : ''} · log ${log}`);
       exit(0);
     }
+    const toolStarted = Date.now();
     let result;
     // Own keys only: a model's "constructor" or "toString" would otherwise reach Object.prototype and run an inherited function.
     try { result = String(Object.hasOwn(tools, c.function.name) ? tools[c.function.name](a) : `unknown tool ${c.function.name}`); } catch (e) { result = `ERROR: ${e.message}`; }
     note(`\n[${c.function.name}] ${JSON.stringify(a).slice(0, 300)}\n→ ${result.slice(0, 600)}`);
     // Every call shows on the tower, reads included: a reviewer only reads, and must not look idle.
     const what = a.path ?? a.command ?? a.pattern ?? a.dir ?? '';
+    const failed = result.startsWith('ERROR') || result.startsWith('EXIT');
+    trace.event({ kind: 'tool', name: c.function.name, runId, started: toolStarted, ended: Date.now(), status: failed ? 'error' : 'ok', input: JSON.stringify(a), output: result, data: { target: what } });
     emit('log', node, `${c.function.name} ${what}${result.startsWith('ERROR') ? ' ✗' : ''}`.slice(0, 120), result.startsWith('ERROR') || result.startsWith('EXIT') ? 'error' : 'ok');
     messages.push({ role: 'tool', tool_call_id: c.id, content: result });
   }

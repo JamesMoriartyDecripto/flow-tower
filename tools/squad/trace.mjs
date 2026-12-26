@@ -25,6 +25,19 @@ export function tracingOn(env) {
   }
 }
 
+/** The numbers one chat completion carries: cost, tokens and finish reason. A field the answer lacks is left out. */
+export function callData(answer) {
+  const usage = answer?.usage ?? {};
+  const fields = {
+    cost: usage.cost,
+    promptTokens: usage.prompt_tokens,
+    cachedTokens: usage.prompt_tokens_details?.cached_tokens,
+    outputTokens: usage.completion_tokens,
+    finishReason: answer?.choices?.[0]?.finish_reason,
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null));
+}
+
 /**
  * The run recorder of a squad job. Off unless tracingOn: then every method does nothing. It never throws and never
  * rejects: a store that cannot open warns once and stays off; a failed call is skipped, and the first one warns once.
