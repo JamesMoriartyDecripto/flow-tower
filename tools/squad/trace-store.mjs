@@ -9,6 +9,9 @@ import { redact, redactAll } from './redact.mjs';
 export const KEEP = { textDays: 14, rowDays: 395 };
 const DAY = 86_400_000;
 const SCHEMA_VERSION = 1;
+const SQLITE_BUSY = 5;
+const BUSY_RETRY_MS = 25;
+const BUSY_LIMIT_MS = 1000;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS texts (hash TEXT PRIMARY KEY, body TEXT NOT NULL, seen INTEGER NOT NULL)`,
@@ -66,6 +69,22 @@ export async function openStore(path, now = Date.now()) {
   const dir = dirname(path);
   if (!existsSync(dir)) { mkdirSync(dir, { recursive: true, mode: 0o700 }); ownerOnly(dir, 0o700); }
   prepareFile(path);
+  const deadline = Date.now() + BUSY_LIMIT_MS;
+  for (;;) {
+    try {
+      return storeOf(openPrepared(DatabaseSync, path, now));
+    } catch (err) {
+      if (err.errcode !== SQLITE_BUSY || Date.now() >= deadline) throw err;
+      await new Promise((done) => setTimeout(done, BUSY_RETRY_MS));
+    }
+  }
+}
+
+/**
+ * One attempt at opening and preparing the file. SQLite can answer SQLITE_BUSY at once, without waiting for
+ * busy_timeout, while another connection switches the file to WAL, so openStore retries that code.
+ */
+function openPrepared(DatabaseSync, path, now) {
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA busy_timeout = 250');
@@ -80,7 +99,7 @@ export async function openStore(path, now = Date.now()) {
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     for (const suffix of ['-wal', '-shm']) if (existsSync(`${path}${suffix}`)) ownerOnly(`${path}${suffix}`, 0o600);
     prune(db, now);
-    return storeOf(db);
+    return db;
   } catch (err) {
     db.close();
     throw err;

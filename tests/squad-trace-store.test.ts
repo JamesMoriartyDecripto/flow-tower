@@ -98,25 +98,43 @@ describe('trace store', () => {
     store.close();
   });
 
-  it('lets two processes create the same new file at once, and keeps all 100 events', async () => {
-    const path = tempPath();
+  it('lets two processes create the same new file at once, and keeps every event', async () => {
     const script = `
       const { openStore } = await import(process.env.STORE_URL);
       const store = await openStore(process.env.STORE_PATH, ${T0});
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 10; i++) {
         store.addEvent({ source: 'squad', project: 'p', job: 9, kind: process.env.STORE_TAG, started: ${T0} + i, ended: ${T0} + i });
       }
       store.close();
     `;
-    const env = { ...process.env, STORE_URL: pathToFileURL(resolve('tools/squad/trace-store.mjs')).href, STORE_PATH: path };
-    const runChild = (tag: string) => new Promise<number | null>((done) => {
-      const child = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...env, STORE_TAG: tag }, stdio: 'ignore' });
+    const runChild = (path: string, tag: string) => new Promise<number | null>((done) => {
+      const env = { ...process.env, STORE_URL: pathToFileURL(resolve('tools/squad/trace-store.mjs')).href, STORE_PATH: path, STORE_TAG: tag };
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script], { env, stdio: 'ignore' });
       child.on('exit', (code) => done(code));
     });
-    expect(await Promise.all([runChild('a'), runChild('b')])).toEqual([0, 0]);
-    const store = await openStore(path, T0);
-    expect(store.events({ source: 'squad', project: 'p', job: 9 })).toHaveLength(100);
-    store.close();
+    for (let round = 0; round < 15; round++) {
+      const path = tempPath();
+      expect(await Promise.all([runChild(path, 'a'), runChild(path, 'b')])).toEqual([0, 0]);
+      const store = await openStore(path, T0);
+      expect(store.events({ source: 'squad', project: 'p', job: 9 })).toHaveLength(20);
+      store.close();
+    }
+  }, 60_000);
+
+  it('rejects with a locked error in under 3 seconds when another connection holds the file', async () => {
+    const path = tempPath();
+    const holder = await openStore(path, T0);
+    holder.close();
+    const lock = new DatabaseSync(path);
+    lock.exec('BEGIN EXCLUSIVE');
+    try {
+      const started = Date.now();
+      await expect(openStore(path, T0)).rejects.toThrow(/locked/);
+      expect(Date.now() - started).toBeLessThan(3000);
+    } finally {
+      lock.exec('ROLLBACK');
+      lock.close();
+    }
   });
 
   it('keeps a text at 14 days and reads it null at 15 days, while the event stays', async () => {
