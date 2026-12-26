@@ -5,6 +5,7 @@
 // The key is loaded from the user's key file into this process only; it is never printed.
 // Each run ends with one line in the local cost ledger (ledger.mjs, #156), finished or failed alike.
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, writeFileSync, appendFileSync, mkdirSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -22,6 +23,7 @@ import { pruneLogs } from './log-prune.mjs';
 import { ONESHOT_TIMEOUT_MS, budgetCut, emptyReport, httpFailure, loopBody, oneshotBody, oneshotSystem, withBudget } from './oneshot.mjs';
 import { STEP_DEFAULT, appendReminder, incompleteText, parseSteps } from './step-limit.mjs';
 import { toolSchema } from './tool-schema.mjs';
+import { openTrace } from './trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
@@ -288,19 +290,28 @@ let cost = 0;
 let verdictAsks = 0;
 // Set when a batch answer's cost could not be read: the ledger then gets null and costUnknown, not a false 0.
 let costUnknown = false;
-let promptTokens = 0, cachedTokens = 0;
+let promptTokens = 0, cachedTokens = 0, outputTokens = 0;
 // A failed run still cost money, so every exit writes its line; steps counts the model calls that completed.
 let recorded = false, stepsDone = 0, recordedOutcome = 'crash';
+// The run's trace row (trace.mjs): off unless tracing is on in config.json, and then its id names the run in the footer.
+const trace = await openTrace(env, { project: projectOf(REPO), issue, step: env.SQUAD_STEP || null });
+const runId = `${role}-${Date.now()}-${randomBytes(3).toString('hex')}`;
+const commit = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(); } catch { return null; } })();
 const record = (outcome, steps) => {
   recorded = true;
   recordedOutcome = outcome;
-  appendRun(ledgerPath(env), { ts: new Date().toISOString(), project: projectOf(REPO), issue, role, model, steps, cost: costUnknown ? null : Number(cost.toFixed(6)), ...(costUnknown && { costUnknown: true }), promptTokens, cachedTokens, outcome, mode: paidMode });
+  const ended = Date.now();
+  const endedCost = costUnknown ? null : Number(cost.toFixed(6));
+  appendRun(ledgerPath(env), { ts: new Date().toISOString(), project: projectOf(REPO), issue, role, model, steps, cost: endedCost, ...(costUnknown && { costUnknown: true }), promptTokens, cachedTokens, outcome, mode: paidMode });
+  trace.endRun(runId, { ended, outcome, mode: paidMode, cost: endedCost, promptTokens, cachedTokens, outputTokens });
+  trace.close();
 };
 // An unhandled throw (two failed fetches, a bad JSON body) ends the process without any explicit record: the exit
 // handler catches those. appendFileSync is synchronous, so the write completes inside the handler.
 // The same handler closes a started role: a refused request, a cut answer, a crash or a signal all end here as error.
 // Normal exits already ended it with ok or error, so agentEnd is then a no-op.
 process.on('exit', () => { if (!recorded) record('crash', stepsDone); agentEnd('error', `${role} on ${model}: ${recordedOutcome}`); });
+trace.startRun({ id: runId, role, model, node, commit, started: Date.now() });
 // A default-handled SIGINT or SIGTERM kills the process without emitting 'exit', so a run stopped with Ctrl-C
 // (the usual answer to a stuck model call) left no ledger line. Listening here records it; exit() then sets the code.
 // A pending batch is deleted first: exit() skips batchOne's finally, and a batch is kept 30 days otherwise.
@@ -368,6 +379,7 @@ if (mode !== 'loop') {
     else cost += callCost;
     promptTokens += a.usage.prompt_tokens ?? 0;
     cachedTokens += a.usage.prompt_tokens_details?.cached_tokens ?? 0;
+    outputTokens += a.usage.completion_tokens ?? 0;
   };
   await account(answer);
   // Reasoning can use the whole output budget and leave the content empty: one retry with twice the budget.
@@ -402,7 +414,7 @@ if (mode !== 'loop') {
   note(`\n[finish] ${content}\n\ncost ${shown}`);
   record('finish', 1);
   agentEnd('ok', `${role} on ${model} done (${shown}, ${paidMode})`);
-  console.log(`${content}\n\n--- ${model} · 1 step · ${shown} · cache ${cached}% of ${promptTokens} prompt tokens${paidMode === 'batch' ? ' (batch)' : ''} · log ${log}`);
+  console.log(`${content}\n\n--- ${model} · 1 step · ${shown} · cache ${cached}% of ${promptTokens} prompt tokens${paidMode === 'batch' ? ' (batch)' : ''}${trace.on ? ` · run ${runId}` : ''} · log ${log}`);
   exit(0);
 }
 // The last assistant text of the loop: printed, labelled INCOMPLETE, if the cap is reached. Never read as a verdict.
@@ -425,6 +437,7 @@ for (let step = 0; step < maxSteps; step++) {
   cost += out.usage?.cost ?? 0;
   promptTokens += out.usage?.prompt_tokens ?? 0;
   cachedTokens += out.usage?.prompt_tokens_details?.cached_tokens ?? 0;
+  outputTokens += out.usage?.completion_tokens ?? 0;
   const cached = promptTokens ? Math.round((100 * cachedTokens) / promptTokens) : 0;
   const msg = out.choices?.[0]?.message ?? {};
   messages.push({ role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls?.length && { tool_calls: msg.tool_calls }) });
@@ -463,7 +476,7 @@ for (let step = 0; step < maxSteps; step++) {
       note(`\n[finish] ${a.report}\n\ncost $${cost.toFixed(4)}`);
       record('finish', step + 1);
       agentEnd('ok', `${role} on ${model} done ($${cost.toFixed(3)}, cache ${cached}%)`);
-      console.log(`${a.report}\n\n--- ${model} · ${step + 1} steps · $${cost.toFixed(4)} · cache ${cached}% of ${promptTokens} prompt tokens · log ${log}`);
+      console.log(`${a.report}\n\n--- ${model} · ${step + 1} steps · $${cost.toFixed(4)} · cache ${cached}% of ${promptTokens} prompt tokens${trace.on ? ` · run ${runId}` : ''} · log ${log}`);
       exit(0);
     }
     let result;
