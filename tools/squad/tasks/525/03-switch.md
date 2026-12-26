@@ -15,4 +15,4 @@ Why (#525): recording is off unless the owner asks for it, and a problem with th
 3. src/cli/squad-local.ts: add 'trace.mjs' to RUNNER_FILES.
 4. New tests/squad-trace.test.ts, with a temp FLOW_TOWER_HOME: no config.json, `{"tracing": false}`, `{"tracing": "true"}` and broken JSON are off and no runs.db appears; `{ // note\n "url": "http://x//y", "tracing": true, }` is on; when on, an event written through the recorder is read back with openStore and carries project, issue and step of `base`; runs.db given as a folder warns once with 'tracing off' and returns `on: false`; after `close()`, two calls to `event` warn once with 'tracing stopped' and do not throw. Append to tests/config.test.ts one case: a config with tracing true is accepted, and "yes" is refused.
 
-Files: +tools/squad/trace.mjs, src/server/config.ts, config.example.json, src/cli/squad-local.ts, +tests/squad-trace.test.ts, tests/config.test.ts
+Files: tools/squad/trace.mjs+, src/server/config.ts, config.example.json, src/cli/squad-local.ts, tests/squad-trace.test.ts+, tests/config.test.ts

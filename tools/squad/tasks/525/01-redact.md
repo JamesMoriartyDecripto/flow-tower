@@ -16,4 +16,6 @@ Why (#525): squad runs will be recorded in a local database. Prompts and tool re
    - redactAll({ a: ['/home/ada/x', 3, null], b: { c: `ghp_${K}` } }) equals { a: ['~/x', 3, null], b: { c: '[redacted]' } }.
    - 300,000 times 'a' returns the same text.
 
-Files: +tools/squad/redact.mjs, src/cli/squad-local.ts, +tests/squad-redact.test.ts
+4. Continuation: items 1 to 3 are already in the working tree, uncommitted, and their tests pass. Check them against this task, change nothing that is right, and finish.
+
+Files: tools/squad/redact.mjs+, src/cli/squad-local.ts, tests/squad-redact.test.ts+

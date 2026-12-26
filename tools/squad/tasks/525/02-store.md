@@ -24,4 +24,4 @@ Why (#525): a local, optional record of what each squad job did. It holds prompt
 5. src/cli/squad-local.ts: add 'trace-store.mjs' to RUNNER_FILES.
 6. New tests/squad-trace-store.test.ts, each case in its own temp folder: a run and its events read back in order with their texts; the same input on two events is one row of texts (open the file with node:sqlite to count); a key in input, in name and in data is '[redacted]' in the raw file bytes of the database and its -wal; the file mode is 0600, also for -wal and -shm (skip the mode check on win32); at 14 days a text is kept and at 15 it reads null while its event stays; at 396 days run and event are gone; two stores open on one file both write; a file with user_version 99 is refused.
 
-Files: +tools/squad/trace-store.mjs, src/cli/squad-local.ts, +tests/squad-trace-store.test.ts
+Files: tools/squad/trace-store.mjs+, src/cli/squad-local.ts, tests/squad-trace-store.test.ts+
