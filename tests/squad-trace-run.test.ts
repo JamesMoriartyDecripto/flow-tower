@@ -208,14 +208,14 @@ function runSeq(t: Setup, replies: unknown[], mode: string, args: string[]): { c
 const loopArgs = (t: Setup) => ['--model', 'vendor-a/model-x', '--node', 'specialists.coder', '--task', t.task, '--role', 'coder', '--loop', '--repo', t.repo];
 const oneshotArgs = (t: Setup) => ['--model', 'vendor-a/model-x', '--node', 'specialists.reviewer', '--task', t.task, '--role', 'reviewer', '--oneshot', '--repo', t.repo];
 
-type Ev = { kind: string; name: string; status: string | null; started: number; ended: number; data: Record<string, unknown> | null; input: string | null; output: string | null };
+type Ev = { id: string; kind: string; name: string; status: string | null; started: number; ended: number; data: Record<string, unknown> | null; input: string | null; output: string | null };
 
 // The events of the test's one run, in time order, with their texts read from the store.
 function eventsOf(t: Setup): Ev[] {
   const [run] = onlyRun(t) as { id: string }[];
   const db = new DatabaseSync(tracePath({ FLOW_TOWER_HOME: t.dir, SQUAD_LEDGER: t.env.SQUAD_LEDGER }), { readOnly: true });
   try {
-    const rows = db.prepare(`SELECT e.kind, e.name, e.status, e.started, e.ended, e.data, ti.body AS input, tw.body AS output
+    const rows = db.prepare(`SELECT e.id, e.kind, e.name, e.status, e.started, e.ended, e.data, ti.body AS input, tw.body AS output
       FROM events e LEFT JOIN texts ti ON ti.hash = e.input LEFT JOIN texts tw ON tw.hash = e.output
       WHERE e.run_id = ? ORDER BY e.started, e.rowid`).all(run.id) as Record<string, unknown>[];
     return rows.map((r) => ({ ...r, data: r.data === null ? null : JSON.parse(String(r.data)) })) as unknown as Ev[];
@@ -264,5 +264,42 @@ describe('a run records its inputs, its model calls and its tool calls', () => {
     const events = eventsOf(t);
     expect(events.map((e) => e.kind === 'input' ? `input ${e.name}` : e.kind)).toEqual(['input role', 'input task', 'call']);
     expect(events[2]).toMatchObject({ status: 'ok', output: JSON.stringify({ verdict: 'approve', findings: [] }) });
+  });
+});
+
+const FINDING_A = { severity: 'high', file: 'src/a.ts:3', quote: 'let x', what: 'x is never reset', why: 'w', fix: 'f' };
+const FINDING_B = { severity: 'low', file: 'src/b.ts:9', quote: 'const y', what: 'y is unused', why: 'w', fix: 'f' };
+const CHANGES = { role: 'assistant', content: JSON.stringify({ verdict: 'changes', findings: [FINDING_A, FINDING_B] }) };
+const reviewerLoopArgs = (t: Setup) => ['--model', 'vendor-a/model-x', '--node', 'specialists.reviewer', '--task', t.task, '--role', 'reviewer', '--loop', '--repo', t.repo];
+
+describe('a reviewer verdict records one finding event per objection', () => {
+  it('a oneshot review with two findings leaves findings .1 and .2 with their file and text', SPAWN, async () => {
+    const t = setup('finish', true);
+    const { done } = runSeq(t, [CHANGES], 'finish', oneshotArgs(t));
+    expect((await done).code).toBe(0);
+    const findings = eventsOf(t).filter((e) => e.kind === 'finding');
+    expect(findings).toMatchObject([
+      { id: `${onlyRun(t)[0].id}.1`, name: 'src/a.ts:3', data: FINDING_A },
+      { id: `${onlyRun(t)[0].id}.2`, name: 'src/b.ts:9', data: FINDING_B },
+    ]);
+  });
+
+  it('a loop review whose finish carries two findings leaves findings .1 and .2 with their file and text', SPAWN, async () => {
+    const t = setup('finish', true);
+    const finish = { role: 'assistant', content: null, tool_calls: [{ id: 'f1', type: 'function', function: { name: 'finish', arguments: JSON.stringify({ report: JSON.stringify({ verdict: 'changes', findings: [FINDING_A, FINDING_B] }) }) } }] };
+    const { done } = runSeq(t, [finish], 'finish', reviewerLoopArgs(t));
+    expect((await done).code).toBe(0);
+    const findings = eventsOf(t).filter((e) => e.kind === 'finding');
+    expect(findings).toMatchObject([
+      { id: `${onlyRun(t)[0].id}.1`, name: 'src/a.ts:3', data: FINDING_A },
+      { id: `${onlyRun(t)[0].id}.2`, name: 'src/b.ts:9', data: FINDING_B },
+    ]);
+  });
+
+  it('a verdict with no findings leaves no finding event', SPAWN, async () => {
+    const t = setup('finish', true);
+    const { done } = runSeq(t, [VERDICT], 'finish', oneshotArgs(t));
+    expect((await done).code).toBe(0);
+    expect(eventsOf(t).some((e) => e.kind === 'finding')).toBe(false);
   });
 });

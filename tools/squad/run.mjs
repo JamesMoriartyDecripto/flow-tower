@@ -321,6 +321,10 @@ if (skills) traceInput('skills', skills);
 traceInput('task', task);
 // One event per request to the model: started before it is sent, ended after its answer is read (#525).
 const traceCall = (started, status, data, output) => trace.event({ kind: 'call', name: model, runId, started, ended: Date.now(), status, data, output });
+const traceFindings = (text) => {
+  const at = Date.now();
+  parseVerdict(text).findings.forEach((f, i) => trace.event({ kind: 'finding', id: `${runId}.${i + 1}`, name: f?.file, runId, started: at, ended: at, data: f }));
+};
 const errorText = (e) => String(e?.message ?? e).slice(0, 300);
 // A default-handled SIGINT or SIGTERM kills the process without emitting 'exit', so a run stopped with Ctrl-C
 // (the usual answer to a stuck model call) left no ledger line. Listening here records it; exit() then sets the code.
@@ -427,6 +431,7 @@ if (mode !== 'loop') {
   // A reviewer or security answer with no JSON verdict is a failed run here, not a gate surprise later (#322).
   if (needsVerdict(role) && !hasVerdict(content)) { note('no JSON verdict'); record('no-verdict', 1); console.log(`no JSON verdict · ${model} · ${shown}`); exit(1); }
   note(`\n[finish] ${content}\n\ncost ${shown}`);
+  if (needsVerdict(role)) traceFindings(content);
   record('finish', 1);
   agentEnd('ok', `${role} on ${model} done (${shown}, ${paidMode})`);
   console.log(`${content}\n\n--- ${model} · 1 step · ${shown} · cache ${cached}% of ${promptTokens} prompt tokens${paidMode === 'batch' ? ' (batch)' : ''}${trace.on ? ` · run ${runId}` : ''} · log ${log}`);
@@ -495,6 +500,7 @@ for (let step = 0; step < maxSteps; step++) {
         continue;
       }
       note(`\n[finish] ${a.report}\n\ncost $${cost.toFixed(4)}`);
+      if (needsVerdict(role)) traceFindings(a.report);
       record('finish', step + 1);
       agentEnd('ok', `${role} on ${model} done ($${cost.toFixed(3)}, cache ${cached}%)`);
       console.log(`${a.report}\n\n--- ${model} · ${step + 1} steps · $${cost.toFixed(4)} · cache ${cached}% of ${promptTokens} prompt tokens${trace.on ? ` · run ${runId}` : ''} · log ${log}`);
