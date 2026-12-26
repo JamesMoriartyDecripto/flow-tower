@@ -435,6 +435,32 @@ layers:
         label: Live tower
         description: "ev.sh posts agent.start and agent.end for each run, plus a log event per model step and per tool call, to a running flow-tower viewer, on the tower and source of SQUAD_TOWER and SQUAD_SOURCE (squad.json tower, source): the role's node lights up. Best effort: offline it is skipped. Test runs point FLOW_TOWER_URL at a closed port, so they never light it (#462)."
         files: [README.md]
+      - id: tracing
+        runtime: laptop
+        type: decision
+        status: planned
+        label: Tracing on?
+        description: "#525. A switch in the user folder's config.json, off by default. Off: nothing is written and the squad runs as today. A Node without node:sqlite counts as off, with one line saying so."
+        decision: { output: binary, candidates: ["on", "off"], fail: closed }
+        files: [README.md]
+      - id: runs_db
+        runtime: laptop
+        type: memory
+        status: planned
+        label: Run records
+        description: "#525. runs.db in the user folder, owner-only, apart from history.db (which never holds content) and never read by a hub. One row per job, run, tool call, check, gate answer and decision on an objection, each with its start, end and commit. Secret shapes are removed before writing; a failed write never fails the run."
+        meta: { retention: "Prompts, inputs and results expire after 14 days (proposed); times, costs, verdicts and decisions stay longer." }
+        files: [README.md]
+      - id: trace_view
+        runtime: laptop
+        type: output
+        status: planned
+        label: Trace and Analysis
+        description: "#525. Two workspaces of the viewer beside Tower: Trace shows one job by phase or on this tower, Analysis its time, cost and reviews. Figures come from code; a node opens what it did, and an event opens its node."
+        files: [README.md]
+    edges:
+      - { from: tracing, to: runs_db, label: "on" }
+      - "runs_db -> trace_view [data]: one job"
 
   # 8 ───────────────────────────────────────────────────────────────
   - id: models
@@ -573,6 +599,11 @@ links:
   - "quality.triage_findings -> orchestration.tasks [return]: fix steps"
   - "runner.run -> observe.ledger [data]: cost"
   - "runner.run -> observe.live [data]: events"
+  - "runner.run -> observe.tracing [data]: full input, tool calls, times"
+  - "runner.steps -> observe.tracing [data]: checks, step commit"
+  - "runner.gate_script -> observe.tracing [data]: gate answer"
+  - "quality.triage_findings -> observe.tracing [data]: fixed, dropped or postponed, and why"
+  - "autopilot.judge -> observe.tracing [data]: keep or drop, and why"
   - "runner.run -> models.openrouter [call]: chat completions"
   - "setup.key -> runner.run [data]: key"
   - "setup.config -> runner.run [data]: models, commands"
