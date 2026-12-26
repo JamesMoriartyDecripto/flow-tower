@@ -25,5 +25,6 @@
   "budgets": { "global": 50, "projects": { "web": 10 } }, // EUR per month: one global cap, optional per project
   "alerts": { "budget": true },     // per rule name: turn an alert rule on or off
   "noticeRef": "privacy-notice-1",  // id of the notice a member accepted before opting in
+  "tracing": false,                 // record what each dev squad run did in runs.db, on this machine only
   "purpose": "team cost and progress" // why the events are collected: shown to members before they opt in
 }
