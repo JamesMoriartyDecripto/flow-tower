@@ -448,8 +448,15 @@ layers:
         type: memory
         status: planned
         label: Run records
-        description: "#525. runs.db in the user folder, owner-only, apart from history.db (which never holds content) and never read by a hub. One row per job, run, tool call, check, gate answer and decision on an objection, each with its start, end and commit. Secret shapes are removed before writing; a failed write never fails the run."
+        description: "#525. runs.db beside the cost ledger, owner-only, apart from history.db (which never holds content) and never read by a hub. One row per role run and one per input part, model call, tool call, objection, check, step commit, gate answer and decision, with start and end. Long texts are stored once. Known kinds of secrets are removed before writing; a failed write never fails the run."
         meta: { retention: "Prompts, inputs and results expire after 14 days (proposed); times, costs, verdicts and decisions stay longer." }
+        files: [README.md]
+      - id: decide
+        runtime: laptop
+        type: tool
+        status: planned
+        label: Record an outcome
+        description: "#525. One command lists the objections of an issue that have no outcome and records one: fixed (with the commit), dropped or postponed, always with a reason. Nothing recorded means unknown, never fixed; the merge gate does not check it."
         files: [README.md]
       - id: trace_view
         runtime: laptop
@@ -461,6 +468,8 @@ layers:
     edges:
       - { from: tracing, to: runs_db, label: "on" }
       - "runs_db -> trace_view [data]: one job"
+      - "runs_db -> decide [data]: objections without an outcome"
+      - "decide -> runs_db [data]: outcome and reason"
 
   # 8 ───────────────────────────────────────────────────────────────
   - id: models
@@ -602,7 +611,7 @@ links:
   - "runner.run -> observe.tracing [data]: full input, tool calls, times"
   - "runner.steps -> observe.tracing [data]: checks, step commit"
   - "runner.gate_script -> observe.tracing [data]: gate answer"
-  - "quality.triage_findings -> observe.tracing [data]: fixed, dropped or postponed, and why"
+  - "quality.triage_findings -> observe.decide [data]: fixed, dropped or postponed, and why"
   - "autopilot.judge -> observe.tracing [data]: keep or drop, and why"
   - "runner.run -> models.openrouter [call]: chat completions"
   - "setup.key -> runner.run [data]: key"
