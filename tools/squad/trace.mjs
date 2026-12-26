@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ledgerPath } from './ledger.mjs';
+import { fileURLToPath } from 'node:url';
+import { ledgerPath, projectOf } from './ledger.mjs';
 import { openStore } from './trace-store.mjs';
 
 const OFF = { on: false, startRun() {}, endRun() {}, event() {}, close() {} };
@@ -68,4 +69,64 @@ export async function openTrace(env, base, warn = console.error) {
     event: guard((e) => store.addEvent({ ...e, ...base })),
     close: guard(() => store.close()),
   };
+}
+
+// ---- command line (#525) ----
+// steps.sh calls `add` after each check and commit. The call never fails the chain: it exits 0 on every path.
+const USAGE = 'usage: node tools/squad/trace.mjs add --repo <path> --issue <n> --kind check|commit --name <text> --status ok|error --started <ms> [--step <step>] [--output-file <path>] [--commit <sha>]';
+const KINDS = ['check', 'commit'];
+const STATUSES = ['ok', 'error'];
+const OUTPUT_MAX = 40_000;
+
+function argOf(args, name) {
+  const i = args.indexOf(`--${name}`);
+  return i > 0 ? args[i + 1] : undefined;
+}
+
+// Returns the parsed `add` arguments, or null when any required one is missing or not a valid value.
+function parseAdd(args) {
+  if (args[0] !== 'add') return null;
+  const get = (name) => argOf(args, name);
+  const started = Number(get('started'));
+  const parsed = { repo: get('repo'), issue: get('issue'), kind: get('kind'), name: get('name'), status: get('status'), started };
+  if (!parsed.repo || !parsed.issue || !parsed.name) return null;
+  if (!KINDS.includes(parsed.kind) || !STATUSES.includes(parsed.status) || !Number.isFinite(started)) return null;
+  return { ...parsed, step: get('step'), outputFile: get('output-file'), commit: get('commit') };
+}
+
+// The last OUTPUT_MAX characters of the file, or undefined when it cannot be read: the event then has no output.
+function tailOf(path) {
+  try {
+    return readFileSync(path, 'utf8').slice(-OUTPUT_MAX);
+  } catch {
+    return undefined;
+  }
+}
+
+async function addEvent(args) {
+  const a = parseAdd(args);
+  if (!a) {
+    console.error(USAGE);
+    return;
+  }
+  if (!tracingOn(process.env)) return;
+  const trace = await openTrace(process.env, { project: projectOf(a.repo), issue: a.issue, step: a.step });
+  trace.event({
+    kind: a.kind,
+    name: a.name,
+    status: a.status,
+    started: a.started,
+    ended: Date.now(),
+    output: a.outputFile === undefined ? undefined : tailOf(a.outputFile),
+    data: a.commit === undefined ? undefined : { commit: a.commit },
+  });
+  trace.close();
+}
+
+// Run directly, not imported: the realpath check means a symlinked path to this file still counts as the script.
+const isMain = (() => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+})();
+if (isMain) {
+  addEvent(process.argv.slice(2)).catch((e) => console.error(e.message));
 }

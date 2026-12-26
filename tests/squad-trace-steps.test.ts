@@ -1,0 +1,133 @@
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openStore } from '../tools/squad/trace-store.mjs';
+import { tracePath } from '../tools/squad/trace.mjs';
+
+const squad = fileURLToPath(new URL('../tools/squad/', import.meta.url));
+const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
+
+let tmp: string;
+beforeEach(() => { tmp = mkdtempSync(join(tmpdir(), 'squad-trace-steps-')); });
+afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
+
+// Tracing on: config.json in the user folder sets it, and the ledger beside the store names where runs.db goes.
+function traceEnv(tracing: boolean): Record<string, string> {
+  const home = join(tmp, 'home');
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ tracing }));
+  return { PATH: process.env.PATH ?? '', FLOW_TOWER_HOME: home, SQUAD_LEDGER: join(tmp, 'ledger', 'squad-costs.jsonl') };
+}
+
+// The start time is now: the store prunes rows older than its keep period when it opens.
+function addArgs(repo: string, kind: string, extra: string[] = []): string[] {
+  return ['add', '--repo', repo, '--issue', '525', '--kind', kind, '--name', 'project check', '--status', 'ok', '--started', String(Date.now()), ...extra];
+}
+
+type Row = { kind: string; name: string; step: string; status: string; output?: string; data: unknown };
+
+describe('trace.mjs add (#525)', () => {
+  it('writes the check it is given to the store, with its output file text', async () => {
+    const repo = join(tmp, 'repo');
+    mkdirSync(repo);
+    const log = join(tmp, 'check.log');
+    writeFileSync(log, 'all tests passed\n');
+    const env = traceEnv(true);
+    const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...addArgs(repo, 'check', ['--step', '01-one', '--output-file', log])], { encoding: 'utf8', env });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+    const store = await openStore(tracePath(env));
+    const rows: Row[] = store.events({ project: 'repo', issue: '525' });
+    store.close();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: 'check', name: 'project check', status: 'ok', step: '01-one', output: 'all tests passed\n' });
+  });
+
+  it('exits 0 and creates no store when tracing is off', () => {
+    const repo = join(tmp, 'repo');
+    mkdirSync(repo);
+    const env = traceEnv(false);
+    const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...addArgs(repo, 'check')], { encoding: 'utf8', env });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+    expect(existsSync(tracePath(env))).toBe(false);
+  });
+
+  it('exits 0 with one usage line on stderr for a bad --kind, and writes nothing', () => {
+    const repo = join(tmp, 'repo');
+    mkdirSync(repo);
+    const env = traceEnv(true);
+    const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...addArgs(repo, 'bogus')], { encoding: 'utf8', env });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toMatch(/^usage: node tools\/squad\/trace\.mjs add /);
+    expect(existsSync(tracePath(env))).toBe(false);
+  });
+});
+
+describe('steps.sh records its checks and commits (#525)', () => {
+  // A copy of the squad folder whose run.mjs is a fake coder: it writes one file in the repo's src folder.
+  function setup(checkCommand: string) {
+    const copy = join(tmp, 'squad');
+    cpSync(squad, copy, { recursive: true });
+    writeFileSync(join(copy, 'run.mjs'), [
+      "import { writeFileSync } from 'node:fs';",
+      "const repo = process.argv[process.argv.indexOf('--repo') + 1];",
+      'writeFileSync(`${repo}/src/feature.ts`, `export const step = ${JSON.stringify(process.env.SQUAD_STEP)};\\n`);',
+      '',
+    ].join('\n'));
+    const repo = join(tmp, 'repo');
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    mkdirSync(join(repo, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(repo, 'src', '.gitkeep'), '');
+    writeFileSync(join(repo, 'tools', 'squad', 'squad.json'), JSON.stringify({ commands: { check: checkCommand } }));
+    git(repo, 'init', '-q', '-b', 'main');
+    git(repo, 'config', 'user.name', 't');
+    git(repo, 'config', 'user.email', 't@t');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-q', '-m', 'base');
+    const tasks = join(tmp, 'tasks');
+    mkdirSync(tasks);
+    writeFileSync(join(tasks, '01-one.md'), 'Add the feature.\n');
+    const scratch = join(tmp, 'scratch');
+    mkdirSync(scratch);
+    const env = { ...traceEnv(true), NODE: process.execPath, REPO: repo, TMPDIR: scratch, CODER_MODEL: 'fake' };
+    const steps = (): ReturnType<typeof spawnSync> => spawnSync('bash', [join(copy, 'steps.sh'), '525', tasks, 'src', 'Feature title'], {
+      encoding: 'utf8', env, timeout: 60_000,
+    });
+    const events = async (): Promise<Row[]> => {
+      const store = await openStore(tracePath(env));
+      const rows: Row[] = store.events({ project: 'repo', issue: '525' });
+      store.close();
+      return rows;
+    };
+    return { repo, steps, events };
+  }
+
+  it('leaves an ok check and a commit with data.commit at HEAD, both named for the step', async () => {
+    const { repo, steps, events } = setup('node -e process.exit(0)');
+    const r = steps();
+    expect(r.status).toBe(0);
+    const head = git(repo, 'rev-parse', 'HEAD');
+    const rows = await events();
+    expect(rows.map((x) => [x.kind, x.name, x.step, x.status])).toEqual([
+      ['check', 'project check', '01-one', 'ok'],
+      ['commit', 'Feature title, step 01-one (#525)', '01-one', 'ok'],
+    ]);
+    expect(rows[1].data).toEqual({ commit: head });
+  });
+
+  it('leaves an error check and no commit when the check is red', async () => {
+    const { steps, events } = setup('node -e process.exit(1)');
+    const r = steps();
+    expect(r.status).toBe(1);
+    const rows = await events();
+    expect(rows.map((x) => [x.kind, x.name, x.step, x.status])).toEqual([
+      ['check', 'project check', '01-one', 'error'],
+    ]);
+    expect(readFileSync(join(tmp, 'tasks', '01-one.md'), 'utf8')).toContain('Add the feature.');
+  });
+});
