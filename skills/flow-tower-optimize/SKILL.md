@@ -13,9 +13,9 @@ dependencies).
 
 Facts come from code. A model (you) only reviews patterns and drafts changes, and every finding names a node.
 
-**Paths.** `{{FLOW_TOWER_CLI}}` is the Flow Tower command (e.g. `npx flow-tower`, or `node <flow-tower>/bin/flow-tower.js`
-in a checkout). The scripts below sit in the Flow Tower package: write `<flow-tower>` for its folder (the checkout, or
-`$(npm root -g)/flow-tower` for a global install) and run them from the user's project, so `reports/` lands there
+**Paths.** `{{FLOW_TOWER_CLI}}` is the Flow Tower command: `node <flow-tower>/bin/flow-tower.js`, or `flow-tower` after
+`npm link` in the checkout (the package is not on npm: never `npx flow-tower`). The scripts below sit in the Flow Tower
+package: write `<flow-tower>` for its folder (the checkout, or `$(npm root -g)/flow-tower` after `npm link`) and run them from the user's project, so `reports/` lands there
 (the scripts create it). **Node keys** in every output are `layer.node`: the layer's `id` and the node's `id`, never an
 agent registry key (`agents.flight_info` is node `flight_info` in layer `agents`, whatever its `agent:` says).
 
