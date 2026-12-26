@@ -112,4 +112,19 @@ describe('decide.mjs lists and records objections (#525)', () => {
     expect(line).toContain('first line second');
     expect(existsSync(tracePath(env))).toBe(true);
   });
+
+  it('prints a finding with no severity and an escape in its file as one line, with - for the missing severity', async () => {
+    const store = await openStore(tracePath(env));
+    const now = Date.now();
+    store.addEvent({
+      id: 'run7.1', kind: 'finding', name: 'src\u001b[2J/a.ts', status: null, project: 'repo', issue: '525',
+      started: now, ended: now, data: { what: 'cleared' },
+    });
+    store.close();
+    const r = run('--issue', '525');
+    const lines = r.stdout.trimEnd().split('\n');
+    expect(lines[0]).toBe('run7.1  -  src [2J/a.ts  cleared');
+    expect(lines).toHaveLength(2);
+    expect(lines.join('')).not.toMatch(/\p{Cc}/u);
+  });
 });

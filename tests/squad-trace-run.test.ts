@@ -225,13 +225,13 @@ function eventsOf(t: Setup): Ev[] {
 }
 
 describe('a run records its inputs, its model calls and its tool calls', () => {
-  it('a coder run that reads a file then finishes records input role, input task, call, tool, call in order', SPAWN, async () => {
+  it('a coder run that reads a file then finishes records input role, input task, call, tool, call, report in order', SPAWN, async () => {
     const t = setup('finish', true);
     writeFileSync(join(t.repo, 'notes.txt'), 'hello trace\n');
     const { done } = runSeq(t, [READ_CALL, { role: 'assistant', content: null, tool_calls: FINISH_REPLY.tool_calls }], 'finish', loopArgs(t));
     expect((await done).code).toBe(0);
     const events = eventsOf(t);
-    expect(events.map((e) => `${e.kind}${e.kind === 'input' ? ` ${e.name}` : ''}`)).toEqual(['input role', 'input task', 'call', 'tool', 'call']);
+    expect(events.map((e) => `${e.kind}${e.kind === 'input' ? ` ${e.name}` : ''}`)).toEqual(['input role', 'input task', 'call', 'tool', 'call', 'report']);
     const [, task, first, tool, last] = events;
     expect(task.input).toBe('Check the trace row.');
     expect(first).toMatchObject({ name: 'vendor-a/model-x', status: 'ok', data: { cost: 0.002, promptTokens: 100, cachedTokens: 40, outputTokens: 20, finishReason: 'stop' } });
@@ -301,5 +301,19 @@ describe('a reviewer verdict records one finding event per objection', () => {
     const { done } = runSeq(t, [VERDICT], 'finish', oneshotArgs(t));
     expect((await done).code).toBe(0);
     expect(eventsOf(t).some((e) => e.kind === 'finding')).toBe(false);
+  });
+});
+
+describe('a finished run records its report as one event after its last call', () => {
+  it('a coder loop that finishes leaves one report event with the finish text, after the last call', SPAWN, async () => {
+    const t = setup('finish', true);
+    const { done } = runSeq(t, [{ role: 'assistant', content: null, tool_calls: FINISH_REPLY.tool_calls }], 'finish', loopArgs(t));
+    expect((await done).code).toBe(0);
+    const events = eventsOf(t);
+    const reports = events.filter((e) => e.kind === 'report');
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ name: 'coder', output: 'Done.\n\nKnown gaps: none' });
+    const calls = events.filter((e) => e.kind === 'call');
+    expect(reports[0].started).toBeGreaterThanOrEqual(calls[calls.length - 1].ended);
   });
 });

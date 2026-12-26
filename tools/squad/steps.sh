@@ -70,7 +70,6 @@ for f in "$dir"/*.md; do
     exit 1
   fi
   # A coder run that fails (no key, HTTP error, step cap) must stop the chain: a green check on unchanged code is not a done step.
-  # SQUAD_STEP names the step for the trace rows the coder's run writes (#525).
   export SQUAD_STEP=$step
   "$NODE" "$H/run.mjs" --model "$CODER" --role coder --node specialists.coder --task "$f" --steps 70 --issue "$issue" --repo "$R" --write "$stepWrite" > "$OUT/coder-$step.out" 2>&1; rc=$?
   tail -c 700 "$OUT/coder-$step.out"
@@ -94,8 +93,7 @@ for f in "$dir"/*.md; do
     echo "RED after step $step: the coder changed nothing"; exit 1
   fi
   # The check is the project's own (config.mjs check), so a repo with another check command runs the same script.
-  # The check's start time comes from node, the only clock that is portable here (date +%N is missing on macOS). Its trace row
-  # is written pass or fail, and a failed trace call changes nothing (#525).
+  # The check's start time comes from node, the only clock that is portable here (date +%N is missing on macOS).
   checkStarted=$("$NODE" -e 'console.log(Date.now())' 2>/dev/null)
   if ("$NODE" "$H/config.mjs" check "$R" > "$OUT/check-$step.log" 2>&1); then checkStatus=ok; else checkStatus=error; fi
   "$NODE" "$H/trace.mjs" add --repo "$R" --issue "$issue" --kind check --name "project check" --status "$checkStatus" --started "$checkStarted" --step "$step" --output-file "$OUT/check-$step.log" >/dev/null 2>&1 || true
@@ -151,8 +149,7 @@ for f in "$dir"/*.md; do
     env -u OPENROUTER_API_KEY git commit -s -q -m "$title, step $step (#$issue)
 
 Coder: $CODER.${trailerPara}" -- "${stagedPaths[@]}" && git log --oneline -1 || exit 1
-    # The commit row takes the check's start time: a second node call per step is not worth its cost (#525).
-    "$NODE" "$H/trace.mjs" add --repo "$R" --issue "$issue" --kind commit --name "$title, step $step (#$issue)" --status ok --started "$checkStarted" --step "$step" --commit "$(git rev-parse HEAD)" >/dev/null 2>&1 || true
+    "$NODE" "$H/trace.mjs" add --repo "$R" --issue "$issue" --kind commit --name "$title, step $step (#$issue)" --status ok --step "$step" --commit "$(git rev-parse HEAD)" >/dev/null 2>&1 || true
   ) || { echo "RED after step $step: commit failed"; exit 1; }
 done
 unset SQUAD_STEP

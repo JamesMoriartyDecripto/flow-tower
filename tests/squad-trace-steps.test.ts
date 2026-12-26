@@ -27,7 +27,7 @@ function addArgs(repo: string, kind: string, extra: string[] = []): string[] {
   return ['add', '--repo', repo, '--issue', '525', '--kind', kind, '--name', 'project check', '--status', 'ok', '--started', String(Date.now()), ...extra];
 }
 
-type Row = { kind: string; name: string; step: string; status: string; output?: string; data: unknown };
+type Row = { kind: string; name: string; step: string; status: string; output?: string; data: unknown; started: number; ended: number };
 
 describe('trace.mjs add (#525)', () => {
   it('writes the check it is given to the store, with its output file text', async () => {
@@ -44,6 +44,23 @@ describe('trace.mjs add (#525)', () => {
     store.close();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ kind: 'check', name: 'project check', status: 'ok', step: '01-one', output: 'all tests passed\n' });
+  });
+
+  it('without --started, writes an event whose start and end fall within the call', async () => {
+    const repo = join(tmp, 'repo');
+    mkdirSync(repo);
+    const env = traceEnv(true);
+    const args = ['add', '--repo', repo, '--issue', '525', '--kind', 'commit', '--name', 'project check', '--status', 'ok'];
+    const before = Date.now();
+    const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...args], { encoding: 'utf8', env });
+    const after = Date.now();
+    expect(r.status).toBe(0);
+    const store = await openStore(tracePath(env));
+    const rows: Row[] = store.events({ project: 'repo', issue: '525' });
+    store.close();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].started).toBeGreaterThanOrEqual(before);
+    expect(rows[0].ended).toBeLessThanOrEqual(after);
   });
 
   it('exits 0 and creates no store when tracing is off', () => {
@@ -129,5 +146,17 @@ describe('steps.sh records its checks and commits (#525)', () => {
       ['check', 'project check', '01-one', 'error'],
     ]);
     expect(readFileSync(join(tmp, 'tasks', '01-one.md'), 'utf8')).toContain('Add the feature.');
+  });
+
+  it('starts the commit no earlier than the check ends, so the commit does not seem to last as long as the check', async () => {
+    const { steps, events } = setup('node -e process.exit(0)');
+    const r = steps();
+    expect(r.status).toBe(0);
+    const rows = await events();
+    const check = rows.find((x) => x.kind === 'check');
+    const commit = rows.find((x) => x.kind === 'commit');
+    expect(check).toBeDefined();
+    expect(commit).toBeDefined();
+    expect(commit!.started).toBeGreaterThanOrEqual(check!.ended);
   });
 });

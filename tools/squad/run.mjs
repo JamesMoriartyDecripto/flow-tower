@@ -293,7 +293,6 @@ let costUnknown = false;
 let promptTokens = 0, cachedTokens = 0, outputTokens = 0;
 // A failed run still cost money, so every exit writes its line; steps counts the model calls that completed.
 let recorded = false, stepsDone = 0, recordedOutcome = 'crash';
-// The run's trace row (trace.mjs): off unless tracing is on in config.json, and then its id names the run in the footer.
 const trace = await openTrace(env, { project: projectOf(REPO), issue, step: env.SQUAD_STEP || null });
 const runId = `${role}-${Date.now()}-${randomBytes(3).toString('hex')}`;
 const commit = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(); } catch { return null; } })();
@@ -312,14 +311,12 @@ const record = (outcome, steps) => {
 // Normal exits already ended it with ok or error, so agentEnd is then a no-op.
 process.on('exit', () => { if (!recorded) record('crash', stepsDone); agentEnd('error', `${role} on ${model}: ${recordedOutcome}`); });
 trace.startRun({ id: runId, role, model, node, commit, started: Date.now() });
-// The inputs of the run: what the model was given, one event per part (#525).
 const inputAt = Date.now();
 const traceInput = (name, input) => trace.event({ kind: 'input', name, input, runId, started: inputAt, ended: inputAt });
 // The loop's first message ends with the skills, so they are cut off it; the one-request system text is built without them.
 traceInput('role', mode === 'loop' ? messages[0].content.slice(0, messages[0].content.length - skills.length) : oneshotSystem(role, REPO, config));
 if (skills) traceInput('skills', skills);
 traceInput('task', task);
-// One event per request to the model: started before it is sent, ended after its answer is read (#525).
 const traceCall = (started, status, data, output) => trace.event({ kind: 'call', name: model, runId, started, ended: Date.now(), status, data, output });
 const traceFindings = (text) => {
   const at = Date.now();
@@ -501,6 +498,8 @@ for (let step = 0; step < maxSteps; step++) {
       }
       note(`\n[finish] ${a.report}\n\ncost $${cost.toFixed(4)}`);
       if (needsVerdict(role)) traceFindings(a.report);
+      const reportAt = Date.now();
+      trace.event({ kind: 'report', name: role, output: a.report, runId, started: reportAt, ended: reportAt });
       record('finish', step + 1);
       agentEnd('ok', `${role} on ${model} done ($${cost.toFixed(3)}, cache ${cached}%)`);
       console.log(`${a.report}\n\n--- ${model} · ${step + 1} steps · $${cost.toFixed(4)} · cache ${cached}% of ${promptTokens} prompt tokens${trace.on ? ` · run ${runId}` : ''} · log ${log}`);

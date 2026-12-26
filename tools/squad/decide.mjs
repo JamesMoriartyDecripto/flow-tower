@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node tools/squad/decide.mjs: lists the review objections of an issue with no outcome, or records one outcome (#525).
+// node tools/squad/decide.mjs: lists the review objections of an issue with no outcome, or records one outcome.
 // Nothing recorded means unknown, never fixed: an objection stays in the list until a decision names it.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -31,8 +31,7 @@ export function openObjections(events) {
   return events.filter((e) => e.kind === 'finding' && !decided.has(e.id));
 }
 
-// Control characters (a newline, an escape) become a space, so each objection prints on one line.
-const oneLine = (text) => String(text ?? '').replace(/\p{Cc}/gu, ' ').slice(0, TEXT_MAX);
+const oneLine = (text) => (text == null ? '-' : String(text).replace(/\p{Cc}/gu, ' ').slice(0, TEXT_MAX));
 
 function refuse(code, message) {
   console.error(message);
@@ -72,7 +71,7 @@ async function main(args) {
       const findings = events.filter((e) => e.kind === 'finding');
       if (findings.length === 0) return console.log(`no objections recorded for #${issue}`);
       const open = openObjections(events);
-      for (const f of open) console.log(`${f.id}  ${f.data?.severity}  ${f.name}  ${oneLine(f.data?.what)}`);
+      for (const f of open) console.log(`${oneLine(f.id)}  ${oneLine(f.data?.severity)}  ${oneLine(f.name)}  ${oneLine(f.data?.what)}`);
       return console.log(`${open.length} of ${findings.length} objections have no outcome`);
     }
     if (!events.some((e) => e.kind === 'finding' && e.id === finding)) {

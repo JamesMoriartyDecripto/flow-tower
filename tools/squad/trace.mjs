@@ -71,9 +71,9 @@ export async function openTrace(env, base, warn = console.error) {
   };
 }
 
-// ---- command line (#525) ----
+// ---- command line ----
 // steps.sh calls `add` after each check and commit. The call never fails the chain: it exits 0 on every path.
-const USAGE = 'usage: node tools/squad/trace.mjs add --repo <path> --issue <n> --kind check|commit --name <text> --status ok|error --started <ms> [--step <step>] [--output-file <path>] [--commit <sha>]';
+const USAGE = 'usage: node tools/squad/trace.mjs add --repo <path> --issue <n> --kind check|commit --name <text> --status ok|error [--started <ms>] [--step <step>] [--output-file <path>] [--commit <sha>]';
 const KINDS = ['check', 'commit'];
 const STATUSES = ['ok', 'error'];
 const OUTPUT_MAX = 40_000;
@@ -87,7 +87,7 @@ function argOf(args, name) {
 function parseAdd(args) {
   if (args[0] !== 'add') return null;
   const get = (name) => argOf(args, name);
-  const started = Number(get('started'));
+  const started = get('started') === undefined ? Date.now() : Number(get('started'));
   const parsed = { repo: get('repo'), issue: get('issue'), kind: get('kind'), name: get('name'), status: get('status'), started };
   if (!parsed.repo || !parsed.issue || !parsed.name) return null;
   if (!KINDS.includes(parsed.kind) || !STATUSES.includes(parsed.status) || !Number.isFinite(started)) return null;
