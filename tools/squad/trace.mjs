@@ -27,7 +27,7 @@ export function tracingOn(env) {
 
 /**
  * The run recorder of a squad job. Off unless tracingOn: then every method does nothing. It never throws and never
- * rejects: a store that cannot open warns once and stays off; a failure later warns once and stops recording.
+ * rejects: a store that cannot open warns once and stays off; a failed call is skipped, and the first one warns once.
  */
 export async function openTrace(env, base, warn = console.error) {
   if (!tracingOn(env)) return OFF;
@@ -38,14 +38,13 @@ export async function openTrace(env, base, warn = console.error) {
     warn(`tracing off: ${e.message}`);
     return OFF;
   }
-  let stopped = false;
+  let warned = false;
   const guard = (fn) => (...args) => {
-    if (stopped) return undefined;
     try {
       return fn(...args);
     } catch (e) {
-      stopped = true;
-      warn(`tracing stopped: ${e.message}`);
+      if (!warned) warn(`tracing incomplete: ${e.message}`);
+      warned = true;
       return undefined;
     }
   };

@@ -12,9 +12,9 @@ const SCHEMA_VERSION = 1;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS texts (hash TEXT PRIMARY KEY, body TEXT NOT NULL, seen INTEGER NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, project, issue, step, role, model, node, commit_sha TEXT,
-    started INTEGER NOT NULL, ended INTEGER, outcome TEXT, mode TEXT, cost REAL, prompt_tokens, cached_tokens, output_tokens INTEGER)`,
-  `CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, run_id TEXT, project, issue, step, kind TEXT NOT NULL, name TEXT,
+  `CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, project TEXT, issue TEXT, step TEXT, role TEXT, model TEXT, node TEXT, commit_sha TEXT,
+    started INTEGER NOT NULL, ended INTEGER, outcome TEXT, mode TEXT, cost REAL, prompt_tokens INTEGER, cached_tokens INTEGER, output_tokens INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, run_id TEXT, project TEXT, issue TEXT, step TEXT, kind TEXT NOT NULL, name TEXT,
     started INTEGER NOT NULL, ended INTEGER NOT NULL, status TEXT, data TEXT, input TEXT, output TEXT)`,
   `CREATE INDEX IF NOT EXISTS runs_by_issue ON runs(project, issue, started)`,
   `CREATE INDEX IF NOT EXISTS events_by_issue ON events(project, issue, started)`,
@@ -29,8 +29,7 @@ function ownerOnly(path, mode) {
 
 /** Creates the file empty with 0600 when it is missing, and tightens it when it exists. */
 function prepareFile(path) {
-  if (existsSync(path)) return ownerOnly(path, 0o600);
-  closeSync(openSync(path, 'wx', 0o600));
+  closeSync(openSync(path, 'a', 0o600));
   ownerOnly(path, 0o600);
 }
 
@@ -51,6 +50,7 @@ async function loadSqlite() {
 }
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+const issueText = (issue) => (issue === undefined || issue === null ? null : String(issue));
 
 /**
  * Opens (creating if needed) the trace store at `path` and returns it. Refuses a file with a newer schema.
@@ -62,20 +62,24 @@ export async function openStore(path, now = Date.now()) {
   if (!existsSync(dir)) { mkdirSync(dir, { recursive: true, mode: 0o700 }); ownerOnly(dir, 0o700); }
   prepareFile(path);
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA journal_mode = WAL');
-  db.exec('PRAGMA synchronous = NORMAL');
-  db.exec('PRAGMA busy_timeout = 250');
-  db.exec('PRAGMA secure_delete = ON');
-  const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > SCHEMA_VERSION) {
+  try {
+    db.exec('PRAGMA busy_timeout = 250');
+    db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA synchronous = NORMAL');
+    db.exec('PRAGMA secure_delete = ON');
+    const version = db.prepare('PRAGMA user_version').get().user_version;
+    if (version > SCHEMA_VERSION) {
+      throw new Error(`trace store ${path} has schema version ${version}, newer than ${SCHEMA_VERSION}; refusing to open it`);
+    }
+    for (const sql of SCHEMA) db.exec(sql);
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    for (const suffix of ['-wal', '-shm']) if (existsSync(`${path}${suffix}`)) ownerOnly(`${path}${suffix}`, 0o600);
+    prune(db, now);
+    return storeOf(db);
+  } catch (err) {
     db.close();
-    throw new Error(`trace store ${path} has schema version ${version}, newer than ${SCHEMA_VERSION}; refusing to open it`);
+    throw err;
   }
-  for (const sql of SCHEMA) db.exec(sql);
-  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-  for (const suffix of ['-wal', '-shm']) if (existsSync(`${path}${suffix}`)) ownerOnly(`${path}${suffix}`, 0o600);
-  prune(db, now);
-  return storeOf(db);
 }
 
 function prune(db, now) {
@@ -109,7 +113,7 @@ function storeOf(db) {
 
   return {
     startRun(r) {
-      startRunStmt.run({ ...r, commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null });
+      startRunStmt.run(redactAll({ ...r, issue: issueText(r.issue), commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null }));
     },
     endRun(id, r) {
       endRunStmt.run({
@@ -118,29 +122,29 @@ function storeOf(db) {
       });
     },
     addEvent(e) {
-      const id = e.id ?? randomUUID();
-      const redacted = redactAll(e.data ?? null);
+      const row = redactAll({
+        id: e.id ?? randomUUID(), runId: e.runId ?? null, project: e.project ?? null, issue: issueText(e.issue), step: e.step ?? null,
+        kind: e.kind, name: e.name ?? null, started: e.started, ended: e.ended, status: e.status ?? null, data: e.data ?? null,
+      });
       db.exec('BEGIN');
       try {
         const input = putText(db, e.input, e.ended);
         const output = putText(db, e.output, e.ended);
         addEventStmt.run({
-          id, runId: e.runId ?? null, project: e.project ?? null, issue: e.issue ?? null, step: e.step ?? null,
-          kind: e.kind, name: e.name === undefined ? null : redact(String(e.name)), started: e.started, ended: e.ended,
-          status: e.status ?? null, data: redacted === null ? null : JSON.stringify(redacted), input, output,
+          ...row, data: row.data === null ? null : JSON.stringify(row.data), input, output,
         });
         db.exec('COMMIT');
       } catch (err) {
         db.exec('ROLLBACK');
         throw err;
       }
-      return id;
+      return row.id;
     },
     run(id) {
       return runStmt.get(id);
     },
     events({ project, issue }) {
-      return eventsStmt.all(project ?? null, issue ?? null).map((row) => ({
+      return eventsStmt.all(project ?? null, issueText(issue)).map((row) => ({
         ...row,
         data: row.data === null ? null : JSON.parse(row.data),
         input: textOf(row.input),

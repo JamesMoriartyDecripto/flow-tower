@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { openTrace, tracePath, tracingOn } from '../tools/squad/trace.mjs';
 import { openStore } from '../tools/squad/trace-store.mjs';
@@ -65,6 +66,27 @@ describe('tracing switch', () => {
     expect(() => trace.event(event)).not.toThrow();
     expect(() => trace.event(event)).not.toThrow();
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatch(/^tracing stopped/);
+    expect(warnings[0]).toMatch(/^tracing incomplete/);
+  });
+
+  it('keeps recording after one failed call, and warns only for the first', async () => {
+    const { env } = home('{ "tracing": true }');
+    const warnings: string[] = [];
+    const trace = await openTrace(env, base, (m: string) => warnings.push(m));
+    const blocker = new DatabaseSync(tracePath(env));
+    blocker.exec('BEGIN IMMEDIATE');
+    expect(trace.event(event)).toBeUndefined();
+    blocker.exec('ROLLBACK');
+    blocker.close();
+    const id = trace.event({ ...event, input: 'after' });
+    trace.close();
+
+    expect(typeof id).toBe('string');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^tracing incomplete/);
+    const store = await openStore(tracePath(env));
+    const rows = store.events({ project: 'demo', issue: '525' });
+    store.close();
+    expect(rows.map((r: { input: string }) => r.input)).toEqual(['after']);
   });
 });

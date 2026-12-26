@@ -1,6 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 // The runner's helper is plain .mjs with no types; the test imports it directly.
@@ -41,7 +43,7 @@ describe('trace store', () => {
     store.addEvent({ id: 'first', runId: 'r1', project: 'p', issue: 7, kind: 'tool', name: 'a', started: T0 + 10, ended: T0 + 11, data: { n: 1 }, input: 'in-a', output: null });
     store.endRun('r1', { ended: T0 + 30, outcome: 'pass', mode: 'loop', cost: null, promptTokens: 1, cachedTokens: 0, outputTokens: 2 });
 
-    expect(store.run('r1')).toMatchObject({ id: 'r1', issue: 7, role: 'coder', commit_sha: 'abc', outcome: 'pass', cost: null, output_tokens: 2 });
+    expect(store.run('r1')).toMatchObject({ id: 'r1', issue: '7', role: 'coder', commit_sha: 'abc', outcome: 'pass', cost: null, output_tokens: 2 });
     expect(store.run('missing')).toBeUndefined();
     expect(store.events({ project: 'p', issue: 7 }).map((e: StoredEvent) => [e.id, e.data, e.input, e.output])).toEqual([
       ['first', { n: 1 }, 'in-a', null],
@@ -75,10 +77,46 @@ describe('trace store', () => {
     const path = tempPath();
     const store = await openStore(path, T0);
     store.addEvent({ project: 'p', issue: 3, kind: 'tool', started: T0, ended: T0, input: 'x' });
-    store.close();
-    for (const f of [path, `${path}-wal`, `${path}-shm`].filter(existsSync)) {
+    for (const f of [path, `${path}-wal`, `${path}-shm`]) {
+      expect(existsSync(f), f).toBe(true);
       expect(statSync(f).mode & 0o777, f).toBe(0o600);
     }
+    store.close();
+  });
+
+  it('finds an event written with issue 7 when asked with issue "7"', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.addEvent({ id: 'n7', project: 'p', issue: 7, kind: 'tool', started: T0, ended: T0 });
+    expect(store.events({ project: 'p', issue: '7' }).map((e: StoredEvent) => e.id)).toEqual(['n7']);
+    store.close();
+  });
+
+  it('reads a run step given as a key back as [redacted]', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.startRun({ id: 'r2', project: 'p', issue: 8, step: SECRET, started: T0 });
+    expect(store.run('r2')).toMatchObject({ step: '[redacted]' });
+    store.close();
+  });
+
+  it('lets two processes create the same new file at once, and keeps all 100 events', async () => {
+    const path = tempPath();
+    const script = `
+      const { openStore } = await import(process.env.STORE_URL);
+      const store = await openStore(process.env.STORE_PATH, ${T0});
+      for (let i = 0; i < 50; i++) {
+        store.addEvent({ project: 'p', issue: 9, kind: process.env.STORE_TAG, started: ${T0} + i, ended: ${T0} + i });
+      }
+      store.close();
+    `;
+    const env = { ...process.env, STORE_URL: pathToFileURL(resolve('tools/squad/trace-store.mjs')).href, STORE_PATH: path };
+    const runChild = (tag: string) => new Promise<number | null>((done) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...env, STORE_TAG: tag }, stdio: 'ignore' });
+      child.on('exit', (code) => done(code));
+    });
+    expect(await Promise.all([runChild('a'), runChild('b')])).toEqual([0, 0]);
+    const store = await openStore(path, T0);
+    expect(store.events({ project: 'p', issue: 9 })).toHaveLength(100);
+    store.close();
   });
 
   it('keeps a text at 14 days and reads it null at 15 days, while the event stays', async () => {
