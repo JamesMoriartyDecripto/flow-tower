@@ -15,4 +15,9 @@ Why (#525): the lead judge already decides each finding with a reason, but the r
    An issue that stops in between leaves the finding without an outcome.
 3. Append to the two test files: a round that drops one finding and fixes another calls `decide` with the right ids, outcomes, reasons and commit; the last round leaves 'postponed'; a red fix step leaves no 'fixed'; `quality` reads the ids from the footers and gives null for a footer without one. Existing fakes get `decide` only where the types need it.
 
-Files: tools/squad/runner-deps.mjs, tools/squad/runner-core.mjs, tests/squad-runner-core.test.ts, tests/squad-runner-deps.test.ts, tests/squad-runner-contracts.test.ts (optional)
+4. Continuation: items 1 to 3 are in the working tree, uncommitted, and right. Keep them. Two things are missing:
+   - tests/squad-runner-fix-scope.test.ts has its own fake dependencies (around line 46) without `decide`: 21 of its cases end as 'failed'. Add `decide: async () => {}` there. No assertion changes.
+   - runner-core.mjs records 'fixed' for every kept finding, but fixTask leaves out the ones whose file is outside the repository, so those were never given to the coder. Record 'fixed' only for a kept finding that fixPaths([finding]) gives a path for; the others get no decision. Append a case to tests/squad-runner-core.test.ts: of two kept findings, one in src/ and one at ../outside.ts, only the first is 'fixed'.
+   In the two comments added to runner-deps.mjs drop the bare issue number and keep only what the exported behaviour needs.
+
+Files: tools/squad/runner-deps.mjs, tools/squad/runner-core.mjs, tests/squad-runner-core.test.ts, tests/squad-runner-deps.test.ts, tests/squad-runner-contracts.test.ts (optional), tests/squad-runner-fix-scope.test.ts
