@@ -1,0 +1,20 @@
+# 525-05: a role run writes its record
+
+Rules: English only; edit only the files named below; plain .mjs in tools/squad with no import from src/ and no new dependency; no comment but the kinds the style rules keep; no lint or type suppression; never rewrite or empty an existing test file (append to it).
+Read tools/squad/trace.mjs, tools/squad/trace-store.mjs, all of tools/squad/run.mjs, tools/squad/gate.mjs lines 1-40 (parseVerdict), tests/squad-terminal-events.test.ts (the mocked fetch and the env of a spawned run).
+Verify: `run typecheck`, then `run test` on tests/squad-trace-run.test.ts, tests/squad-terminal-events.test.ts, tests/squad-oneshot.test.ts and tests/squad-verdict.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Skills: tests
+
+Why (#525): the record of a run must hold what the model was given, every call it made with start and end, and how it ended. With tracing off, output, exit codes and files stay exactly as today.
+
+1. tools/squad/run.mjs, just before the 'exit' handler is registered: open the recorder with `openTrace(env, { project: projectOf(REPO), issue, step: env.SQUAD_STEP || null })`. The run id is `${role}-${Date.now()}-` plus 6 random hex characters. Start the run with its role, model, node, the HEAD commit of REPO (null when git cannot tell) and the start time.
+2. Three events of kind 'input', right after: names 'role' (the system text without the skills), 'skills' (only when there are any) and 'task', each with its text as `input`.
+3. Each model call is one event of kind 'call', in the loop, in oneshotCall (so the retry is a second one) and for a batch: name is the model; status 'ok', or 'error' when it threw or the answer was not ok; data { cost, promptTokens, cachedTokens, outputTokens, finishReason } as the answer gives them, missing ones left out; output is the assistant text when there is one. A call that is retried after a timeout leaves one error event and one for the retry.
+4. Each tool call of the loop is one event of kind 'tool': name of the tool; data { target } with the same value as `what` on the tower event; input is the JSON of its arguments; output is the result given to the model; status 'error' when the result starts with ERROR or EXIT, else 'ok'. finish is not a tool event.
+5. When a run of a role that needs a verdict finishes, each finding of parseVerdict is one event of kind 'finding', id `${runId}.${n}` with n from 1 in the verdict's order, name the finding's file, data the finding as parsed.
+6. `record(outcome, steps)` also ends the run with the same outcome, mode and cost (null when unknown), the token sums and the sum of completion_tokens as outputTokens, then closes the recorder. It stays the only place a run ends, so a crash and Ctrl-C are recorded too. Findings are written before it.
+7. The two footer lines that start with '--- ' get ` · run ${runId}` before ` · log `, only when the recorder is on: steps.sh and runner-deps.mjs read that line, so its start and its cost stay where they are.
+   Keep run.mjs from growing more than about 45 lines: what can be a pure function (the data of a call from an answer) goes in trace.mjs.
+8. New tests/squad-trace-run.test.ts, spawning run.mjs with a mocked fetch as tests/squad-terminal-events.test.ts does, tracing on in a temp FLOW_TOWER_HOME, reading back with openStore: a coder run with one read_file call and a finish has one run (outcome finish, its cost and tokens), the inputs, two calls and one tool event whose output holds the file's text; a reviewer verdict with two findings leaves findings .1 and .2 and the footer names the run id; an HTTP error leaves outcome http-error and a call with status error; with tracing off no runs.db exists and the footer has no ' · run '; with runs.db a folder, the run exits 0 with the same stdout as with tracing off apart from the log path, and stderr has 'tracing off'.
+
+Files: tools/squad/run.mjs, tools/squad/trace.mjs (optional), tests/squad-trace-run.test.ts+
