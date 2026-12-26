@@ -1,4 +1,4 @@
-# 525-08: the unattended lead records its decisions
+# 525-11: the unattended lead records its decisions
 
 Rules: English only; edit only the files named below; plain .mjs in tools/squad with no import from src/ and no new dependency; no comment but the kinds the style rules keep; no lint or type suppression; never rewrite or empty an existing test file (append to it).
 Read tools/squad/runner-core.mjs (workIssue, the quality loop), tools/squad/runner-deps.mjs (reportOf, quality, makeDeps), tools/squad/runner-judge.mjs (numberFindings), tools/squad/trace.mjs, tests/squad-runner-core.test.ts and tests/squad-runner-deps.test.ts (their fake dependencies).

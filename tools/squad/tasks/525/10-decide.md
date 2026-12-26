@@ -1,4 +1,4 @@
-# 525-07: one command records what became of an objection
+# 525-10: one command records what became of an objection
 
 Rules: English only; edit only the files named below; plain .mjs in tools/squad with no import from src/ and no new dependency; no comment but the kinds the style rules keep; no lint or type suppression; never rewrite or empty an existing test file (append to it).
 Read tools/squad/trace.mjs, tools/squad/trace-store.mjs, tools/squad/cost.mjs (a small command of this folder), src/cli/squad-local.ts lines 30-38.
