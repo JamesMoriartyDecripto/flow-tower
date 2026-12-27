@@ -4,6 +4,8 @@ import { createElement } from 'react';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
 import { AnalysisPanel } from '../src/app/trace/Analysis';
 import { niceMax } from '../src/app/trace/chartParts';
+import { phaseTimes, spendSteps } from '../src/app/trace/chartRows';
+import { axis } from '../src/app/trace/time';
 
 const MIN = 60e3;
 
@@ -20,8 +22,16 @@ function jobWith(events: TraceEvent[]): TraceJob {
 }
 
 function render(job: TraceJob, focused: TraceEvent[]): string {
+  const events = job.phases.flatMap((p) => p.events);
   return renderToStaticMarkup(
-    createElement(AnalysisPanel, { job, focused, onOpen: () => undefined, onPick: () => undefined }),
+    createElement(AnalysisPanel, {
+      job,
+      focused,
+      time: axis(events, false),
+      range: [0, 1],
+      onOpen: () => undefined,
+      onPick: () => undefined,
+    }),
   );
 }
 
@@ -37,6 +47,45 @@ describe('niceMax', () => {
   it('keeps a value that is already nice, and gives 1 for zero', () => {
     expect(niceMax(5)).toBe(5);
     expect(niceMax(0)).toBe(1);
+  });
+});
+
+describe('phaseTimes', () => {
+  it('gives each phase its span and the part a model was working', () => {
+    const plan = { name: 'Plan', kind: 'plan' as const, events: [event('p', 0, 2 * MIN)] };
+    const work = {
+      name: 'Work',
+      kind: 'work' as const,
+      events: [event('a', 0, 4 * MIN, { run: run('coder') }), event('b', 6 * MIN, 10 * MIN, { who: 'script' })],
+    };
+    expect(phaseTimes([plan, work])).toEqual([
+      { name: 'Plan', total: 2 * MIN, working: 0 },
+      { name: 'Work', total: 10 * MIN, working: 4 * MIN },
+    ]);
+  });
+
+  it('drops a phase with no time in it', () => {
+    const empty = { name: 'Gate', kind: 'review' as const, events: [event('g', MIN, MIN)] };
+    expect(phaseTimes([empty])).toEqual([]);
+  });
+});
+
+describe('spendSteps', () => {
+  it('runs the cost total in order of the end of each run, skipping events with no run', () => {
+    const second = event('b', 5 * MIN, 8 * MIN, { run: run('coder', { cost: 0.5 }) });
+    const first = event('a', 0, 2 * MIN, { run: run('coder', { cost: 0.25 }) });
+    const script = event('s', 0, 9 * MIN, { who: 'script' });
+    const steps = spendSteps([second, script, first], axis([first, second], false), [0, 1]);
+    expect(steps.map((s) => s.event.id)).toEqual(['a', 'b']);
+    expect(steps.map((s) => s.total)).toEqual([0.25, 0.75]);
+  });
+
+  it('places each run on the range and clamps one that ends outside it', () => {
+    const early = event('a', 0, 2 * MIN, { run: run('coder', { cost: 1 }) });
+    const late = event('b', 8 * MIN, 10 * MIN, { run: run('coder', { cost: 1 }) });
+    const time = axis([early, late], false);
+    const steps = spendSteps([early, late], time, [0, 0.5]);
+    expect(steps.map((s) => s.x)).toEqual([time.x(2 * MIN) / 0.5, 1]);
   });
 });
 
@@ -71,6 +120,12 @@ describe('AnalysisPanel', () => {
     const html = render(jobWith([failed]), [failed]);
     expect(html).toContain('did not finish');
     expect(html).not.toContain('No run went wrong in this range.');
+  });
+
+  it('offers a Time section with its phase table', () => {
+    const html = render(jobWith(events), events);
+    expect(html).toContain('Where did the time go?');
+    expect(html).toContain('How did the spend grow?');
   });
 
   it('says nothing went wrong when every run finished cleanly', () => {

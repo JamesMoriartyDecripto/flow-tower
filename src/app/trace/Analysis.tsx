@@ -1,11 +1,12 @@
 import { createRef, type RefObject } from 'react';
 import type { TraceEvent, TraceJob } from '../../core/trace';
+import { AnalysisTime } from './AnalysisTime';
 import { Bar, Card, Legend, TableToggle } from './chartParts';
-import { focusedEvents, scopedPhases, shownEvents } from './selectors';
+import { axisOf, focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { busy, costOf, remarks, span } from './stats';
 import { TONE } from './tones';
-import { clock, duration, usd } from './time';
+import { clock, duration, usd, type TimeAxis } from './time';
 import { eventsOf, isProblem } from './view';
 
 const WORKING = TONE.measure;
@@ -13,10 +14,12 @@ const IDLE = 'var(--line)';
 
 const overviewRef = createRef<HTMLElement>();
 const standsRef = createRef<HTMLElement>();
+const timeRef = createRef<HTMLElement>();
 const wrongRef = createRef<HTMLElement>();
 const SECTIONS: [string, RefObject<HTMLElement | null>][] = [
   ['Overview', overviewRef],
   ['What stands out', standsRef],
+  ['Time', timeRef],
   ['What went wrong, and when?', wrongRef],
 ];
 
@@ -75,12 +78,14 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
 interface PanelProps {
   job: TraceJob;
   focused: TraceEvent[];
+  time: TimeAxis;
+  range: [number, number];
   onOpen: (event: TraceEvent) => void;
   onPick: (events: TraceEvent[]) => void;
 }
 
 /** The analysis cards for the events in range; `focused` is what the time bar has in scope. */
-export function AnalysisPanel({ job, focused, onOpen, onPick }: PanelProps) {
+export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: PanelProps) {
   const phases = scopedPhases(job, focused);
   const events = phases.flatMap((p) => p.events);
   const runs = events.filter((e) => e.run !== undefined);
@@ -125,6 +130,10 @@ export function AnalysisPanel({ job, focused, onOpen, onPick }: PanelProps) {
                 )}
               </Card>
             </section>
+            <section ref={timeRef}>
+              <h1>Time</h1>
+              <AnalysisTime phases={phases} time={time} range={range} onOpen={onOpen} />
+            </section>
             <section ref={wrongRef}>
               <h1>What went wrong, and when?</h1>
               <Card title="What went wrong, and when?" note="Runs that did not finish, reviews asking for changes, and high objections.">
@@ -155,6 +164,8 @@ export function Analysis() {
     <AnalysisPanel
       job={job}
       focused={focused}
+      time={axisOf(job, compress)}
+      range={range}
       onOpen={(e) => {
         openEvent(e.id);
         void goTo('trace');
