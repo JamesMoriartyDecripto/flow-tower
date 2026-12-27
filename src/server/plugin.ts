@@ -166,10 +166,7 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
         print: chromiumPrinter(120_000),
         remote: (req) => isRemote(req, { hub: hubOpts.hub }),
       }));
-      server.middlewares.use('/api/traces', tracesHandler({
-        path: env.SQUAD_LEDGER ? join(dirname(env.SQUAD_LEDGER), 'runs.db') : join(USER_HOME, 'runs.db'),
-        remote: (req) => isRemote(req, { hub: true }),
-      }));
+      server.middlewares.use('/api/traces', tracesHandler(env.SQUAD_LEDGER ? join(dirname(env.SQUAD_LEDGER), 'runs.db') : join(USER_HOME, 'runs.db')));
 
       // Sharing (#91): reads what a satellite is relaying, and the two local controls — pause and the
       // hub test. state() never carries the token; a local server answers { state: 'off' }.

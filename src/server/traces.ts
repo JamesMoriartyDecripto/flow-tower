@@ -1,12 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildJob } from '../core/trace-job.ts';
+import { isRemote } from './auth.ts';
 import { crossSite } from './guard.ts';
 import { openTraces, type TraceReader } from './trace-db.ts';
-
-export interface TracesDeps {
-  path: string;
-  remote: (req: IncomingMessage) => boolean;
-}
 
 interface Answer {
   status: number;
@@ -48,10 +44,10 @@ function reply(res: ServerResponse, { status, type, body }: Answer): void {
  * Read-only views of the squad trace store (#525). The records hold prompts and code, so only this machine
  * may read them. A missing store is an empty list; a store that cannot be read answers 500 with no detail.
  */
-export function tracesHandler({ path, remote }: TracesDeps): (req: IncomingMessage, res: ServerResponse) => void {
+export function tracesHandler(path: string): (req: IncomingMessage, res: ServerResponse) => void {
   return async (req, res) => {
     if (crossSite(req)) return reply(res, json(403, { error: 'cross-site requests are refused' }));
-    if (remote(req)) return reply(res, json(403, { error: 'the traces are for this machine only' }));
+    if (isRemote(req, { hub: true })) return reply(res, json(403, { error: 'the traces are for this machine only' }));
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return reply(res, json(405, { error: 'method not allowed' }));

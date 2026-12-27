@@ -5,18 +5,25 @@ import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { tracesHandler } from '../src/server/traces.ts';
-import { isRemote } from '../src/server/auth.ts';
 // The runner's helper is plain .mjs with no types; the test imports it directly.
 import { openStore } from '../tools/squad/trace-store.mjs';
 
 /**
- * GET /api/traces (#525). A fake req/res drives the handler directly, like tests/pdf-route.test.ts does. The
+ * GET /api/traces (#525). A fake res drives the handler directly, like tests/pdf-route.test.ts does; the req
+ * carries real headers and a socket address, so the remote check reads what a real request would carry. The
  * store is written through the real runner helper, so the route reads what a run really leaves behind.
  */
-type Req = { method: string; url: string; headers: Record<string, string> };
+type Req = { method: string; url: string; headers: Record<string, string>; socket: { remoteAddress: string } };
 interface Sent { status: number; headers: Record<string, string>; body: string }
 
-const get = (url: string, headers: Record<string, string> = {}): Req => ({ method: 'GET', url, headers });
+const LOOPBACK = '127.0.0.1';
+const request = (method: string, url: string, headers: Record<string, string> = {}, remoteAddress = LOOPBACK): Req => ({
+  method,
+  url,
+  headers,
+  socket: { remoteAddress },
+});
+const get = (url: string, headers: Record<string, string> = {}, remoteAddress = LOOPBACK) => request('GET', url, headers, remoteAddress);
 
 function call(handler: (req: IncomingMessage, res: ServerResponse) => void, req: Req): Promise<Sent> {
   const sent: Sent = { status: 0, headers: {}, body: '' };
@@ -59,13 +66,11 @@ async function seed(path: string): Promise<void> {
   store.close();
 }
 
-const local = () => false;
-
 describe('traces route: the list (#525)', () => {
   it('lists the jobs of the store as JSON with no-store and nosniff', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const res = await call(tracesHandler({ path, remote: local }), get('/'));
+    const res = await call(tracesHandler(path), get('/'));
 
     expect(res.status).toBe(200);
     expect(res.headers['Content-Type']).toBe('application/json');
@@ -78,7 +83,7 @@ describe('traces route: the list (#525)', () => {
 
   it('answers an empty list when the store is missing', async () => {
     const path = join(tempDir(), 'runs.db');
-    const res = await call(tracesHandler({ path, remote: local }), get('/'));
+    const res = await call(tracesHandler(path), get('/'));
 
     expect(res.status).toBe(200);
     expect(JSON.parse(res.body)).toEqual({ jobs: [] });
@@ -87,7 +92,7 @@ describe('traces route: the list (#525)', () => {
   it('answers 500 with no detail of the error when the store is not a database', async () => {
     const path = join(tempDir(), 'runs.db');
     writeFileSync(path, 'this is not sqlite');
-    const res = await call(tracesHandler({ path, remote: local }), get('/'));
+    const res = await call(tracesHandler(path), get('/'));
 
     expect(res.status).toBe(500);
     expect(JSON.parse(res.body)).toEqual({ error: 'the records cannot be read' });
@@ -98,7 +103,7 @@ describe('traces route: one job and its text (#525)', () => {
   it('answers the job built from its rows, with a job that has no events as 404', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler({ path, remote: local });
+    const handler = tracesHandler(path);
     const job = await call(handler, get('/job?source=squad&project=p&job=7'));
 
     expect(job.status).toBe(200);
@@ -112,7 +117,7 @@ describe('traces route: one job and its text (#525)', () => {
     store.startRun({ id: 'r1', source: 'squad', project: 'p', job: 8, agent: 'coder', started: T0 });
     store.endRun('r1', { ended: T0 + 5, outcome: 'finish' });
     store.close();
-    const job = await call(tracesHandler({ path, remote: local }), get('/job?source=squad&project=p&job=8'));
+    const job = await call(tracesHandler(path), get('/job?source=squad&project=p&job=8'));
 
     expect(job.status).toBe(200);
     expect(JSON.parse(job.body)).toMatchObject({ id: 'p #8', phases: [{ name: 'Build', kind: 'work' }] });
@@ -121,7 +126,7 @@ describe('traces route: one job and its text (#525)', () => {
   it('answers a malformed URL with an error status and goes on serving the next request', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler({ path, remote: local });
+    const handler = tracesHandler(path);
     const bad = await call(handler, get('//'));
     expect([400, 500]).toContain(bad.status);
     expect((await call(handler, get('/'))).status).toBe(200);
@@ -130,7 +135,7 @@ describe('traces route: one job and its text (#525)', () => {
   it('answers 500 for a job when the store is not a database', async () => {
     const path = join(tempDir(), 'runs.db');
     writeFileSync(path, 'this is not sqlite');
-    const job = await call(tracesHandler({ path, remote: local }), get('/job?source=squad&project=p&job=7'));
+    const job = await call(tracesHandler(path), get('/job?source=squad&project=p&job=7'));
 
     expect(job.status).toBe(500);
     expect(JSON.parse(job.body)).toEqual({ error: 'the records cannot be read' });
@@ -139,7 +144,7 @@ describe('traces route: one job and its text (#525)', () => {
   it('answers the stored text of a hash as text/plain, 400 for a bad hash and 404 for a hash that is gone', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler({ path, remote: local });
+    const handler = tracesHandler(path);
     const text = await call(handler, get(`/text?hash=${sha(ANSWER)}`));
 
     expect(text.status).toBe(200);
@@ -150,29 +155,42 @@ describe('traces route: one job and its text (#525)', () => {
   });
 });
 
-describe('traces route: refusals (#525)', () => {
-  it('refuses a cross-site request with 403, a remote viewer with 403, and a non-GET with 405 and Allow', async () => {
+describe('traces route: who may read (#525)', () => {
+  it('serves a request from this machine, over loopback IPv4 and IPv6', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler({ path, remote: local });
+    const handler = tracesHandler(path);
+
+    expect((await call(handler, get('/', {}, '127.0.0.1'))).status).toBe(200);
+    expect((await call(handler, get('/', {}, '::ffff:127.0.0.1'))).status).toBe(200);
+  });
+
+  it('refuses a request from another machine with 403', async () => {
+    const path = join(tempDir(), 'runs.db');
+    await seed(path);
+    const res = await call(tracesHandler(path), get('/', {}, '192.168.1.20'));
+
+    expect(res.status).toBe(403);
+    expect(JSON.parse(res.body).error).toBe('the traces are for this machine only');
+  });
+
+  it('refuses a request forwarded from another machine, whatever its socket says', async () => {
+    const path = join(tempDir(), 'runs.db');
+    await seed(path);
+    const forwarded = await call(tracesHandler(path), get('/', { 'x-forwarded-for': '203.0.113.9' }));
+
+    expect(forwarded.status).toBe(403);
+  });
+
+  it('refuses a cross-site request with 403, and a non-GET with 405 and Allow', async () => {
+    const path = join(tempDir(), 'runs.db');
+    await seed(path);
+    const handler = tracesHandler(path);
     const cross = await call(handler, get('/', { origin: 'http://evil.example' }));
     expect(cross.status).toBe(403);
 
-    const remote = await call(tracesHandler({ path, remote: () => true }), get('/'));
-    expect(remote.status).toBe(403);
-    expect(JSON.parse(remote.body).error).toBe('the traces are for this machine only');
-
-    const post = await call(handler, { method: 'POST', url: '/', headers: {} });
+    const post = await call(handler, request('POST', '/'));
     expect(post.status).toBe(405);
     expect(post.headers.Allow).toBe('GET');
-  });
-
-  it('refuses a request forwarded from another machine when the remote check counts it as remote', async () => {
-    const path = join(tempDir(), 'runs.db');
-    await seed(path);
-    const remote = (req: IncomingMessage) => isRemote(req, { hub: true });
-    const forwarded = await call(tracesHandler({ path, remote }), get('/', { 'x-forwarded-for': '203.0.113.9' }));
-
-    expect(forwarded.status).toBe(403);
   });
 });

@@ -76,9 +76,11 @@ describe('a run row becomes one model event with its steps', () => {
     expect(e.run?.outcome).toBeUndefined();
   });
 
-  it('a finding with no severity is high, not low', () => {
-    const e = runEvent(run(), [row({ id: 'f', kind: 'finding', name: 'a.ts', data: { what: 'x' } })], 9000);
-    expect(e.run?.findings[0].severity).toBe('high');
+  it('maps a finding severity word to medium, low or high, and a missing or unknown one to high', () => {
+    const severities = ['medium', 'Med', 'low', 'critical', 'P0', undefined];
+    const events = severities.map((severity, i) => row({ id: `f${i}`, kind: 'finding', name: `a${i}.ts`, data: { what: 'x', severity } }));
+    const e = runEvent(run(), events, 9000);
+    expect(e.run?.findings.map((f) => f.severity)).toEqual(['medium', 'medium', 'low', 'high', 'high', 'high']);
   });
 
   it('a run whose outcome is not finish is failed', () => {
