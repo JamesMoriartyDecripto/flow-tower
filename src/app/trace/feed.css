@@ -1,0 +1,14 @@
+.feed-row, .feed-now { min-width: 0; width: 100%; box-sizing: border-box; overflow: hidden; }
+.feed-row { background: none; border-top: 0; border-right: 0; border-bottom: 0; color: inherit; cursor: pointer; }
+.feed-row .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.feed-now { font: 12px var(--mono); line-height: 20px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trace-feed > * { flex: none; }
+.trace-feed > .feed { flex: 1; min-height: 0; overflow-y: auto; }
+.trace-feed .feed-row, .trace-feed .feed-now { flex: none; line-height: 20px; }
+.feed-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-right: 36px; }
+.feed-errors { color: var(--live-error); }
+.feed-now span { display: block; }
+.feed-filters button { padding: 4px 8px; border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; }
+.feed-filters button[aria-pressed='true'] { border-color: var(--amber); color: var(--amber); }
+.feed-filters .feed-stop { margin-left: auto; }

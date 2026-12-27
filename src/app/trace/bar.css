@@ -67,6 +67,8 @@
   position: relative;
   flex: 1;
   margin-right: 6px;
+  cursor: grab;
+  touch-action: none;
 }
 
 .overview .ph {
@@ -97,8 +99,7 @@
   top: 0;
   bottom: 0;
   border: 1px solid var(--orange);
-  cursor: grab;
-  touch-action: none;
+  pointer-events: none;
 }
 
 .overview .grip {

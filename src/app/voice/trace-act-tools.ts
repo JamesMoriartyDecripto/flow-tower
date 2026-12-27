@@ -3,7 +3,7 @@ import { redact } from '../../core/redact';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { norm, score } from './commands';
 import { str, tool, type ToolDef } from './tools';
-import { overview, promptOf, type JobView } from './trace-report';
+import { overview, promptOf, toolNumberOf, type JobView } from './trace-report';
 import { runTraceAction, type TraceAction } from '../trace/keys';
 import { openedOf } from '../trace/opened';
 import { NO_SCOPE, selectGroups } from '../trace/scope';
@@ -76,7 +76,7 @@ export function eventNumber(job: TraceJob, id: string | undefined): number | und
 
 export function viewOf(job: TraceJob): JobView {
   const s = useTrace.getState();
-  return { job, range: s.range, hidden: s.hidden, picked: s.picked, query: s.query, phase: s.phase, event: s.event };
+  return { job, range: s.range, hidden: s.hidden, picked: s.picked, query: s.query, phase: s.phase, event: s.event, call: s.call };
 }
 
 /** What the Trace space shows now, for the screen line the agent reads. */
@@ -233,7 +233,9 @@ async function traceText(job: TraceJob, args: Args): Promise<string> {
   const event = n === undefined ? undefined : eventsOf(job)[n - 1];
   if (n === undefined || !event) return fail('No event is open. Give the event number, or open an event first.');
   const which = args.which as Which;
-  const ref = textRefOf(event, which, args.tool === undefined ? undefined : Number(args.tool));
+  const openTool = s.event === event.id ? toolNumberOf(event, s.call) : undefined;
+  const tool = args.tool === undefined ? openTool : Number(args.tool);
+  const ref = textRefOf(event, which, tool);
   if (ref === undefined) return fail(`This event has no ${which}.`);
   const text = openedOf(s.opened, job)?.texts[ref.hash] ?? (await textOf(ref.hash));
   if (text === undefined) return fail(`The ${which} is gone: texts are kept ${TEXT_DAYS} days.`);

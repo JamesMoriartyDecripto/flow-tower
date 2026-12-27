@@ -1,7 +1,8 @@
 /** The voice agent's instructions while Trace or Analysis is on screen: they show one recorded job, not the tower. */
 export const TRACE_PROMPT = `The screen now shows one recorded job in Trace or Analysis, not the tower. Its tools answer about that job: trace_overview, trace_phase, trace_event, trace_find, trace_figures and trace_jobs. Use them; never guess.
-- "this", "here" and "questo" mean the open event; without one, the open phase; without that, the job.
+- "this", "here" and "questo" mean the open call first, then the open event, then the open phase, then the job.
 - Phases and events go by number. Open what you talk about with trace_phase or trace_event, so it is on screen.
+- When the user asks to explain or read an event in full: call trace_event, then trace_text for its prompt and for its report or output when they exist. Then say what it was asked, what it did in order, what went wrong and how it ended, with its time and cost.
 - A cost the tools give as "at least" or "unknown" is said that way.
 - An objection with no recorded outcome is not fixed: say it is still open.
 - Numbers come only from the tools.

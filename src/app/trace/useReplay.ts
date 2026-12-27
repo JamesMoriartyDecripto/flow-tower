@@ -1,11 +1,18 @@
 import { useEffect } from 'react';
 import { replayMs } from './clip';
-import { headAfter } from './replay';
+import { linesOf } from './feedLinesOf';
+import { nextError, type FeedLine } from './feedModel';
+import { MIN_SPAN } from './clip';
+import { headAfter, lineAt } from './replay';
+import { axisOf } from './selectors';
 import { clipIds, clipSpans, useTrace } from './store';
 import { eventsOf } from './view';
 
 /** Reduced motion steps one event per tick, at speed 1. */
 const STEP_MS = 1000;
+
+/** Float slack on the share gap: the head is clamped to 1 - MIN_SPAN, which rounds a hair above MIN_SPAN. */
+const SHARE_SLACK = 1e-9;
 
 type ReplayState = ReturnType<typeof useTrace.getState>;
 
@@ -15,6 +22,28 @@ export function tickOf(state: ReplayState, elapsedMs: number, speed: number): { 
   const head = headAfter(state.head, spans, elapsedMs, speed, { ms: replayMs(clipIds(state).length), from: state.from });
   const end = spans.at(-1)?.[1] ?? head;
   return { head, playing: head < end };
+}
+
+/** One smooth frame: moves the head, or opens the first error it crosses when the replay stops at errors. */
+export function advanceReplay(lines: FeedLine[], elapsedMs: number, speed: number): void {
+  const state = useTrace.getState();
+  const next = tickOf(state, elapsedMs, speed);
+  const { job } = state;
+  if (job && state.stopAtErrors) {
+    const time = axisOf(job);
+    const line = lineAt(state.head, clipSpans(state), state.from);
+    const error = nextError(lines, time.t(line), time.t(next.head));
+    const reopened =
+      error !== undefined &&
+      state.event === error.event &&
+      state.call === error.step &&
+      time.x(error.at) - line <= MIN_SPAN + SHARE_SLACK;
+    if (error && !reopened) {
+      state.openCall(error.event, error.step, time.x(error.at));
+      return;
+    }
+  }
+  useTrace.setState({ head: next.head, playing: next.playing });
 }
 
 /** The clip's events in the order of their start. */
@@ -58,11 +87,11 @@ export function useReplay(playing: boolean, speed: number) {
     }
     let last = performance.now();
     let frame = 0;
+    const lines = linesOf(useTrace.getState());
     const tick = (now: number) => {
-      const next = tickOf(useTrace.getState(), now - last, speed);
+      advanceReplay(lines, now - last, speed);
       last = now;
-      useTrace.setState({ head: next.head, playing: next.playing });
-      if (next.playing) frame = requestAnimationFrame(tick);
+      if (useTrace.getState().playing) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);

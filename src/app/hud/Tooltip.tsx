@@ -4,6 +4,8 @@ import { placeTip, TIP_MARGIN, type Box, type Placement } from './tipPlacement';
 const DELAY_MS = 350;
 // Longer texts get the wider column (see .hud-tip.long), so a long description is not a narrow strip.
 const LONG_TEXT = 280;
+// The tip's own max width (see .hud-tip): a wider element cannot be beside, so the pointer stands in for it.
+const WIDE_PX = 300;
 
 /** The tip is zoomed with the HUD (--ui-scale): its left/top/arrow are in zoomed pixels. */
 export const uiScale = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
@@ -16,7 +18,7 @@ type Placed = Placement & { capped: boolean };
  * short delay. Disabled elements keep their native title (browsers send them no mouse events).
  */
 export function Tooltip() {
-  const [tip, setTip] = useState<{ text: string; anchor: Box; placed?: Placed }>();
+  const [tip, setTip] = useState<{ text: string; lines: boolean; anchor: Box; placed?: Placed }>();
   const timer = useRef<number>(undefined);
   const anchor = useRef<HTMLElement | null>(null);
   const tipEl = useRef<HTMLDivElement>(null);
@@ -58,11 +60,19 @@ export function Tooltip() {
       const text = el.dataset.tip;
       if (!text) return;
       clearTimeout(timer.current);
+      const pointerX = e.type === 'mouseover' ? (e as MouseEvent).clientX : undefined;
       timer.current = window.setTimeout(() => {
         anchor.current = el;
         watchdog ??= window.setInterval(check, 250);
         const r = el.getBoundingClientRect();
-        setTip({ text, anchor: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } });
+        const wide = pointerX !== undefined && r.width > WIDE_PX;
+        const left = wide ? pointerX : r.left;
+        const right = wide ? pointerX : r.right;
+        setTip({
+          text,
+          lines: text.includes('\n') && el.closest('.trace-time') !== null,
+          anchor: { left, top: r.top, right, bottom: r.bottom },
+        });
       }, DELAY_MS);
     };
     const hide = (e: MouseEvent) => {
@@ -108,6 +118,7 @@ export function Tooltip() {
   const classes = ['hud-tip'];
   if (p) classes.push(p.side);
   if (tip.text.length > LONG_TEXT) classes.push('long');
+  if (tip.lines) classes.push('lines');
   if (p?.capped) classes.push('capped');
   const style = {
     left: p?.left ?? 0,

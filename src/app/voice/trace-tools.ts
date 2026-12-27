@@ -1,6 +1,7 @@
 import type { TraceJob } from '../../core/trace';
 import { nothingRecordedNote, str, tool, type ToolDef } from './tools';
-import { eventReport, figures, findEvents, overview, phaseReport } from './trace-report';
+import { figures, findEvents, overview, phaseReport } from './trace-report';
+import { eventReport } from './trace-event-report';
 import { ACT_TOOLS, eventNumber, fail, jobsHere, NO_JOB, out, phaseOf, runTraceActTool, viewOf } from './trace-act-tools';
 import { jobLabel } from '../trace/words';
 import { useTrace } from '../trace/store';
@@ -74,7 +75,7 @@ function runOnJob(name: string, job: TraceJob, args: Args): string {
       if (n === undefined) return fail('No event is open. Give the event number, or open an event first.');
       const id = eventsOf(job)[n - 1]?.id;
       if (id === undefined) return fail(`no event ${n}`);
-      s.openEvent(id);
+      if (id !== s.event) s.openEvent(id);
       return out(eventReport(viewOf(job), n));
     }
     case 'trace_find': {

@@ -37,12 +37,14 @@ function Figures({ events }: { events: TraceEvent[] }) {
 export function FrameToggle({ frame, corner = false }: { frame: Frame; corner?: boolean }) {
   const shrunk = useFrames((s) => s.shrunk[frame]);
   const setShrunk = useFrames((s) => s.setShrunk);
-  const name = frame === 'details' ? 'details' : 'time bar';
+  const label = frame === 'feed'
+    ? (shrunk ? 'Show the feed' : 'Hide the feed')
+    : `${shrunk ? 'Show' : 'Shrink'} the ${frame === 'details' ? 'details' : 'time bar'}`;
   return (
     <button
       className={corner ? `frame-toggle frame-icon ${frame}-icon` : 'frame-toggle'}
-      aria-label={shrunk ? `Show the ${name}` : `Shrink the ${name}`}
-      title={shrunk ? `Show the ${name}` : `Shrink the ${name}`}
+      aria-label={label}
+      title={label}
       onClick={() => setShrunk(frame, !shrunk)}
     >
       {shrunk ? '+' : '–'}

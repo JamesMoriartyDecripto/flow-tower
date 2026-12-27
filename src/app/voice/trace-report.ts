@@ -3,10 +3,10 @@ import { modelRows } from '../trace/costRows';
 import { phaseTimes, reviewRounds } from '../trace/chartRows';
 import { checkCounts, fileTable, topTools, workers } from '../trace/workRows';
 import { focusedEvents, scopedPhases, shownEvents } from '../trace/selectors';
-import { busy, costOf, longestPause, outcomes, remarks, span, toneCounts } from '../trace/stats';
+import { busy, costOf, longestPause, outcomes, remarks, span } from '../trace/stats';
 import { duration } from '../trace/time';
 import { eventsOf, isProblem, toolsOf, trackOf, tracksOf } from '../trace/view';
-import { costText, countOf, jobLabel, outcomeLine, phaseLine } from '../trace/words';
+import { costText, countOf, jobLabel, phaseLine } from '../trace/words';
 
 export interface JobView {
   job: TraceJob;
@@ -16,9 +16,10 @@ export interface JobView {
   query: string;
   phase?: number;
   event?: string;
+  call?: number;
 }
 
-interface Placed {
+export interface Placed {
   event: TraceEvent;
   number: number;
   phase: number;
@@ -32,21 +33,27 @@ interface Row {
 type Topic = 'time' | 'cost' | 'reviews' | 'files' | 'tools' | 'problems';
 
 const TEXT_LIMIT = 160;
-const LIST_LIMIT = 12;
 const GROUP_LIMIT = 20;
 const PHASE_EVENT_LIMIT = 40;
 const FOUND_LIMIT = 15;
 
-function clip(text: string): string {
-  return text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT - 1)}…` : text;
+export function clip(text: string, limit = TEXT_LIMIT): string {
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 }
 
-function capped<T>(items: T[], limit: number): { items: T[]; more: number } {
+export function capped<T>(items: T[], limit: number): { items: T[]; more: number } {
   return { items: items.slice(0, limit), more: Math.max(0, items.length - limit) };
 }
 
+/** The tool call number (1-based, among the event's tool calls) of the run step at `call`, or undefined when it is a model call. */
+export function toolNumberOf(event: TraceEvent, call: number | undefined): number | undefined {
+  const step = call === undefined ? undefined : event.run?.steps[call];
+  if (step?.kind !== 'tool') return undefined;
+  return toolsOf(event).indexOf(step) + 1;
+}
+
 /** Every event of the job with its number and its phase number, both counted from 1 in job order. */
-function placed(job: TraceJob): Placed[] {
+export function placed(job: TraceJob): Placed[] {
   return job.phases
     .flatMap((phase, i) => phase.events.map((event) => ({ event, phase: i + 1 })))
     .map((p, k) => ({ ...p, number: k + 1 }));
@@ -127,47 +134,6 @@ export function phaseReport(view: JobView, n: number) {
     line: phaseLine(phase.events),
     time: duration(span(events.map((p) => p.event))),
     events: capped(events.map(eventRow), PHASE_EVENT_LIMIT),
-  };
-}
-
-export function eventReport(view: JobView, n: number) {
-  const place = placed(view.job)[n - 1];
-  if (!place) throw new Error(`no event ${n}`);
-  const { event, phase } = place;
-  const run = event.run;
-  const output = event.text !== undefined || (run?.steps.some((s) => s.output !== undefined) ?? false);
-  return {
-    number: n,
-    phase: view.job.phases[phase - 1].name,
-    title: clip(event.title),
-    kind: event.kind,
-    who: trackOf(event),
-    time: duration(event.end - event.start),
-    cost: costText(costOf([event])),
-    model: run?.model ?? null,
-    outcome: run?.outcome ?? null,
-    verdict: run?.verdict ?? null,
-    note: event.note ? clip(event.note) : null,
-    tools: capped(
-      toolsOf(event).map((s) => ({ name: s.name, target: s.target ?? null, failed: s.failed })),
-      LIST_LIMIT,
-    ),
-    tool_counts: toneCounts([event]),
-    files: capped(run?.files ?? [], LIST_LIMIT),
-    objections: capped(
-      (run?.findings ?? []).map((f) => ({
-        severity: f.severity,
-        file: f.file ?? null,
-        what: clip(f.what),
-        outcome: outcomeLine(f),
-      })),
-      LIST_LIMIT,
-    ),
-    texts: {
-      prompt: promptOf(run) !== undefined,
-      report: run?.report !== undefined,
-      output,
-    },
   };
 }
 

@@ -41,6 +41,21 @@ describe('freeRect', () => {
     expect(freeRect(1280, 1000)).toMatchObject({ left: 316, top: 16, bottom: 764 });
   });
 
+  it('keeps the scene clear of the replay feed on the right', () => {
+    stubPanels({ '.trace-detail': box(0, 0, 400, 800), '.trace-feed': box(720, 0, 280, 800) });
+    expect(freeRect(1000, 800, 0.12)).toMatchObject({ left: 416, right: 704 });
+  });
+
+  it('uses the whole canvas when the panels leave less than the default minimum share', () => {
+    stubPanels({ '.trace-detail': box(0, 0, 400, 800), '.trace-feed': box(720, 0, 280, 800) });
+    expect(freeRect(1000, 800)).toEqual({ left: 0, top: 0, right: 1000, bottom: 800, w: 1000, h: 800 });
+  });
+
+  it('limits only the bottom for a replay feed that is a sheet', () => {
+    stubPanels({ '.trace-feed': box(0, 600, 1000, 200) });
+    expect(freeRect(1000, 800)).toMatchObject({ left: 16, right: 984, bottom: 584 });
+  });
+
   it('still limits the left side for a narrow layernav', () => {
     stubPanels({ '.layernav': box(0, 0, 240, 844) });
     expect(freeRect(1280, 800).left).toBe(256);

@@ -25,6 +25,8 @@ interface View {
   settled: [number, number];
   phase?: number;
   event?: string;
+  /** Index in run.steps of the call on show, when the open event is a run and the call is one of its steps. */
+  call?: number;
   hidden: Set<string>;
   picked: Set<string>;
   query: string;
@@ -48,6 +50,8 @@ interface TraceState extends View {
   status: 'idle' | 'loading' | 'error';
   playing: boolean;
   speed: number;
+  /** When on, a replay stops at each error it reaches and opens it. */
+  stopAtErrors: boolean;
 
   refresh(): Promise<TraceJobSummary[]>;
   setScope(scope: Scope): void;
@@ -62,6 +66,7 @@ interface TraceState extends View {
   showWhole(): void;
   showPhase(index: number, extend: boolean): void;
   openEvent(id: string, keepClip?: boolean): void;
+  openCall(id: string, call: number | undefined, share: number): void;
   setHead(share: number): void;
   clearHead(): void;
   step(direction: 1 | -1, keepClip?: boolean): void;
@@ -71,10 +76,10 @@ interface TraceState extends View {
   search(query: string): void;
 }
 
-const DEFAULTS = { playing: false, speed: 1 };
+const DEFAULTS = { playing: false, speed: 1, stopAtErrors: false };
 
 function viewDefaults(): View {
-  return { range: [0, 1], settled: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: undefined, from: undefined, pinned: undefined };
+  return { range: [0, 1], settled: [0, 1], phase: undefined, event: undefined, call: undefined, hidden: new Set(), picked: new Set(), query: '', head: undefined, from: undefined, pinned: undefined };
 }
 
 function clampRange(a: number, b: number): [number, number] {
@@ -261,7 +266,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     if (!span) return;
     const [from, to] = extend ? [Math.min(range[0], span.from), Math.max(range[1], span.to)] : [span.from, span.to];
     const next = clampRange(from, to);
-    set({ phase: index, event: undefined, range: next, settled: next, pinned: undefined, from: undefined, head: undefined });
+    set({ phase: index, event: undefined, call: undefined, range: next, settled: next, pinned: undefined, from: undefined, head: undefined });
   },
 
   openEvent(id, keepClip = false) {
@@ -277,6 +282,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const next = inside ? range : clampRange(Math.min(range[0], from), Math.max(range[1], to));
     set({
       event: id,
+      call: undefined,
       phase: phase === event.phase ? phase : undefined,
       hidden: hidden.has(track) ? new Set([...hidden].filter((t) => t !== track)) : hidden,
       range: next,
@@ -285,6 +291,14 @@ export const useTrace = create<TraceState>()((set, get) => ({
       pinned: keepClip ? clipIds(state) : undefined,
       from: keepClip ? state.from : undefined,
     });
+  },
+
+  openCall(id, call, share) {
+    const pinned = clipIds(get());
+    set({ playing: false });
+    get().setHead(share);
+    get().openEvent(id, true);
+    set({ call, pinned });
   },
 
   setHead(share) {
@@ -328,7 +342,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
 
   pick(ids, add) {
     const picked = new Set(add ? [...get().picked, ...ids] : ids);
-    set({ picked, pinned: undefined, from: undefined, head: undefined, ...(picked.size > 0 && { event: undefined }) });
+    set({ picked, pinned: undefined, from: undefined, head: undefined, call: undefined, ...(picked.size > 0 && { event: undefined }) });
   },
 
   search: (query) => set({ query }),

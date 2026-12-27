@@ -1,4 +1,4 @@
-import type { TraceEvent, TraceFinding, TraceRun } from '../../core/trace';
+import type { TraceEvent, TraceFinding, TraceRun, TraceStep } from '../../core/trace';
 import { findNode, useStore, useTower } from '../store';
 import { RawEvent } from './RawEvent';
 import { RawText } from './RawText';
@@ -116,9 +116,30 @@ function RunBody({ event, run }: { event: TraceEvent; run: TraceRun }) {
   );
 }
 
+function CallDetails({ step }: { step: TraceStep | undefined }) {
+  if (!step) return <p>The texts of this call were not kept.</p>;
+  return (
+    <section>
+      <h3>This call</h3>
+      <p>
+        <b>{step.name}</b>
+        {step.target ? ` ${step.target}` : ''}
+      </p>
+      <p className="dim">
+        {clock(step.start)} · took {duration(step.end - step.start)}
+      </p>
+      {step.failed && <p className="err">Failed</p>}
+      {step.input && <RawText label="Sent" hash={step.input.hash} bytes={step.input.size} format="json" open />}
+      {step.output && <RawText label="Answer" hash={step.output.hash} bytes={step.output.size} format="markdown" open />}
+      {!step.input && !step.output && <p>The texts of this call were not kept.</p>}
+    </section>
+  );
+}
+
 /** One event of a job: a model run in full, or any other event's title, time, commit and note. */
 export function EventDetails({ event }: { event: TraceEvent }) {
   const { run } = event;
+  const call = useTrace((s) => s.call);
   return (
     <>
       <h2>{run ? run.agent : event.title}</h2>
@@ -134,6 +155,7 @@ export function EventDetails({ event }: { event: TraceEvent }) {
           </a>
         </p>
       )}
+      {run && call !== undefined && <CallDetails step={run.steps[call]} />}
       {run ? <RunBody event={event} run={run} /> : event.note && <p>{event.note}</p>}
       {!run && event.text && <RawText label="Output" hash={event.text.hash} bytes={event.text.size} format="plain" />}
     </>

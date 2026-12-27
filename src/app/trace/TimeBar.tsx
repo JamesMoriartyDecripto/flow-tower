@@ -8,6 +8,7 @@ import type { Visible } from './barModel';
 import { FrameToggle } from './Details';
 import { useFrames } from './frames';
 import { Lanes } from './Lanes';
+import { phaseLabel } from './labels';
 import { axisOf } from './selectors';
 import { useTrace } from './store';
 import { eventsOf, isProblem, phaseSpans } from './view';
@@ -16,6 +17,7 @@ const pct = (share: number) => `${share * 100}%`;
 
 interface Drag {
   side: Side;
+  clientX: number;
   x: number;
   range: Visible;
   moved: boolean;
@@ -30,28 +32,41 @@ function Overview({ job }: { job: TraceJob }) {
   const time = axisOf(job);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const dragged = useRef(false);
   const share = (clientX: number) => {
     const rect = box.current?.getBoundingClientRect();
     return rect ? (clientX - rect.left) / rect.width : 0;
   };
   const onDown = (side: Side) => (e: PointerEvent<HTMLElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { side, x: share(e.clientX), range, moved: false };
+    drag.current = { side, clientX: e.clientX, x: share(e.clientX), range, moved: false };
+  };
+  const onPress = (e: PointerEvent<HTMLDivElement>) => {
+    dragged.current = false;
+    if (e.target instanceof Element && e.target.closest('.grip')) return;
+    const x = share(e.clientX);
+    if (x < range[0] || x > range[1]) return;
+    drag.current = { side: 'window', clientX: e.clientX, x, range, moved: false };
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
+    if (e.buttons === 0) {
+      drag.current = null;
+      return;
+    }
     const delta = share(e.clientX) - d.x;
-    d.moved ||= Math.abs(delta) > 0.002;
-    if (d.moved) moveRange(...movedRange(d.range, d.side, delta));
+    if (!d.moved) {
+      const past = d.side === 'window' ? Math.abs(e.clientX - d.clientX) > 4 : Math.abs(delta) > 0.002;
+      if (!past) return;
+      d.moved = true;
+      dragged.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    moveRange(...movedRange(d.range, d.side, delta));
   };
-  const onUp = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
+  const onUp = () => {
     drag.current = null;
-    if (!d || d.moved || d.side !== 'window') return;
-    // A plain click on the window reaches the phase under it.
-    const phase = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.classList.contains('ph'));
-    phase?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: e.shiftKey }));
   };
   const onKey = (side: Side) => (e: KeyboardEvent<HTMLElement>) => {
     const delta = { ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP }[e.key];
@@ -63,14 +78,24 @@ function Overview({ job }: { job: TraceJob }) {
   return (
     <div className="overview">
       <span />
-      <div className="overview-track" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <div
+        className="overview-track"
+        ref={box}
+        onPointerDown={onPress}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
         {phaseSpans(job, time).map((span) => (
           <button
             key={span.index}
             className="ph"
-            title={span.name}
+            title={phaseLabel(job.phases[span.index]).join('\n')}
             style={{ left: pct(span.from), width: pct(span.to - span.from) }}
-            onClick={(e) => showPhase(span.index, e.shiftKey)}
+            onClick={(e) => {
+              if (e.detail > 0 && dragged.current) return;
+              showPhase(span.index, e.shiftKey);
+            }}
           >
             {span.name}
           </button>
@@ -83,7 +108,6 @@ function Overview({ job }: { job: TraceJob }) {
         <div
           className="win"
           style={{ left: pct(range[0]), width: pct(range[1] - range[0]) }}
-          onPointerDown={onDown('window')}
         />
         <button
           className="grip start"

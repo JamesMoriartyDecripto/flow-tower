@@ -53,6 +53,68 @@ async function expectNothingWiderThanWindow(page: Page, width: number) {
   expect(rightmost, 'right edge of the widest element in the trace').toBeLessThanOrEqual(width);
 }
 
+async function startReplay(page: Page) {
+  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+}
+
+test('the replay feed names the running agent and its rows grow as the job replays', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  await page.getByRole('combobox', { name: 'Speed' }).selectOption('0.25');
+  await startReplay(page);
+  await expect(feed.locator('.feed-now')).toContainText('architect');
+  await expect.poll(() => feed.locator('.feed-row').count()).toBeGreaterThan(0);
+  const first = await feed.locator('.feed-row').count();
+  await expect.poll(() => feed.locator('.feed-row').count()).toBeGreaterThan(first);
+});
+
+test('the Errors filter leaves only error rows, and the job has at least one', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  await page.getByRole('button', { name: 'Errors', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Errors', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => feed.locator('.feed-row').count()).toBeGreaterThan(0);
+  const tones = await feed.locator('.feed-row').evaluateAll((rows) => rows.map((r) => r.className));
+  expect(tones.every((c) => c.includes('error'))).toBe(true);
+});
+
+test('clicking an error stops the replay and shows what went wrong in the details', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  await startReplay(page);
+  await feed.locator('.feed-row.error').first().click();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Replay/ })).toBeVisible();
+  await expect(page.getByText(/Did not finish|This call/).first()).toBeVisible();
+});
+
+test('with Stop at errors on at the highest speed, the replay stops before the end of the job', async ({ page }) => {
+  await openTrace(page);
+  const stop = page.getByRole('button', { name: 'Stop at errors', exact: true });
+  await stop.click();
+  await expect(stop).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('combobox', { name: 'Speed' }).selectOption('4');
+  await startReplay(page);
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /^Replay/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Replay feed' })).not.toContainText('fix: round cart lines');
+});
+
+test.describe('the trace fits the window with the feed open', () => {
+  for (const [width, height] of [
+    [1366, 768],
+    [800, 600],
+  ] as const) {
+    test(`nothing is wider than ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openTrace(page);
+      if (width === 800) await page.getByRole('button', { name: 'Show the feed', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Replay feed' })).toBeVisible();
+      await expectNothingWiderThanWindow(page, width);
+    });
+  }
+});
+
 test('a horizontal wheel slides the lanes and keeps the event button in place', async ({ page }) => {
   await openTrace(page);
   await page.locator('.lanes').hover();
@@ -243,6 +305,61 @@ test('on a phone-sized window nothing in the trace is wider than the window', as
 async function head(page: Page): Promise<number> {
   return Number(await page.getByRole('slider', { name: 'Start of the replay' }).getAttribute('aria-valuenow'));
 }
+
+test('hovering an event shows the tooltip with the name of its phase first', async ({ page }) => {
+  await openTrace(page);
+  await page.getByRole('button', { name: /^developer, developer,/ }).first().hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  const phases = await page.locator('.ph').allTextContents();
+  const [first] = (await tip.innerText()).split('\n');
+  expect(phases).toContain(first);
+});
+
+test('a phase opens on click, and a drag of the visible range after it opens no other phase', async ({ page }) => {
+  await openTrace(page);
+  const phase = page.locator('.overview .ph').first();
+  const name = (await phase.textContent())!;
+  await phase.hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  const lines = (await tip.innerText()).split('\n');
+  expect(lines[0]).toBe(name);
+  expect(lines[2]).toMatch(/^\d+ runs? · /);
+
+  await phase.click();
+  await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+
+  const win = page.locator('.overview .win');
+  const left = await win.evaluate((el) => (el as HTMLElement).style.left);
+  const box = (await win.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(() => win.evaluate((el) => (el as HTMLElement).style.left)).not.toBe(left);
+  await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+});
+
+test('releasing a window press outside the strip does not drag the range when the mouse returns', async ({ page }) => {
+  await openTrace(page);
+  await page.locator('.overview .ph').first().click();
+  const win = page.locator('.overview .win');
+  const left = await win.evaluate((el) => (el as HTMLElement).style.left);
+  const box = (await win.boundingBox())!;
+  const track = (await page.locator('.overview-track').boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx, track.y + track.height + 40, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.move(cx + 40, cy, { steps: 10 });
+  expect(await win.evaluate((el) => (el as HTMLElement).style.left)).toBe(left);
+});
 
 test('replaying an event starts at its left edge and stops at its right edge', async ({ page }) => {
   await openTrace(page);
