@@ -20,6 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Changed
 
+- Analysis answers first: did it work, what went well or wrong, what to improve, is it normal, and how each node did, by fixed rules. New: time inside the runs, files read again, who was right in the reviews, cut answers, model speed, context growth, the last jobs side by side, and a table of every event with CSV download (#534).
+- Analysis follows the browser's zoom and the width of its panel, so its text stays readable on a small screen (#534).
 - Links use the lighter blue of the theme, readable on every background (#529).
 
 ### Fixed
