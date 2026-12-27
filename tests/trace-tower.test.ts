@@ -167,6 +167,22 @@ describe('tower model: colours', () => {
     expect(colourAt(node, 2)).toBe('var(--white)');
   });
 
+  it('lights only the clipped event at the end of the job, and every event with no clip', () => {
+    const threeJob: TraceJob = { id: 'c', source: 'squad', phases: [{ name: 'plan', kind: 'plan', events: [alpha, beta, gamma] }] };
+    const passed = passedCount(threeJob, 1);
+    const litOf = (view: TowerView, id: string) => {
+      const model = towerModel(threeJob, view);
+      const marker = [...model.markers.person, ...model.markers.script].find((m) => m.events.includes(id));
+      return marker && colourAt(marker, passed);
+    };
+    expect(litOf({ ...plain, clip: ['a'] }, 'a')).toBe('var(--white)');
+    expect(litOf({ ...plain, clip: ['a'] }, 'b')).toBe('var(--plate)');
+    expect(litOf({ ...plain, clip: ['a'] }, 'c')).toBe('var(--plate)');
+    expect(litOf(plain, 'a')).toBe('var(--white)');
+    expect(litOf(plain, 'b')).toBe('var(--dim)');
+    expect(litOf(plain, 'c')).toBe('var(--live-error)');
+  });
+
   it('dims the events whose names do not match the search', () => {
     const model = towerModel(job, { ...plain, query: 'alp' });
     expect(model.markers.person.find((m) => m.events.includes('a'))?.colour).toBe('var(--white)');

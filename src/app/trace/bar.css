@@ -178,6 +178,15 @@
   pointer-events: none;
 }
 
+.clip-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--amber);
+  opacity: 0.18;
+  pointer-events: none;
+}
+
 .gap-label {
   position: absolute;
   top: 0;
