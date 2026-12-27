@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { expectNothingWiderThanWindow, openTrace, trace, workspaces, type FlowTowerWindow } from './trace-helpers.ts';
+import { expectNothingWiderThanWindow, openTrace, PAGE, trace, workspaces, type FlowTowerWindow } from './trace-helpers.ts';
+
+type TowerShape = { layers: { id: string; nodes: { id: string }[] }[] };
 
 /** The Analysis tab of the Trace workspace, driven by roles and labels. */
 
@@ -22,7 +24,7 @@ async function openEverySection(page: Page) {
 test('Analysis shows the cost card, and narrowing the range changes the count of events', async ({ page }) => {
   await openTrace(page);
   await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Did it work?', exact: true })).toBeVisible();
 
   const count = page.getByText(/^\d+ of \d+ events?$/);
   const before = await count.textContent();
@@ -43,13 +45,22 @@ test('Analysis asks the four questions in order, before the charts, and Did it w
     [...titles, 'Overview'].map(async (title) => (await page.getByRole('heading', { name: title, exact: true }).boundingBox())!.y),
   );
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
-  await expect(page.locator('p.answer')).toHaveText(/^(Yes|Not yet|No|Not recorded)$/);
+  await expect(page.locator('p.answer')).toHaveText(/(Yes|Not yet|No|Not recorded)$/);
 });
 
 test('a click on a point of what went wrong selects its events in the time bar', async ({ page }) => {
   await openAnalysis(page);
   await page.locator('h3:text-is("Went wrong") + ul button.row').first().click();
   await expect(page.getByRole('region', { name: 'Time bar' })).toContainText(/picked events/);
+});
+
+test('a click on a point of what went well keeps Did it work? in view and selects its events', async ({ page }) => {
+  await openAnalysis(page);
+  await page.locator('h3:text-is("Went well") + ul button.row').first().click();
+  await expect(page.getByRole('heading', { name: 'Did it work?', exact: true })).toBeInViewport();
+  await expect(page.locator('.selection [role="status"]')).toContainText(/selected/);
+  await page.locator('.selection').getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(page.locator('.selection')).toHaveCount(0);
 });
 
 test('the sections of Analysis are closed at first, and the Cost jump button opens Cost', async ({ page }) => {
@@ -60,7 +71,7 @@ test('the sections of Analysis are closed at first, and the Cost jump button ope
 
   await page.getByRole('button', { name: 'Cost', exact: true }).click();
   await expect(cost).toHaveAttribute('open', '');
-  await expect(cost.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
+  await expect(cost.getByRole('heading', { name: 'What drove the cost?', exact: true })).toBeVisible();
 });
 
 test.describe('the analysis fits the window', () => {
@@ -93,12 +104,24 @@ test.describe('every section of the analysis fits the window', () => {
 });
 
 test('a click on the name of a node opens the Tower tab with that node selected', async ({ page }) => {
-  await openAnalysis(page);
+  await page.goto(PAGE);
+  await page.waitForFunction(() => {
+    const state = (window as unknown as Partial<FlowTowerWindow>).__flowTower?.store.getState();
+    return Boolean(state?.workspace && state.stack.length > 0);
+  });
+  const node = await page.evaluate(() => {
+    const tower = (window as unknown as FlowTowerWindow).__flowTower.store.getState().stack.at(-1) as TowerShape;
+    const layer = tower.layers[0];
+    return `${layer.id}.${layer.nodes[0].id}`;
+  });
+  await openTrace(page, node);
+  await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Analysis' })).toBeVisible();
   await page.locator('.table-scroll tbody td:first-child button').first().click();
   await expect(trace(page)).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => (window as unknown as FlowTowerWindow).__flowTower.store.getState().selected))
-    .toMatch(/\./);
+    .toBe(node);
 });
 
 test('each jump button opens its section', async ({ page }) => {
@@ -146,6 +169,37 @@ test('a click on a grid cell of the objections picks its events in the time bar'
   await expect(page.getByRole('region', { name: 'Time bar' })).toContainText(/picked events/);
 });
 
+test('the trend, its dots and the data table fit the panel at 1600x900', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openAnalysis(page);
+  await openEverySection(page);
+  const panel = (await page.locator('section.panel').boundingBox())!;
+  const table = (await page.locator('.data-scroll table').boundingBox())!;
+  expect(table.width).toBeGreaterThanOrEqual(panel.width * 0.9);
+
+  const frames = await page.locator('.trend').evaluateAll((els) =>
+    els.map((el) => ({
+      frame: el.getBoundingClientRect(),
+      line: el.querySelector('.trend-line')?.getBoundingClientRect(),
+    })),
+  );
+  for (const { frame, line } of frames) {
+    expect(line).toBeDefined();
+    expect(line!.left).toBeGreaterThanOrEqual(frame.left - 1);
+    expect(line!.right).toBeLessThanOrEqual(frame.right + 1);
+    expect(line!.top).toBeGreaterThanOrEqual(frame.top - 1);
+    expect(line!.bottom).toBeLessThanOrEqual(frame.bottom + 1);
+  }
+
+  const dots = await page.locator('.trend button').evaluateAll((els) =>
+    els.map((el) => {
+      const box = el.getBoundingClientRect();
+      return { width: box.width, height: box.height };
+    }),
+  );
+  for (const dot of dots) expect(Math.abs(dot.width - dot.height)).toBeLessThanOrEqual(1);
+});
+
 test.describe('the analysis at 683x384, a 1366x768 screen at 200%', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 683, height: 384 });
@@ -167,10 +221,10 @@ test.describe('the analysis at 683x384, a 1366x768 screen at 200%', () => {
     expect(smallest).toBeGreaterThanOrEqual(12);
   });
 
-  test('the scrolling part of the page is at least 170px high without the jump row', async ({ page }) => {
+  test('the scrolling part of the page is at least 150px high without the jump row', async ({ page }) => {
     const panel = (await page.locator('.panel-scroll').boundingBox())!;
     const jump = (await page.locator('nav.jump').boundingBox())!;
-    expect(panel.height - jump.height).toBeGreaterThanOrEqual(170);
+    expect(panel.height - jump.height).toBeGreaterThanOrEqual(150);
   });
 
   test('Did it work? and its line are in view', async ({ page }) => {

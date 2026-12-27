@@ -237,7 +237,7 @@ test('on a phone-sized window nothing in the trace is wider than the window', as
   await expectNothingWiderThanWindow(page, 390);
 
   await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Did it work?', exact: true })).toBeVisible();
   await expectNothingWiderThanWindow(page, 390);
 });
 

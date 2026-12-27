@@ -24,9 +24,9 @@ export async function openTower(page: Page, id: string) {
   }, id);
 }
 
-/** Opens the page on the Trace workspace, with one invented job recorded. */
-export async function openTrace(page: Page) {
-  await mockTraces(page, { jobs: 1 });
+/** Opens the page on the Trace workspace, with one invented job recorded; `node` is the node its developer runs ran on. */
+export async function openTrace(page: Page, node?: string) {
+  await mockTraces(page, { jobs: 1, node });
   await page.goto(PAGE);
   await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
