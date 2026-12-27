@@ -3,6 +3,7 @@ import './trace.css';
 import { Analysis } from './Analysis';
 import { Details } from './Details';
 import { FrameEdge } from './FrameEdge';
+import { ReplayFeed } from './ReplayFeed';
 import { TimeBar } from './TimeBar';
 import { TowerTip } from './TowerTip';
 import { compact, DEFAULT_SHARES, type Frame, frameBounds, frameVars, framesOf, useFrames, type Viewport, within } from './frames';
@@ -38,7 +39,7 @@ export default function TraceSpace() {
   useEffect(() => setCompact(isCompact), [isCompact, setCompact]);
   const sized = framesOf(view, shares);
   const bounds = frameBounds(view);
-  const extent: Record<Frame, number> = { details: view.w, time: view.h };
+  const extent: Record<Frame, number> = { details: view.w, time: view.h, feed: view.w };
   const resize = (frame: Frame, px: number) => {
     const [lo, hi] = bounds[frame];
     setShare(frame, within(px, lo, hi) / extent[frame]);
@@ -69,6 +70,19 @@ export default function TraceSpace() {
           grow={1}
           onSize={(px) => resize('details', px)}
           onReset={() => setShare('details', DEFAULT_SHARES.details)}
+        />
+      )}
+      {inTrace && <ReplayFeed />}
+      {inTrace && !isCompact && !shrunk.feed && (
+        <FrameEdge
+          axis="x"
+          label="Width of the feed"
+          className="feed-edge"
+          size={sized.feed * view.w}
+          bounds={bounds.feed}
+          grow={-1}
+          onSize={(px) => resize('feed', px)}
+          onReset={() => setShare('feed', DEFAULT_SHARES.feed)}
         />
       )}
       {!isCompact && !shrunk.time && (

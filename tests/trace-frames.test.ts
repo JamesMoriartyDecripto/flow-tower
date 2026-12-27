@@ -16,13 +16,23 @@ describe('trace frames', () => {
     setCompact(true);
     expect(useFrames.getState().shrunk.details).toBe(true);
     setShrunk('details', false);
-    expect(useFrames.getState().shrunk).toEqual({ details: false, time: true });
+    expect(useFrames.getState().shrunk).toEqual({ details: false, time: true, feed: true });
     setShrunk('time', false);
-    expect(useFrames.getState().shrunk).toEqual({ details: true, time: false });
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: false, feed: true });
     useFrames.getState().toggleBoth();
-    expect(useFrames.getState().shrunk).toEqual({ details: true, time: true });
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: true, feed: true });
     useFrames.getState().toggleBoth();
-    expect(useFrames.getState().shrunk).toEqual({ details: true, time: false });
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: false, feed: true });
+    setCompact(false);
+  });
+
+  it('keeps one of three frames open at a time in a compact window', () => {
+    const { setCompact, setShrunk } = useFrames.getState();
+    setCompact(true);
+    setShrunk('feed', false);
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: true, feed: false });
+    setShrunk('time', false);
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: false, feed: true });
     setCompact(false);
   });
 
@@ -31,53 +41,71 @@ describe('trace frames', () => {
     setCompact(false);
     setShrunk('details', false);
     setShrunk('time', false);
-    expect(useFrames.getState().shrunk).toEqual({ details: false, time: false });
+    setShrunk('feed', false);
+    expect(useFrames.getState().shrunk).toEqual({ details: false, time: false, feed: false });
   });
 
-  it('shrinks both frames with Z, and restores both when they are already shrunk', () => {
+  it('shrinks all three frames with Z, and restores all three when they are already shrunk', () => {
     const shrunk = () => useFrames.getState().shrunk;
     useFrames.getState().toggleBoth();
-    expect(shrunk()).toEqual({ details: true, time: true });
+    expect(shrunk()).toEqual({ details: true, time: true, feed: true });
     useFrames.getState().toggleBoth();
-    expect(shrunk()).toEqual({ details: false, time: false });
+    expect(shrunk()).toEqual({ details: false, time: false, feed: false });
   });
 
-  it('shrinks the other frame when only one is shrunk', () => {
+  it('shrinks the other frames when only one is shrunk', () => {
     useFrames.getState().setShrunk('time', true);
     useFrames.getState().toggleBoth();
-    expect(useFrames.getState().shrunk).toEqual({ details: true, time: true });
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: true, feed: true });
     useFrames.getState().toggleBoth();
-    expect(useFrames.getState().shrunk).toEqual({ details: false, time: false });
+    expect(useFrames.getState().shrunk).toEqual({ details: false, time: false, feed: false });
   });
 
   it('keeps a share that fits between the smallest and largest size', () => {
-    expect(framesOf(win, { details: 0.3, time: 0.4 })).toEqual({ details: 0.3, time: 0.4 });
+    expect(framesOf(win, { details: 0.3, time: 0.4, feed: 0.3 })).toEqual({ details: 0.3, time: 0.4, feed: 0.3 });
+  });
+
+  it('raises a feed share so the feed is never narrower than 240px', () => {
+    expect(framesOf(win, { details: 0.2, time: 0.4, feed: 0.05 }).feed).toBe(0.24);
+  });
+
+  it('caps a feed share at 40% of the window width', () => {
+    expect(framesOf(win, { details: 0.2, time: 0.4, feed: 0.9 }).feed).toBe(0.4);
+  });
+
+  it('gives the feed bounds in pixels of this window', () => {
+    expect(frameBounds(win).feed).toEqual([240, 400]);
+  });
+
+  it('sizes the feed with the width variable and the smallest size', () => {
+    expect(frameVars({ details: 0.25, time: 0.4, feed: 0.3 })['--frame-feed']).toBe('max(240px, calc(30 * var(--vw)))');
   });
 
   it('raises a details share so the panel is never narrower than 200px', () => {
-    expect(framesOf(win, { details: 0.05, time: 0.4 }).details).toBe(0.2);
+    expect(framesOf(win, { details: 0.05, time: 0.4, feed: 0.24 }).details).toBe(0.2);
   });
 
   it('caps a details share at half the window', () => {
-    expect(framesOf(win, { details: 0.9, time: 0.4 }).details).toBe(0.5);
+    expect(framesOf(win, { details: 0.9, time: 0.4, feed: 0.24 }).details).toBe(0.5);
   });
 
   it('raises a time bar share so the bar is never shorter than 122px', () => {
-    expect(framesOf(win, { details: 0.2, time: 0.05 }).time).toBeCloseTo(122 / 800);
+    expect(framesOf(win, { details: 0.2, time: 0.05, feed: 0.24 }).time).toBeCloseTo(122 / 800);
   });
 
   it('caps a time bar share at 60% of the window height', () => {
-    expect(framesOf(win, { details: 0.2, time: 0.9 }).time).toBe(0.6);
+    expect(framesOf(win, { details: 0.2, time: 0.9, feed: 0.24 }).time).toBe(0.6);
   });
 
   it('gives the frame bounds in pixels of this window', () => {
-    expect(frameBounds(win)).toEqual({ details: [200, 500], time: [122, 480] });
+    expect(frameBounds(win)).toEqual({ details: [200, 500], time: [122, 480], feed: [240, 400] });
   });
 
   it('sizes the frames with the viewport variables and the smallest size', () => {
-    expect(frameVars({ details: 0.25, time: 0.4 })).toEqual({
+    expect(frameVars({ details: 0.25, time: 0.4, feed: 0.3 })).toEqual({
       '--frame-details': 'max(200px, calc(25 * var(--vw)))',
       '--frame-time': 'max(122px, calc(40 * var(--vh)))',
+      '--frame-feed': 'max(240px, calc(30 * var(--vw)))',
     });
   });
 
@@ -86,7 +114,11 @@ describe('trace frames', () => {
   });
 
   it('reads saved shares back as they were written', () => {
-    expect(sharesFrom('{"details":0.3,"time":0.45}')).toEqual({ details: 0.3, time: 0.45 });
+    expect(sharesFrom('{"details":0.3,"time":0.45,"feed":0.3}')).toEqual({ details: 0.3, time: 0.45, feed: 0.3 });
+  });
+
+  it('keeps the other saved shares and takes the usual feed share when none is saved', () => {
+    expect(sharesFrom('{"details":0.3,"time":0.45}')).toEqual({ details: 0.3, time: 0.45, feed: DEFAULT_SHARES.feed });
   });
 
   it('gives the usual shares for text that is not JSON', () => {

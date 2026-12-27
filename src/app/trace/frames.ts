@@ -4,6 +4,8 @@ export interface Shares {
   details: number;
   /** Height of the time bar, as a share of the window height. */
   time: number;
+  /** Width of the replay feed, as a share of the window width. */
+  feed: number;
 }
 
 export interface Viewport {
@@ -14,15 +16,18 @@ export interface Viewport {
 const LIMIT = {
   details: { minPx: 200, maxShare: 0.5, usual: 0.22 },
   time: { minPx: 122, maxShare: 0.6, usual: 0.38 },
+  feed: { minPx: 240, maxShare: 0.4, usual: 0.24 },
 };
 
-export const DEFAULT_SHARES: Shares = { details: LIMIT.details.usual, time: LIMIT.time.usual };
+export const DEFAULT_SHARES: Shares = { details: LIMIT.details.usual, time: LIMIT.time.usual, feed: LIMIT.feed.usual };
 
 export const within = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
 import { create } from 'zustand';
 
-export type Frame = 'details' | 'time';
+export type Frame = 'details' | 'time' | 'feed';
+
+const FRAMES: Frame[] = ['details', 'time', 'feed'];
 
 const KEY = 'flow-tower:trace-frames';
 
@@ -35,7 +40,7 @@ export function sharesFrom(text: string | null): Shares {
   try { parsed = JSON.parse(text); } catch { return DEFAULT_SHARES; }
   const data = (parsed ?? {}) as Partial<Shares>;
   return isFiniteNumber(data.details) && isFiniteNumber(data.time)
-    ? { details: data.details, time: data.time }
+    ? { details: data.details, time: data.time, feed: isFiniteNumber(data.feed) ? data.feed : DEFAULT_SHARES.feed }
     : DEFAULT_SHARES;
 }
 
@@ -59,17 +64,17 @@ interface FramesState {
 }
 
 export const useFrames = create<FramesState>()((set, get) => ({
-  shrunk: { details: false, time: false },
+  shrunk: { details: false, time: false, feed: false },
   compact: false,
-  setCompact: (on) => set((s) => ({ compact: on, shrunk: on ? { ...s.shrunk, details: true } : s.shrunk })),
+  setCompact: (on) => set((s) => ({ compact: on, shrunk: on ? { ...s.shrunk, details: true, feed: true } : s.shrunk })),
   setShrunk: (frame, on) => set((s) => {
-    const other: Frame = frame === 'details' ? 'time' : 'details';
-    const closeOther = s.compact && !on;
-    return { shrunk: { ...s.shrunk, [frame]: on, ...(closeOther ? { [other]: true } : {}) } };
+    const shrunk = { ...s.shrunk, [frame]: on };
+    if (s.compact && !on) for (const other of FRAMES) if (other !== frame) shrunk[other] = true;
+    return { shrunk };
   }),
   toggleBoth: () => set((s) => {
-    const on = !(s.shrunk.details && s.shrunk.time);
-    return { shrunk: { details: on || s.compact, time: on } };
+    const on = !(s.shrunk.details && s.shrunk.time && s.shrunk.feed);
+    return { shrunk: { details: on || s.compact, time: on, feed: on || s.compact } };
   }),
   shares: loadShares(),
   setShare(frame, share) {
@@ -89,6 +94,7 @@ export function framesOf(view: Viewport, shares: Shares): Shares {
   return {
     details: within(shares.details, LIMIT.details.minPx / view.w, LIMIT.details.maxShare),
     time: within(shares.time, LIMIT.time.minPx / view.h, LIMIT.time.maxShare),
+    feed: within(shares.feed, LIMIT.feed.minPx / view.w, LIMIT.feed.maxShare),
   };
 }
 
@@ -97,6 +103,7 @@ export function frameBounds(view: Viewport) {
   return {
     details: [LIMIT.details.minPx, LIMIT.details.maxShare * view.w] as const,
     time: [LIMIT.time.minPx, LIMIT.time.maxShare * view.h] as const,
+    feed: [LIMIT.feed.minPx, LIMIT.feed.maxShare * view.w] as const,
   };
 }
 
@@ -105,5 +112,6 @@ export function frameVars(shares: Shares): Record<string, string> {
   return {
     '--frame-details': `max(${LIMIT.details.minPx}px, calc(${shares.details * 100} * var(--vw)))`,
     '--frame-time': `max(${LIMIT.time.minPx}px, calc(${shares.time * 100} * var(--vh)))`,
+    '--frame-feed': `max(${LIMIT.feed.minPx}px, calc(${shares.feed * 100} * var(--vw)))`,
   };
 }

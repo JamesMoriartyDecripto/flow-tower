@@ -4,7 +4,7 @@ import type { PerspectiveCamera } from 'three';
 import { keepAlive } from '../scene/frameBudget';
 import { freeRect, type FreeRect } from '../scene/hudFrame';
 
-const PANELS = '.trace-detail, .trace-time';
+const PANELS = '.trace-detail, .trace-time, .trace-feed';
 
 type Probe = { matches(selector: string): boolean; querySelector(selector: string): unknown };
 

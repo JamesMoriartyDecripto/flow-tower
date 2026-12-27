@@ -32,7 +32,13 @@
   bottom: 14px;
 }
 
-.trace-detail > .frame-toggle {
+.frame-toggle.feed-icon {
+  top: 80px;
+  right: 14px;
+}
+
+.trace-detail > .frame-toggle,
+.trace-feed > .frame-toggle {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -57,6 +63,17 @@
   left: 14px;
   bottom: calc(var(--trace-bar) + 14px);
   width: var(--frame-details);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px;
+}
+
+.trace-feed {
+  top: 80px;
+  right: 14px;
+  bottom: calc(var(--trace-bar) + 14px);
+  width: var(--frame-feed);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -203,6 +220,21 @@
   width: 2px;
 }
 
+.frame-edge.feed-edge {
+  top: 80px;
+  bottom: calc(var(--trace-bar) + 14px);
+  right: calc(14px + var(--frame-feed) - 4px);
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.frame-edge.feed-edge::after {
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+}
+
 .frame-edge.time-edge {
   left: 0;
   right: 0;
@@ -253,7 +285,8 @@
   bottom: auto;
 }
 
-.trace.compact .trace-detail {
+.trace.compact .trace-detail,
+.trace.compact .trace-feed {
   top: auto;
   left: 0;
   right: 0;
