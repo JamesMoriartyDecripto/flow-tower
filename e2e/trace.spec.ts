@@ -238,3 +238,74 @@ test('on a phone-sized window nothing in the trace is wider than the window', as
   await expect(page.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
   await expectNothingWiderThanWindow(page, 390);
 });
+
+/** The value of the "Start of the replay" slider, as a number. */
+async function head(page: Page): Promise<number> {
+  return Number(await page.getByRole('slider', { name: 'Start of the replay' }).getAttribute('aria-valuenow'));
+}
+
+test('replaying an event starts at its left edge and stops at its right edge', async ({ page }) => {
+  await openTrace(page);
+  const event = page.getByRole('button', { name: /^developer, developer,/ }).first();
+  await event.click();
+  const replay = page.getByRole('button', { name: 'Replay event', exact: true });
+  await expect(replay).toBeVisible();
+  const slider = page.getByRole('slider', { name: 'Start of the replay' });
+  const left = (await event.boundingBox())!;
+  const at = (await slider.boundingBox())!;
+  expect(Math.abs(at.x + at.width / 2 - left.x)).toBeLessThanOrEqual(3);
+
+  await page.getByRole('combobox', { name: 'Speed' }).selectOption('4');
+  await replay.click();
+  await expect(page.getByRole('button', { name: 'Replay event', exact: true })).toBeVisible();
+  const right = (await event.boundingBox())!;
+  await expect
+    .poll(async () => {
+      const end = (await slider.boundingBox())!;
+      return Math.abs(end.x + end.width / 2 - (right.x + right.width));
+    })
+    .toBeLessThanOrEqual(3);
+});
+
+test('replaying a phase at the highest speed stops at the end of the visible range', async ({ page }) => {
+  await openTrace(page);
+  await page.getByRole('button', { name: /^Build/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Speed' }).selectOption('4');
+  await page.getByRole('button', { name: 'Replay phase', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
+  const end = Number(
+    await page.getByRole('button', { name: 'End of the visible range' }).getAttribute('aria-valuenow'),
+  );
+  await expect.poll(() => head(page)).toBe(end);
+});
+
+test('a drag of the slider on the ruler moves the start, and a replay never goes back from it', async ({ page }) => {
+  await openTrace(page);
+  const handle = (await page.getByRole('slider', { name: 'Start of the replay' }).boundingBox())!;
+  const clip = (await page.locator('.clip').first().boundingBox())!;
+  const y = handle.y + handle.height / 2;
+  const before = await head(page);
+  await page.mouse.move(handle.x + handle.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(clip.x + clip.width / 2, y, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(() => head(page)).not.toBe(before);
+
+  const start = await head(page);
+  await page.getByRole('button', { name: /^Replay/ }).click();
+  for (let i = 0; i < 3; i++) {
+    expect(await head(page)).toBeGreaterThanOrEqual(start);
+  }
+});
+
+test('the arrow keys and Home move the start from the focused slider', async ({ page }) => {
+  await openTrace(page);
+  await page.getByRole('slider', { name: 'Start of the replay' }).focus();
+  const before = await head(page);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => head(page)).toBeGreaterThan(before);
+  await page.keyboard.press('Home');
+  await expect.poll(() => head(page)).toBe(0);
+});
