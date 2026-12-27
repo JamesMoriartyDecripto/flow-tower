@@ -88,9 +88,9 @@ function NodeCell({ row, tower, onNode }: { row: NodeRow; tower: TowerShape | un
   return linked ? <button onClick={() => onNode(node)}>{name}</button> : name;
 }
 
-function Num({ value, text, flag }: { value: number; text: string; flag?: boolean }) {
+function Num({ value, text, label, flag }: { value: number; text: string; label: string; flag?: boolean }) {
   const color = flag && value > 0 ? TONE.medium : value === 0 ? 'var(--dim)' : undefined;
-  return <td className="num" style={{ color }}>{text}</td>;
+  return <td className="num" data-label={label} style={{ color }}>{text}</td>;
 }
 
 export function AnalysisAnswers({ job, events, partial, comparison, tower, onPick, onNode }: AnswersProps) {
@@ -195,14 +195,14 @@ export function AnalysisAnswers({ job, events, partial, comparison, tower, onPic
                   <td>
                     <NodeCell row={r} tower={tower} onNode={onNode} />
                   </td>
-                  <td>{r.models.join(', ')}</td>
-                  <td className="num">{r.runs}</td>
-                  <td className="num">{r.finished}</td>
-                  <td className="num">{costText(r.cost)}</td>
-                  <Num value={r.lost} text={usd(r.lost)} flag />
-                  <Num value={r.failedTools} text={String(r.failedTools)} flag />
-                  {flagged && <td className="num">{r.raised}</td>}
-                  {flagged && <td className="num">{r.kept}</td>}
+                  <td data-label="Model">{r.models.join(', ')}</td>
+                  <td className="num" data-label="Runs">{r.runs}</td>
+                  <td className="num" data-label="Finished">{r.finished}</td>
+                  <td className="num" data-label="Cost">{costText(r.cost)}</td>
+                  <Num value={r.lost} text={usd(r.lost)} label="Lost" flag />
+                  <Num value={r.failedTools} text={String(r.failedTools)} label="Failed calls" flag />
+                  {flagged && <td className="num" data-label="Objections">{r.raised}</td>}
+                  {flagged && <td className="num" data-label="Right">{r.kept}</td>}
                 </tr>
               ))}
             </tbody>

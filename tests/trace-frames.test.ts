@@ -4,6 +4,22 @@ import { compact, DEFAULT_SHARES, frameBounds, frameVars, framesOf, sharesFrom, 
 const win = { w: 1000, h: 800 };
 
 describe('trace frames', () => {
+  it('keeps the Analysis time bar at 30% of a window under 700px high, and not from 700px', () => {
+    for (const h of [548, 699]) {
+      expect(framesOf({ w: 1000, h }, DEFAULT_SHARES, {}, true).time).toBe(0.3);
+      expect(frameBounds({ w: 1000, h }, DEFAULT_SHARES, {}, true).time[1]).toBeCloseTo(0.3 * h);
+    }
+    expect(framesOf({ w: 1000, h: 700 }, DEFAULT_SHARES, {}, true).time).toBe(DEFAULT_SHARES.time);
+    expect(frameBounds({ w: 1000, h: 700 }, DEFAULT_SHARES, {}, true).time[1]).toBeCloseTo(0.6 * 700);
+  });
+
+  it('keeps the Trace time bar at up to 60% of the window height at every height', () => {
+    for (const h of [548, 699, 700]) {
+      expect(framesOf({ w: 1000, h }, DEFAULT_SHARES).time).toBe(DEFAULT_SHARES.time);
+      expect(frameBounds({ w: 1000, h }, DEFAULT_SHARES).time[1]).toBeCloseTo(0.6 * h);
+    }
+  });
+
   it('is compact under 900px of width and under 520px of height, and not at the limits', () => {
     expect(compact({ w: 899, h: 800 })).toBe(true);
     expect(compact({ w: 900, h: 800 })).toBe(false);

@@ -199,11 +199,18 @@ export function effectiveScale(scale = usePrefs.getState().uiScale) {
   return Math.max(0.7, Math.min(scale, innerWidth / FIT.w, innerHeight / FIT.h));
 }
 
+/** How much the text grows past the HUD scale in use: the chosen size over the size in use, never under 1. */
+export function readScale(chosen: number, used: number): number {
+  return Math.max(1, chosen / used);
+}
+
 /** Fonts and HUD scale are CSS variables: the HUD restyles without re-rendering anything. */
 function applyTypography() {
-  const { textFont, titleFont } = usePrefs.getState();
+  const { textFont, titleFont, uiScale } = usePrefs.getState();
   const root = document.documentElement.style;
-  root.setProperty('--ui-scale', effectiveScale().toFixed(3));
+  const used = effectiveScale();
+  root.setProperty('--ui-scale', used.toFixed(3));
+  root.setProperty('--read-scale', readScale(uiScale, used).toFixed(3));
   root.setProperty('--ui', FONTS[textFont]);
   root.setProperty('--display', titleFont === 'display' ? FONTS.display : FONTS[textFont]);
 }

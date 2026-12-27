@@ -17,4 +17,4 @@ Why (#534): measured in the browser on a 1366x768 screen. The interface shrinks 
 7. Every button and summary of Analysis is at least 24px high.
 8. Tests: the bounds of the bar at 548, 699 and 700 px in both spaces; the value of --read-scale from a pure function `readScale(chosen, used)`.
 
-Files: src/app/settings.ts, src/app/trace/charts.css, src/app/trace/Analysis.tsx, src/app/trace/AnalysisAnswers.tsx, src/app/trace/frames.ts, src/app/trace/TraceSpace.tsx, tests/trace-frames.test.ts, tests/settings.test.ts (optional), tests/trace-answers.test.ts (optional)
+Files: src/app/settings.ts, src/app/trace/charts.css, src/app/trace/Analysis.tsx (optional), src/app/trace/AnalysisAnswers.tsx, src/app/trace/frames.ts, src/app/trace/TraceSpace.tsx, tests/trace-frames.test.ts, tests/settings.test.ts (optional), tests/trace-answers.test.ts (optional)
