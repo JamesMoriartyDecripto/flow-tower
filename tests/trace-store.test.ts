@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
 import { clipIds, clipSpans, useTrace } from '../src/app/trace/store';
 import { axisOf, shownEvents } from '../src/app/trace/selectors';
+import { runTraceAction } from '../src/app/trace/keys';
 
 const MIN = 60e3;
 
@@ -457,6 +458,54 @@ describe('trace store: events', () => {
   it('does nothing for an event that is not in the job', () => {
     useTrace.getState().openEvent('nope');
     expect(useTrace.getState().event).toBeUndefined();
+  });
+});
+
+describe('trace store: calls in a feed line', () => {
+  beforeEach(() => {
+    useTrace.setState({ job });
+  });
+
+  it('stops the replay, moves the playhead to the line and keeps the clip', () => {
+    const share = axisOf(job).x(30e3);
+    useTrace.setState({ event: 'p1', playing: true });
+    useTrace.getState().openCall('a1', 2, share);
+    expect(useTrace.getState()).toMatchObject({ playing: false, event: 'a1', call: 2, head: share, from: share, pinned: ['p1'] });
+  });
+
+  it('clears the call when another event is opened', () => {
+    useTrace.setState({ event: 'a1', call: 2 });
+    useTrace.getState().openEvent('r1');
+    expect(useTrace.getState()).toMatchObject({ event: 'r1', call: undefined });
+  });
+
+  it('clears the call when a line without a step is opened', () => {
+    useTrace.getState().openCall('a1', undefined, axisOf(job).x(MIN));
+    expect(useTrace.getState()).toMatchObject({ event: 'a1', call: undefined });
+  });
+});
+
+describe('trace store: Esc steps back through a call, an event, a replay', () => {
+  beforeEach(() => {
+    useTrace.setState({ job });
+  });
+
+  it('clears the call first, then the event, and leaves the event to the next Esc', () => {
+    useTrace.getState().openCall('a1', 0, axisOf(job).x(30e3));
+
+    runTraceAction('back');
+    expect(useTrace.getState()).toMatchObject({ event: 'a1', call: undefined });
+
+    runTraceAction('back');
+    expect(useTrace.getState()).toMatchObject({ event: undefined, playing: false, head: undefined, from: undefined });
+  });
+
+  it('ends a replay of the whole range, and puts a dragged start back, when nothing else is open', () => {
+    const share = axisOf(job).x(30e3);
+    useTrace.setState({ playing: true, head: share, from: share });
+
+    runTraceAction('back');
+    expect(useTrace.getState()).toMatchObject({ playing: false, head: undefined, from: undefined });
   });
 });
 

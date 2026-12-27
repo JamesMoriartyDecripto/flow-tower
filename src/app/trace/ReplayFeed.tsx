@@ -7,6 +7,7 @@ import { errorsUpTo, feedAt, feedLines, type FeedFilter, type FeedLine } from '.
 import { runningAt, type Working } from './feedNow';
 import { focusedEvents, shownEvents } from './selectors';
 import { clipIds, useTrace } from './store';
+import { axisOf } from './selectors';
 import { clock, usd } from './time';
 import { eventsOf } from './view';
 import './feed.css';
@@ -45,6 +46,7 @@ function FeedBody() {
   const [filter, setFilter] = useState<FeedFilter>('all');
   const lines = useMemo(() => feedLinesOf(state), [state]);
   if (!state.job || moment === undefined) return <h2>Replay</h2>;
+  const job = state.job;
   const working = runningAt(eventsOf(state.job), moment);
   const errors = errorsUpTo(lines, moment);
   return (
@@ -70,7 +72,7 @@ function FeedBody() {
       </div>
       <div className="feed">
         {feedAt(lines, moment, filter).map((line) => (
-          <button type="button" key={line.id} className={`feed-row ${line.tone}`} title={`${clock(line.at)} ${line.who} ${line.what}`}>
+          <button type="button" key={line.id} className={`feed-row ${line.tone}`} title={`${clock(line.at)} ${line.who} ${line.what}`} onClick={() => useTrace.getState().openCall(line.event, line.step, axisOf(job).x(line.at))}>
             <span className="t">{clock(line.at)}</span>
             <span className="k">{GLYPH[line.tone]}</span>
             <span className="msg">
