@@ -101,6 +101,28 @@
   font: 500 12px var(--ui);
 }
 
+.trace-charts .answer {
+  margin: 0 0 6px;
+  font: 600 40px var(--display);
+}
+
+.trace-charts .table-scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.trace-charts .table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.trace-charts .table-scroll th,
+.trace-charts .table-scroll td {
+  padding: 4px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
 .trace-charts .row {
   display: block;
   width: 100%;

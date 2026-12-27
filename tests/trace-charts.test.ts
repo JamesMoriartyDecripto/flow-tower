@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/trace';
-import { AnalysisPanel } from '../src/app/trace/Analysis';
+// The store reads location when it loads, so stub it before Analysis imports it.
+vi.stubGlobal('location', { search: '' });
+const { AnalysisPanel } = await import('../src/app/trace/Analysis');
 import { niceMax } from '../src/app/trace/chartParts';
 import { phaseTimes, spendSteps } from '../src/app/trace/chartRows';
 import { axis } from '../src/app/trace/time';
@@ -31,6 +33,8 @@ function render(job: TraceJob, focused: TraceEvent[]): string {
       range: [0, 1],
       onOpen: () => undefined,
       onPick: () => undefined,
+      tower: undefined,
+      onNode: () => undefined,
     }),
   );
 }
@@ -108,11 +112,11 @@ describe('AnalysisPanel', () => {
     expect(html).toContain('Model runs');
   });
 
-  it('writes each section heading once', () => {
+  it('writes the Answers heading once, and no separate stands-out or went-wrong section', () => {
     const html = render(jobWith(events), events);
-    expect(html.split('<h1>What stands out</h1>').length - 1).toBe(1);
-    expect(html.split('<h1>What went wrong, and when?</h1>').length - 1).toBe(1);
-    expect(html).not.toContain('<h2>What stands out</h2>');
+    expect(html.split('<h1>Answers</h1>').length - 1).toBe(1);
+    expect(html).not.toContain('<h1>What stands out</h1>');
+    expect(html).not.toContain('<h1>What went wrong, and when?</h1>');
   });
 
   it('says so, and draws no card, when no model ran in range', () => {
@@ -174,6 +178,6 @@ describe('AnalysisPanel', () => {
 
   it('says nothing went wrong when every run finished cleanly', () => {
     const clean = event('a', 0, MIN, { run: run('coder') });
-    expect(render(jobWith([clean]), [clean])).toContain('No run went wrong in this range.');
+    expect(render(jobWith([clean]), [clean])).toContain('<h2>What went well, and what went wrong?</h2><p>Fixed rules over the data, no model involved. Click one to select its events.</p><h3>Went well</h3><p>Nothing by these rules.</p><h3>Went wrong</h3><p>Nothing by these rules.</p>');
   });
 });

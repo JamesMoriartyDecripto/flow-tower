@@ -5,36 +5,36 @@ import { AnalysisTime } from './AnalysisTime';
 import { AnalysisCost } from './AnalysisCost';
 import { AnalysisReviews } from './AnalysisReviews';
 import { AnalysisWork } from './AnalysisWork';
+import { AnalysisAnswers, hasNode, type TowerShape } from './AnalysisAnswers';
 import './charts.css';
 import { Bar, Card, Legend } from './chartParts';
 import { reviewRounds } from './chartRows';
 import { axisOf, focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
+import { useStore, useTower } from '../store';
 import { jobPlace } from './words';
-import { busy, costOf, remarks, span } from './stats';
+import { busy, costOf, span } from './stats';
 import { TONE } from './tones';
-import { clock, duration, type TimeAxis } from './time';
-import { eventsOf, isProblem } from './view';
+import { duration, type TimeAxis } from './time';
+import { eventsOf } from './view';
 import { costText } from './words';
 
 const WORKING = TONE.measure;
 const IDLE = 'var(--line)';
 
+const answersRef = createRef<HTMLElement>();
 const overviewRef = createRef<HTMLElement>();
-const standsRef = createRef<HTMLElement>();
 const timeRef = createRef<HTMLElement>();
 const reviewsRef = createRef<HTMLElement>();
 const workRef = createRef<HTMLElement>();
 const costRef = createRef<HTMLElement>();
-const wrongRef = createRef<HTMLElement>();
 const SECTIONS: [string, RefObject<HTMLElement | null>][] = [
+  ['Answers', answersRef],
   ['Overview', overviewRef],
-  ['What stands out', standsRef],
   ['Time', timeRef],
   ['Reviews', reviewsRef],
   ['Work', workRef],
   ['Cost', costRef],
-  ['What went wrong, and when?', wrongRef],
 ];
 
 function Figures({ rows }: { rows: [string, string][] }) {
@@ -94,15 +94,15 @@ interface PanelProps {
   range: [number, number];
   onOpen: (event: TraceEvent) => void;
   onPick: (events: TraceEvent[]) => void;
+  tower: TowerShape | undefined;
+  onNode: (node: string) => void;
 }
 
 /** The analysis cards for the events in range; `focused` is what the time bar has in scope. */
-export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: PanelProps) {
+export function AnalysisPanel({ job, focused, time, range, onOpen, onPick, tower, onNode }: PanelProps) {
   const phases = scopedPhases(job, focused);
   const events = phases.flatMap((p) => p.events);
   const runs = events.filter((e) => e.run !== undefined);
-  const stands = remarks(phases);
-  const problems = runs.filter(isProblem);
   const total = eventsOf(job).length;
   const hasReviews = reviewRounds(phases).length > 0;
 
@@ -121,31 +121,22 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
           <p className="dim">No model runs in this range.</p>
         ) : (
           <>
+            <section ref={answersRef}>
+              <AnalysisAnswers
+                job={job}
+                events={events}
+                partial={focused.length < total}
+                comparison={undefined}
+                tower={tower}
+                onPick={onPick}
+                onNode={onNode}
+              />
+            </section>
             <section ref={overviewRef}>
               <h1>Overview</h1>
               <p className="dim">{jobPlace(job)}</p>
               <div className="cards">
                 <Overview events={events} runs={runs} />
-              </div>
-            </section>
-            <section ref={standsRef}>
-              <h1>What stands out</h1>
-              <div className="cards">
-                <Card note="Fixed rules over the data, no model involved. Click one to select its events.">
-                  {stands.length > 0 ? (
-                    stands.map((r) =>
-                      r.events.length > 0 ? (
-                        <button key={r.text} className="row" onClick={() => onPick(r.events)}>
-                          {r.text}
-                        </button>
-                      ) : (
-                        <p key={r.text}>{r.text}</p>
-                      ),
-                    )
-                  ) : (
-                    <p>Nothing by these rules.</p>
-                  )}
-                </Card>
               </div>
             </section>
             <section ref={timeRef}>
@@ -174,22 +165,6 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
                 <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
               </div>
             </section>
-            <section ref={wrongRef}>
-              <h1>What went wrong, and when?</h1>
-              <div className="cards">
-                <Card note="Runs that did not finish, reviews asking for changes, and high objections.">
-                  {problems.length > 0 ? (
-                    problems.map((e) => (
-                      <button key={e.id} className="row" onClick={() => onOpen(e)}>
-                        {`${clock(e.start)} · ${e.run?.agent} · ${e.failed ? 'did not finish' : `verdict ${e.run?.verdict ?? 'none'}`}`}
-                      </button>
-                    ))
-                  ) : (
-                    <p>No run went wrong in this range.</p>
-                  )}
-                </Card>
-              </div>
-            </section>
           </>
         )}
       </div>
@@ -211,6 +186,8 @@ export function Analysis() {
       goTo: s.goTo,
     })),
   );
+  const tower = useTower();
+  const select = useStore((s) => s.select);
   if (!job) return null;
   const focused = focusedEvents(shownEvents(job, range, hidden), picked, query);
   return (
@@ -224,6 +201,11 @@ export function Analysis() {
         void goTo('trace');
       }}
       onPick={(events) => pick(events.map((e) => e.id), false)}
+      tower={tower}
+      onNode={(node) => {
+        void goTo('tower');
+        if (hasNode(tower, node)) select(node);
+      }}
     />
   );
 }
