@@ -1,14 +1,55 @@
 /** Replay crosses the visible range in this long at speed 1. */
 export const REPLAY_MS = 30e3;
 
+export type Span = [number, number];
+
+function spanIndexHolding(spans: Span[], x: number): number {
+  return spans.findIndex(([a, b]) => x >= a && x < b);
+}
+
+function firstStart(spans: Span[]): number {
+  return spans[0]?.[0] ?? 0;
+}
+
+function entryOf(spans: Span[], head: number, from: number | undefined): [number, number] {
+  const atHead = spanIndexHolding(spans, head);
+  if (atHead >= 0) return [atHead, head];
+  if (from !== undefined) {
+    const atFrom = spanIndexHolding(spans, from);
+    if (atFrom >= 0) return [atFrom, from];
+  }
+  return [0, firstStart(spans)];
+}
+
 /**
- * The playhead after `elapsedMs` of replay. It resumes from `head` when that sits inside the range, otherwise
- * starts at the range start, and it never passes the range end.
+ * The playhead after `elapsedMs` of replay across `spans`. It moves through the spans only, jumping from the end of
+ * one to the start of the next, and never passes the end of the last. It starts from `head` when a span holds it,
+ * otherwise from `from` when a span holds it, otherwise from the first span's start.
  */
-export function headAfter(head: number, range: [number, number], elapsedMs: number, speed: number): number {
-  const [from, to] = range;
-  const start = head >= from && head < to ? head : from;
-  return Math.min(to, start + (elapsedMs * speed * (to - from)) / REPLAY_MS);
+export function headAfter(
+  head: number,
+  spans: Span[],
+  elapsedMs: number,
+  speed: number,
+  { ms = REPLAY_MS, from }: { ms?: number; from?: number } = {},
+): number {
+  const total = spans.reduce((sum, [a, b]) => sum + (b - a), 0);
+  let left = (elapsedMs * speed * total) / ms;
+  let [index, at] = entryOf(spans, head, from);
+  while (index < spans.length) {
+    const room = spans[index][1] - at;
+    if (left < room) return at + left;
+    left -= room;
+    index += 1;
+    at = spans[index]?.[0] ?? at;
+  }
+  return spans.at(-1)?.[1] ?? head;
+}
+
+/** Where the line stands at rest: the head while it is under 1, else `from` when set, else the first span's start. */
+export function lineAt(head: number, spans: Span[], from: number | undefined): number {
+  if (head < 1) return head;
+  return from ?? firstStart(spans);
 }
 
 export interface ViewFilters {

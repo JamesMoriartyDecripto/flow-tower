@@ -25,7 +25,7 @@ export function useReplay(playing: boolean, speed: number) {
     let frame = 0;
     const tick = (now: number) => {
       const { head, range } = useTrace.getState();
-      const next = headAfter(head, range, now - last, speed);
+      const next = headAfter(head, [range], now - last, speed);
       last = now;
       const done = next >= range[1];
       useTrace.setState({ head: next, playing: !done });
