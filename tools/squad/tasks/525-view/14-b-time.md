@@ -8,4 +8,4 @@ Skills: tests
 1. New src/app/trace/chartRows.ts, pure and tested: `phaseTimes(phases)` and `spendSteps(events, axis, range)`.
 2. New src/app/trace/AnalysisTime.tsx, the section Time: Where did the time go? by phase, working against total; How did the spend grow? on the scale of the bar, one dot per run, a click opens it. Both with their table.
 
-Files: src/app/trace/AnalysisTime.tsx+, src/app/trace/chartRows.ts+, src/app/trace/Analysis.tsx, src/app/trace/trace.css, tests/trace-charts.test.ts
+Files: src/app/trace/AnalysisTime.tsx+, src/app/trace/chartRows.ts+, src/app/trace/Analysis.tsx, src/app/trace/trace.css (optional), tests/trace-charts.test.ts (optional)

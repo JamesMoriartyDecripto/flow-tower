@@ -11,4 +11,4 @@ Why (#525): the viewer of today stays the first screen, unchanged. Trace and Ana
 2. New src/app/trace/keys.ts: `spaceKey(event)` returns the space for Shift+1, Shift+2, Shift+3 read from event.code (Digit1 to Digit3, so any keyboard layout works), or undefined.
 3. GROUPS gains, under Navigate: `Shift+1 – 3`, "Tower, Trace, Analysis (when a job is recorded)". Tests for spaceKey: the three codes, with Ctrl, without Shift, with another key.
 
-Files: src/app/trace/Spaces.tsx+, src/app/trace/keys.ts+, src/app/hud/Chrome.tsx, src/app/hud/Shortcuts.tsx, src/app/styles.css, tests/trace-tabs.test.ts+
+Files: src/app/trace/Spaces.tsx+, src/app/trace/keys.ts+, src/app/hud/Chrome.tsx (optional), src/app/hud/Shortcuts.tsx (optional), src/app/styles.css (optional), tests/trace-tabs.test.ts+

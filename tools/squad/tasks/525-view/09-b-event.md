@@ -7,4 +7,4 @@ Skills: tests
 
 1. New src/app/trace/EventDetails.tsx: for a run its agent, title, figures (duration, cost, model calls, input tokens, share cached), "Did not finish: …" when it failed, the strip of what it did in order with a legend, the files it edited, and its findings: severity, text, why, suggested fix, then the outcome with its reason, or "No outcome recorded". For another event its title, time, commit and note. A link of an event opens in a new tab with rel noopener noreferrer. Details shows it when an event is open.
 
-Files: src/app/trace/EventDetails.tsx+, src/app/trace/Details.tsx, src/app/trace/trace.css
+Files: src/app/trace/EventDetails.tsx+, src/app/trace/Details.tsx (optional), src/app/trace/trace.css (optional)

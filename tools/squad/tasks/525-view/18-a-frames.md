@@ -8,4 +8,4 @@ Skills: tests
 1. New src/app/trace/frames.ts, pure: the sizes for a window and the saved shares, with tests at the limits. Heights and widths in CSS use var(--vh) and var(--vw), as the HUD does.
 2. The edge between the details and the tower, and the edge over the time bar, can be dragged and moved with the arrows (role separator, aria-valuenow). A double click gives the usual size. Sizes are kept as shares of the window, so they follow the monitor.
 
-Files: src/app/trace/frames.ts+, src/app/trace/FrameEdge.tsx+, src/app/trace/TraceSpace.tsx, src/app/trace/Details.tsx, src/app/trace/TimeBar.tsx, src/app/trace/trace.css, src/app/settings.ts (optional), tests/trace-frames.test.ts+
+Files: src/app/trace/frames.ts+, src/app/trace/FrameEdge.tsx+, src/app/trace/TraceSpace.tsx (optional), src/app/trace/Details.tsx (optional), src/app/trace/TimeBar.tsx (optional), src/app/trace/trace.css (optional), src/app/settings.ts (optional), tests/trace-frames.test.ts+

@@ -8,4 +8,4 @@ Skills: tests
 1. CameraControls as in Tower.tsx, with three framings: the whole job, one phase, one event. New src/app/trace/framing.ts, pure: `framingOf(model, phase, event)` gives target, direction and the width and height to fit. The camera moves there smoothly, at once with reduced motion. No turning by itself. Tests for framingOf.
 2. freeRect in hudFrame.ts also counts the panels `.trace-detail` on the left, `.trace-charts` on the right and `.trace-time` below. The framing fits the free area, and is taken again when a panel or the window changes size.
 
-Files: src/app/trace/framing.ts+, src/app/trace/TimeTower.tsx, src/app/scene/hudFrame.ts, tests/trace-camera.test.ts+, tests/hud-frame.test.ts (optional)
+Files: src/app/trace/framing.ts+, src/app/trace/TimeTower.tsx, src/app/scene/hudFrame.ts (optional), tests/trace-camera.test.ts+, tests/hud-frame.test.ts (optional)

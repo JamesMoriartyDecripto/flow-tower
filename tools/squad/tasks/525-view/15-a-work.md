@@ -8,4 +8,4 @@ Skills: tests
 1. Section Work: Which files kept coming back? (a table file by phase, how many runs edited it and how many findings name it, 16 rows, a click on the name searches it); Who used which tools? (calls and failed calls by agent and model, the 10 most used tools); How did the work change? (share of read, edit, check and failed calls per phase); Did the checks pass? (at once, after a fix, still failing).
 2. The rows come from new src/app/trace/workRows.ts, pure and tested.
 
-Files: src/app/trace/AnalysisWork.tsx+, src/app/trace/workRows.ts+, src/app/trace/Analysis.tsx, src/app/trace/trace.css, tests/trace-work.test.ts+
+Files: src/app/trace/AnalysisWork.tsx+, src/app/trace/workRows.ts+, src/app/trace/Analysis.tsx, src/app/trace/trace.css (optional), tests/trace-work.test.ts+

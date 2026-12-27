@@ -8,4 +8,4 @@ Skills: tests
 1. New src/app/trace/Share.tsx: a button Share in both spaces opens a dialog: Save without prompts, Save everything (says it holds prompts and source code), your name (optional, empty at first), Open a file. The words say that known kinds of keys are taken out and no filter knows them all. The file is named after the job, ending in .tower.
 2. A .tower file dropped on the page opens in any space, and Settings gets one line, "Open a timeline file", so the first file can be opened with no tab on screen.
 
-Files: src/app/trace/Share.tsx+, src/app/trace/BarControls.tsx, src/app/trace/TraceSpace.tsx, src/app/trace/trace.css, src/app/hud/Settings.tsx, src/app/App.tsx
+Files: src/app/trace/Share.tsx+, src/app/trace/BarControls.tsx (optional), src/app/trace/TraceSpace.tsx (optional), src/app/trace/trace.css (optional), src/app/hud/Settings.tsx (optional), src/app/App.tsx

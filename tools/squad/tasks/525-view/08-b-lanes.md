@@ -8,4 +8,4 @@ Skills: tests
 1. The lanes: the wheel zooms at the pointer and Shift + wheel or a sideways wheel pans; when the lanes overflow the wheel scrolls them and Ctrl + wheel zooms. Pressing the ruler and dragging moves the playhead. Dragging on an empty part of the lanes picks the events in the box, Shift adds, a click on empty space clears the pick. Ctrl, Meta or Shift + click on an event adds it to the pick or takes it out.
    The wheel listener is not passive, so the page never zooms with it.
 
-Files: src/app/trace/Lanes.tsx, src/app/trace/laneHands.ts+, src/app/trace/trace.css
+Files: src/app/trace/Lanes.tsx, src/app/trace/laneHands.ts+, src/app/trace/trace.css (optional)

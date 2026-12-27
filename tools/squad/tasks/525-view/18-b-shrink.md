@@ -8,4 +8,4 @@ Skills: tests
 1. Each of the two frames has a button that shrinks it to an icon in its corner, and the icon brings it back at the size it had. Z shrinks or restores both.
 2. Under 900 px of width or 520 px of height the tower keeps the space and one frame at a time opens as a bottom sheet. Nothing is cut or covered from 320 by 480 to 3840 by 2160, or with the page zoomed from 25% to 500%.
 
-Files: src/app/trace/TraceSpace.tsx, src/app/trace/FrameEdge.tsx, src/app/trace/Details.tsx (optional), src/app/trace/TimeBar.tsx (optional), src/app/trace/frames.ts, src/app/trace/keys.ts, src/app/trace/trace.css, src/app/hud/Shortcuts.tsx, src/app/App.tsx (optional), tests/trace-frames.test.ts, tests/trace-tabs.test.ts
+Files: src/app/trace/TraceSpace.tsx, src/app/trace/FrameEdge.tsx (optional), src/app/trace/Details.tsx (optional), src/app/trace/TimeBar.tsx (optional), src/app/trace/frames.ts (optional), src/app/trace/keys.ts (optional), src/app/trace/trace.css (optional), src/app/hud/Shortcuts.tsx (optional), src/app/App.tsx (optional), tests/trace-frames.test.ts (optional), tests/trace-tabs.test.ts (optional)

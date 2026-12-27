@@ -8,4 +8,4 @@ Skills: tests
 1. chartRows.ts gains `reviewRounds(phases)`: per review phase its findings by severity and its runs with their verdicts.
 2. New src/app/trace/AnalysisReviews.tsx, the section Reviews: Did the reviews converge? findings per review phase by severity with each verdict; How did the objections end? fixed, dropped, postponed, no outcome recorded. Severity and outcome are always written, never colour alone. No reviews in range: the section is not there.
 
-Files: src/app/trace/AnalysisReviews.tsx+, src/app/trace/chartRows.ts, src/app/trace/Analysis.tsx, src/app/trace/trace.css, tests/trace-charts.test.ts
+Files: src/app/trace/AnalysisReviews.tsx+, src/app/trace/chartRows.ts (optional), src/app/trace/Analysis.tsx, src/app/trace/trace.css (optional), tests/trace-charts.test.ts (optional)

@@ -8,4 +8,4 @@ Skills: tests
 1. `step(direction)` opens the next or previous event, through openEvent, among the focused events (range, tracks, pick, query) in time order. With no event open, forward opens the first and back the last; at either end it stays. Today it only moves the playhead, and does nothing without one. nextProblem goes back to the first problem after the last one. Rewrite the tests of the old step.
 2. eventsOf, trackOf and axisOf exist two or three times in store.ts, selectors.ts and view.ts: view.ts exports eventsOf and trackOf, selectors.ts exports axisOf, and the others import them.
 
-Files: src/app/trace/store.ts, src/app/trace/selectors.ts, src/app/trace/view.ts, tests/trace-store.test.ts, tests/trace-selectors.test.ts
+Files: src/app/trace/store.ts, src/app/trace/selectors.ts (optional), src/app/trace/view.ts (optional), tests/trace-store.test.ts (optional), tests/trace-selectors.test.ts (optional)

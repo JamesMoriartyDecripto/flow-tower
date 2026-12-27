@@ -7,4 +7,4 @@ Skills: tests
 
 1. New src/app/trace/TimeBar.tsx: the section `trace-time` with the job select (when there is more than one job), the visible dates, an overview row with one button per phase, a red mark per problem and the visible window over it, then Lanes. A phase name that does not fit is left to the title attribute. A click on a phase calls showPhase (Shift extends). TraceSpace shows TimeBar in place of Lanes.
 
-Files: src/app/trace/TimeBar.tsx+, src/app/trace/trace.css, src/app/trace/TraceSpace.tsx
+Files: src/app/trace/TimeBar.tsx+, src/app/trace/trace.css (optional), src/app/trace/TraceSpace.tsx (optional)

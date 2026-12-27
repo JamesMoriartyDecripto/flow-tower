@@ -9,4 +9,4 @@ Skills: tests
    A cost that is not known is written "unknown", left out of the bars, and the card says how many runs that is.
 2. Agents get at most five hues in a fixed order by their total cost in the whole job, the rest grey, and the legend names them. The rows and the hues come from new src/app/trace/costRows.ts, pure and tested.
 
-Files: src/app/trace/AnalysisCost.tsx+, src/app/trace/costRows.ts+, src/app/trace/Analysis.tsx, src/app/trace/tones.ts, src/app/trace/trace.css, tests/trace-cost.test.ts+
+Files: src/app/trace/AnalysisCost.tsx+, src/app/trace/costRows.ts+, src/app/trace/Analysis.tsx, src/app/trace/tones.ts (optional), src/app/trace/trace.css (optional), tests/trace-cost.test.ts+

@@ -8,4 +8,4 @@ Skills: tests
 1. EventDetails gains "Raw" at the end: each input by name (role, skills, task), the report, and "N tool calls" with one RawText pair (sent, answer) per call, in order, failed ones marked. What the model said between two calls is shown under "Reasons it stated". A result that is cut says "This result was cut when it was logged."
 2. "Show in the tower" on a run whose `node` exists in the tower on screen: goes to the tower space with that node selected. When the tower on screen has no such node the button is absent.
 
-Files: src/app/trace/EventDetails.tsx, src/app/trace/RawEvent.tsx+, src/app/trace/trace.css
+Files: src/app/trace/EventDetails.tsx, src/app/trace/RawEvent.tsx+, src/app/trace/trace.css (optional)

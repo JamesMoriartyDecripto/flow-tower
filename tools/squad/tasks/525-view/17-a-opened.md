@@ -8,4 +8,4 @@ Skills: tests
 1. The store gains `opened`: jobs from files, kept in memory until the page closes, listed under "Opened files" in the job select, with "From Ada, saved 26 Dec" in the panel and a button to remove it. Opening the same file twice keeps one. An opened job never asks this server for a text: a text that is not in the file says "Left out when this timeline was saved."
 2. The tabs also show when nothing is recorded but a file is open, in the static demo too. Tests for the store part: open, twice, remove, the texts of an opened job.
 
-Files: src/app/trace/opened.ts+, src/app/trace/store.ts, src/app/trace/texts.ts, src/app/trace/Spaces.tsx, src/app/trace/TimeBar.tsx, src/app/trace/Details.tsx, src/app/trace/RawText.tsx, tests/trace-share.test.ts+
+Files: src/app/trace/opened.ts+, src/app/trace/store.ts (optional), src/app/trace/texts.ts (optional), src/app/trace/Spaces.tsx (optional), src/app/trace/TimeBar.tsx (optional), src/app/trace/Details.tsx (optional), src/app/trace/RawText.tsx (optional), tests/trace-share.test.ts+
