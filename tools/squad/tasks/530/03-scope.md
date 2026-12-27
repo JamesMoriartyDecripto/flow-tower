@@ -2,7 +2,7 @@
 
 Rules: English only; edit only the files named below; TypeScript strict in src and tests; no comment but the kinds the style rules keep; no lint or type suppression; plain functions; new files under 300 lines. Every new test must fail without the change.
 Read src/app/trace/store.ts, src/app/trace/opened.ts, src/app/graph.ts (towerPath), src/core/types.ts lines 105-142, tests/trace-store.test.ts lines 1-60. All you need is here and in those files: do not search further.
-Verify: `run typecheck`, `run test` on the test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Verify: `run typecheck`, `run test` on the test files named below and on every tests/trace-*.test.ts and tests/voice-trace-*.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
 Skills: tests
 
 Why (#530): one pure rule must decide what belongs to the open tower, for the list, the newest job, the files and the voice.

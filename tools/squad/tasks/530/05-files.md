@@ -2,7 +2,7 @@
 
 Rules: English only; edit only the files named below; TypeScript strict in src and tests; no comment but the kinds the style rules keep; no lint or type suppression; plain functions; new files under 300 lines. Every new test must fail without the change.
 Read src/core/trace-file.ts lines 80-135, src/app/trace/{opened,Share,scope,store}.ts or .tsx, src/app/hud/Settings.tsx where it opens a file, tests/trace-file.test.ts lines 1-60. All you need is here and in those files: do not search further.
-Verify: `run typecheck`, `run test` on the test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Verify: `run typecheck`, `run test` on the test files named below and on every tests/trace-*.test.ts and tests/voice-trace-*.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
 Skills: tests
 
 Why (#530): a file does not say its tower, so it opens over whichever tower is on screen.

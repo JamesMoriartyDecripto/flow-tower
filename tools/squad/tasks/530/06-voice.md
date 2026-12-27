@@ -2,7 +2,7 @@
 
 Rules: English only; edit only the files named below; TypeScript strict in src and tests; no comment but the kinds the style rules keep; no lint or type suppression; plain functions; new files under 300 lines. Every new test must fail without the change.
 Read src/app/voice/{trace-tools,toolset,trace-prompt}.ts, src/app/trace/scope.ts, src/app/voice/tools.ts lines 383-393, tests/voice-trace-tools.test.ts. All you need is here and in those files: do not search further.
-Verify: `run typecheck`, `run test` on the test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Verify: `run typecheck`, `run test` on the test files named below and on every tests/trace-*.test.ts and tests/voice-trace-*.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
 Skills: tests
 
 Why (#530): trace_jobs lists every job on the machine and trace_open_job opens any of them.

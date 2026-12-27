@@ -2,7 +2,7 @@
 
 Rules: English only; edit only the files named below; TypeScript strict in src and tests; no comment but the kinds the style rules keep; no lint or type suppression; plain functions; new files under 300 lines. Every new test must fail without the change.
 Read src/app/trace/{Spaces,TraceSpace,BarControls,Details,EventDetails,scope,store,words}.tsx or .ts, src/app/App.tsx lines 40-80 and 130-145, src/app/trace/Analysis.tsx lines 195-230. All you need is here and in those files: do not search further.
-Verify: `run typecheck`, `run test` on the test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Verify: `run typecheck`, `run test` on the test files named below and on every tests/trace-*.test.ts and tests/voice-trace-*.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
 Skills: tests
 
 Why (#530): the tabs, the job list and the panels show the jobs of any tower.
