@@ -125,6 +125,14 @@ function decisionTitle(status: string | null): string | undefined {
   }
 }
 
+function noteOf(e: TraceEventRow, data: Record<string, unknown>): string | undefined {
+  if (e.kind === 'decision') return str(data.reason);
+  if (e.kind === 'gate' && Array.isArray(data.reasons)) {
+    return data.reasons.filter((r): r is string => typeof r === 'string').join('; ');
+  }
+  return str(data.note);
+}
+
 function titleOf(e: TraceEventRow): string {
   return (e.kind === 'decision' ? decisionTitle(e.status) : undefined) ?? e.name ?? e.kind;
 }
@@ -144,7 +152,7 @@ export function plainEvent(e: TraceEventRow): TraceEvent {
     step: str(data.step),
     commit: str(data.commit),
     text: textOrUndefined(e.output),
-    note: str(e.kind === 'decision' ? data.reason : data.note),
+    note: noteOf(e, data),
     url: url && /^https?:\/\//.test(url) ? url : undefined,
   };
 }

@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/trace';
+import { judge, openItems } from '../src/app/trace/judge';
+
+function ev(id: string, start: number, end: number, over: Partial<TraceEvent> = {}): TraceEvent {
+  return { id, phase: 0, who: 'script', kind: 'run', title: `title ${id}`, start, end, failed: false, ...over };
+}
+
+function run(over: Partial<TraceRun> = {}): TraceRun {
+  return { agent: 'coder', calls: 0, rebuilt: false, inputs: [], steps: [], files: [], findings: [], ...over };
+}
+
+function finding(over: Partial<TraceFinding> = {}): TraceFinding {
+  return { id: 'f', severity: 'medium', what: 'x', ...over };
+}
+
+function job(events: TraceEvent[]): TraceJob {
+  return { id: 'j', source: 'test', phases: [{ name: 'work', kind: 'work', events }] };
+}
+
+describe('judge', () => {
+  it('says yes when a merge is recorded and nothing failed after it', () => {
+    const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    expect(judge(job([merge]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge] });
+  });
+
+  it('says yes after a failed gate when a merge follows it', () => {
+    const events = [ev('g', 1, 2, { kind: 'gate', failed: true }), ev('m', 3, 4, { kind: 'merge', title: 'Merge PR #5' })];
+    expect(judge(job(events)).answer).toBe('yes');
+  });
+
+  it('says no when a check fails after the merge', () => {
+    const events = [ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' }), ev('c', 3, 4, { kind: 'check', failed: true })];
+    expect(judge(job(events))).toMatchObject({ answer: 'no', line: 'The last check of the project failed.' });
+  });
+
+  it('says ready to merge when the last gate passed and no merge is recorded', () => {
+    const gate = ev('g', 1, 2, { kind: 'gate' });
+    expect(judge(job([gate]))).toEqual({
+      answer: 'yes',
+      line: 'Ready to merge: every check of the gate passed. No merge is recorded.',
+      events: [gate],
+    });
+  });
+
+  it('says not yet with the gate note when the last gate failed', () => {
+    const gate = ev('g', 1, 2, { kind: 'gate', failed: true, note: 'tests fail' });
+    expect(judge(job([gate]))).toEqual({ answer: 'not yet', line: 'The gate said no: tests fail.', events: [gate] });
+  });
+
+  it('says not yet without a note when the last gate failed with none', () => {
+    expect(judge(job([ev('g', 1, 2, { kind: 'gate', failed: true })])).line).toBe('The gate said no.');
+  });
+
+  it('says no when the last check failed', () => {
+    expect(judge(job([ev('c', 1, 2, { kind: 'check', failed: true })])).answer).toBe('no');
+  });
+
+  it('says not yet when a reviewing agent still asks for changes at the end', () => {
+    const events = [
+      ev('r1', 1, 2, { run: run({ agent: 'reviewer', verdict: 'changes' }) }),
+      ev('r2', 3, 4, { run: run({ agent: 'security', verdict: 'approve' }) }),
+    ];
+    expect(judge(job(events))).toMatchObject({ answer: 'not yet', line: 'reviewer still asked for changes at the end.' });
+  });
+
+  it('uses the last verdict of an agent, not an earlier one', () => {
+    const events = [
+      ev('r1', 1, 2, { run: run({ agent: 'reviewer', verdict: 'changes' }) }),
+      ev('r2', 3, 4, { run: run({ agent: 'reviewer', verdict: 'approve' }) }),
+    ];
+    expect(judge(job(events)).answer).toBe('yes');
+  });
+
+  it('says yes with the check and the reviews when both passed', () => {
+    const events = [ev('c', 1, 2, { kind: 'check' }), ev('r', 3, 4, { run: run({ verdict: 'approve' }) })];
+    expect(judge(job(events)).line).toBe('The last check passed and the reviews approved.');
+  });
+
+  it('says yes with the reviews alone when every last verdict approved', () => {
+    expect(judge(job([ev('r', 1, 2, { run: run({ verdict: 'approve' }) })])).line).toBe('The reviews approved.');
+  });
+
+  it('says no when the last run did not finish', () => {
+    const events = [ev('r', 1, 2, { run: run({ outcome: 'no end recorded' }) })];
+    expect(judge(job(events))).toMatchObject({ answer: 'no', line: 'The last run did not finish.' });
+  });
+
+  it('says not recorded for an empty job', () => {
+    expect(judge(job([]))).toEqual({ answer: 'not recorded', line: 'The records do not say how it ended.', events: [] });
+  });
+
+  it('says not recorded when there are no reviews and no checks', () => {
+    expect(judge(job([ev('r', 1, 2, { run: run({ outcome: 'done' }) })])).answer).toBe('not recorded');
+  });
+});
+
+describe('openItems', () => {
+  it('lists postponed objections with their count and the runs that raised them', () => {
+    const r = ev('r', 1, 2, { run: run({ findings: [finding({ outcome: 'postponed' }), finding({ outcome: 'postponed' })] }) });
+    expect(openItems(job([r]))).toEqual([{ text: '2 objections postponed.', events: [r] }]);
+  });
+
+  it('lists objections with no recorded outcome when some outcome is recorded', () => {
+    const r = ev('r', 1, 2, { run: run({ findings: [finding({ outcome: 'fixed' }), finding({})] }) });
+    expect(openItems(job([r]))).toEqual([{ text: '1 objection with no recorded outcome.', events: [r] }]);
+  });
+
+  it('says the outcomes were not recorded when no outcome is recorded at all', () => {
+    const r = ev('r', 1, 2, { run: run({ findings: [finding({}), finding({})] }) });
+    expect(openItems(job([r]))).toEqual([{ text: 'What became of the 2 objections was not recorded.', events: [r] }]);
+  });
+
+  it('lists nothing when the job has no objections', () => {
+    expect(openItems(job([ev('r', 1, 2, { run: run() })]))).toEqual([]);
+  });
+});
