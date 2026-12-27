@@ -251,14 +251,15 @@ export function summary(job: TraceJob): string[] {
         : `changes were asked for ${changed === n ? 'every time' : changed === 1 ? 'once' : `${changed} times`}`;
     out.push(`The work was checked ${n === 1 ? 'once' : `${n} times`}; ${asked}.`);
   }
+  const byEnd = [...events].sort((a, b) => a.end - b.end);
   const lastWord = new Map<string, string>();
-  for (const e of reviewsOf(events)) lastWord.set(e.run.agent, e.run.verdict ?? '');
+  for (const e of reviewsOf(byEnd)) lastWord.set(e.run.agent, e.run.verdict ?? '');
   if (lastWord.size > 0) {
     const words = [...lastWord].map(([agent, v]) => `${agent} ${v === 'approve' ? 'approved' : 'asked for changes'}`);
     out.push(`Last word: ${words.join(', ')}.`);
   }
-  const end = events[events.length - 1];
-  const merge = events.filter((e) => e.kind === 'merge').at(-1);
+  const end = byEnd[byEnd.length - 1];
+  const merge = byEnd.filter((e) => e.kind === 'merge').at(-1);
   out.push(`It ends with “${end.title}”${merge && merge !== end ? `, after “${merge.title}”` : ''}.`);
   const counts = outcomes(events);
   const total = counts.fixed + counts.dropped + counts.postponed + counts.unknown;

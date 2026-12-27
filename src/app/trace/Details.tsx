@@ -120,8 +120,8 @@ export function Details() {
               {savedLine(savedFile)} · <button onClick={() => removeOpened(job)}>Remove</button>
             </p>
           )}
-          <Figures events={events} />
           {filtered}
+          <Figures events={events} />
           {rebuilt}
           {keep.size === all.length && (
             <>

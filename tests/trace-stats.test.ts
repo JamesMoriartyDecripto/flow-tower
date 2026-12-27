@@ -158,6 +158,15 @@ describe('summary', () => {
     expect(summary(job).at(-1)).toBe('Of 4 objections, 2 were fixed, 1 dropped, 1 has no recorded outcome.');
   });
 
+  it('takes the last word and the ending from the event that ends last, not the one that starts last', () => {
+    const long = runEvent('long', 0, 10 * MIN, { agent: 'coder', verdict: 'approve' }, { title: 'long run' });
+    const short = runEvent('short', MIN, 2 * MIN, { agent: 'coder', verdict: 'changes' }, { title: 'short run' });
+    const job = { id: 'j', source: 's', phases: [phase('build', [long, short])] };
+    const lines = summary(job);
+    expect(lines).toContain('Last word: coder approved.');
+    expect(lines.at(-1)).toBe('It ends with “long run”.');
+  });
+
   it('uses singular for one objection', () => {
     const one = [runEvent('a', 0, MIN, { findings: [finding({ outcome: 'postponed' })] }, { title: 'write' })];
     const job = { id: 'j', source: 's', phases: [phase('build', one)] };

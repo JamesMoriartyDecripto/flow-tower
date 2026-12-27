@@ -184,6 +184,12 @@ describe('trace store: phases', () => {
     expect(range[1]).toBeLessThan(0.9);
   });
 
+  it('closes the open event when a phase is chosen', () => {
+    useTrace.setState({ event: 'a1' });
+    useTrace.getState().showPhase(1, false);
+    expect(useTrace.getState()).toMatchObject({ phase: 1, event: undefined });
+  });
+
   it('extends the range over a phase instead of replacing it', () => {
     useTrace.setState({ range: [0.5, 0.6] });
     useTrace.getState().showPhase(0, true);

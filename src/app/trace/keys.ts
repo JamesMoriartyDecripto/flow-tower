@@ -42,7 +42,7 @@ export function traceKey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey
 }
 
 function showWhole(): void {
-  useTrace.setState({ range: [0, 1], phase: undefined, hidden: new Set(), picked: new Set(), query: '' });
+  useTrace.setState({ range: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '' });
 }
 
 /** Runs a trace action on the open job; Esc steps back one level: event, phase, then filters. */
@@ -54,7 +54,8 @@ export function runTraceAction(action: TraceAction): void {
     case 'prevEvent': return step(-1);
     case 'nextEvent': return step(1);
     case 'prevPhase':
-      if (phase === undefined || phase === 0) return showWhole();
+      if (phase === undefined) return;
+      if (phase === 0) return showWhole();
       return showPhase(phase - 1, false);
     case 'nextPhase': return showPhase((phase ?? -1) + 1, false);
     case 'replay': return useTrace.setState({ playing: !playing });
@@ -69,8 +70,9 @@ export function runTraceAction(action: TraceAction): void {
       return;
     case 'phaseOnly': {
       const index = job?.phases.findIndex((p) => p.events.some((e) => e.id === event)) ?? -1;
-      if (index >= 0) showPhase(index, false);
-      return;
+      if (index < 0) return;
+      showPhase(index, false);
+      return useTrace.setState({ event });
     }
     case 'search':
       document.querySelector<HTMLInputElement>('input[aria-label="Search events"]')?.focus();

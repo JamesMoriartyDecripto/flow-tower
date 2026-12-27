@@ -141,7 +141,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const span = job && phaseSpans(job, axisOf(job, compress))[index];
     if (!span) return;
     const [from, to] = extend ? [Math.min(range[0], span.from), Math.max(range[1], span.to)] : [span.from, span.to];
-    set({ phase: index, range: clampRange(from, to) });
+    set({ phase: index, event: undefined, range: clampRange(from, to) });
   },
 
   openEvent(id) {

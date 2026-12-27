@@ -1,5 +1,31 @@
-import { describe, expect, it } from 'vitest';
-import { spaceKey, traceKey } from '../src/app/trace/keys';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { spaceKey, traceKey, runTraceAction } from '../src/app/trace/keys';
+import { useTrace } from '../src/app/trace/store';
+import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
+
+const MIN = 60e3;
+
+function run(agent: string): TraceRun {
+  return { agent, calls: 1, rebuilt: false, inputs: [], steps: [], files: [], findings: [] };
+}
+
+function event(id: string, start: number, end: number): TraceEvent {
+  return { id, phase: 0, who: 'model', kind: 'run', title: id, start, end, failed: false, run: run('coder') };
+}
+
+const job: TraceJob = {
+  id: 'job-2',
+  source: 'squad',
+  phases: [
+    { name: 'Plan', kind: 'plan', events: [event('p1', 0, MIN), event('p2', MIN, 2 * MIN)] },
+    { name: 'Review', kind: 'review', events: [event('r1', 20 * MIN, 21 * MIN)] },
+  ],
+};
+
+beforeEach(() => {
+  useTrace.setState(useTrace.getInitialState(), true);
+  useTrace.setState({ job });
+});
 
 const press = (code: string, mods: { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean } = {}) => ({
   code,
@@ -54,6 +80,34 @@ describe('trace and analysis keys', () => {
   it('refuses keys that have no trace action', () => {
     expect(traceKey(key('q'))).toBeUndefined();
     expect(traceKey(key('Enter'))).toBeUndefined();
+  });
+});
+
+describe('trace actions on the open event and phase', () => {
+  it('keeps the open event when F narrows to its phase', () => {
+    useTrace.setState({ event: 'p2' });
+    runTraceAction('phaseOnly');
+    expect(useTrace.getState()).toMatchObject({ phase: 0, event: 'p2' });
+  });
+
+  it('closes the open event when Home shows the whole job', () => {
+    useTrace.setState({ event: 'r1', phase: 1, range: [0.5, 0.6] });
+    runTraceAction('whole');
+    expect(useTrace.getState()).toMatchObject({ phase: undefined, event: undefined, range: [0, 1] });
+  });
+
+  it('does nothing on Up with no phase open, keeping the filters', () => {
+    useTrace.setState({ hidden: new Set(['coder']), range: [0.2, 0.3] });
+    runTraceAction('prevPhase');
+    expect(useTrace.getState()).toMatchObject({ phase: undefined, range: [0.2, 0.3] });
+    expect([...useTrace.getState().hidden]).toEqual(['coder']);
+  });
+
+  it('gives the whole job on Up from the first phase', () => {
+    useTrace.setState({ phase: 0, hidden: new Set(['coder']), range: [0, 0.1] });
+    runTraceAction('prevPhase');
+    expect(useTrace.getState()).toMatchObject({ phase: undefined, range: [0, 1] });
+    expect(useTrace.getState().hidden.size).toBe(0);
   });
 });
 
