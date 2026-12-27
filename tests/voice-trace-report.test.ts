@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
+import { eventReport, figures, findEvents, overview, phaseReport, type JobView } from '../src/app/voice/trace-report';
+
+const MIN = 60_000;
+
+function run(extra: Partial<TraceRun> = {}): TraceRun {
+  return { agent: 'coder', model: 'model-a', calls: 0, rebuilt: false, inputs: [], steps: [], files: [], findings: [], ...extra };
+}
+
+function event(id: string, startMin: number, endMin: number, extra: Partial<TraceEvent> = {}): TraceEvent {
+  return {
+    id,
+    phase: 0,
+    who: 'model',
+    kind: 'run',
+    title: `title ${id}`,
+    start: startMin * MIN,
+    end: endMin * MIN,
+    failed: false,
+    ...extra,
+  };
+}
+
+function job(): TraceJob {
+  return {
+    id: 'j1',
+    source: 'squad',
+    project: 'demo',
+    job: '7',
+    phases: [
+      {
+        name: 'Build',
+        kind: 'work',
+        events: [
+          event('a', 0, 10, { run: run({ cost: 0.5, files: ['src/cart.ts'], findings: [] }) }),
+          event('b', 10, 20, { run: run({ cost: undefined, files: [] }) }),
+        ],
+      },
+      {
+        name: 'Review',
+        kind: 'review',
+        events: [
+          event('c', 30, 40, {
+            run: run({
+              agent: 'reviewer',
+              cost: 0.25,
+              verdict: 'changes',
+              files: [],
+              findings: [{ id: 'f1', severity: 'high', file: 'src/tax.ts', what: 'Tax is wrong.' }],
+            }),
+          }),
+        ],
+      },
+    ],
+  };
+}
+
+function view(extra: Partial<JobView> = {}): JobView {
+  return { job: job(), range: [0, 1], hidden: new Set(), picked: new Set(), query: '', ...extra };
+}
+
+describe('trace report counts', () => {
+  it('reports the number of phases and events of the job', () => {
+    const report = overview(view());
+    expect(report.phases.map((p) => p.number)).toEqual([1, 2]);
+    expect(report.runs).toBe(3);
+    expect(report.in_view).toBe('the whole job');
+  });
+
+  it('gives the number of an event counted over the whole job', () => {
+    expect(eventReport(view(), 3).title).toBe('title c');
+    expect(eventReport(view(), 3).phase).toBe('Review');
+  });
+});
+
+describe('trace report costs', () => {
+  it('says at least when some run has no recorded cost', () => {
+    expect(overview(view()).cost).toBe('at least $0.750');
+  });
+
+  it('says no outcome is recorded for an objection without one', () => {
+    expect(eventReport(view(), 3).objections.items).toEqual([
+      { severity: 'high', file: 'src/tax.ts', what: 'Tax is wrong.', outcome: 'No recorded outcome' },
+    ]);
+  });
+});
+
+describe('trace report range', () => {
+  it('narrows the figures to the range but not the list of phases', () => {
+    const narrow = view({ range: [0, 0.3] });
+    expect(overview(narrow).phases).toHaveLength(2);
+    expect(overview(narrow).in_view).toBe('a part');
+    const rows = figures(narrow, 'cost').rows.items;
+    expect(rows.find((r) => r.label === 'Build')?.value).toBe('at least $0.500');
+    expect(rows.find((r) => r.label === 'Review')).toBeUndefined();
+  });
+});
+
+describe('trace report search', () => {
+  it('finds an event by a file named only in an objection', () => {
+    const found = findEvents(view(), ['tax.ts']);
+    expect(found.count).toBe(1);
+    expect(found.events[0]).toMatchObject({ number: 3, phase: 2, title: 'title c' });
+  });
+});
+
+describe('trace report limits', () => {
+  it('says how many more when a list is longer than its limit', () => {
+    const many = Array.from({ length: 14 }, (_, i) => event(`e${i}`, i, i + 1));
+    const big: JobView = view({ job: { id: 'j2', source: 'squad', phases: [{ name: 'Big', kind: 'work', events: many }] } });
+    const report = phaseReport(big, 1);
+    expect(report.events.items).toHaveLength(14);
+    expect(report.events.more).toBe(0);
+    const tools = Array.from({ length: 14 }, (_, i) => ({ kind: 'tool' as const, name: `t${i}`, failed: false, start: 0, end: 1, tone: 'read' as const, cut: false }));
+    const withTools = view({ job: { id: 'j3', source: 'squad', phases: [{ name: 'Tools', kind: 'work', events: [event('x', 0, 1, { run: run({ steps: tools }) })] }] } });
+    const detail = eventReport(withTools, 1);
+    expect(detail.tools.items).toHaveLength(12);
+    expect(detail.tools.more).toBe(2);
+  });
+});
