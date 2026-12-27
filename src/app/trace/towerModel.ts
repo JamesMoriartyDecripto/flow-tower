@@ -1,6 +1,6 @@
 import type { TraceEvent, TraceJob } from '../../core/trace';
 import { axisOf, focusedEvents } from './selectors';
-import { eventsOf, floorsOf, type FloorNode, type Metric } from './view';
+import { eventsOf, floorsOf, type FloorNode } from './view';
 import { TONE } from './tones';
 
 const GAP = 6.4;
@@ -15,7 +15,6 @@ const NODE_LIFT: Record<TraceEvent['who'], number> = { model: 0.14, script: 0.14
 const CELL_LIFT = (who: TraceEvent['who']): number => (who === 'person' ? 1.2 : 0.38);
 
 export interface TowerView {
-  metric: Metric;
   compress: boolean;
   /** How many events, in start order, have passed the playhead; all of them when there is no playhead. */
   passed: number;
@@ -76,7 +75,7 @@ function namesOf(nodes: FloorNode[], y: number, open: string | undefined): Tower
  * With a phase open, the floors above it are left out and the floors below it are dimmed.
  */
 export function towerModel(job: TraceJob, view: TowerView): TowerModel {
-  const floors = floorsOf(job, view.metric);
+  const floors = floorsOf(job);
   const started = new Set(inStartOrder(job).slice(0, view.passed));
   const focused = new Set(focusedEvents(eventsOf(job), view.picked, view.query));
   const dimmed = (e: TraceEvent) => !focused.has(e) || !started.has(e);

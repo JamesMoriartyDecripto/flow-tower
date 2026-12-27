@@ -55,26 +55,10 @@ describe('rowsOf', () => {
 describe('floorsOf', () => {
   it('wraps ten nodes onto a second line', () => {
     const events = Array.from({ length: 10 }, (_, k) => event(`e${k}`, k * 1000, k * 1000 + 500));
-    const [floor] = floorsOf(jobWith(events), 'actions');
+    const [floor] = floorsOf(jobWith(events));
     const lines = new Set(floor.nodes.map((n) => n.z));
     expect(floor.nodes).toHaveLength(10);
     expect(lines.size).toBe(2);
-  });
-
-  it('draws the largest run as 24 cells for cost', () => {
-    const big = event('big', 0, 1000, { run: run({ cost: 2 }) });
-    const small = event('small', 2000, 3000, { run: run({ cost: 1 }) });
-    const [floor] = floorsOf(jobWith([big, small]), 'cost');
-    expect(floor.nodes[0].stack).toHaveLength(24);
-    expect(floor.nodes[1].stack).toHaveLength(12);
-  });
-
-  it('gives a run with unknown cost no cells', () => {
-    const unknown = event('unknown', 0, 1000, { run: run({ cost: undefined }) });
-    const known = event('known', 2000, 3000, { run: run({ cost: 1 }) });
-    const [floor] = floorsOf(jobWith([unknown, known]), 'cost');
-    expect(floor.nodes[0].stack).toEqual([]);
-    expect(floor.nodes[1].stack).toHaveLength(24);
   });
 });
 

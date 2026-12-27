@@ -3,7 +3,7 @@ import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { withOpened, type OpenedJob } from './opened';
 import { axisOf, focusedEvents, shownEvents } from './selectors';
-import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf, type Metric } from './view';
+import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf } from './view';
 
 export type Space = 'tower' | 'trace' | 'analysis';
 
@@ -33,7 +33,6 @@ interface TraceState extends View {
   job?: TraceJob;
   status: 'idle' | 'loading' | 'error';
   compress: boolean;
-  metric: Metric;
   playing: boolean;
   speed: number;
 
@@ -52,13 +51,12 @@ interface TraceState extends View {
   toggleTrack(track: string, only: boolean): void;
   pick(ids: string[], add: boolean): void;
   search(query: string): void;
-  reset(): void;
 }
 
 /** A range is never narrower than this share of the axis, so one event stays clickable. */
 const MIN_SPAN = 0.004;
 
-const DEFAULTS = { compress: true, metric: 'actions' as Metric, playing: false, speed: 1 };
+const DEFAULTS = { compress: true, playing: false, speed: 1 };
 
 function viewDefaults(): View {
   return { range: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: 1 };
@@ -201,6 +199,4 @@ export const useTrace = create<TraceState>()((set, get) => ({
   pick: (ids, add) => set({ picked: new Set(add ? [...get().picked, ...ids] : ids) }),
 
   search: (query) => set({ query }),
-
-  reset: () => set({ ...DEFAULTS, ...viewDefaults() }),
 }));

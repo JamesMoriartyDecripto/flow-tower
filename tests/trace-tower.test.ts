@@ -28,7 +28,7 @@ const job: TraceJob = {
   ],
 };
 
-const plain: TowerView = { metric: 'actions', compress: false, passed: 4, picked: new Set(), query: '' };
+const plain: TowerView = { compress: false, passed: 4, picked: new Set(), query: '' };
 
 describe('tower model: playhead count', () => {
   it('counts every event when the playhead is at the end', () => {

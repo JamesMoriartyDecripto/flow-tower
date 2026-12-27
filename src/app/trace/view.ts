@@ -7,8 +7,6 @@ import type {
 } from '../../core/trace';
 import type { TimeAxis } from './time';
 
-export type Metric = 'actions' | 'cost' | 'time' | 'tokens';
-
 /** What one cell of a floor node shows: a step tone, a finding severity, or a share of a measure. */
 export type Mark = 'fail' | TraceStep['tone'] | TraceFinding['severity'] | 'measure';
 
@@ -18,9 +16,6 @@ export interface FloorNode {
   id: string;
   events: TraceEvent[];
   who: TraceEvent['who'];
-  label: string;
-  start: number;
-  end: number;
   failed: boolean;
   stack: Mark[];
   x: number;
@@ -29,7 +24,6 @@ export interface FloorNode {
 
 export interface Floor {
   title: string;
-  events: TraceEvent[];
   w: number;
   d: number;
   nodes: FloorNode[];
@@ -47,18 +41,8 @@ export interface PhaseSpan {
 const COLS = 9;
 const DX = 3.4;
 const DZ = 5;
-const CELLS = 24;
 const ROWS = 4;
 const ROLE_ORDER = ['person', 'architect', 'researcher', 'coder', 'tester', 'reviewer', 'security', 'verifier', 'script'];
-
-type Measure = (e: TraceEvent) => number | undefined;
-
-const MEASURES: Record<Metric, Measure | undefined> = {
-  actions: undefined,
-  cost: (e) => e.run?.cost,
-  time: (e) => e.end - e.start,
-  tokens: (e) => e.run?.inputTokens,
-};
 
 export function toneOf(step: TraceStep): Mark {
   return step.failed ? 'fail' : step.tone;
@@ -116,13 +100,8 @@ export function phaseSpans(job: TraceJob, axis: TimeAxis): PhaseSpan[] {
   });
 }
 
-function stackOf(e: TraceEvent, measure: Measure | undefined, largest: number): Mark[] {
+function stackOf(e: TraceEvent): Mark[] {
   if (!e.run) return [];
-  if (measure) {
-    const value = measure(e);
-    if (value === undefined) return [];
-    return Array<Mark>(Math.max(1, Math.round((CELLS * value) / largest))).fill('measure');
-  }
   return e.run.verdict ? e.run.findings.map((f) => f.severity) : toolsOf(e).map(toneOf);
 }
 
@@ -138,24 +117,15 @@ function groupEvents(events: TraceEvent[]): TraceEvent[][] {
   return groups;
 }
 
-function nodeOf(group: TraceEvent[], measure: Measure | undefined, largest: number): Omit<FloorNode, 'x' | 'z'> {
+function nodeOf(group: TraceEvent[]): Omit<FloorNode, 'x' | 'z'> {
   const [first] = group;
-  const label = group.length === 1 ? shortLabel(first) : `${group.length} ${first.who === 'person' ? 'records' : 'script events'}`;
   return {
     id: `n${first.id}`,
     events: group,
     who: first.who,
-    label,
-    start: first.start,
-    end: Math.max(...group.map((e) => e.end)),
     failed: group.some((e) => e.failed),
-    stack: stackOf(first, measure, largest),
+    stack: stackOf(first),
   };
-}
-
-function shortLabel(e: TraceEvent): string {
-  if (e.run && e.run.agent !== 'coder') return e.run.agent;
-  return e.title.replace(/^[\w-]+: /, '').replace(/^.*, step (\S+)$/, '$1');
 }
 
 function layout(nodes: Omit<FloorNode, 'x' | 'z'>[]): { nodes: FloorNode[]; edges: Point[][]; w: number; d: number } {
@@ -175,15 +145,10 @@ function layout(nodes: Omit<FloorNode, 'x' | 'z'>[]): { nodes: FloorNode[]; edge
   return { nodes: placed, edges, w: Math.max(cols * DX, 8), d: Math.max(rows * DZ, 4) };
 }
 
-/** One floor per phase: its events as nodes on a grid, sized by `metric` where the metric has a value. */
-export function floorsOf(job: TraceJob, metric: Metric): Floor[] {
-  const measure = MEASURES[metric];
-  const largest = Math.max(
-    1e-9,
-    ...job.phases.flatMap((p) => p.events.flatMap((e) => (measure && e.run && measure(e) !== undefined ? [measure(e) as number] : []))),
-  );
+/** One floor per phase: its events as nodes on a grid. */
+export function floorsOf(job: TraceJob): Floor[] {
   return job.phases.map((phase) => {
-    const nodes = groupEvents(phase.events).map((g) => nodeOf(g, measure, largest));
-    return { title: phase.name, events: phase.events, ...layout(nodes) };
+    const nodes = groupEvents(phase.events).map(nodeOf);
+    return { title: phase.name, ...layout(nodes) };
   });
 }

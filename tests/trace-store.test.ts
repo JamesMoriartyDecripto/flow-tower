@@ -411,12 +411,3 @@ describe('trace store: whole job', () => {
     expect(s.job).toEqual(job);
   });
 });
-
-describe('trace store: reset', () => {
-  it('puts every option and view field back to its start', () => {
-    useTrace.setState({ job, compress: false, metric: 'cost', playing: true, speed: 4, range: [0.2, 0.3], query: 'x', head: 0.5 });
-    useTrace.getState().reset();
-    expect(useTrace.getState()).toMatchObject({ compress: true, metric: 'actions', playing: false, speed: 1, range: [0, 1], query: '', head: 1 });
-    expect(useTrace.getState().job).toEqual(job);
-  });
-});
