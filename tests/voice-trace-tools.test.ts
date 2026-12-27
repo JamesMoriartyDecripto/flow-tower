@@ -27,7 +27,7 @@ const job = {
 const parse = (text: string) => JSON.parse(text) as Record<string, unknown>;
 
 beforeEach(() => {
-  useTrace.setState({ job, jobs: [], opened: [], phase: undefined, event: undefined });
+  useTrace.setState({ job, jobs: [], opened: [], phase: undefined, event: undefined, range: [0, 1], hidden: new Set(), playing: false });
 });
 
 afterEach(() => {
@@ -84,5 +84,93 @@ describe('Trace voice tools', () => {
     expect(reply.jobs).toEqual([
       { number: 1, label: 'flow-tower #529', start: 2, runs: 4, cost: 1.5, failed: 0 },
     ]);
+  });
+
+  it('keeps the named roles visible and hides the others', async () => {
+    const run = { agent: 'reviewer', inputs: [], steps: [], files: [], findings: [] };
+    const twoRoles = {
+      id: 'job-3',
+      phases: [{ name: 'Review', kind: 'review', events: [{ ...event('r1', 'Check', 0), run }, event('c1', 'Write', 2000)] }],
+    } as unknown as TraceJob;
+    useTrace.setState({ job: twoRoles });
+    const reply = parse(await runTraceTool('trace_view', { do: 'only_roles', roles: ['reviewer'] }));
+    expect([...useTrace.getState().hidden]).toEqual(['coder']);
+    expect(reply.filters).toEqual({ roles_hidden: ['coder'], picked: 0, search: '' });
+  });
+
+  it('shows the named phase as the range on screen', async () => {
+    await runTraceTool('trace_view', { do: 'show_phases', phase: 'review' });
+    const { phase, range } = useTrace.getState();
+    expect(phase).toBe(1);
+    expect(range[0]).toBeGreaterThan(0);
+    expect(range[1]).toBe(1);
+  });
+
+  it('opens the next event that is a problem', async () => {
+    const reply = parse(await runTraceTool('trace_view', { do: 'next_problem' }));
+    expect(useTrace.getState().event).toBe('e3');
+    expect(reply.event).toBe(3);
+  });
+
+  it('starts and pauses the replay', async () => {
+    await runTraceTool('trace_view', { do: 'replay' });
+    expect(useTrace.getState().playing).toBe(true);
+    await runTraceTool('trace_view', { do: 'pause' });
+    expect(useTrace.getState().playing).toBe(false);
+  });
+
+  it('opens a job by its number in trace_jobs and by its issue number', async () => {
+    const summary = (job: string) => ({ source: 'local', project: 'flow-tower', job, start: 1, end: 2, runs: 1, cost: 0, failed: 0 });
+    const fetched = vi.fn(async (_url: string) => new Response(JSON.stringify(job)));
+    vi.stubGlobal('fetch', fetched);
+    useTrace.setState({ jobs: [summary('529'), summary('530')] });
+    await runTraceTool('trace_open_job', { job: 2 });
+    expect(String(fetched.mock.calls[0][0])).toContain('job=530');
+    await runTraceTool('trace_open_job', { job: '529' });
+    expect(String(fetched.mock.calls[1][0])).toContain('job=529');
+  });
+
+  describe('trace_text', () => {
+    const textJob = {
+      id: 'job-2',
+      title: 'Flow Tower #529',
+      phases: [
+        {
+          name: 'Build',
+          kind: 'work',
+          events: [
+            {
+              ...event('t1', 'Write tools', 0),
+              run: { agent: 'coder', inputs: [{ name: 'prompt', text: { hash: 'h-prompt' } }], report: { hash: 'h-report' }, steps: [], files: [], findings: [] },
+            },
+          ],
+        },
+      ],
+    } as unknown as TraceJob;
+
+    it('reads the text the opened file carries, without a request', async () => {
+      const fetched = vi.fn(async () => new Response('from the server'));
+      vi.stubGlobal('fetch', fetched);
+      const entry = { job: textJob, from: 'a file', made: 0, texts: { 'h-prompt': 'Write the tools.' } };
+      useTrace.setState({ job: textJob, opened: [entry] });
+      const reply = parse(await runTraceTool('trace_text', { event: 1, which: 'prompt' }));
+      expect(reply).toEqual({ event: 1, which: 'prompt', text: 'Write the tools.', truncated: false });
+      expect(fetched).not.toHaveBeenCalled();
+    });
+
+    it('cuts a text at 8000 characters and says so', async () => {
+      const entry = { job: textJob, from: 'a file', made: 0, texts: { 'h-report': 'x'.repeat(9000) } };
+      useTrace.setState({ job: textJob, opened: [entry] });
+      const reply = parse(await runTraceTool('trace_text', { event: 1, which: 'report' }));
+      expect(String(reply.text)).toHaveLength(8000);
+      expect(reply.truncated).toBe(true);
+    });
+
+    it('says a text is gone when the server no longer has it', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+      useTrace.setState({ job: textJob, opened: [] });
+      const reply = parse(await runTraceTool('trace_text', { event: 1, which: 'report' }));
+      expect(String(reply.error)).toContain('14 days');
+    });
   });
 });

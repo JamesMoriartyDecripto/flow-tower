@@ -1,7 +1,7 @@
 import type { TraceJob } from '../../core/trace';
-import { norm, score } from './commands';
 import { str, tool, type ToolDef } from './tools';
-import { eventReport, figures, findEvents, overview, phaseReport, type JobView } from './trace-report';
+import { eventReport, figures, findEvents, overview, phaseReport } from './trace-report';
+import { ACT_TOOLS, eventNumber, fail, NO_JOB, out, phaseOf, runTraceActTool, viewOf } from './trace-act-tools';
 import { jobLabel } from '../trace/words';
 import { useTrace } from '../trace/store';
 import { eventsOf } from '../trace/view';
@@ -11,50 +11,8 @@ type Args = Record<string, unknown>;
 const TOPICS = ['time', 'cost', 'reviews', 'files', 'tools', 'problems'] as const;
 type Topic = (typeof TOPICS)[number];
 
-const NO_JOB = 'No job is open. Call trace_jobs to list the jobs, or open one in the Trace space.';
-const PHASE_MATCH = 0.5;
-
-const out = (value: unknown) => JSON.stringify(value);
-const fail = (error: string) => out({ error });
-
-function viewOf(job: TraceJob): JobView {
-  const s = useTrace.getState();
-  return { job, range: s.range, hidden: s.hidden, picked: s.picked, query: s.query, phase: s.phase, event: s.event };
-}
-
-/** The 1-based phase a number or a spoken name refers to, or undefined when no phase is close enough. */
-function phaseOf(job: TraceJob, ref: unknown): number | undefined {
-  const n = Number(ref);
-  if (Number.isInteger(n)) return n >= 1 && n <= job.phases.length ? n : undefined;
-  const words = norm(String(ref)).split(' ').filter(Boolean);
-  let best = { n: 0, score: 0 };
-  job.phases.forEach((phase, i) => {
-    const s = score(words, phase.name);
-    if (s > best.score) best = { n: i + 1, score: s };
-  });
-  return best.score >= PHASE_MATCH ? best.n : undefined;
-}
-
 function isTopic(value: unknown): value is Topic {
   return TOPICS.some((t) => t === value);
-}
-
-/** The open event's number (1-based, job order), or undefined when none is open. */
-function eventNumber(job: TraceJob, id: string | undefined): number | undefined {
-  const at = eventsOf(job).findIndex((e) => e.id === id);
-  return at < 0 ? undefined : at + 1;
-}
-
-/** What the Trace space shows now, for the screen line the agent reads. */
-export function traceScreen() {
-  const { space, job, phase, event } = useTrace.getState();
-  return {
-    workspace: space,
-    job: job ? (job.title ?? job.id) : null,
-    phase: job && phase !== undefined ? phase + 1 : null,
-    event: job ? (eventNumber(job, event) ?? null) : null,
-    in_view: job ? overview(viewOf(job)).in_view : null,
-  };
 }
 
 const PHASE_REF = str('Phase number (1 = first) or its name, as the user says it ("the review phase").');
@@ -68,10 +26,14 @@ export const TRACE_TOOLS: ToolDef[] = [
   tool('trace_figures', 'Numbers for the open job by topic: time (per phase, longest pause), cost (per phase, per agent, per model), reviews (rounds and outcomes), files (edits and objections), tools (calls and failures), or problems (events that failed or were objected to). Use it for "how much", "how long" or "which".', {
     topic: { type: 'string', enum: [...TOPICS] },
   }, ['topic']),
+  ...ACT_TOOLS,
 ];
+
+const ACT_NAMES = new Set(ACT_TOOLS.map((t) => t.function.name));
 
 /** Runs one Trace tool call; always returns JSON text, errors included, so the model can recover. */
 export async function runTraceTool(name: string, args: Args): Promise<string> {
+  if (ACT_NAMES.has(name)) return runTraceActTool(name, args);
   if (name === 'trace_jobs') {
     const s = useTrace.getState();
     const jobs = s.jobs.length ? s.jobs : await s.refresh();
