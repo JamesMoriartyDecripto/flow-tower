@@ -16,6 +16,7 @@ export interface ModelRow {
   model: string;
   runs: number;
   cost?: number;
+  unknown: number;
   time: number;
   cached?: number;
 }
@@ -80,6 +81,7 @@ export function modelRows(events: TraceEvent[]): ModelRow[] {
       model,
       runs: list.length,
       cost: known.length > 0 ? sum(known) : undefined,
+      unknown: list.length - known.length,
       time: busy(list),
       cached: input > 0 ? cached / input : undefined,
     };

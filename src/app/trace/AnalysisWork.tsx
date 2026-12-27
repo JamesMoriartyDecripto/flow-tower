@@ -18,6 +18,11 @@ function cellTitle({ edits, objections }: FileCell): string | undefined {
   return parts.length > 0 ? parts.join(', ') : undefined;
 }
 
+function filesNote(shown: number, files: number): string {
+  const base = 'Each column is a phase. A cell counts the runs that edited the file, and the objections that name it.';
+  return shown < files ? `${base} The ${shown} most touched of ${files} files.` : base;
+}
+
 const TINT_STEP = 12;
 const TINT_MAX = 45;
 
@@ -35,7 +40,7 @@ function FilesCard({ phases }: { phases: TracePhase[] }) {
   const table = fileTable(phases);
   const search = useTrace((s) => s.search);
   return (
-    <Card title="Which files kept coming back?" note="Each column is a phase. A cell counts the runs that edited the file, and the objections that name it.">
+    <Card title="Which files kept coming back?" note={filesNote(table.rows.length, table.files)}>
       <div className="scroll-x">
         <table className="file-table">
           <thead>
@@ -76,7 +81,7 @@ function ToolsCard({ phases }: { phases: TracePhase[] }) {
         <table>
           <thead>
             <tr>
-              <th>Agent</th>
+              <th>Agent and model</th>
               <th>Calls</th>
               <th>Failed</th>
             </tr>

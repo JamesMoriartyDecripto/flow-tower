@@ -23,6 +23,10 @@ function unknownNote(count: number): string {
   return ` ${count} ${count === 1 ? 'run has' : 'runs have'} an unknown cost, left out of the bars and dots.`;
 }
 
+function minutesLabel(minutes: number): string {
+  return `${Number.isInteger(minutes) ? minutes : minutes.toFixed(1)} min`;
+}
+
 function Scatter({ events, hues, onOpen }: { events: TraceEvent[]; hues: Map<string, string>; onOpen: (event: TraceEvent) => void }) {
   const dots = runDots(events, hues);
   const maxMinutes = niceMax(Math.max(...dots.map((d) => d.ms / MS_PER_MINUTE)));
@@ -38,13 +42,10 @@ function Scatter({ events, hues, onOpen }: { events: TraceEvent[]; hues: Map<str
             {usd(maxCost * k)}
           </text>
           <text x={X(maxMinutes * k)} y={H - B + 15} textAnchor="middle" style={{ fill: 'var(--dim)' }}>
-            {(maxMinutes * k).toFixed(1)}
+            {minutesLabel(maxMinutes * k)}
           </text>
         </g>
       ))}
-      <text x={W - R} y={H - 5} textAnchor="end" style={{ fill: 'var(--dim)' }}>
-        minutes
-      </text>
       {dots.map((d) => {
         const label = `${d.agent}: ${d.event.title} · ${duration(d.ms)} · ${usd(d.cost)}`;
         return (
@@ -102,7 +103,7 @@ export function AnalysisCost({ job, phases, onOpen }: Props) {
                 <tr key={m.model}>
                   <td>{m.model}</td>
                   <td>{m.runs}</td>
-                  <td>{usd(m.cost)}</td>
+                  <td>{m.unknown > 0 && m.cost !== undefined ? `at least ${usd(m.cost)}` : usd(m.cost)}</td>
                   <td>{duration(m.time)}</td>
                   <td>{m.cached === undefined ? 'unknown' : `${Math.round(m.cached * 100)}%`}</td>
                 </tr>

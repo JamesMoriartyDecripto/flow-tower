@@ -57,7 +57,10 @@ test('a click on an event shows its cost and its raw prompt, and Escape closes i
   await openTrace(page);
   await page.getByRole('button', { name: /^developer, developer,/ }).first().click();
 
-  const cost = page.locator('dl.figures div', { hasText: 'Cost' }).locator('dd');
+  const cost = page
+    .locator('dl.figures div')
+    .filter({ has: page.locator('dt', { hasText: /^Cost$/ }) })
+    .locator('dd');
   await expect(cost).toContainText('0.42');
 
   await page.getByText(/^prompt · \d+ bytes$/).click();

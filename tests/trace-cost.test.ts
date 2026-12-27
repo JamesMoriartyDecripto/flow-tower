@@ -70,9 +70,17 @@ describe('model rows', () => {
     ];
     const rows = modelRows(events);
     expect(rows).toEqual([
-      { model: 'm1', runs: 2, cost: 1, time: 2 * MIN, cached: 0.5 },
-      { model: 'm2', runs: 1, cost: undefined, time: MIN, cached: undefined },
+      { model: 'm1', runs: 2, cost: 1, unknown: 1, time: 2 * MIN, cached: 0.5 },
+      { model: 'm2', runs: 1, cost: undefined, unknown: 1, time: MIN, cached: undefined },
     ]);
+  });
+
+  it('reports no unknown runs for a model whose every run has a known cost', () => {
+    const rows = modelRows([
+      runEvent('1', 0, MIN, { model: 'm1', cost: 0.25 }),
+      runEvent('2', 0, MIN, { model: 'm1', cost: 0.5 }),
+    ]);
+    expect(rows).toEqual([{ model: 'm1', runs: 2, cost: 0.75, unknown: 0, time: MIN, cached: undefined }]);
   });
 });
 
