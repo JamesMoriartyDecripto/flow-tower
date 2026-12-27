@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent } from '../../core/trace';
-import { drawnRange, drawnStill, laneRows, layerStyle, placed, type Visible } from './barModel';
+import { drawnRange, drawnStill, laneRows, layerStyle, leadPx, placed, type Visible } from './barModel';
 import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
 import { uiScale } from '../hud/Tooltip';
 import { LaneEvent, pct } from './LaneEvent';
@@ -181,6 +181,7 @@ export function Lanes() {
                     width={width}
                     top={(row.get(e) ?? 0) * ROW_HEIGHT + 2}
                     px={width * settledPx}
+                    lead={leadPx(left, width, drawn, settled, clipWidth)}
                     on={e.id === event}
                     picked={picked.has(e.id)}
                     onOpen={onOpen}

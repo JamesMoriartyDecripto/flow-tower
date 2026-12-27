@@ -95,6 +95,13 @@ export function layerStyle([d0, d1]: Visible, [a, b]: Visible): { width: number;
   return { width: ((d1 - d0) / (b - a)) * 100, x: (-(a - d0) / (d1 - d0)) * 100 };
 }
 
+/** Pixels of an event, placed as shares of `drawn`, that lie left of the `settled` range; never more than its own width. */
+export function leadPx(left: number, width: number, [d0, d1]: Visible, [s0, s1]: Visible, clipWidth: number): number {
+  const span = d1 - d0;
+  const start = d0 + left * span;
+  return (Math.min(Math.max(0, s0 - start), width * span) * clipWidth) / (s1 - s0);
+}
+
 /** The overlap rows of each track's events, in the order of `tracks`. */
 export function laneRows(events: TraceEvent[], tracks: string[]): Lane[] {
   return tracks.map((track) => ({ track, ...rowsOf(events.filter((e) => trackOf(e) === track)) }));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent } from '../src/core/trace';
-import { drawnRange, drawnStill, laneRows, layerStyle } from '../src/app/trace/barModel';
+import { drawnRange, drawnStill, laneRows, layerStyle, leadPx } from '../src/app/trace/barModel';
 
 function event(id: string, start: number, end: number): TraceEvent {
   return { id, phase: 0, who: 'script', kind: 'step', title: id, start, end, failed: false };
@@ -64,6 +64,27 @@ describe('layerStyle', () => {
     const style = layerStyle([0.3, 0.6], [0.4, 0.5]);
     expect(style.width).toBeCloseTo(300);
     expect(style.x).toBeCloseTo(-33.333, 2);
+  });
+});
+
+describe('leadPx', () => {
+  const drawn: [number, number] = [0.3, 0.6];
+  const settled: [number, number] = [0.4, 0.5];
+
+  it('is 0 for an event that starts inside the settled range', () => {
+    expect(leadPx(0.5, 1 / 3, drawn, settled, 300)).toBe(0);
+  });
+
+  it('is the pixels from the event start to the view for an event that starts before it', () => {
+    expect(leadPx(1 / 6, 1 / 3, drawn, settled, 300)).toBeCloseTo(150);
+  });
+
+  it('is the whole view for an event that covers it', () => {
+    expect(leadPx(0, 1, drawn, settled, 300)).toBeCloseTo(300);
+  });
+
+  it('is never more than the width of a short event that starts before the view', () => {
+    expect(leadPx(0, 1 / 6, drawn, settled, 300)).toBeCloseTo(150);
   });
 });
 

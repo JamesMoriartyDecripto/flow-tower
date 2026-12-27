@@ -20,20 +20,22 @@ interface LaneEventProps {
   width: number;
   top: number;
   px: number;
+  lead: number;
   on: boolean;
   picked: boolean;
   onOpen: (event: TraceEvent, e: MouseEvent<HTMLButtonElement>) => void;
 }
 
-/** One event as a button on its lane; `px` is its width in pixels. */
-export const LaneEvent = memo(function LaneEvent({ event: e, left, width, top, px, on, picked, onOpen }: LaneEventProps) {
-  const tones = px > STRIP_MIN_PX ? tonesOf(e) : [];
+/** One event as a button on its lane; `px` is its width in pixels, and `lead` of it lies left of the view. */
+export const LaneEvent = memo(function LaneEvent({ event: e, left, width, top, px, lead, on, picked, onOpen }: LaneEventProps) {
+  const shown = px - lead;
+  const tones = shown > STRIP_MIN_PX ? tonesOf(e) : [];
   const classes = ['ev', e.failed ? 'bad' : '', on ? 'on' : '', picked ? 'picked' : ''].filter(Boolean).join(' ');
   return (
     <button
       className={classes}
       data-id={e.id}
-      style={{ left: pct(left), width: pct(width), top }}
+      style={{ left: pct(left), width: pct(width), top, paddingLeft: lead > 0 ? lead + 4 : undefined }}
       aria-label={`${e.title}, ${e.run?.agent ?? e.who}, ${duration(e.end - e.start)}`}
       onClick={(m) => onOpen(e, m)}
     >
@@ -44,7 +46,7 @@ export const LaneEvent = memo(function LaneEvent({ event: e, left, width, top, p
           ))}
         </span>
       )}
-      {px > TITLE_MIN_PX && <span className="ev-title">{e.title}</span>}
+      {shown > TITLE_MIN_PX && <span className="ev-title">{e.title}</span>}
     </button>
   );
 });
