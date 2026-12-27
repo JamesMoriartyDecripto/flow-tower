@@ -26,7 +26,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
         hidden: s.hidden,
         picked: s.picked,
         query: s.query,
-        atEnd: s.head === 1,
+        atEnd: s.head === undefined || s.head === 1,
         replay: replayLabel(clipIds(s).length, s.phase !== undefined),
         step: s.step,
         nextProblem: s.nextProblem,

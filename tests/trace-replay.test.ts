@@ -111,12 +111,16 @@ describe('lineAt', () => {
     expect(lineAt(0.55, spans, 0.1)).toBe(0.55);
   });
 
-  it('stands at from when the head is at the end and from is set', () => {
-    expect(lineAt(1, spans, 0.5)).toBe(0.5);
+  it('stands at the end of the axis when the head is there, not at the start', () => {
+    expect(lineAt(1, spans, undefined)).toBe(1);
   });
 
-  it('stands at the first span start when the head is at the end and from is not set', () => {
-    expect(lineAt(1, spans, undefined)).toBe(0.1);
+  it('stands at from when no head is set and from is set', () => {
+    expect(lineAt(undefined, spans, 0.5)).toBe(0.5);
+  });
+
+  it('stands at the first span start when neither head nor from is set', () => {
+    expect(lineAt(undefined, spans, undefined)).toBe(0.1);
   });
 });
 
@@ -175,7 +179,7 @@ const job: TraceJob = {
 };
 
 /** Opens a replay of the clip with the given events, the playhead at `head`. */
-function clipOf(pinned: string[], head: number, from?: number) {
+function clipOf(pinned: string[], head: number | undefined, from?: number) {
   useTrace.setState({ job, range: [0, 1], settled: [0, 1], event: undefined, pinned, head, from, playing: true, speed: 1 });
   return useTrace.getState();
 }
@@ -201,6 +205,29 @@ describe('tickOf', () => {
   it('starts over from the first event when replay is pressed again after the end', () => {
     const state = clipOf(['first'], 0.1);
     expect(tickOf(state, 0, 1)).toEqual({ head: 0, playing: true });
+  });
+
+  it('ends the replay of the last event with the line at its end and playing off', () => {
+    const state = clipOf(['last'], undefined);
+    const end = tickOf(state, 10000, 1);
+    expect(end).toEqual({ head: 1, playing: false });
+    useTrace.setState({ head: end.head, playing: end.playing });
+    expect(lineAt(useTrace.getState().head, clipSpans(useTrace.getState()), undefined)).toBe(1);
+  });
+
+  it('starts the last event over from its start when replay is pressed after it ended', () => {
+    clipOf(['last'], 1);
+    useTrace.setState({ playing: false });
+    runTraceAction('replay');
+    expect(tickOf(useTrace.getState(), 0, 1)).toEqual({ head: 0.9, playing: true });
+  });
+
+  it('leaves the line at the end of the job when the replay of the whole job ends', () => {
+    const state = clipOf([], undefined);
+    const { head } = tickOf(state, 1e9, 1);
+    expect(head).toBe(1);
+    useTrace.setState({ head, playing: false });
+    expect(lineAt(head, clipSpans(useTrace.getState()), undefined)).toBe(1);
   });
 
   it('respects a chosen start inside the event', () => {
@@ -247,7 +274,7 @@ describe('Esc after a replay', () => {
   it('brings the whole tower back when the replay has stopped', () => {
     useTrace.setState({ job, event: 'first', head: 0.5, playing: false });
     runTraceAction('back');
-    expect(useTrace.getState().head).toBe(1);
+    expect(useTrace.getState().head).toBeUndefined();
   });
 
   it('leaves the playhead alone while playing', () => {

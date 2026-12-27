@@ -130,7 +130,7 @@ describe('trace store: the list and opening a job', () => {
     const s = useTrace.getState();
     expect(s.job).toEqual(job);
     expect(s.status).toBe('idle');
-    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: 1 });
+    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: undefined });
     expect(s.hidden.size).toBe(0);
     expect(s.picked.size).toBe(0);
   });
@@ -435,9 +435,9 @@ describe('trace store: events', () => {
     expect(useTrace.getState().head).toBeCloseTo(axisOf(job).x(MIN));
   });
 
-  it('keeps the playhead at 1 when there is none', () => {
+  it('keeps the playhead unset when there is none', () => {
     useTrace.getState().openEvent('a1');
-    expect(useTrace.getState().head).toBe(1);
+    expect(useTrace.getState().head).toBeUndefined();
   });
 
   it('keeps the playhead where it is when asked to keep the clip', () => {
@@ -513,7 +513,19 @@ describe('trace store: the replay clip and the playhead', () => {
   it('clears the playhead and its start', () => {
     useTrace.getState().setHead(0.3);
     useTrace.getState().clearHead();
-    expect(useTrace.getState()).toMatchObject({ head: 1, from: undefined });
+    expect(useTrace.getState()).toMatchObject({ head: undefined, from: undefined });
+  });
+
+  it('plays nothing from a picked event that is out of the range', () => {
+    useTrace.setState({ range: [0, 0.1], settled: [0, 0.1], picked: new Set(['r1']) });
+    expect(clipIds(useTrace.getState())).toEqual([]);
+    expect(clipSpans(useTrace.getState())).toEqual([[0, 0.1]]);
+  });
+
+  it('gives up the open event as the clip when the playhead is set on its end', () => {
+    useTrace.getState().openEvent('a1');
+    useTrace.getState().setHead(axisOf(job).x(2 * MIN));
+    expect(useTrace.getState().pinned).toEqual([]);
   });
 
   it('keeps the start of the playhead when the range changes around it', () => {
@@ -645,7 +657,7 @@ describe('trace store: whole job', () => {
     });
     useTrace.getState().showWhole();
     const s = useTrace.getState();
-    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: 1, playing: false });
+    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: undefined, playing: false });
     expect(s.hidden.size).toBe(0);
     expect(s.picked.size).toBe(0);
     expect(s.job).toEqual(job);

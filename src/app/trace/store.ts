@@ -28,8 +28,8 @@ interface View {
   hidden: Set<string>;
   picked: Set<string>;
   query: string;
-  /** Playhead as a share of the axis; 1 means no playhead. */
-  head: number;
+  /** Playhead as a share of the axis; undefined at rest, so 1 is the end of the axis. */
+  head?: number;
   from?: number;
   pinned?: string[];
 }
@@ -74,7 +74,7 @@ interface TraceState extends View {
 const DEFAULTS = { playing: false, speed: 1 };
 
 function viewDefaults(): View {
-  return { range: [0, 1], settled: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: 1, from: undefined, pinned: undefined };
+  return { range: [0, 1], settled: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: undefined, from: undefined, pinned: undefined };
 }
 
 function clampRange(a: number, b: number): [number, number] {
@@ -87,17 +87,27 @@ function keptFrom(from: number | undefined, range: [number, number]): number | u
   return from !== undefined && from >= range[0] && from <= range[1] ? from : undefined;
 }
 
-/** The events the replay plays: the pinned ones, else the open event, else the picked ones. */
-export function clipIds(state: TraceState): string[] {
+/** The events the selection means: the pinned ones, else the open event, else the picked ones. */
+function selectedIds(state: TraceState): string[] {
   if (state.pinned) return state.pinned;
   if (state.event !== undefined) return [state.event];
   return [...state.picked];
 }
 
+/** The stretches of the range that the events `ids` cover. */
+function coveredSpans(state: TraceState, ids: string[]): Span[] {
+  return state.job && ids.length > 0 ? spansIn(spansOf(state.job, ids), state.range) : [];
+}
+
+/** The events the replay plays: none when no selected event is on screen, so the range plays. */
+export function clipIds(state: TraceState): string[] {
+  const ids = selectedIds(state);
+  return coveredSpans(state, ids).length > 0 ? ids : [];
+}
+
 /** The stretches of the range the replay plays: the clip's events cut to the range, or the whole range when none is left. */
 export function clipSpans(state: TraceState): Span[] {
-  const ids = clipIds(state);
-  const spans = state.job && ids.length > 0 ? spansIn(spansOf(state.job, ids), state.range) : [];
+  const spans = coveredSpans(state, selectedIds(state));
   return spans.length > 0 ? spans : [state.range];
 }
 
@@ -251,7 +261,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     if (!span) return;
     const [from, to] = extend ? [Math.min(range[0], span.from), Math.max(range[1], span.to)] : [span.from, span.to];
     const next = clampRange(from, to);
-    set({ phase: index, event: undefined, range: next, settled: next, pinned: undefined, from: undefined, head: 1 });
+    set({ phase: index, event: undefined, range: next, settled: next, pinned: undefined, from: undefined, head: undefined });
   },
 
   openEvent(id, keepClip = false) {
@@ -271,7 +281,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
       hidden: hidden.has(track) ? new Set([...hidden].filter((t) => t !== track)) : hidden,
       range: next,
       settled: next,
-      head: head === 1 || keepClip ? head : from,
+      head: head === undefined || keepClip ? head : from,
       pinned: keepClip ? clipIds(state) : undefined,
       from: keepClip ? state.from : undefined,
     });
@@ -281,11 +291,11 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const state = get();
     const [lo, hi] = state.range;
     const at = Math.min(Math.max(share, lo), hi - MIN_SPAN);
-    const held = clipSpans(state).some(([a, b]) => at >= a && at <= b);
+    const held = clipSpans(state).some(([a, b]) => at >= a && at < b);
     set({ head: at, from: at, ...(!held && { pinned: [] }) });
   },
 
-  clearHead: () => set({ head: 1, from: undefined }),
+  clearHead: () => set({ head: undefined, from: undefined }),
 
   step(direction, keepClip = false) {
     const { job, range, hidden, picked, query, event } = get();
@@ -318,7 +328,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
 
   pick(ids, add) {
     const picked = new Set(add ? [...get().picked, ...ids] : ids);
-    set({ picked, pinned: undefined, from: undefined, head: 1, ...(picked.size > 0 && { event: undefined }) });
+    set({ picked, pinned: undefined, from: undefined, head: undefined, ...(picked.size > 0 && { event: undefined }) });
   },
 
   search: (query) => set({ query }),

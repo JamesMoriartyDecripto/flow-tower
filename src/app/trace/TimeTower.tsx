@@ -178,11 +178,11 @@ export function TimeTower() {
   const query = useTrace((s) => s.query);
   const event = useTrace((s) => s.event);
   const phase = useTrace((s) => s.phase);
-  const clip = useTrace(useShallow((s) => (s.head < 1 ? clipIds(s) : [])));
+  const clip = useTrace(useShallow((s) => (s.head !== undefined ? clipIds(s) : [])));
   const invalidate = useThree((s) => s.invalidate);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
-  const passed = useMemo(() => (job ? passedCount(job, head) : 0), [job, head]);
+  const passed = useMemo(() => (job ? passedCount(job, head ?? 1) : 0), [job, head]);
   const model = useMemo(
     () => (job ? towerModel(job, { picked, query, phase, event, clip }) : undefined),
     [job, picked, query, phase, event, clip],

@@ -61,7 +61,7 @@ export function Playhead({ width, offset }: { width: number; offset: number }) {
 
   return (
     <div
-      className={head === 1 && from === undefined ? 'playhead idle' : 'playhead'}
+      className={head === undefined && from === undefined ? 'playhead idle' : 'playhead'}
       style={{ left: offset + ((line - range[0]) / (range[1] - range[0])) * width }}
     >
       <div

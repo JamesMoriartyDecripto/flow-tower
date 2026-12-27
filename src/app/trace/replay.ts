@@ -11,9 +11,9 @@ function firstStart(spans: Span[]): number {
   return spans[0]?.[0] ?? 0;
 }
 
-function entryOf(spans: Span[], head: number, from: number | undefined): [number, number] {
-  const atHead = spanIndexHolding(spans, head);
-  if (atHead >= 0) return [atHead, head];
+function entryOf(spans: Span[], head: number | undefined, from: number | undefined): [number, number] {
+  const atHead = head === undefined ? -1 : spanIndexHolding(spans, head);
+  if (head !== undefined && atHead >= 0) return [atHead, head];
   if (from !== undefined) {
     const atFrom = spanIndexHolding(spans, from);
     if (atFrom >= 0) return [atFrom, from];
@@ -27,7 +27,7 @@ function entryOf(spans: Span[], head: number, from: number | undefined): [number
  * otherwise from `from` when a span holds it, otherwise from the first span's start.
  */
 export function headAfter(
-  head: number,
+  head: number | undefined,
   spans: Span[],
   elapsedMs: number,
   speed: number,
@@ -43,13 +43,12 @@ export function headAfter(
     index += 1;
     at = spans[index]?.[0] ?? at;
   }
-  return spans.at(-1)?.[1] ?? head;
+  return spans.at(-1)?.[1] ?? head ?? firstStart(spans);
 }
 
-/** Where the line stands at rest: the head while it is under 1, else `from` when set, else the first span's start. */
-export function lineAt(head: number, spans: Span[], from: number | undefined): number {
-  if (head < 1) return head;
-  return from ?? firstStart(spans);
+/** Where the line stands: the head when it is set, else `from` when set, else the first span's start. */
+export function lineAt(head: number | undefined, spans: Span[], from: number | undefined): number {
+  return head ?? from ?? firstStart(spans);
 }
 
 export interface ViewFilters {
