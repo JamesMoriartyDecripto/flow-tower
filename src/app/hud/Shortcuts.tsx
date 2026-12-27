@@ -17,6 +17,7 @@ export const GROUPS: [string, [string, string][]][] = [
     ['S  Shift+S', 'Next / previous node with a sub-tower · Enter dives in'],
     ['Backspace', 'Up to the parent tower, back on the node you entered from'],
     ['Shift+Backspace', 'Up to the project root'],
+    ['Shift+1 – 3', 'Tower, Trace, Analysis (when a job is recorded)'],
   ]],
   ['Camera', [
     ['Shift + arrows', 'Orbit'],
