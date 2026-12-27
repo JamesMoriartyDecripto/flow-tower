@@ -12,4 +12,4 @@ Why (#525): an audit proved these with a fake model and a scratch user folder.
 3. runner-deps.mjs decide: the data of each decision carries `who: "script"`, because no person took it. trace-store.mjs: busy_timeout is 2000; `seen` of a text never goes back (max of the two).
 4. Tests: one per point. The runs of squad-trace-run.test.ts and squad-trace-steps.test.ts set FLOW_TOWER_URL to http://127.0.0.1:1, so they never send events to a live viewer; squad-trace-steps asserts that the row of a step's run has the step as its phase.
 
-Files: tools/squad/trace.mjs, tools/squad/trace-store.mjs, tools/squad/run.mjs, tools/squad/runner-deps.mjs, tests/squad-trace.test.ts, tests/squad-trace-run.test.ts, tests/squad-trace-steps.test.ts, tests/squad-runner-deps.test.ts, tests/squad-trace-store.test.ts (optional)
+Files: tools/squad/trace.mjs, tools/squad/trace-store.mjs, tools/squad/run.mjs, tools/squad/runner-deps.mjs, tests/squad-trace.test.ts (optional), tests/squad-trace-run.test.ts (optional), tests/squad-trace-steps.test.ts (optional), tests/squad-runner-deps.test.ts (optional), tests/squad-trace-store.test.ts (optional)

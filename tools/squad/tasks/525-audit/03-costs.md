@@ -12,4 +12,4 @@ Why (#525): docs/trace.md promises "unknown, never as zero", but two runs withou
 3. stats.ts remarks: no remark about objections going from 0 to 0. time.ts duration: 59.6 s prints "1 min" and 59.6 min prints "1.0 h", never "60 s" or "60 min".
 4. Tests for each, with exact strings.
 
-Files: src/app/trace/stats.ts, src/app/trace/words.ts, src/app/trace/time.ts, src/app/trace/costRows.ts, src/app/trace/Details.tsx, src/app/trace/Analysis.tsx, src/app/trace/AnalysisCost.tsx, tests/trace-stats.test.ts, tests/trace-words.test.ts, tests/trace-cost.test.ts, tests/trace-time.test.ts (optional), src/app/trace/chartRows.ts (optional)
+Files: src/app/trace/stats.ts, src/app/trace/words.ts, src/app/trace/time.ts, src/app/trace/costRows.ts, src/app/trace/Details.tsx, src/app/trace/Analysis.tsx, src/app/trace/AnalysisCost.tsx, tests/trace-stats.test.ts (optional), tests/trace-words.test.ts (optional), tests/trace-cost.test.ts (optional), tests/trace-time.test.ts (optional), src/app/trace/chartRows.ts (optional)

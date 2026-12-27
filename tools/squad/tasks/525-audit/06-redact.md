@@ -12,4 +12,4 @@ Why (#525): `src/pages/home/Banner.tsx` is stored as `src/pages~`: the name is l
 3. Both files stay the same: a test reads the two sources and compares their regex literals one by one, so a change in one alone is red.
 4. One sample for each alternative of SECRET (built by joining strings, so secret scanners stay quiet), each asserted in both redactors. A text of 1 MB without spaces ends in under 5 s.
 
-Files: tools/squad/redact.mjs, src/core/redact.ts, tests/squad-redact.test.ts, tests/trace-redact.test.ts
+Files: tools/squad/redact.mjs, src/core/redact.ts, tests/squad-redact.test.ts (optional), tests/trace-redact.test.ts (optional)
