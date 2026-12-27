@@ -32,6 +32,9 @@
   /* The shifted slots (.issues.shifted, .livefeed.shifted, .livefeed.beside-list) would keep the desktop right edge. */
   .hud .issues.shifted, .hud .livefeed.shifted, .hud .livefeed.beside-list { right: 14px !important; }
 
+  .hud .left-column { display: contents; }
+  .hud .left-column > .panel { position: absolute; top: auto; left: 14px; right: 14px; width: auto; bottom: 124px; max-height: calc(55 * var(--vh)); }
+
   /* A panel that takes the sheet's place hides the sheets: an open Inspector, live feed, Hub or Issues wins. */
   .hud:has(.inspector, .livefeed, .hub, .issues) :is(.layernav, .legend, .towerinfo, .nodelist) { display: none; }
 

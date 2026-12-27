@@ -82,6 +82,15 @@ input { font: inherit; color: inherit; }
 .topbar-scroll > .search { flex: 0 1 260px; min-width: 160px; }
 .topbar.more-left .topbar-scroll { --fade-left: 24px; }
 .topbar.more-right .topbar-scroll { --fade-right: 24px; }
+.topbar-fixed { flex: none; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.info-only { display: none; }
+@media (max-width: 900px) {
+  .topbar-fixed { gap: 6px; }
+  .topbar-fixed .none { display: none; }
+  .topbar-fixed .info-only { display: inline-flex; }
+  .topbar-fixed > button { min-width: 32px; min-height: 32px; }
+  .topbar-fixed .btn-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .live { display: flex; align-items: center; gap: 6px; font: 600 10px var(--display); letter-spacing: 0.2em; color: var(--dim); }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: var(--glow); animation: pulse 2s infinite; }
 .live.flash i { animation: flash .9s; }
@@ -92,7 +101,12 @@ input { font: inherit; color: inherit; }
 .issues-btn .warn { color: var(--warn); border-color: rgba(255, 209, 102, .4); }
 
 /* Left nav */
-.layernav { top: 80px; left: 14px; width: 240px; max-height: calc(100% - 300px); display: flex; flex-direction: column; overflow: hidden; }
+.left-column { position: absolute; top: 80px; left: 14px; bottom: 14px; width: 240px; display: flex; flex-direction: column; gap: 14px; }
+.hud > .left-column { pointer-events: none; }
+.left-column > .panel { position: relative; top: auto; left: auto; bottom: auto; max-height: none; pointer-events: auto; }
+.left-column > .layernav { flex: 0 1 auto; min-height: 120px; }
+.left-column > .legend { flex: none; max-height: 260px; margin-top: auto; }
+.layernav { display: flex; flex-direction: column; overflow: hidden; }
 .layernav .title { padding: 0 6px 10px; }
 .layernav button { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; width: 100%; padding: 6px; text-align: left; border-left: 2px solid transparent; }
 .layernav button:hover { background: color-mix(in srgb, var(--orange) 8%, transparent); }
