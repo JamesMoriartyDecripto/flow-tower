@@ -53,6 +53,20 @@ async function expectNothingWiderThanWindow(page: Page, width: number) {
   expect(rightmost, 'right edge of the widest element in the trace').toBeLessThanOrEqual(width);
 }
 
+test('a horizontal wheel slides the lanes and keeps the event button in place', async ({ page }) => {
+  await openTrace(page);
+  await page.locator('.lanes').hover();
+  await page.mouse.wheel(0, -400);
+  const button = page.locator('.ev').first();
+  await expect(button).toBeVisible();
+  const handle = await button.elementHandle();
+  const before = (await button.boundingBox())!;
+  await page.mouse.wheel(120, 0);
+  const after = (await button.boundingBox())!;
+  expect(Math.abs(Math.abs(after.x - before.x) - 120)).toBeLessThanOrEqual(3);
+  expect(await handle!.evaluate((el) => el.isConnected)).toBe(true);
+});
+
 test('with no records there are no Trace and Analysis tabs', async ({ page }) => {
   await mockTraces(page, { jobs: 0 });
   const listed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/traces');

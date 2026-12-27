@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent } from '../../core/trace';
-import { laneRows, placed } from './barModel';
+import { drawnRange, drawnStill, laneRows, layerStyle, placed, type Visible } from './barModel';
 import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
 import { uiScale } from '../hud/Tooltip';
 import { LaneEvent, pct } from './LaneEvent';
@@ -29,18 +29,29 @@ function useWidth(): [(el: HTMLDivElement | null) => void, number] {
   return [setEl, width];
 }
 
+/** Writes each `.layer` under `root` at its place in `range`, the layers being drawn over `drawn`. */
+function slide(root: HTMLElement | null, drawn: Visible, range: Visible) {
+  const { width, x } = layerStyle(drawn, range);
+  root?.querySelectorAll<HTMLElement>('.layer').forEach((el) => {
+    el.style.width = `${width}%`;
+    el.style.transform = `translateX(${x}%)`;
+  });
+}
+
 /** The ruler and one lane per track over the visible range; the lanes scroll, the names and the ruler stay in sight. */
 export function Lanes() {
-  const { job, range, hidden, event, picked, toggleTrack } = useTrace(
+  const { job, hidden, event, picked, toggleTrack } = useTrace(
     useShallow((s) => ({
       job: s.job,
-      range: s.range,
       hidden: s.hidden,
       event: s.event,
       picked: s.picked,
       toggleTrack: s.toggleTrack,
     })),
   );
+  const settled = useTrace((s) => s.settled);
+  const [drawn, setDrawn] = useState<Visible>(() => drawnRange(useTrace.getState().range));
+  const drawnRef = useRef(drawn);
   const root = useRef<HTMLDivElement>(null);
   const [boxRef, boxWidth] = useWidth();
   const [nameRef, nameWidth] = useWidth();
@@ -80,6 +91,21 @@ export function Lanes() {
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [job]);
+
+  useLayoutEffect(() => {
+    drawnRef.current = drawn;
+    slide(root.current, drawn, useTrace.getState().range);
+  });
+  useEffect(() => setDrawn(drawnRange(useTrace.getState().range)), [settled]);
+  useEffect(
+    () =>
+      useTrace.subscribe((s, prev) => {
+        if (s.range === prev.range) return;
+        if (drawnStill(drawnRef.current, s.range)) slide(root.current, drawnRef.current, s.range);
+        else setDrawn(drawnRange(s.range));
+      }),
+    [],
+  );
   if (!job) return null;
 
   const cancel = () => {
@@ -119,12 +145,13 @@ export function Lanes() {
   };
 
   const time = axisOf(job);
-  const bars = shownEvents(job, range, NO_HIDDEN).flatMap((e) => {
-    const p = placed(time, range, e.start, e.end);
+  const bars = shownEvents(job, drawn, NO_HIDDEN).flatMap((e) => {
+    const p = placed(time, drawn, e.start, e.end);
     return p ? [{ event: e, ...p }] : [];
   });
-  const gaps = placedGaps(time, range);
+  const gaps = placedGaps(time, drawn);
   const clipWidth = Math.max(0, boxWidth - nameWidth - RIGHT_PAD);
+  const settledPx = clipWidth * ((drawn[1] - drawn[0]) / (settled[1] - settled[0]));
   const k = uiScale();
   const lasso = sweep && sweepBox(sweep);
 
@@ -140,24 +167,26 @@ export function Lanes() {
             {track}
           </button>
           <div className="clip" style={{ height: n * ROW_HEIGHT }}>
-            {gaps.map((g) => (
-              <div key={g.from} className="gap" style={{ left: pct(g.left), width: pct(g.width) }} />
-            ))}
-            {bars
-              .filter((b) => trackOf(b.event) === track)
-              .map(({ event: e, left, width }) => (
-                <LaneEvent
-                  key={e.id}
-                  event={e}
-                  left={left}
-                  width={width}
-                  top={(row.get(e) ?? 0) * ROW_HEIGHT + 2}
-                  px={width * clipWidth}
-                  on={e.id === event}
-                  picked={picked.has(e.id)}
-                  onOpen={onOpen}
-                />
+            <div className="layer">
+              {gaps.map((g) => (
+                <div key={g.from} className="gap" style={{ left: pct(g.left), width: pct(g.width) }} />
               ))}
+              {bars
+                .filter((b) => trackOf(b.event) === track)
+                .map(({ event: e, left, width }) => (
+                  <LaneEvent
+                    key={e.id}
+                    event={e}
+                    left={left}
+                    width={width}
+                    top={(row.get(e) ?? 0) * ROW_HEIGHT + 2}
+                    px={width * settledPx}
+                    on={e.id === event}
+                    picked={picked.has(e.id)}
+                    onOpen={onOpen}
+                  />
+                ))}
+            </div>
           </div>
         </div>
       ))}
