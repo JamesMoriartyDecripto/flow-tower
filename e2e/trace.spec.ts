@@ -1,0 +1,106 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+import { mockTraces } from './trace-data.ts';
+
+/** The Trace (#525) workspaces, driven by roles and labels. Each test records one invented job. */
+
+const PAGE = '/?tower=team-hub&quality=eco';
+const workspaces = (page: Page) => page.getByRole('navigation', { name: 'Workspaces' });
+const trace = (page: Page) => page.locator('main.trace');
+
+/** Opens the page on the Trace workspace, with one invented job recorded. */
+async function openTrace(page: Page) {
+  await mockTraces(page, { jobs: 1 });
+  await page.goto(PAGE);
+  await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
+  await expect(trace(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
+}
+
+test('with no records there are no Trace and Analysis tabs', async ({ page }) => {
+  await mockTraces(page, { jobs: 0 });
+  const listed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/traces');
+  await page.goto(PAGE);
+  await listed;
+  await expect(page.locator('.towerinfo')).toBeVisible();
+  await expect(workspaces(page)).toHaveCount(0);
+});
+
+test('Trace opens from its tab with the job title and the time bar, and Tower brings the classic view back', async ({ page }) => {
+  await openTrace(page);
+  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+
+  await workspaces(page).getByRole('button', { name: 'Tower', exact: true }).click();
+  await expect(trace(page)).toHaveCount(0);
+  await expect(page.locator('canvas').first()).toBeVisible();
+});
+
+test('a click on an event shows its cost and its raw prompt, and Escape closes it', async ({ page }) => {
+  await openTrace(page);
+  await page.getByRole('button', { name: /^developer, developer,/ }).first().click();
+
+  const cost = page.locator('dl.figures div', { hasText: 'Cost' }).locator('dd');
+  await expect(cost).toContainText('0.42');
+
+  await page.getByText(/^prompt · \d+ bytes$/).click();
+  await expect(page.getByText('Add a cart total that rounds each line to cents before summing.')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
+  await expect(cost).toHaveCount(0);
+});
+
+test('Next problem opens the run that did not finish', async ({ page }) => {
+  await openTrace(page);
+  await page.getByRole('button', { name: /^Next problem/ }).click();
+  await expect(page.getByText('Did not finish: timeout')).toBeVisible();
+});
+
+test('Analysis shows the cost card, and narrowing the range changes the count of events', async ({ page }) => {
+  await openTrace(page);
+  await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
+
+  const count = page.getByText(/^\d+ of \d+ events?$/);
+  const before = await count.textContent();
+  await page.getByRole('button', { name: 'End of the visible range' }).focus();
+  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowLeft');
+  await expect(count).not.toHaveText(before ?? '');
+});
+
+test('Save without prompts downloads a .tower file that opens without prompts', async ({ page }) => {
+  await openTrace(page);
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save without prompts' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/\.tower$/);
+
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Open a file' }).click();
+  await (await chooser).setFiles(await file.path());
+  await expect(page.getByText(/^From /)).toBeVisible();
+
+  await page.getByRole('button', { name: /^developer, developer,/ }).first().click();
+  await expect(page.getByText(/^prompt · \d+ bytes$/)).toHaveCount(0);
+});
+
+test('Z hides both frames and brings them back', async ({ page }) => {
+  await openTrace(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('z');
+  await expect(page.getByRole('button', { name: 'Show the details' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show the time bar' })).toBeVisible();
+
+  await page.keyboard.press('z');
+  await expect(page.getByRole('button', { name: 'Shrink the details' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Shrink the time bar' })).toBeVisible();
+});
+
+test('on a phone-sized window nothing in the trace is wider than the window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTrace(page);
+  const rightmost = await trace(page).locator('*').evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().right)));
+  expect(rightmost, 'right edge of the widest element in the trace').toBeLessThanOrEqual(390);
+});
