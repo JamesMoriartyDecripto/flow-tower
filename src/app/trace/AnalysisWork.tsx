@@ -1,10 +1,9 @@
 import type { TracePhase } from '../../core/trace';
-import { Bar, Card, Legend, TableToggle } from './chartParts';
-import { checkCounts, fileTable, MIX_TONES, phaseMix, topTools, workers, type FileCell } from './workRows';
+import { Bar, Card } from './chartParts';
+import { checkCounts, fileTable, topTools, workers, type FileCell } from './workRows';
 import { useTrace } from './store';
 import { TONE } from './tones';
 
-const TONE_LABEL = { read: 'read / search', edit: 'edit / write', check: 'check', fail: 'failed' } as const;
 const CHECK_ROWS = [
   ['first', 'At once', TONE.check],
   ['recovered', 'After a fix', TONE.medium],
@@ -19,7 +18,7 @@ function cellTitle({ edits, objections }: FileCell): string | undefined {
 }
 
 function filesNote(shown: number, files: number): string {
-  const base = 'Each column is a phase. A cell counts the runs that edited the file, and the objections that name it.';
+  const base = 'Files that runs edited, or that an objection names.';
   return shown < files ? `${base} The ${shown} most touched of ${files} files.` : base;
 }
 
@@ -39,6 +38,7 @@ function FileCellView({ cell }: { cell: FileCell }) {
 function FilesCard({ phases }: { phases: TracePhase[] }) {
   const table = fileTable(phases);
   const search = useTrace((s) => s.search);
+  if (table.rows.length === 0) return null;
   return (
     <Card title="Which files kept coming back?" note={filesNote(table.rows.length, table.files)}>
       <div className="scroll-x">
@@ -47,7 +47,9 @@ function FilesCard({ phases }: { phases: TracePhase[] }) {
             <tr>
               <th>File</th>
               {table.phases.map((name) => (
-                <th key={name}>{name}</th>
+                <th key={name} title={`${name}: the runs that edited each file, and the objections that name it`}>
+                  {name}
+                </th>
               ))}
             </tr>
           </thead>
@@ -75,6 +77,7 @@ function ToolsCard({ phases }: { phases: TracePhase[] }) {
   const events = phases.flatMap((p) => p.events);
   const who = workers(events);
   const tools = topTools(events);
+  if (tools.length === 0) return null;
   return (
     <Card title="Who used which tools?" note="Tool calls and failed calls, by agent and model; then the most used tools.">
       <div className="scroll-x">
@@ -119,50 +122,10 @@ function ToolsCard({ phases }: { phases: TracePhase[] }) {
   );
 }
 
-function MixCard({ phases }: { phases: TracePhase[] }) {
-  const rows = phaseMix(phases);
-  const keys = MIX_TONES.map((t): [string, string] => [TONE[t], TONE_LABEL[t]]);
-  return (
-    <Card title="How did the work change?" note="Share of tool calls per phase; the number is how many.">
-      {rows.map((r) => (
-        <Bar
-          key={r.name}
-          name={r.name}
-          max={r.total}
-          label={String(r.total)}
-          parts={MIX_TONES.map((t) => ({ value: r.counts[t], color: TONE[t], tip: `${r.name}: ${r.counts[t]} ${TONE_LABEL[t]}` }))}
-        />
-      ))}
-      <Legend items={keys} />
-      <TableToggle>
-        <table>
-          <thead>
-            <tr>
-              <th>Phase</th>
-              {MIX_TONES.map((t) => (
-                <th key={t}>{TONE_LABEL[t]}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.name}>
-                <td>{r.name}</td>
-                {MIX_TONES.map((t) => (
-                  <td key={t}>{r.counts[t]}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableToggle>
-    </Card>
-  );
-}
-
 function ChecksCard({ phases }: { phases: TracePhase[] }) {
   const counts = checkCounts(phases.flatMap((p) => p.events));
   const max = Math.max(1, ...CHECK_ROWS.map(([k]) => counts[k]));
+  if (CHECK_ROWS.every(([k]) => counts[k] === 0)) return null;
   return (
     <Card title="Did the checks pass?" note="Only the checks the runs started themselves, counted per run.">
       {CHECK_ROWS.map(([key, label, color]) => (
@@ -178,13 +141,12 @@ function ChecksCard({ phases }: { phases: TracePhase[] }) {
   );
 }
 
-/** The Work section: which files recurred, who used which tools, how the work changed, and whether the checks passed. */
+/** The Work section: which files recurred, who used which tools, and whether the checks passed. */
 export function AnalysisWork({ phases }: { phases: TracePhase[] }) {
   return (
     <>
       <FilesCard phases={phases} />
       <ToolsCard phases={phases} />
-      <MixCard phases={phases} />
       <ChecksCard phases={phases} />
     </>
   );

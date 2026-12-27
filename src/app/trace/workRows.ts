@@ -1,8 +1,5 @@
 import type { TraceEvent, TracePhase, TraceRun, TraceStep } from '../../core/trace';
-import { checkFate, toneCounts } from './stats';
-
-export const MIX_TONES = ['read', 'edit', 'check', 'fail'] as const;
-export type MixTone = (typeof MIX_TONES)[number];
+import { checkFate } from './stats';
 
 const FILE_ROWS = 16;
 const TOOL_ROWS = 10;
@@ -34,12 +31,6 @@ export interface WorkerRow extends Tally {
 
 export interface ToolRow extends Tally {
   name: string;
-}
-
-export interface PhaseMix {
-  name: string;
-  counts: Record<MixTone, number>;
-  total: number;
 }
 
 function runsIn(events: TraceEvent[]): TraceRun[] {
@@ -110,16 +101,6 @@ export function topTools(events: TraceEvent[]): ToolRow[] {
     .slice(0, TOOL_ROWS);
 }
 
-/** Tool calls of each phase by kind, for the phases that made any call. */
-export function phaseMix(phases: TracePhase[]): PhaseMix[] {
-  return phases
-    .map((phase) => {
-      const counts = toneCounts(phase.events);
-      return { name: phase.name, counts, total: MIX_TONES.reduce((sum, t) => sum + counts[t], 0) };
-    })
-    .filter((row) => row.total > 0);
-}
-
 /** How many runs started a check and passed at once, passed after a fix, or still failed at the end. */
 export function checkCounts(events: TraceEvent[]): Record<'first' | 'recovered' | 'failing', number> {
   const counts = { first: 0, recovered: 0, failing: 0 };
@@ -128,4 +109,11 @@ export function checkCounts(events: TraceEvent[]): Record<'first' | 'recovered' 
     if (fate !== 'none') counts[fate]++;
   }
   return counts;
+}
+
+/** Whether the Work section has anything to draw: a file, a tool call, or a run that started a check. */
+export function hasWork(phases: TracePhase[]): boolean {
+  const events = phases.flatMap((p) => p.events);
+  const checks = Object.values(checkCounts(events)).reduce((sum, n) => sum + n, 0);
+  return fileTable(phases).rows.length > 0 || topTools(events).length > 0 || checks > 0;
 }

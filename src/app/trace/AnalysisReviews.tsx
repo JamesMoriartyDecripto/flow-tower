@@ -10,12 +10,12 @@ function verdictOf(e: TraceEvent): string {
   return e.run?.verdict === 'changes' ? 'asked for changes' : 'approved';
 }
 
-function ConvergeCard({ phases }: { phases: TracePhase[] }) {
+function ObjectionsCard({ phases }: { phases: TracePhase[] }) {
   const rounds = reviewRounds(phases);
   const totals = rounds.map((r) => SEVERITY.reduce((sum, s) => sum + r.severity[s], 0));
   const max = Math.max(1, ...totals);
   return (
-    <Card title="Did the reviews converge?" note="Findings per review phase by severity, and each review with its verdict.">
+    <Card title="Did the objections go down?" note="Objections in each review, by how serious they are.">
       {rounds.map((r, i) => (
         <Bar
           key={r.name}
@@ -66,6 +66,7 @@ function OutcomeCard({ reviews }: { reviews: TraceEvent[] }) {
     ['postponed', counts.postponed],
     ['no outcome recorded', counts.unknown],
   ];
+  if (total === 0) return null;
   return (
     <Card title="How did the objections end?" note={`Of ${total} ${total === 1 ? 'objection' : 'objections'} in these reviews.`}>
       {rows.map(([label, n]) => (
@@ -75,12 +76,12 @@ function OutcomeCard({ reviews }: { reviews: TraceEvent[] }) {
   );
 }
 
-/** The Reviews section: whether the reviews converged, and how their objections ended. */
+/** The Reviews section: the objections of each review, and how they ended. */
 export function AnalysisReviews({ phases }: { phases: TracePhase[] }) {
   const reviews = reviewRounds(phases).flatMap((r) => r.runs);
   return (
     <>
-      <ConvergeCard phases={phases} />
+      <ObjectionsCard phases={phases} />
       <OutcomeCard reviews={reviews} />
     </>
   );

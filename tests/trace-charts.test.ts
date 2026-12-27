@@ -6,8 +6,7 @@ import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/t
 vi.stubGlobal('location', { search: '' });
 const { AnalysisPanel } = await import('../src/app/trace/Analysis');
 import { niceMax } from '../src/app/trace/chartParts';
-import { phaseTimes, spendSteps } from '../src/app/trace/chartRows';
-import { axis } from '../src/app/trace/time';
+import { phaseTimes } from '../src/app/trace/chartRows';
 
 const MIN = 60e3;
 
@@ -24,13 +23,10 @@ function jobWith(events: TraceEvent[]): TraceJob {
 }
 
 function render(job: TraceJob, focused: TraceEvent[]): string {
-  const events = job.phases.flatMap((p) => p.events);
   return renderToStaticMarkup(
     createElement(AnalysisPanel, {
       job,
       focused,
-      time: axis(events),
-      range: [0, 1],
       onOpen: () => undefined,
       onPick: () => undefined,
       tower: undefined,
@@ -74,25 +70,6 @@ describe('phaseTimes', () => {
   });
 });
 
-describe('spendSteps', () => {
-  it('runs the cost total in order of the end of each run, skipping events with no run', () => {
-    const second = event('b', 5 * MIN, 8 * MIN, { run: run('coder', { cost: 0.5 }) });
-    const first = event('a', 0, 2 * MIN, { run: run('coder', { cost: 0.25 }) });
-    const script = event('s', 0, 9 * MIN, { who: 'script' });
-    const steps = spendSteps([second, script, first], axis([first, second]), [0, 1]);
-    expect(steps.map((s) => s.event.id)).toEqual(['a', 'b']);
-    expect(steps.map((s) => s.total)).toEqual([0.25, 0.75]);
-  });
-
-  it('places each run on the range and clamps one that ends outside it', () => {
-    const early = event('a', 0, 2 * MIN, { run: run('coder', { cost: 1 }) });
-    const late = event('b', 8 * MIN, 10 * MIN, { run: run('coder', { cost: 1 }) });
-    const time = axis([early, late]);
-    const steps = spendSteps([early, late], time, [0, 0.5]);
-    expect(steps.map((s) => s.x)).toEqual([time.x(2 * MIN) / 0.5, 1]);
-  });
-});
-
 describe('AnalysisPanel', () => {
   const events = [
     event('a', 0, 10 * MIN, { run: run('coder') }),
@@ -133,16 +110,48 @@ describe('AnalysisPanel', () => {
     expect(html).not.toContain('No run went wrong in this range.');
   });
 
-  it('offers a Time section with its phase table', () => {
+  it('offers a Time section with its phase table, and no spend chart', () => {
     const html = render(jobWith(events), events);
     expect(html).toContain('Where did the time go?');
-    expect(html).toContain('How did the spend grow?');
+    expect(html).not.toContain('How did the spend grow?');
   });
 
-  it('writes the clock time of the start and of the end of the range under the spend chart', () => {
+  it('folds each of Time, Reviews, Work and Cost into a closed details named after it', () => {
+    const priced = events.map((e) => event(e.id, e.start, e.end, { run: run(e.run?.agent ?? 'coder', { cost: 0.5 }) }));
+    const html = render(jobWith(priced), priced);
+    expect(html).toContain('<details><summary>Time</summary>');
+    expect(html).toContain('<details><summary>Cost</summary>');
+    expect(html).not.toContain('<h1>Time</h1>');
+  });
+
+  it('draws no Cost section when no run records a cost', () => {
     const html = render(jobWith(events), events);
-    const start = new Date(0).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    expect(html).toContain(`>${start}</text>`);
+    expect(html).not.toContain('<summary>Cost</summary>');
+  });
+
+  it('draws no Work or Reviews section when the range has no files, tools, checks or reviews', () => {
+    const html = render(jobWith(events), events);
+    expect(html).not.toContain('<summary>Work</summary>');
+    expect(html).not.toContain('<summary>Reviews</summary>');
+    expect(html).not.toContain('Which files kept coming back?');
+    expect(html).not.toContain('Who used which tools?');
+    expect(html).not.toContain('Did the checks pass?');
+  });
+
+  it('draws the Work section and its files card when a run edited a file', () => {
+    const edit = event('e', 0, MIN, { run: run('coder', { files: ['src/a.ts'] }) });
+    const html = render(jobWith([edit]), [edit]);
+    expect(html).toContain('<summary>Work</summary>');
+    expect(html).toContain('Which files kept coming back?');
+    expect(html).toContain('Files that runs edited, or that an objection names.');
+  });
+
+  it('says how long a model was at work, and the longest pause', () => {
+    const early = event('a', 0, 10 * MIN, { run: run('coder') });
+    const late = event('b', 30 * MIN, 40 * MIN, { run: run('coder') });
+    const html = render(jobWith([early, late]), [early, late]);
+    expect(html).toContain('20 min with a model at work. The longest pause was 20 min.');
+    expect(html).not.toContain('of the time from start to end');
   });
 
   it('shows how the review objections ended, and says which ones have no recorded outcome', () => {
@@ -163,7 +172,9 @@ describe('AnalysisPanel', () => {
       ],
     };
     const html = render(job, [events[0], review]);
-    expect(html).toContain('Did the reviews converge?');
+    expect(html).toContain('Did the objections go down?');
+    expect(html).toContain('Objections in each review, by how serious they are.');
+    expect(html).not.toContain('converge');
     expect(html).toContain('Review 1 · reviewer: asked for changes');
     expect(html).toContain('How did the objections end?');
     expect(html).toContain('Of 2 objections in these reviews.');
@@ -172,7 +183,7 @@ describe('AnalysisPanel', () => {
 
   it('leaves out the Reviews section when no review ran in range', () => {
     const html = render(jobWith(events), events);
-    expect(html).not.toContain('Did the reviews converge?');
+    expect(html).not.toContain('Did the objections go down?');
     expect(html).not.toContain('How did the objections end?');
   });
 

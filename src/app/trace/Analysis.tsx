@@ -8,34 +8,32 @@ import { AnalysisWork } from './AnalysisWork';
 import { AnalysisAnswers, hasNode, type TowerShape } from './AnalysisAnswers';
 import './charts.css';
 import { Bar, Card, Legend } from './chartParts';
-import { reviewRounds } from './chartRows';
-import { axisOf, focusedEvents, scopedPhases, shownEvents } from './selectors';
+import { phaseTimes, reviewRounds } from './chartRows';
+import { focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { useStore, useTower } from '../store';
 import { jobPlace } from './words';
-import { busy, costOf, span } from './stats';
+import { busy, costOf, longestPause, span } from './stats';
 import { TONE } from './tones';
-import { duration, type TimeAxis } from './time';
+import { duration } from './time';
 import { eventsOf } from './view';
 import { costText } from './words';
+import { hasWork } from './workRows';
 
 const WORKING = TONE.measure;
 const IDLE = 'var(--line)';
 
 const answersRef = createRef<HTMLElement>();
 const overviewRef = createRef<HTMLElement>();
-const timeRef = createRef<HTMLElement>();
-const reviewsRef = createRef<HTMLElement>();
-const workRef = createRef<HTMLElement>();
-const costRef = createRef<HTMLElement>();
-const SECTIONS: [string, RefObject<HTMLElement | null>][] = [
-  ['Answers', answersRef],
-  ['Overview', overviewRef],
-  ['Time', timeRef],
-  ['Reviews', reviewsRef],
-  ['Work', workRef],
-  ['Cost', costRef],
-];
+const timeRef = createRef<HTMLDetailsElement>();
+const reviewsRef = createRef<HTMLDetailsElement>();
+const workRef = createRef<HTMLDetailsElement>();
+const costRef = createRef<HTMLDetailsElement>();
+
+function jumpTo(ref: RefObject<HTMLElement | null>) {
+  if (ref.current instanceof HTMLDetailsElement) ref.current.open = true;
+  ref.current?.scrollIntoView({ block: 'start' });
+}
 
 function Figures({ rows }: { rows: [string, string][] }) {
   return (
@@ -55,6 +53,7 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
   const working = busy(runs);
   const idle = all - working;
   const share = all > 0 ? Math.round((100 * working) / all) : 0;
+  const pause = longestPause(events).ms;
   const objections = runs.reduce((sum, e) => sum + (e.run?.findings.length ?? 0), 0);
   const failed = runs.filter((e) => e.failed).length;
   const rows: [string, string][] = [
@@ -66,7 +65,7 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
     ['Did not finish', String(failed)],
   ];
   return (
-    <Card title="In this range" note={`A model was working for ${share}% of the time from start to end.`}>
+    <Card title="In this range" note={`${duration(working)} with a model at work. The longest pause was ${duration(pause)}.`}>
       <Figures rows={rows} />
       <Bar
         name="Time"
@@ -90,8 +89,6 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
 interface PanelProps {
   job: TraceJob;
   focused: TraceEvent[];
-  time: TimeAxis;
-  range: [number, number];
   onOpen: (event: TraceEvent) => void;
   onPick: (events: TraceEvent[]) => void;
   tower: TowerShape | undefined;
@@ -99,22 +96,35 @@ interface PanelProps {
 }
 
 /** The analysis cards for the events in range; `focused` is what the time bar has in scope. */
-export function AnalysisPanel({ job, focused, time, range, onOpen, onPick, tower, onNode }: PanelProps) {
+export function AnalysisPanel({ job, focused, onOpen, onPick, tower, onNode }: PanelProps) {
   const phases = scopedPhases(job, focused);
   const events = phases.flatMap((p) => p.events);
   const runs = events.filter((e) => e.run !== undefined);
   const total = eventsOf(job).length;
   const hasReviews = reviewRounds(phases).length > 0;
+  const hasTime = phaseTimes(phases).length > 0;
+  const showWork = hasWork(phases);
+  const hasCost = costOf(events).known !== undefined;
+  const sections: [string, RefObject<HTMLElement | null>, boolean][] = [
+    ['Answers', answersRef, true],
+    ['Overview', overviewRef, true],
+    ['Time', timeRef, hasTime],
+    ['Reviews', reviewsRef, hasReviews],
+    ['Work', workRef, showWork],
+    ['Cost', costRef, hasCost],
+  ];
 
   return (
     <section className="panel trace-charts" aria-label="Analysis">
       <div className="panel-scroll">
         <nav className="jump">
-          {SECTIONS.filter(([name]) => name !== 'Reviews' || hasReviews).map(([name, ref]) => (
-            <button key={name} onClick={() => ref.current?.scrollIntoView({ block: 'start' })}>
-              {name}
-            </button>
-          ))}
+          {sections
+            .filter(([, , shown]) => shown)
+            .map(([name, ref]) => (
+              <button key={name} onClick={() => jumpTo(ref)}>
+                {name}
+              </button>
+            ))}
           <span className="dim">{`${focused.length} of ${total} ${total === 1 ? 'event' : 'events'}`}</span>
         </nav>
         {runs.length === 0 ? (
@@ -139,32 +149,38 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick, tower
                 <Overview events={events} runs={runs} />
               </div>
             </section>
-            <section ref={timeRef}>
-              <h1>Time</h1>
-              <div className="cards">
-                <AnalysisTime phases={phases} time={time} range={range} onOpen={onOpen} />
-              </div>
-            </section>
+            {hasTime && (
+              <details ref={timeRef}>
+                <summary>Time</summary>
+                <div className="cards">
+                  <AnalysisTime phases={phases} />
+                </div>
+              </details>
+            )}
             {hasReviews && (
-              <section ref={reviewsRef}>
-                <h1>Reviews</h1>
+              <details ref={reviewsRef}>
+                <summary>Reviews</summary>
                 <div className="cards">
                   <AnalysisReviews phases={phases} />
                 </div>
-              </section>
+              </details>
             )}
-            <section ref={workRef}>
-              <h1>Work</h1>
-              <div className="cards">
-                <AnalysisWork phases={phases} />
-              </div>
-            </section>
-            <section ref={costRef}>
-              <h1>Cost</h1>
-              <div className="cards">
-                <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
-              </div>
-            </section>
+            {showWork && (
+              <details ref={workRef}>
+                <summary>Work</summary>
+                <div className="cards">
+                  <AnalysisWork phases={phases} />
+                </div>
+              </details>
+            )}
+            {hasCost && (
+              <details ref={costRef}>
+                <summary>Cost</summary>
+                <div className="cards">
+                  <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
+                </div>
+              </details>
+            )}
           </>
         )}
       </div>
@@ -194,8 +210,6 @@ export function Analysis() {
     <AnalysisPanel
       job={job}
       focused={focused}
-      time={axisOf(job)}
-      range={range}
       onOpen={(e) => {
         openEvent(e.id);
         void goTo('trace');
