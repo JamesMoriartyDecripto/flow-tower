@@ -23,9 +23,16 @@ describe('runTimes', () => {
   });
 
   it('leaves a rebuilt run out and counts it', () => {
-    const { rows, rebuilt } = runTimes([runEvent('a', { rebuilt: true, steps: [step({ end: 4 })] })]);
+    const { rows, leftOut } = runTimes([runEvent('a', { rebuilt: true, steps: [step({ end: 4 })] })]);
     expect(rows).toEqual([]);
-    expect(rebuilt).toBe(1);
+    expect(leftOut).toBe(1);
+  });
+
+  it('leaves a run with no timed step out and counts it, next to a timed run that is kept', () => {
+    const events = [runEvent('a', { steps: [] }), runEvent('b', { steps: [step({ start: 0, end: 4 })] })];
+    const { rows, leftOut } = runTimes(events);
+    expect(rows).toEqual([{ agent: 'coder', total: 20, model: 0, tools: 4, other: 16 }]);
+    expect(leftOut).toBe(1);
   });
 });
 

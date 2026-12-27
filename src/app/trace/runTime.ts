@@ -11,7 +11,7 @@ export interface AgentTime {
 
 export interface RunTimes {
   rows: AgentTime[];
-  rebuilt: number;
+  leftOut: number;
 }
 
 export interface Reread {
@@ -45,17 +45,16 @@ function timed(run: TraceRun): TraceStep[] {
   return run.steps.filter((s) => s.end > s.start);
 }
 
-/** Per agent, the time of its runs: `model` the calls, `tools` the tool steps (time both cover counts as tools), `other` the rest. Rebuilt runs are left out and counted in `rebuilt`. */
+/** Per agent, the time of its runs: `model` the calls, `tools` the tool steps (time both cover counts as tools), `other` the rest. Runs rebuilt or with no timed step are left out and counted in `leftOut`. */
 export function runTimes(events: TraceEvent[]): RunTimes {
   const byAgent = new Map<string, AgentTime>();
-  let rebuilt = 0;
+  let leftOut = 0;
   for (const e of withRun(events)) {
-    if (e.run.rebuilt) {
-      rebuilt++;
+    const steps = timed(e.run);
+    if (e.run.rebuilt || steps.length === 0) {
+      leftOut++;
       continue;
     }
-    const steps = timed(e.run);
-    if (steps.length === 0) continue;
     const tools = busy(steps.filter((s) => s.kind === 'tool'));
     const union = busy(steps);
     const duration = e.end - e.start;
@@ -66,7 +65,7 @@ export function runTimes(events: TraceEvent[]): RunTimes {
     row.other += Math.max(0, duration - union);
     byAgent.set(e.run.agent, row);
   }
-  return { rows: [...byAgent.values()], rebuilt };
+  return { rows: [...byAgent.values()], leftOut };
 }
 
 /** The files that tools read in two runs or more, the most runs first, at most twelve; `files` counts all of them. */

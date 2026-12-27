@@ -29,6 +29,18 @@ describe('judge', () => {
     expect(judge(job(events)).answer).toBe('yes');
   });
 
+  it('says not yet when the gate passed and a check that ended after it failed', () => {
+    const gate = ev('g', 1, 2, { kind: 'gate' });
+    const check = ev('c', 3, 4, { kind: 'check', failed: true });
+    expect(judge(job([gate, check]))).toEqual({ answer: 'not yet', line: 'The gate passed, but a later check failed.', events: [gate, check] });
+  });
+
+  it('says ready to merge when the gate passed after a check that failed', () => {
+    const check = ev('c', 1, 2, { kind: 'check', failed: true });
+    const gate = ev('g', 3, 4, { kind: 'gate' });
+    expect(judge(job([check, gate])).answer).toBe('yes');
+  });
+
   it('says no when a check fails after the merge', () => {
     const events = [ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' }), ev('c', 3, 4, { kind: 'check', failed: true })];
     expect(judge(job(events))).toMatchObject({ answer: 'no', line: 'The last check of the project failed.' });

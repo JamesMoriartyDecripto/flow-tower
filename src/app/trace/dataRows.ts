@@ -135,7 +135,7 @@ function isNumber(text: string): boolean {
 }
 
 function guard(text: string): string {
-  return /^[=+\-@\t\r]/.test(text) && !isNumber(text) ? `'${text}` : text;
+  return /^\s*[=+\-@]/.test(text) && !isNumber(text) ? `'${text}` : text;
 }
 
 function quote(cell: string): string {

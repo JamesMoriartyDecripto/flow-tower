@@ -122,17 +122,20 @@ const offsetX = (page: Page) => page.evaluate(() => {
 });
 
 /**
- * Waits until the projection offset has stopped easing (two reads 250 ms apart agree) and returns it.
+ * Waits until the projection offset has stopped easing (three reads 250 ms apart agree) and returns it.
  * The offset glides toward its goal for a few hundred ms, so a single read can land mid-animation.
  */
 async function settledOffset(page: Page): Promise<number> {
   let last = 0;
   await expect
     .poll(async () => {
-      const first = await offsetX(page);
-      await page.waitForTimeout(250);
-      last = await offsetX(page);
-      return Math.abs(last - first);
+      const reads: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        if (i > 0) await page.waitForTimeout(250);
+        reads.push(await offsetX(page));
+      }
+      last = reads[2];
+      return Math.max(...reads) - Math.min(...reads);
     })
     .toBeLessThan(1);
   return last;

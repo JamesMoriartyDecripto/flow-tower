@@ -31,19 +31,23 @@ function tally(runs: RunEvent[], keep: (f: TraceFinding) => boolean): { count: n
 }
 
 function unfinished(runs: RunEvent[]): Point[] {
-  const groups = new Map<string, { agent: string; outcome: string; events: RunEvent[] }>();
+  const byAgent = new Map<string, RunEvent[]>();
   for (const e of runs.filter((r) => r.failed)) {
-    const outcome = e.run.outcome ?? 'no end recorded';
-    const key = `${e.run.agent}\n${outcome}`;
-    const group = groups.get(key) ?? { agent: e.run.agent, outcome, events: [] };
-    group.events.push(e);
-    groups.set(key, group);
+    byAgent.set(e.run.agent, [...(byAgent.get(e.run.agent) ?? []), e]);
   }
-  return [...groups.values()].map(({ agent, outcome, events }) => {
+  return [...byAgent].map(([agent, events]) => {
     const all = runs.filter((r) => r.run.agent === agent).length;
     const cost = costOf(events);
+    const outcomes = new Map<string, number>();
+    for (const e of events) {
+      const outcome = e.run.outcome ?? 'no end recorded';
+      outcomes.set(outcome, (outcomes.get(outcome) ?? 0) + 1);
+    }
+    const counted = outcomes.size > 1;
+    const words = [...outcomes].map(([outcome, n]) => `${counted ? `${n} ` : ''}${OUTCOME_WORDS[outcome] ?? outcome}`).join(', ');
+    const priced = cost.known === undefined ? '' : `, ${usd(cost.known)}`;
     return {
-      text: `${agent}: ${events.length} of ${countOf(all, 'run', 'runs')} did not finish (${OUTCOME_WORDS[outcome] ?? outcome}), ${usd(cost.known)}.`,
+      text: `${agent}: ${events.length} of ${countOf(all, 'run', 'runs')} did not finish (${words})${priced}.`,
       events,
       cost: cost.known,
     };
@@ -99,12 +103,11 @@ function seriousOpen(runs: RunEvent[]): Point[] {
 }
 
 function falseAlarms(runs: RunEvent[]): Point[] {
-  const judged = runs.flatMap((e) => e.run.findings).filter((f) => f.outcome !== undefined);
-  if (judged.length < 5) return [];
   const agents = [...new Set(runs.map((e) => e.run.agent))];
   return agents.flatMap((agent) => {
     const mine = runs.filter((e) => e.run.agent === agent);
     const outs = mine.flatMap((e) => e.run.findings).filter((f) => f.outcome !== undefined);
+    if (outs.length < 3) return [];
     const dropped = outs.filter((f) => f.outcome === 'dropped').length;
     if (2 * dropped <= outs.length) return [];
     return [

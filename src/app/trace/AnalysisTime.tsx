@@ -4,6 +4,7 @@ import { phaseTimes } from './chartRows';
 import { runTimes } from './runTime';
 import { TONE } from './tones';
 import { duration } from './time';
+import { countOf } from './words';
 
 const WORKING = TONE.measure;
 const IDLE = 'var(--line)';
@@ -56,7 +57,7 @@ function PhaseTimeCard({ phases }: { phases: TracePhase[] }) {
 }
 
 function RunTimeCard({ events }: { events: TraceEvent[] }) {
-  const { rows, rebuilt } = runTimes(events);
+  const { rows, leftOut } = runTimes(events);
   if (rows.length === 0) return null;
   const longest = Math.max(1, ...rows.map((r) => r.total));
   return (
@@ -81,7 +82,7 @@ function RunTimeCard({ events }: { events: TraceEvent[] }) {
           [IDLE, 'neither'],
         ]}
       />
-      {rebuilt > 0 && <p className="dim">{`${rebuilt} rebuilt ${rebuilt === 1 ? 'run' : 'runs'} left out.`}</p>}
+      {leftOut > 0 && <p className="dim">{`${countOf(leftOut, 'run has', 'runs have')} no recorded times inside and ${leftOut === 1 ? 'is' : 'are'} left out.`}</p>}
     </Card>
   );
 }

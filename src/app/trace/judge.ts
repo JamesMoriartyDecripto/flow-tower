@@ -21,7 +21,6 @@ function lastOfKind(events: TraceEvent[], kind: string): TraceEvent | undefined 
   return events.filter((e) => e.kind === kind).at(-1);
 }
 
-/** The last verdict of each reviewing agent, in the order the agents last reported. */
 function lastVerdicts(events: TraceEvent[]): Verdict[] {
   const byAgent = new Map<string, Verdict>();
   for (const e of events) {
@@ -39,13 +38,16 @@ export function judge(job: TraceJob): Judged {
     return { answer: 'yes', line: `Merged: ${merge.title}.`, events: [merge] };
   }
   const gate = lastOfKind(events, 'gate');
+  const check = lastOfKind(events, 'check');
   if (gate && !gate.failed) {
+    if (check?.failed && check.end > gate.end) {
+      return { answer: 'not yet', line: 'The gate passed, but a later check failed.', events: [gate, check] };
+    }
     return { answer: 'yes', line: 'Ready to merge: every check of the gate passed. No merge is recorded.', events: [gate] };
   }
   if (gate) {
     return { answer: 'not yet', line: gate.note ? `The gate said no: ${gate.note}.` : 'The gate said no.', events: [gate] };
   }
-  const check = lastOfKind(events, 'check');
   if (check?.failed) {
     return { answer: 'no', line: 'The last check of the project failed.', events: [check] };
   }
@@ -72,7 +74,6 @@ export function judge(job: TraceJob): Judged {
   return { answer: 'not recorded', line: 'The records do not say how it ended.', events: [] };
 }
 
-/** The runs whose findings match `keep`, with the number of matching findings. */
 function findingsWith(events: TraceEvent[], keep: (f: TraceFinding) => boolean): { count: number; events: TraceEvent[] } {
   let count = 0;
   const raisers: TraceEvent[] = [];

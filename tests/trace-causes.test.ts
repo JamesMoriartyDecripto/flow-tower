@@ -30,6 +30,30 @@ describe('wrong', () => {
     ]);
   });
 
+  it('counts one line per agent, with each outcome counted when an agent has more than one', () => {
+    const costed = (outcome: string, cost: number) => ev('x', 1, 2, { run: run({ agent: 'reviewer', outcome, cost }), failed: true });
+    const events = [
+      costed('crash', 0.02),
+      costed('crash', 0.005),
+      costed('empty-answer', 0.01),
+      costed('empty-answer', 0.004),
+      ev('ok', 9, 10, { run: run({ agent: 'reviewer', cost: 0.1 }) }),
+      ev('other', 11, 12, { run: run({ agent: 'coder', outcome: 'crash' }), failed: true }),
+    ];
+    expect(wrong(events).map((p) => p.text)).toEqual([
+      'reviewer: 4 of 5 runs did not finish (2 crashed, 2 gave an empty answer), $0.039.',
+      'coder: 1 of 1 run did not finish (crashed).',
+    ]);
+  });
+
+  it('ends the line after the parenthesis when no cost is recorded', () => {
+    const events = [
+      ev('a', 1, 2, { run: run({ agent: 'reviewer', outcome: 'empty-answer' }), failed: true }),
+      ev('b', 3, 4, { run: run({ agent: 'reviewer' }) }),
+    ];
+    expect(wrong(events).map((p) => p.text)).toEqual(['reviewer: 1 of 2 runs did not finish (gave an empty answer).']);
+  });
+
   it('says a failed check passed later when a later check is ok', () => {
     const events = [check('c1', 1, true), check('c2', 3)];
     expect(wrong(events)).toEqual([{ text: '1 of 2 checks failed, passed later.', events: [events[0]] }]);
@@ -74,14 +98,19 @@ describe('wrong', () => {
     expect(wrong(events)).toEqual([]);
   });
 
-  it('names an agent whose objections were mostly dropped, once five have an outcome', () => {
-    const dropped = Array.from({ length: 4 }, () => finding({ outcome: 'dropped' }));
-    const events = [ev('r', 1, 2, { run: run({ agent: 'reviewer', findings: [...dropped, finding({ outcome: 'fixed' })] }) })];
-    expect(wrong(events).map((p) => p.text)).toEqual(['reviewer: 4 of its 5 objections were dropped as wrong.']);
+  it('names an agent whose objections were mostly dropped, once it has three with an outcome', () => {
+    const events = [
+      ev('r', 1, 2, { run: run({ agent: 'reviewer', findings: [finding({ outcome: 'dropped' }), finding({ outcome: 'dropped' }), finding({ outcome: 'fixed' })] }) }),
+      ev('s', 3, 4, { run: run({ agent: 'security', findings: [finding({ outcome: 'fixed' })] }) }),
+    ];
+    expect(wrong(events).map((p) => p.text)).toEqual(['reviewer: 2 of its 3 objections were dropped as wrong.']);
   });
 
-  it('stays silent about dropped objections when fewer than five have an outcome', () => {
-    const events = [ev('r', 1, 2, { run: run({ agent: 'reviewer', findings: [finding({ outcome: 'dropped' }), finding({ outcome: 'dropped' })] }) })];
+  it('stays silent about dropped objections when an agent has fewer than three with an outcome', () => {
+    const events = [
+      ev('r', 1, 2, { run: run({ agent: 'reviewer', findings: [finding({ outcome: 'dropped' }), finding({ outcome: 'dropped' })] }) }),
+      ev('s', 3, 4, { run: run({ agent: 'security', findings: [finding({ outcome: 'fixed' }), finding({ outcome: 'fixed' }), finding({ outcome: 'fixed' })] }) }),
+    ];
     expect(wrong(events)).toEqual([]);
   });
 

@@ -54,6 +54,11 @@
   text-align: right;
 }
 
+.trace-charts .data th button {
+  width: 100%;
+  text-align: inherit;
+}
+
 .trace-charts .data tbody tr {
   cursor: pointer;
 }

@@ -90,6 +90,13 @@ describe('toCsv', () => {
     expect(toCsv(rows)).toContain(",'=1+1,");
   });
 
+  it('puts a quote in front of a formula that starts after spaces or a line break', () => {
+    const rows = dataRows([event({ title: ' =1+1' }), event({ id: 'n', title: '\n=2+2' })], 'events', phases);
+    const csv = toCsv(rows);
+    expect(csv).toContain(",' =1+1,");
+    expect(csv).toContain(`"'\n=2+2"`);
+  });
+
   it('leaves a negative number as it is', () => {
     const rows = dataRows([event({}, { inputTokens: -5 })], 'events', phases);
     const csv = toCsv(rows);
