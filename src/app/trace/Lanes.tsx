@@ -1,30 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent } from '../../core/trace';
-import { clearGaps, laneRows, placed, ticks } from './barModel';
+import { laneRows, placed } from './barModel';
 import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
 import { uiScale } from '../hud/Tooltip';
+import { LaneEvent, pct } from './LaneEvent';
 import { Playhead } from './Playhead';
+import { Ruler, placedGaps } from './Ruler';
 import { axisOf, shownEvents } from './selectors';
 import { rangeAsked, useTrace } from './store';
-import { clock, duration } from './time';
-import { TONE } from './tones';
-import { eventsOf, toneOf, toolsOf, trackOf, tracksOf, type Mark } from './view';
+import { eventsOf, tracksOf, trackOf } from './view';
 
 const RIGHT_PAD = 6;
 const ROW_HEIGHT = 22;
-const STRIP_MIN_PX = 46;
-const TITLE_MIN_PX = 90;
-const TICK_LABEL_PX = 90;
-const GAP_LABEL_MIN_PX = 56;
 
-const pct = (share: number) => `${share * 100}%`;
 const NO_HIDDEN = new Set<string>();
-
-function tonesOf(event: TraceEvent): Mark[] {
-  if (!event.run) return [];
-  return event.run.verdict ? event.run.findings.map((f) => f.severity) : toolsOf(event).map(toneOf);
-}
 
 /** The width in pixels of the element, kept current as it resizes. */
 function useWidth(): [(el: HTMLDivElement | null) => void, number] {
@@ -41,16 +31,14 @@ function useWidth(): [(el: HTMLDivElement | null) => void, number] {
 
 /** The ruler and one lane per track over the visible range; the lanes scroll, the names and the ruler stay in sight. */
 export function Lanes() {
-  const { job, range, hidden, event, picked, openEvent, toggleTrack, pick } = useTrace(
+  const { job, range, hidden, event, picked, toggleTrack } = useTrace(
     useShallow((s) => ({
       job: s.job,
       range: s.range,
       hidden: s.hidden,
       event: s.event,
       picked: s.picked,
-      openEvent: s.openEvent,
       toggleTrack: s.toggleTrack,
-      pick: s.pick,
     })),
   );
   const root = useRef<HTMLDivElement>(null);
@@ -65,6 +53,16 @@ export function Lanes() {
   );
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const scrubbing = useRef(false);
+  const onOpen = useCallback((e: TraceEvent, m: MouseEvent<HTMLButtonElement>) => {
+    const { picked: now, openEvent, pick } = useTrace.getState();
+    if (!(m.ctrlKey || m.metaKey || m.shiftKey)) {
+      openEvent(e.id);
+      return;
+    }
+    pick(now.has(e.id) ? [...now].filter((p) => p !== e.id) : [...now, e.id], false);
+  }, []);
+  const events = useMemo(() => (job ? eventsOf(job) : []), [job]);
+  const lanes = useMemo(() => laneRows(events, tracksOf(events)), [events]);
 
   // Not passive, so the wheel can be cancelled and the page never zooms with it.
   useEffect(() => {
@@ -84,7 +82,6 @@ export function Lanes() {
   }, [job]);
   if (!job) return null;
 
-  const togglePick = (id: string) => pick(picked.has(id) ? [...picked].filter((p) => p !== id) : [...picked, id], false);
   const cancel = () => {
     scrubbing.current = false;
     setSweep(null);
@@ -118,7 +115,7 @@ export function Lanes() {
     if (!sweep) return;
     setSweep(null);
     const far = Math.hypot(e.clientX - sweep.x0, e.clientY - sweep.y0) > 4;
-    pick(far ? idsIn(root.current, sweepBox(sweep)) : [], sweep.add);
+    useTrace.getState().pick(far ? idsIn(root.current, sweepBox(sweep)) : [], sweep.add);
   };
 
   const time = axisOf(job);
@@ -126,36 +123,16 @@ export function Lanes() {
     const p = placed(time, range, e.start, e.end);
     return p ? [{ event: e, ...p }] : [];
   });
-  const gaps = time.gaps.flatMap((g) => {
-    const p = placed(time, range, g.from, g.to);
-    return p ? [{ ...g, ...p }] : [];
-  });
-  const lanes = laneRows(
-    bars.map((b) => b.event),
-    tracksOf(eventsOf(job)),
-  );
+  const gaps = placedGaps(time, range);
   const clipWidth = Math.max(0, boxWidth - nameWidth - RIGHT_PAD);
   const k = uiScale();
   const lasso = sweep && sweepBox(sweep);
-  const shownTicks = ticks(time, range).filter((tick) => tick.x * clipWidth + TICK_LABEL_PX <= clipWidth);
-  const labelled = clearGaps(gaps, shownTicks, clipWidth, TICK_LABEL_PX, GAP_LABEL_MIN_PX);
 
   return (
     <div className="lanes" ref={setRoot} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancel}>
       <div className="lanes-ruler">
         <span ref={nameRef} />
-        <div className="ruler">
-          {labelled.map((g) => (
-            <span key={g.from} className="gap-label" style={{ left: pct(g.left), width: pct(g.width) }}>
-              {duration(g.to - g.from)}
-            </span>
-          ))}
-          {shownTicks.map((tick, i) => (
-            <span key={tick.t} className="tick" style={{ left: pct(tick.x) }}>
-              {clock(tick.t, shownTicks[i - 1]?.t)}
-            </span>
-          ))}
-        </div>
+        <Ruler job={job} clipWidth={clipWidth} />
       </div>
       {lanes.map(({ track, row, n }) => (
         <div key={track} className={hidden.has(track) ? 'lane off' : 'lane'}>
@@ -168,32 +145,19 @@ export function Lanes() {
             ))}
             {bars
               .filter((b) => trackOf(b.event) === track)
-              .map(({ event: e, left, width }) => {
-                const px = width * clipWidth;
-                const tones = px > STRIP_MIN_PX ? tonesOf(e) : [];
-                const classes = ['ev', e.failed ? 'bad' : '', e.id === event ? 'on' : '', picked.has(e.id) ? 'picked' : '']
-                  .filter(Boolean)
-                  .join(' ');
-                return (
-                  <button
-                    key={e.id}
-                    className={classes}
-                    data-id={e.id}
-                    style={{ left: pct(left), width: pct(width), top: (row.get(e) ?? 0) * ROW_HEIGHT + 2 }}
-                    aria-label={`${e.title}, ${e.run?.agent ?? e.who}, ${duration(e.end - e.start)}`}
-                    onClick={(m) => (m.ctrlKey || m.metaKey || m.shiftKey ? togglePick(e.id) : openEvent(e.id))}
-                  >
-                    {tones.length > 0 && (
-                      <span className="strip">
-                        {tones.map((mark, i) => (
-                          <i key={i} style={{ background: TONE[mark] }} />
-                        ))}
-                      </span>
-                    )}
-                    {px > TITLE_MIN_PX && <span className="ev-title">{e.title}</span>}
-                  </button>
-                );
-              })}
+              .map(({ event: e, left, width }) => (
+                <LaneEvent
+                  key={e.id}
+                  event={e}
+                  left={left}
+                  width={width}
+                  top={(row.get(e) ?? 0) * ROW_HEIGHT + 2}
+                  px={width * clipWidth}
+                  on={e.id === event}
+                  picked={picked.has(e.id)}
+                  onOpen={onOpen}
+                />
+              ))}
           </div>
         </div>
       ))}

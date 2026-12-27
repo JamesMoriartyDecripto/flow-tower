@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { drawnRange, drawnStill, layerStyle } from '../src/app/trace/barModel';
+import type { TraceEvent } from '../src/core/trace';
+import { drawnRange, drawnStill, laneRows, layerStyle } from '../src/app/trace/barModel';
+
+function event(id: string, start: number, end: number): TraceEvent {
+  return { id, phase: 0, who: 'script', kind: 'step', title: id, start, end, failed: false };
+}
+
+describe('laneRows over all events', () => {
+  const events = [event('a', 0, 10), event('b', 5, 15), event('c', 12, 20)];
+  const [lane] = laneRows(events, ['script']);
+
+  it('gives every event a row in its lane', () => {
+    for (const e of events) expect(lane.row.has(e)).toBe(true);
+  });
+
+  it('puts two events that overlap in time on different rows, and reuses a row once it is free', () => {
+    const [a, b, c] = events;
+    expect(lane.row.get(a)).not.toBe(lane.row.get(b));
+    expect(lane.row.get(c)).toBe(lane.row.get(a));
+    expect(lane.n).toBe(2);
+  });
+});
 
 describe('drawnRange', () => {
   it('widens a visible part by one of its widths on each side', () => {
