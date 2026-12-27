@@ -32,25 +32,28 @@ function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** One reduced-motion tick: opens the next event of the clip, or stops replay after the last one. */
+export function stepReplay(): void {
+  const state = useTrace.getState();
+  const order = clipOrder(state);
+  if (order.length === 0) {
+    const { event, step } = state;
+    step(1, true);
+    if (useTrace.getState().event === event) useTrace.setState({ playing: false });
+    return;
+  }
+  const at = state.event === undefined ? -1 : order.indexOf(state.event);
+  const next = order[at + 1];
+  if (next === undefined) useTrace.setState({ playing: false });
+  else state.openEvent(next, true);
+}
+
 /** Moves the playhead while replay is on: smoothly across the range, or event by event when reduced. */
 export function useReplay(playing: boolean, speed: number) {
   useEffect(() => {
     if (!playing) return;
     if (reducedMotion()) {
-      const id = window.setInterval(() => {
-        const state = useTrace.getState();
-        const order = clipOrder(state);
-        if (order.length === 0) {
-          const { event, step } = state;
-          step(1);
-          if (useTrace.getState().event === event) useTrace.setState({ playing: false });
-          return;
-        }
-        const at = state.event === undefined ? -1 : order.indexOf(state.event);
-        const next = order[at + 1];
-        if (next === undefined) useTrace.setState({ playing: false });
-        else state.openEvent(next, true);
-      }, STEP_MS / speed);
+      const id = window.setInterval(stepReplay, STEP_MS / speed);
       return () => window.clearInterval(id);
     }
     let last = performance.now();

@@ -489,6 +489,13 @@ describe('trace store: the replay clip and the playhead', () => {
     expect(useTrace.getState()).toMatchObject({ head: 0.2, from: 0.2 });
   });
 
+  it('keeps the playhead MIN_SPAN inside the end of the range', () => {
+    useTrace.setState({ range: [0.2, 0.5] });
+    useTrace.getState().setHead(0.5);
+    expect(useTrace.getState().head).toBeCloseTo(0.499);
+    expect(useTrace.getState().head).toBeLessThan(0.5);
+  });
+
   it('leaves the clip alone when the playhead is on it', () => {
     useTrace.getState().openEvent('a1');
     const at = axisOf(job).x(MIN) + 0.01;
@@ -603,6 +610,18 @@ describe('trace store: problems, tracks, picks, search', () => {
     expect([...useTrace.getState().picked]).toEqual(['a1', 'r1']);
     useTrace.getState().pick(['r2'], false);
     expect([...useTrace.getState().picked]).toEqual(['r2']);
+  });
+
+  it('closes the open event when a pick is made', () => {
+    useTrace.setState({ event: 'a1' });
+    useTrace.getState().pick(['r1'], false);
+    expect(useTrace.getState().event).toBeUndefined();
+  });
+
+  it('keeps the open event when the pick is empty', () => {
+    useTrace.setState({ event: 'a1' });
+    useTrace.getState().pick([], false);
+    expect(useTrace.getState().event).toBe('a1');
   });
 
   it('keeps the search text', () => {

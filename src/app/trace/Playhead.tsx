@@ -41,10 +41,12 @@ export function Playhead({ width, offset }: { width: number; offset: number }) {
     setDragging(true);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
     const box = clipBox(e.currentTarget);
     if (box) useTrace.getState().setHead(shareOnAxis(e.clientX, box, useTrace.getState().range));
   };
   const onUp = () => {
+    if (!dragging) return;
     setDragging(false);
     useTrace.setState({ playing: resume.current });
     resume.current = false;

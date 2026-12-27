@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob } from '../src/core/trace';
 import { filtersText, headAfter, lineAt, REPLAY_MS, replayLabel } from '../src/app/trace/replay';
-import { tickOf } from '../src/app/trace/useReplay';
-import { shareOnAxis } from '../src/app/trace/laneHands';
+import { stepReplay, tickOf } from '../src/app/trace/useReplay';
+import { pickedWith, shareOnAxis } from '../src/app/trace/laneHands';
+import { runTraceAction } from '../src/app/trace/keys';
 import { useTrace } from '../src/app/trace/store';
 
 describe('shareOnAxis', () => {
@@ -186,5 +187,67 @@ describe('tickOf', () => {
   it('respects a chosen start inside the event', () => {
     const state = clipOf(['first'], 0.05, 0.05);
     expect(tickOf(state, 0, 1)).toEqual({ head: 0.05, playing: true });
+  });
+});
+
+function reducedReplayOf(picked: string[]) {
+  useTrace.setState({ job, range: [0, 1], settled: [0, 1], event: undefined, pinned: undefined, from: undefined, playing: true, picked: new Set(picked) });
+  const visited: (string | undefined)[] = [];
+  for (let tick = 0; tick < 4; tick++) {
+    stepReplay();
+    visited.push(useTrace.getState().event);
+  }
+  return { visited, playing: useTrace.getState().playing };
+}
+
+describe('reduced-motion replay', () => {
+  it('goes through every event of the range, then stops', () => {
+    expect(reducedReplayOf([])).toEqual({ visited: ['first', 'second', 'last', 'last'], playing: false });
+  });
+
+  it('goes only through the picked events, then stops', () => {
+    expect(reducedReplayOf(['first', 'second'])).toEqual({ visited: ['first', 'second', 'second', 'second'], playing: false });
+  });
+});
+
+describe('picking closes the open event', () => {
+  it('closes the open event when a pick is made', () => {
+    useTrace.setState({ job, event: 'first' });
+    useTrace.getState().pick(['second'], false);
+    expect(useTrace.getState().event).toBeUndefined();
+  });
+
+  it('keeps the open event when the pick is empty', () => {
+    useTrace.setState({ job, event: 'first' });
+    useTrace.getState().pick([], false);
+    expect(useTrace.getState().event).toBe('first');
+  });
+});
+
+describe('Esc after a replay', () => {
+  it('brings the whole tower back when the replay has stopped', () => {
+    useTrace.setState({ job, event: 'first', head: 0.5, playing: false });
+    runTraceAction('back');
+    expect(useTrace.getState().head).toBe(1);
+  });
+
+  it('leaves the playhead alone while playing', () => {
+    useTrace.setState({ job, event: 'first', head: 0.5, playing: true });
+    runTraceAction('back');
+    expect(useTrace.getState().head).toBe(0.5);
+  });
+});
+
+describe('pickedWith', () => {
+  it('picks the open event when nothing is picked and Ctrl lands on another event', () => {
+    expect(pickedWith('first', new Set(), 'second')).toEqual(['first', 'second']);
+  });
+
+  it('unpicks the open event when Ctrl lands on it again', () => {
+    expect(pickedWith('first', new Set(), 'first')).toEqual([]);
+  });
+
+  it('removes an already picked event and keeps the others', () => {
+    expect(pickedWith(undefined, new Set(['a', 'b']), 'a')).toEqual(['b']);
   });
 });

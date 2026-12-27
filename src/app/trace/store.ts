@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
-import { MIN_SPAN } from './barDrag';
-import { spansIn, spansOf } from './clip';
+import { MIN_SPAN as MIN_WIDTH } from './barDrag';
+import { MIN_SPAN, spansIn, spansOf } from './clip';
 import { withOpened, type OpenedJob } from './opened';
 import { belongs, jobsFor, NO_SCOPE, type Scope } from './scope';
 import type { Span } from './replay';
@@ -64,7 +64,7 @@ interface TraceState extends View {
   openEvent(id: string, keepClip?: boolean): void;
   setHead(share: number): void;
   clearHead(): void;
-  step(direction: 1 | -1): void;
+  step(direction: 1 | -1, keepClip?: boolean): void;
   nextProblem(): void;
   toggleTrack(track: string, only: boolean): void;
   pick(ids: string[], add: boolean): void;
@@ -78,9 +78,9 @@ function viewDefaults(): View {
 }
 
 function clampRange(a: number, b: number): [number, number] {
-  const lo = Math.min(Math.max(Math.min(a, b), 0), 1 - MIN_SPAN);
+  const lo = Math.min(Math.max(Math.min(a, b), 0), 1 - MIN_WIDTH);
   const hi = Math.min(Math.max(a, b), 1);
-  return [lo, Math.max(hi, lo + MIN_SPAN)];
+  return [lo, Math.max(hi, lo + MIN_WIDTH)];
 }
 
 function keptFrom(from: number | undefined, range: [number, number]): number | undefined {
@@ -122,7 +122,6 @@ function jobUrl({ source, project, job }: JobKey): string {
 let latestOpen = 0;
 
 const SETTLE_MS = 120;
-const HEAD_INSET = 0.001;
 
 interface Gesture {
   range: [number, number];
@@ -281,14 +280,14 @@ export const useTrace = create<TraceState>()((set, get) => ({
   setHead(share) {
     const state = get();
     const [lo, hi] = state.range;
-    const at = Math.min(Math.max(share, lo), hi - HEAD_INSET);
+    const at = Math.min(Math.max(share, lo), hi - MIN_SPAN);
     const held = clipSpans(state).some(([a, b]) => at >= a && at <= b);
     set({ head: at, from: at, ...(!held && { pinned: [] }) });
   },
 
   clearHead: () => set({ head: 1, from: undefined }),
 
-  step(direction) {
+  step(direction, keepClip = false) {
     const { job, range, hidden, picked, query, event } = get();
     if (!job) return;
     const focused = focusedEvents(shownEvents(job, range, hidden), picked, query);
@@ -296,7 +295,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const last = focused.length - 1;
     const target = at < 0 ? (direction > 0 ? 0 : last) : Math.min(Math.max(at + direction, 0), last);
     const next = focused[target];
-    if (next && next.id !== event) get().openEvent(next.id);
+    if (next && next.id !== event) get().openEvent(next.id, keepClip);
   },
 
   nextProblem() {
@@ -317,7 +316,10 @@ export const useTrace = create<TraceState>()((set, get) => ({
     set({ hidden: hidden.has(track) ? new Set([...hidden].filter((t) => t !== track)) : new Set([...hidden, track]) });
   },
 
-  pick: (ids, add) => set({ picked: new Set(add ? [...get().picked, ...ids] : ids), pinned: undefined, from: undefined }),
+  pick(ids, add) {
+    const picked = new Set(add ? [...get().picked, ...ids] : ids);
+    set({ picked, pinned: undefined, from: undefined, ...(picked.size > 0 && { event: undefined }) });
+  },
 
   search: (query) => set({ query }),
 }));

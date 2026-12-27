@@ -44,6 +44,12 @@ export function wheelRange(e: WheelEvent, range: Visible, box: DOMRect, overflow
   return zoomed(range, shareAt(e.clientX, box), e.deltaY);
 }
 
+/** The picked ids after a Ctrl, Cmd or Shift click on `id`: with nothing picked, an open event counts as picked first. */
+export function pickedWith(event: string | undefined, picked: ReadonlySet<string>, id: string): string[] {
+  const base = picked.size === 0 && event !== undefined ? [event] : [...picked];
+  return base.includes(id) ? base.filter((p) => p !== id) : [...base, id];
+}
+
 /** The rectangle a sweep covers, from its two corners in either order. */
 export function sweepBox(s: Sweep): Box {
   return {

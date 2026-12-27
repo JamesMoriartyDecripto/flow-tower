@@ -3,7 +3,7 @@ import { REPLAY_MS, type Span } from './replay';
 import { axisOf } from './selectors';
 import { eventsOf } from './view';
 
-const MIN_SPAN = 0.001;
+export const MIN_SPAN = 0.001;
 const REPLAY_MS_PER_EVENT = 3e3;
 const REPLAY_MS_MIN = 6e3;
 
