@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_SPAN, movedRange, panned, zoomed } from '../src/app/trace/barDrag';
 import type { Visible } from '../src/app/trace/barModel';
+import { wheelRange } from '../src/app/trace/laneHands';
 
 /** Equal ranges up to float noise: 0.2 + 0.1 is not exactly 0.3. */
 function expectRange(actual: Visible, expected: Visible) {
@@ -72,5 +73,41 @@ describe('zooming with the wheel', () => {
     expect(b - a).toBeCloseTo(MIN_SPAN);
     expect(a).toBeGreaterThanOrEqual(0);
     expect(b).toBeLessThanOrEqual(1);
+  });
+});
+
+/** A wheel event with only the fields the lanes read. */
+function wheel(init: { deltaX?: number; deltaY?: number; clientX?: number; shiftKey?: boolean; ctrlKey?: boolean }) {
+  return { deltaX: 0, deltaY: 0, clientX: 0, shiftKey: false, ctrlKey: false, ...init } as WheelEvent;
+}
+
+/** A clip box from x 100 to x 300, so a pointer at x 200 sits at the middle. */
+const BOX = { left: 100, width: 200 } as DOMRect;
+
+describe('the lanes wheel', () => {
+  it('zooms in at the pointer when the lanes fit', () => {
+    const [a, b] = wheelRange(wheel({ deltaY: -100, clientX: 200 }), [0.2, 0.6], BOX, false) as Visible;
+    expect(b - a).toBeLessThan(0.4);
+    expect(a + 0.5 * (b - a)).toBeCloseTo(0.4);
+  });
+
+  it('pans with Shift + wheel', () => {
+    const [a, b] = wheelRange(wheel({ deltaY: 800, shiftKey: true }), [0.2, 0.6], BOX, false) as Visible;
+    expectRange([a, b], [0.6, 1]);
+  });
+
+  it('pans with a sideways wheel', () => {
+    const [a, b] = wheelRange(wheel({ deltaX: 400, clientX: 200 }), [0.2, 0.6], BOX, false) as Visible;
+    expectRange([a, b], [0.4, 0.8]);
+  });
+
+  it('leaves a plain vertical wheel to scroll the overflowing lanes', () => {
+    expect(wheelRange(wheel({ deltaY: 100, clientX: 200 }), [0.2, 0.6], BOX, true)).toBeUndefined();
+  });
+
+  it('zooms with Ctrl + wheel even when the lanes overflow', () => {
+    const range = wheelRange(wheel({ deltaY: -100, ctrlKey: true, clientX: 200 }), [0.2, 0.6], BOX, true);
+    expect(range).toBeDefined();
+    expect((range as Visible)[1] - (range as Visible)[0]).toBeLessThan(0.4);
   });
 });

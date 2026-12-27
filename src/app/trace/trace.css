@@ -133,6 +133,28 @@
   opacity: 0.35;
 }
 
+.ev.picked {
+  outline: 1px solid var(--amber);
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--amber);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.lasso {
+  position: fixed;
+  border: 1px dashed var(--amber);
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
+  pointer-events: none;
+  z-index: 5;
+}
+
 .gap {
   position: absolute;
   top: 0;

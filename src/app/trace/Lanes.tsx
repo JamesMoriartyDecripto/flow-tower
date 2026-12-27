@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { TraceEvent } from '../../core/trace';
 import { laneRows, placed, ticks } from './barModel';
+import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
 import { axisOf, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { clock, duration } from './time';
@@ -35,9 +36,70 @@ function useWidth(): [(el: HTMLDivElement | null) => void, number] {
 
 /** The ruler and one lane per track over the visible range; the lanes scroll, the names and the ruler stay in sight. */
 export function Lanes() {
-  const { job, compress, range, hidden, event, openEvent, toggleTrack } = useTrace();
+  const { job, compress, range, hidden, event, picked, head, openEvent, toggleTrack, pick } = useTrace();
+  const root = useRef<HTMLDivElement>(null);
   const [boxRef, boxWidth] = useWidth();
+  const setRoot = useCallback(
+    (el: HTMLDivElement | null) => {
+      root.current = el;
+      boxRef(el);
+    },
+    [boxRef],
+  );
+  const [sweep, setSweep] = useState<Sweep | null>(null);
+  const scrubbing = useRef(false);
+
+  // Not passive, so the wheel can be cancelled and the page never zooms with it.
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const clip = el.querySelector('.clip');
+      if (!clip) return;
+      const scroller = el.closest<HTMLElement>('.trace-time');
+      const overflows = scroller !== null && scroller.scrollHeight > scroller.clientHeight + 1;
+      const next = wheelRange(e, useTrace.getState().range, clip.getBoundingClientRect(), overflows);
+      if (!next) return;
+      e.preventDefault();
+      useTrace.getState().setRange(next);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [job]);
   if (!job) return null;
+
+  const togglePick = (id: string) => pick(picked.has(id) ? [...picked].filter((p) => p !== id) : [...picked, id], false);
+  const scrub = (clientX: number) => {
+    const box = root.current?.querySelector('.clip')?.getBoundingClientRect();
+    if (!box) return;
+    const [a, b] = useTrace.getState().range;
+    useTrace.setState({ head: a + shareAt(clientX, box) * (b - a) });
+  };
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (target?.closest('.lanes-ruler')) {
+      scrubbing.current = true;
+      scrub(e.clientX);
+      return;
+    }
+    setSweep({ x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, add: e.shiftKey });
+  };
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (scrubbing.current) return scrub(e.clientX);
+    if (sweep) setSweep({ ...sweep, x1: e.clientX, y1: e.clientY });
+  };
+  const onUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (scrubbing.current) {
+      scrubbing.current = false;
+      return;
+    }
+    if (!sweep) return;
+    setSweep(null);
+    const far = Math.hypot(e.clientX - sweep.x0, e.clientY - sweep.y0) > 4;
+    pick(far ? idsIn(root.current, sweepBox(sweep)) : [], sweep.add);
+  };
 
   const time = axisOf(job, compress);
   const bars = shownEvents(job, compress, range, new Set()).flatMap((e) => {
@@ -55,7 +117,7 @@ export function Lanes() {
   const clipWidth = Math.max(0, boxWidth - NAME_WIDTH - RIGHT_PAD);
 
   return (
-    <div className="lanes" ref={boxRef}>
+    <div className="lanes" ref={setRoot} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}>
       <div className="lanes-ruler">
         <span />
         <div className="ruler">
@@ -82,14 +144,17 @@ export function Lanes() {
               .map(({ event: e, left, width }) => {
                 const px = width * clipWidth;
                 const tones = px > STRIP_MIN_PX ? tonesOf(e) : [];
-                const classes = ['ev', e.failed ? 'bad' : '', e.id === event ? 'on' : ''].filter(Boolean).join(' ');
+                const classes = ['ev', e.failed ? 'bad' : '', e.id === event ? 'on' : '', picked.has(e.id) ? 'picked' : '']
+                  .filter(Boolean)
+                  .join(' ');
                 return (
                   <button
                     key={e.id}
                     className={classes}
+                    data-id={e.id}
                     style={{ left: pct(left), width: pct(width), top: (row.get(e) ?? 0) * ROW_HEIGHT + 2 }}
                     aria-label={`${e.title}, ${e.run?.agent ?? e.who}, ${duration(e.end - e.start)}`}
-                    onClick={() => openEvent(e.id)}
+                    onClick={(m) => (m.ctrlKey || m.metaKey || m.shiftKey ? togglePick(e.id) : openEvent(e.id))}
                   >
                     {tones.length > 0 && (
                       <span className="strip">
@@ -105,6 +170,10 @@ export function Lanes() {
           </div>
         </div>
       ))}
+      {head < 1 && head >= range[0] && head <= range[1] && (
+        <div className="playhead" style={{ left: NAME_WIDTH + ((head - range[0]) / (range[1] - range[0])) * clipWidth }} />
+      )}
+      {sweep && <div className="lasso" style={sweepBox(sweep)} />}
     </div>
   );
 }
