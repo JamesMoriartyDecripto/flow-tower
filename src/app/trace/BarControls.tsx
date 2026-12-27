@@ -3,6 +3,7 @@ import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { filtersText, headAfter } from './replay';
 import { axisOf } from './selectors';
+import { Share } from './Share';
 import { useTrace } from './store';
 import { clock } from './time';
 import { eventsOf, isProblem } from './view';
@@ -101,6 +102,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
       <button className="btn" disabled={filters.length === 0} onClick={showWhole}>
         Whole job
       </button>
+      <Share />
       <input
         type="search"
         aria-label="Search events"

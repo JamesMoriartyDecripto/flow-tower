@@ -9,6 +9,7 @@ import { THEMES } from '../themes';
 import { useDialogFocus } from './dialog';
 import { SharingSection } from './Sharing';
 import { UpdatesSection } from './Updates';
+import { openTimelineFile } from '../trace/Share';
 import { VoiceLearning } from './VoiceLearning';
 
 /** The label of the row a control sits in: its accessible name (sliders and switches have no text). */
@@ -220,6 +221,9 @@ export function Settings() {
             <h3>Interface</h3>
             <Row label="Controls hint" hint="The shortcut line at the bottom of the screen.">
               <Toggle on={prefs.hints} onChange={(hints) => prefs.set({ hints })} />
+            </Row>
+            <Row label="Open a timeline file" hint="Opens a .tower file saved with Share, in the trace space.">
+              <button className="btn" onClick={openTimelineFile}>Open a timeline file</button>
             </Row>
             <Row label="Reset" hint="Forget all saved preferences in this browser.">
               <button className="btn" onClick={resetPrefs} title="Forget all saved preferences in this browser and reload">Reset to defaults</button>

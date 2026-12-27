@@ -35,6 +35,7 @@ import { CAMERA_START } from './theme';
 import { runTraceAction, spaceKey, traceKey } from './trace/keys';
 import { useTrace } from './trace/store';
 import { TimeTower } from './trace/TimeTower';
+import { useTimelineDrop } from './trace/Share';
 
 const TraceSpace = lazy(() => import('./trace/TraceSpace'));
 
@@ -43,6 +44,7 @@ export function App() {
   useLiveSync();
   useDemoSimulator();
   useKeyboard();
+  useTimelineDrop();
   const tower = useTower();
   const error = useStore((s) => s.error);
   const selected = useStore((s) => s.selected);
