@@ -141,8 +141,8 @@ test('at 1920px with one name the top bar shows no overflow fades', async ({ pag
   await expect(bar).not.toHaveClass(/more-right/);
 });
 
-test('at 800px with the nested tower the top bar shows the right fade', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: HEIGHT });
+test('at 640px with the nested tower the top bar shows the right fade', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: HEIGHT });
   await openNested(page);
   await expect(page.locator('.topbar')).toHaveClass(/more-right/);
 });
@@ -160,8 +160,8 @@ test('after the window narrows to 390px the current tower name is inside the win
     .toBe(true);
 });
 
-test('at 800px a vertical wheel over the header scrolls the breadcrumb sideways', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: HEIGHT });
+test('at 640px a vertical wheel over the header scrolls the breadcrumb sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: HEIGHT });
   await openNested(page);
   const scroller = page.locator('.topbar-scroll');
   const before = await scroller.evaluate((el) => el.scrollLeft);

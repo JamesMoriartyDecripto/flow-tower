@@ -123,6 +123,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }])
     expect(edges.rowsShown || edges.gap <= 16, JSON.stringify(edges)).toBe(true);
 
     const layers = await page.locator('.layernav > .panel-scroll > button').count() - 1;
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await pressUntil(page, 'PageDown', (s) => s.focusedLayer === layers - 1);
     await expect.poll(() => page.evaluate(() => {
       const nav = document.querySelector('.layernav')!.getBoundingClientRect();
