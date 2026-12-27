@@ -89,6 +89,34 @@ describe('Trace voice tools', () => {
     expect(reply).toEqual({ event: 1, which: 'tool_input', text: 'the call input', truncated: false });
   });
 
+  it('reads the open tool call when the event is named by its number', async () => {
+    const callJob = {
+      id: 'job-7',
+      title: 'Flow Tower #529',
+      phases: [{
+        name: 'Build',
+        kind: 'work',
+        events: [{
+          ...event('c7', 'Write tools', 0),
+          run: {
+            agent: 'coder',
+            inputs: [],
+            steps: [
+              { kind: 'call', name: 'model', failed: false, start: 0, end: 1, tone: 'read', cut: false },
+              { kind: 'tool', name: 'read', failed: false, start: 1, end: 2, tone: 'read', cut: false, input: { hash: 'h-named' } },
+            ],
+            files: [],
+            findings: [],
+          },
+        }],
+      }],
+    } as unknown as TraceJob;
+    const entry = { job: callJob, from: 'a file', made: 0, texts: { 'h-named': 'the named input' } };
+    useTrace.setState({ job: callJob, opened: [entry], event: 'c7', call: 1 });
+    const reply = parse(await runTraceTool('trace_text', { event: 1, which: 'tool_input' }));
+    expect(reply).toEqual({ event: 1, which: 'tool_input', text: 'the named input', truncated: false });
+  });
+
   it('answers every figures topic for the open job', async () => {
     for (const topic of ['time', 'cost', 'reviews', 'files', 'tools', 'problems']) {
       const reply = parse(await runTraceTool('trace_figures', { topic }));

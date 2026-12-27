@@ -68,6 +68,7 @@
   flex: 1;
   margin-right: 6px;
   cursor: grab;
+  touch-action: none;
 }
 
 .overview .ph {

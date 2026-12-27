@@ -323,12 +323,13 @@ test('a phase opens on click, and a drag of the visible range after it opens no 
   await phase.hover();
   const tip = page.getByRole('tooltip');
   await expect(tip).toBeVisible();
-  const [first, runs] = (await tip.innerText()).split('\n');
-  expect(first).toBe(name);
-  expect(runs).toMatch(/^\d+ runs? · /);
+  const lines = (await tip.innerText()).split('\n');
+  expect(lines[0]).toBe(name);
+  expect(lines[2]).toMatch(/^\d+ runs? · /);
 
   await phase.click();
   await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 
   const grip = page.getByRole('button', { name: 'End of the visible range' });
   await grip.focus();
@@ -342,7 +343,25 @@ test('a phase opens on click, and a drag of the visible range after it opens no 
   await page.mouse.up();
   await expect.poll(() => win.evaluate((el) => (el as HTMLElement).style.left)).not.toBe(left);
   await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+});
+
+test('releasing a window press outside the strip does not drag the range when the mouse returns', async ({ page }) => {
+  await openTrace(page);
+  await page.locator('.overview .ph').first().click();
+  const win = page.locator('.overview .win');
+  const left = await win.evaluate((el) => (el as HTMLElement).style.left);
+  const box = (await win.boundingBox())!;
+  const track = (await page.locator('.overview-track').boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx, track.y + track.height + 40, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.move(cx + 40, cy, { steps: 10 });
+  expect(await win.evaluate((el) => (el as HTMLElement).style.left)).toBe(left);
 });
 
 test('replaying an event starts at its left edge and stops at its right edge', async ({ page }) => {

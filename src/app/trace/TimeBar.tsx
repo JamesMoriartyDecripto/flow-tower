@@ -17,6 +17,7 @@ const pct = (share: number) => `${share * 100}%`;
 
 interface Drag {
   side: Side;
+  clientX: number;
   x: number;
   range: Visible;
   moved: boolean;
@@ -38,21 +39,26 @@ function Overview({ job }: { job: TraceJob }) {
   };
   const onDown = (side: Side) => (e: PointerEvent<HTMLElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { side, x: share(e.clientX), range, moved: false };
+    drag.current = { side, clientX: e.clientX, x: share(e.clientX), range, moved: false };
   };
   const onPress = (e: PointerEvent<HTMLDivElement>) => {
     dragged.current = false;
     if (e.target instanceof Element && e.target.closest('.grip')) return;
     const x = share(e.clientX);
     if (x < range[0] || x > range[1]) return;
-    drag.current = { side: 'window', x, range, moved: false };
+    drag.current = { side: 'window', clientX: e.clientX, x, range, moved: false };
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
+    if (e.buttons === 0) {
+      drag.current = null;
+      return;
+    }
     const delta = share(e.clientX) - d.x;
     if (!d.moved) {
-      if (Math.abs(delta) <= 0.002) return;
+      const past = d.side === 'window' ? Math.abs(e.clientX - d.clientX) > 4 : Math.abs(delta) > 0.002;
+      if (!past) return;
       d.moved = true;
       dragged.current = true;
       e.currentTarget.setPointerCapture(e.pointerId);

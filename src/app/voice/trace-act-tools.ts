@@ -233,7 +233,7 @@ async function traceText(job: TraceJob, args: Args): Promise<string> {
   const event = n === undefined ? undefined : eventsOf(job)[n - 1];
   if (n === undefined || !event) return fail('No event is open. Give the event number, or open an event first.');
   const which = args.which as Which;
-  const openTool = args.event === undefined && s.event === event.id ? toolNumberOf(event, s.call) : undefined;
+  const openTool = s.event === event.id ? toolNumberOf(event, s.call) : undefined;
   const tool = args.tool === undefined ? openTool : Number(args.tool);
   const ref = textRefOf(event, which, tool);
   if (ref === undefined) return fail(`This event has no ${which}.`);
