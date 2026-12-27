@@ -316,6 +316,35 @@ test('hovering an event shows the tooltip with the name of its phase first', asy
   expect(phases).toContain(first);
 });
 
+test('a phase opens on click, and a drag of the visible range after it opens no other phase', async ({ page }) => {
+  await openTrace(page);
+  const phase = page.locator('.overview .ph').first();
+  const name = (await phase.textContent())!;
+  await phase.hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  const [first, runs] = (await tip.innerText()).split('\n');
+  expect(first).toBe(name);
+  expect(runs).toMatch(/^\d+ runs? · /);
+
+  await phase.click();
+  await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
+
+  const grip = page.getByRole('button', { name: 'End of the visible range' });
+  await grip.focus();
+  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowLeft');
+  const win = page.locator('.overview .win');
+  const left = await win.evaluate((el) => (el as HTMLElement).style.left);
+  const box = (await win.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(() => win.evaluate((el) => (el as HTMLElement).style.left)).not.toBe(left);
+  await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+});
+
 test('replaying an event starts at its left edge and stops at its right edge', async ({ page }) => {
   await openTrace(page);
   const event = page.getByRole('button', { name: /^developer, developer,/ }).first();

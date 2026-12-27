@@ -4,7 +4,8 @@ import { phaseLine } from './words';
 
 /** The lines the tooltip of one event shows: its phase, its title, who did it with the duration, and `Failed`. */
 export function eventLabel(event: TraceEvent, phase?: string): string[] {
-  const who = `${event.run?.agent ?? event.who} · ${duration(event.end - event.start)}`;
+  const took = event.end - event.start;
+  const who = took < 1000 ? (event.run?.agent ?? event.who) : `${event.run?.agent ?? event.who} · ${duration(took)}`;
   return [phase, event.title, who, event.failed ? 'Failed' : undefined].filter((line): line is string => line !== undefined);
 }
 

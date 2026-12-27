@@ -24,6 +24,10 @@ describe('eventLabel', () => {
     expect(eventLabel(script)).toEqual(['Plan the cart', 'script · 45 s']);
   });
 
+  it('shows who did an event that took under a second, with no duration', () => {
+    expect(eventLabel(run({ end: 800 }), 'Build')).toEqual(['Build', 'Plan the cart', 'architect']);
+  });
+
   it('adds Failed as the last line when the event failed', () => {
     expect(eventLabel(run({ failed: true }), 'Build')).toEqual(['Build', 'Plan the cart', 'architect · 45 s', 'Failed']);
   });

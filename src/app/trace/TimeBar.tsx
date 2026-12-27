@@ -31,6 +31,7 @@ function Overview({ job }: { job: TraceJob }) {
   const time = axisOf(job);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const dragged = useRef(false);
   const share = (clientX: number) => {
     const rect = box.current?.getBoundingClientRect();
     return rect ? (clientX - rect.left) / rect.width : 0;
@@ -39,20 +40,27 @@ function Overview({ job }: { job: TraceJob }) {
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { side, x: share(e.clientX), range, moved: false };
   };
+  const onPress = (e: PointerEvent<HTMLDivElement>) => {
+    dragged.current = false;
+    if (e.target instanceof Element && e.target.closest('.grip')) return;
+    const x = share(e.clientX);
+    if (x < range[0] || x > range[1]) return;
+    drag.current = { side: 'window', x, range, moved: false };
+  };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
     const delta = share(e.clientX) - d.x;
-    d.moved ||= Math.abs(delta) > 0.002;
-    if (d.moved) moveRange(...movedRange(d.range, d.side, delta));
+    if (!d.moved) {
+      if (Math.abs(delta) <= 0.002) return;
+      d.moved = true;
+      dragged.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    moveRange(...movedRange(d.range, d.side, delta));
   };
-  const onUp = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
+  const onUp = () => {
     drag.current = null;
-    if (!d || d.moved || d.side !== 'window') return;
-    // A plain click on the window reaches the phase under it.
-    const phase = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.classList.contains('ph'));
-    phase?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: e.shiftKey }));
   };
   const onKey = (side: Side) => (e: KeyboardEvent<HTMLElement>) => {
     const delta = { ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP }[e.key];
@@ -64,14 +72,24 @@ function Overview({ job }: { job: TraceJob }) {
   return (
     <div className="overview">
       <span />
-      <div className="overview-track" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <div
+        className="overview-track"
+        ref={box}
+        onPointerDown={onPress}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
         {phaseSpans(job, time).map((span) => (
           <button
             key={span.index}
             className="ph"
             title={phaseLabel(job.phases[span.index]).join('\n')}
             style={{ left: pct(span.from), width: pct(span.to - span.from) }}
-            onClick={(e) => showPhase(span.index, e.shiftKey)}
+            onClick={(e) => {
+              if (e.detail > 0 && dragged.current) return;
+              showPhase(span.index, e.shiftKey);
+            }}
           >
             {span.name}
           </button>
@@ -84,7 +102,6 @@ function Overview({ job }: { job: TraceJob }) {
         <div
           className="win"
           style={{ left: pct(range[0]), width: pct(range[1] - range[0]) }}
-          onPointerDown={onDown('window')}
         />
         <button
           className="grip start"
