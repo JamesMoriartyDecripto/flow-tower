@@ -251,7 +251,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     if (!span) return;
     const [from, to] = extend ? [Math.min(range[0], span.from), Math.max(range[1], span.to)] : [span.from, span.to];
     const next = clampRange(from, to);
-    set({ phase: index, event: undefined, range: next, settled: next, pinned: undefined, from: undefined });
+    set({ phase: index, event: undefined, range: next, settled: next, pinned: undefined, from: undefined, head: 1 });
   },
 
   openEvent(id, keepClip = false) {
@@ -318,7 +318,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
 
   pick(ids, add) {
     const picked = new Set(add ? [...get().picked, ...ids] : ids);
-    set({ picked, pinned: undefined, from: undefined, ...(picked.size > 0 && { event: undefined }) });
+    set({ picked, pinned: undefined, from: undefined, head: 1, ...(picked.size > 0 && { event: undefined }) });
   },
 
   search: (query) => set({ query }),

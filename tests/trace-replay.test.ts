@@ -4,7 +4,7 @@ import { filtersText, headAfter, lineAt, REPLAY_MS, replayLabel } from '../src/a
 import { stepReplay, tickOf } from '../src/app/trace/useReplay';
 import { pickedWith, shareOnAxis } from '../src/app/trace/laneHands';
 import { runTraceAction } from '../src/app/trace/keys';
-import { useTrace } from '../src/app/trace/store';
+import { useTrace, clipSpans } from '../src/app/trace/store';
 
 describe('shareOnAxis', () => {
   const box = { left: 100, width: 200 };
@@ -47,6 +47,17 @@ describe('replay timing', () => {
 
   it('resumes from the head when it is inside the range', () => {
     expect(headAfter(0.3, [[0.2, 0.6]], REPLAY_MS / 10, 1)).toBeCloseTo(0.34);
+  });
+
+  it('stays at the start when the first frame is earlier than the replay start', () => {
+    expect(headAfter(1, [[0.2, 0.6]], -5, 1)).toBe(0.2);
+  });
+
+  it('puts the line at the range start when a pick follows a replay stopped mid-range', () => {
+    useTrace.setState({ range: [0.2, 0.6], settled: [0.2, 0.6], head: 0.4, from: 0.4, pinned: undefined, event: undefined, picked: new Set() });
+    useTrace.getState().pick(['missing'], false);
+    const state = useTrace.getState();
+    expect(lineAt(state.head, clipSpans(state), state.from)).toBe(0.2);
   });
 });
 

@@ -34,7 +34,7 @@ export function headAfter(
   { ms = REPLAY_MS, from }: { ms?: number; from?: number } = {},
 ): number {
   const total = spans.reduce((sum, [a, b]) => sum + (b - a), 0);
-  let left = (elapsedMs * speed * total) / ms;
+  let left = (Math.max(elapsedMs, 0) * speed * total) / ms;
   let [index, at] = entryOf(spans, head, from);
   while (index < spans.length) {
     const room = spans[index][1] - at;
