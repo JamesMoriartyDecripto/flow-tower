@@ -459,7 +459,7 @@ layers:
         runtime: laptop
         type: process
         status: planned
-        label: Local read of the records
+        label: Records route
         description: "#525. The viewer's server lists the recorded jobs, gives one job without its texts, and one text when a person opens it. Read-only, this machine only: a remote viewer and another site are refused. With no records it says so, and the viewer shows no new tab."
         files: [README.md]
       - id: trace_view
