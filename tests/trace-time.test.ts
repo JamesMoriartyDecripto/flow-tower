@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { axis, clock, duration } from '../src/app/trace/time';
 
 describe('clock', () => {
-  const times = [Date.UTC(2024, 2, 5, 9, 7), Date.UTC(2024, 11, 31, 23, 59), Date.UTC(2025, 6, 14, 0, 0)];
+  const times = [
+    new Date(2024, 2, 5, 9, 7).getTime(),
+    new Date(2024, 11, 31, 23, 59).getTime(),
+    new Date(2025, 6, 14, 0, 5).getTime(),
+  ];
   const dayOpts = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const;
   const timeOpts = { hour: '2-digit', minute: '2-digit' } as const;
 
@@ -16,6 +20,11 @@ describe('clock', () => {
     for (const t of times) {
       expect(clock(t, t - 60e3)).toBe(new Date(t).toLocaleString('en-GB', timeOpts));
     }
+  });
+
+  it('shows the day and the time when the previous tick is the day before', () => {
+    const midnight = new Date(2025, 6, 14, 0, 0).getTime();
+    expect(clock(midnight, midnight - 60e3)).toBe(new Date(midnight).toLocaleString('en-GB', dayOpts));
   });
 });
 
