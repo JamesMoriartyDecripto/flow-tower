@@ -175,6 +175,12 @@ layers:
         runtime: hub
         description: "GET /api/pdf (#511) prints the document in the server's own headless Chromium, which reaches the server over loopback and so reads files as a local user. A remote viewer therefore gets 403 with fallback: print, and its menu opens the print view, which reads files through /api/file with the viewer's rules. One print runs at a time (429 with Retry-After)."
         files: [src/server/pdf.ts, src/server/plugin.ts, src/server/auth.ts]
+      - id: traces-local
+        type: guard
+        label: Records local only
+        runtime: hub
+        description: "GET /api/traces (#525) reads the dev squad's run records of the hub machine, which hold prompts and code. Only that machine may ask: a remote viewer, listed or not, and a page of another site get 403. The records are opened read-only and never relayed."
+        files: [src/server/traces.ts, src/server/trace-db.ts, src/server/plugin.ts]
       - id: authorize
         type: guard
         label: authorize
@@ -202,6 +208,7 @@ layers:
       - "hub-guard -> authorize [call]: ingest route"
       - "hub-guard -> file-scope: viewer reads a file"
       - "hub-guard -> pdf-local: viewer asks for a PDF"
+      - "hub-guard -> traces-local: viewer asks for run records"
       - "hub-guard -> viewer-assets [call]: viewer GET outside /api"
       - "hub-guard -> site-guard: request let through"
       - "authorize -> tokens [data]: sha256 lookup"

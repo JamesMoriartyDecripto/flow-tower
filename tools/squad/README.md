@@ -439,6 +439,9 @@ merge gate does not look at it.
   `node:sqlite` (before 22.13) runs with tracing off. Off again: set the key to `false`; to erase everything, delete `runs.db`,
   `runs.db-wal` and `runs.db-shm`.
 
+To see a job, open the viewer: the tabs **Trace** and **Analysis** appear once something is recorded. In flow-tower:
+[docs/trace.md](https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/trace.md).
+
 `SQUAD_PARENT_RUN=<run id>` names the run that started this one, for a system that nests agents.
 
 ## Where else to look

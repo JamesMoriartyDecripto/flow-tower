@@ -163,11 +163,16 @@ npm run simulate -- game-studio        # see it without wiring anything
 | **V** | Voice commands: start / stop listening (also in the library); see [docs/voice.md](docs/voice.md) |
 | **P**, **X** | Download a ZIP of every layer and the map of the project and its sub-towers: Full HD PNGs (plus the 3D view), or editable SVGs |
 | **D** | Documentation as PDF: the menu downloads one of the four levels (below) for the root project, printed by the server with the same checks as `flow-tower export`; **Print view** opens the page for the browser's print dialog instead (the static demo and a remote hub viewer always use it) |
+| **Shift + 1 / 2 / 3** | Tower, Trace, Analysis, once a job is recorded |
 | **?** | Every keyboard shortcut |
 
 Everything works without a mouse: **Tab** moves between HUD buttons, **Enter / Space** press them.
 
 The bottom bar toggles orbit, flow particles and the rendering quality (`eco` / `balanced` / `high`), and has the PNG / SVG export buttons. You can also force a preset with `?quality=eco`.
+
+### Trace and Analysis
+
+With `"tracing": true` in the user folder's `config.json`, the dev squad records what each job did, on this machine only. **Trace** shows it on a time bar and as a tower of phases, down to each prompt and tool call; **Analysis** shows time, cost, reviews and problems. A job can be saved as one file for a teammate. How to turn it on, keys, privacy: [docs/trace.md](docs/trace.md).
 
 ### Documentation as PDF
 

@@ -59,6 +59,21 @@ Rendering is batched per layer: instanced meshes, `LineSegments2`, troika `Batch
 | `scene/LiveOverlay.tsx`, `chips.ts` | Live highlights and the DOM chips projected onto nodes |
 | `scene/Environment.tsx`, `Effects.tsx` | Base rings, scanner, sparkles, bloom |
 
+## Trace and Analysis (#525)
+
+Two workspaces over the recorded jobs ([trace.md](trace.md)). `useTrace` (`src/app/trace/store.ts`) holds the open job and what is in view; the tower, the details, the bar and the cards all read the same selectors, so one range filters them all.
+
+| File | Open it when |
+|---|---|
+| `src/app/trace/store.ts`, `selectors.ts` | The open job, range, hidden roles, selection, search, playhead; what they leave in view |
+| `src/app/trace/view.ts`, `time.ts`, `stats.ts` | Pure: roles and marks of an event, the time axis with compressed pauses, busy time, cost, remarks and the summary |
+| `src/app/trace/TimeTower.tsx`, `towerModel.ts`, `framing.ts`, `useTraceFrame.ts`, `TowerTip.tsx` | The 3D time tower: instanced meshes and batched text from a pure model, camera framing in the space the panels leave free, the hover label |
+| `src/app/trace/TimeBar.tsx`, `Lanes.tsx`, `BarControls.tsx`, `barModel.ts`, `barDrag.ts`, `laneHands.ts`, `replay.ts`, `bar.css` | The time bar: phases and range grips, one lane per role, box selection and wheel zoom, replay |
+| `src/app/trace/Details.tsx`, `EventDetails.tsx`, `RawEvent.tsx`, `RawText.tsx`, `texts.ts`, `words.ts` | The left panel, from the job down to a raw prompt; a text is asked for only when it is opened |
+| `src/app/trace/Analysis*.tsx`, `chartParts.tsx`, `chartRows.ts`, `costRows.ts`, `workRows.ts`, `charts.css` | The cards, and the rows behind them |
+| `src/app/trace/Share.tsx`, `opened.ts`, `share.css` | Save a job as a `.tower` file, open one from the dialog, Settings or a drop. Its texts stay with that job |
+| `src/app/trace/TraceSpace.tsx`, `frames.ts`, `FrameEdge.tsx`, `Spaces.tsx`, `keys.ts`, `trace.css` | The workspace tabs, the frames (sizes as shares of the window, kept in `localStorage`), their keys, and the one-frame layout of small windows |
+
 ## HUD (React DOM)
 
 | File | Open it when |

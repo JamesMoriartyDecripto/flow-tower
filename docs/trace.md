@@ -1,0 +1,63 @@
+# Trace and Analysis: what a job did
+
+Two workspaces beside the classic tower. **Trace** shows what one recorded job did, step by step, from its phases down to the raw prompts. **Analysis** shows where its time and money went, how its reviews ended and what went wrong. Everything on screen is computed by code from the records; no model writes or judges any of it.
+
+## Turn it on
+
+Recording is off by default. Set `"tracing": true` in `config.json` of the user folder (`~/.config/flow-tower`, or `FLOW_TOWER_HOME`). From then on each run of the [dev squad](../tools/squad/README.md#run-records-off-by-default) writes to `runs.db` in the same folder. The tabs **Tower · Trace · Analysis** appear in the top bar once a job is recorded, or once a timeline file is open (Settings › Open a timeline file).
+
+A job is all the runs of one source, project and issue. The tables are neutral, so another system can write its own rows (see the [table list](../tools/squad/README.md#run-records-off-by-default)).
+
+## Trace
+
+- **The time tower.** One floor per phase, in order. A column is a model run, one slab per tool call: read or search, edit or write, check, failed. Small blocks are script steps, such as checks and commits. Hover for a name, click to open it.
+- **The time bar.** One row per role, with the phases over it. Pauses are compressed and hatched. Drag the two grips to choose a range, drag a box to select events, scroll to zoom, click a role to hide it (Shift + click: only that role). Red marks are problems: runs that did not finish, reviews that asked for changes, high-severity objections.
+- **The details.** The job, one phase, or one event: duration, cost, tokens, tool calls in order, files edited, objections and what became of them, and under **Raw** the prompt, each tool call and its answer. **Show in the tower** selects the node that did the work, when the open tower has it.
+
+The range, the hidden roles and the search apply everywhere: the tower, the details and the analysis follow the bar.
+
+## Analysis
+
+Cards for the part of the job in view: time per phase, how the spend grew, whether the reviews converged, how objections ended, which files kept coming back, tools and checks, cost by phase, role and model, and the runs that were slow or expensive. Click a point to open its event.
+
+A cost that was not recorded is shown as unknown, never as zero, and an objection without a recorded outcome is never counted as fixed.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| **Shift + 1 / 2 / 3** | Tower / Trace / Analysis |
+| **← →**, **↑ ↓** | Previous / next event, previous / next phase |
+| **Space**, **Home** | Replay or pause, the whole job without filters |
+| **N** | Next problem |
+| **I**, **O**, **F** | Start the range at the open event, end it there, only its phase |
+| **Z** | Shrink both frames to icons, or restore them |
+| **/**, **Esc** | Search events, go back one level |
+
+The edges of the details and of the time bar can be dragged, or moved with the arrow keys; a double click gives the usual size. Under 900 px of width or 520 px of height one frame is open at a time.
+
+## Share a job as a file
+
+**Share** saves the job as one `.tower` file, compressed, to hand to a teammate. They open it from **Share**, from Settings, or by dropping it on the page. It stays in that page's memory: nothing goes to a server.
+
+| Choice | Holds |
+|---|---|
+| Save without prompts | Phases, events, times, costs, file names, objections and script notes. No prompts, no tool results |
+| Save everything | The same, with prompts, answers and tool results still kept on this machine |
+
+Known kinds of keys and the home folder's name are taken out of both, but no filter knows every secret, and prompts hold source code. Read a file before you send it outside the team. A `.tower` file is data, not a tower: the towers you draw are `*.tower.yaml`.
+
+An opened file is treated as untrusted: size limits before and after unpacking, every field checked, unknown fields dropped, links only to `http` and `https`, and its texts are never mixed with those of your own jobs.
+
+## Privacy
+
+- The records are readable only from this machine. A remote viewer of a hub and another website are refused, and nothing is sent to a hub.
+- The server opens the file read-only. Prompts and tool results are deleted 14 days after their last use, rows after 395 days.
+- To erase everything, delete `runs.db`, `runs.db-wal` and `runs.db-shm` in the user folder.
+
+## When something is missing
+
+- **No tabs**: nothing is recorded yet, `tracing` is off, or Node is older than 22.13 (no `node:sqlite`).
+- **"This one is gone"** under Raw: the text passed its 14 days. The event stays.
+- **"Rebuilt from logs"**: the job was imported from older logs, so single calls have no time and long results are cut.
+- **A job that is still running** does not refresh by itself: choose it again in the job list.

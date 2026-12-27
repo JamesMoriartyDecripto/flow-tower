@@ -8,10 +8,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Added
 
 - Dev squad run records, off by default (#525): with `"tracing": true` in the user folder's `config.json`, each role run writes its inputs, model calls, tool calls, report and objections, and each step its check and commit, to a private `runs.db` on this machine. Texts expire after 14 days. The tables are neutral (`source`, `job`, `phase`, `agent`, `parent_id`), so other systems can write them.
+- **Trace** and **Analysis**, two workspaces beside the classic tower (#525). They appear once a job is recorded. Trace shows a job as a tower of phases over a time bar, down to each prompt, tool call and objection; Analysis shows time, cost, reviews, files, tools and problems for the part of the bar in view. All figures come from code. Shift + 1, 2, 3 switch workspace. See `docs/trace.md`.
+- A recorded job can be saved as one compressed `.tower` file, with or without prompts, and opened by a teammate from the Share dialog, Settings or a drop on the page (#525). An opened file is checked field by field and stays in that page.
 - `tools/squad/decide.mjs` records what became of a review objection: fixed, dropped or postponed, with the reason (#525).
 
 ### Security
 
+- The recorded jobs are readable only from the machine that holds them: `/api/traces` refuses remote viewers, hub viewers and other sites, and opens the file read-only (#525).
 - The GitHub Actions example of the hub ran `npm i -g flow-tower`, a name nobody had registered on npm: anyone could have published it and run code in that job. The name is now held by the maintainer with a placeholder package. It now uses a tagged checkout, the optimize skill no longer suggests `npx flow-tower`, and a test refuses both. If you copied `integrations/hub/github-actions.yml`, copy it again.
 
 ## [0.22.0] - 2026-12-25

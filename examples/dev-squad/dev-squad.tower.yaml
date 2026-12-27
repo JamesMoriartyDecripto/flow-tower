@@ -458,23 +458,20 @@ layers:
       - id: trace_route
         runtime: laptop
         type: process
-        status: planned
         label: Records route
-        description: "#525. The viewer's server lists the recorded jobs, gives one job without its texts, and one text when a person opens it. Read-only, this machine only: a remote viewer and another site are refused. With no records it says so, and the viewer shows no new tab."
+        description: "#525. The viewer's server lists the recorded jobs, gives one job without its texts, and one text when a person opens it. Read-only, this machine only: a remote viewer and another site are refused. With no records the list is empty, and the viewer shows no new tab."
         files: [README.md]
       - id: trace_view
         runtime: laptop
         type: output
-        status: planned
         label: Trace and Analysis
-        description: "#525. Two workspaces of the viewer beside Tower: Trace shows what one job did, phase by phase, on a time bar; Analysis its time, cost and reviews, for the part of the bar in view. Figures come from code, and an event opens the tower node that did it."
+        description: "#525. Two workspaces of the viewer beside Tower: Trace shows what one job did, phase by phase, on a time bar; Analysis its time, cost and reviews, for the part of the bar in view. Figures come from code, and a run opens the tower node that did it when that tower is on screen."
         files: [README.md]
       - id: trace_file
         runtime: laptop
         type: output
-        status: planned
         label: Timeline file
-        description: "#525. One job saved as one .tower file to hand to a teammate, with or without prompts and tool results. Opening one checks every field and stores nothing on the server."
+        description: "#525. One job saved as one .tower file to hand to a teammate, with or without prompts and tool results. Opening one checks every field, keeps its texts apart from this machine's, and stores nothing on the server."
         files: [README.md]
     edges:
       - { from: tracing, to: runs_db, label: "on" }
