@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent } from '../src/core/trace';
-import { laneRows, placed, ticks } from '../src/app/trace/barModel';
+import { clearGaps, laneRows, placed, ticks } from '../src/app/trace/barModel';
 import { axis } from '../src/app/trace/time';
 import { TONE } from '../src/app/trace/tones';
 
@@ -58,6 +58,31 @@ describe('placed', () => {
 
   it('is undefined for a span outside the visible part', () => {
     expect(placed(plain, [0.5, 1], 0, 2 * MIN)).toBeUndefined();
+  });
+});
+
+describe('clearGaps', () => {
+  const clip = 1000;
+  const label = 90;
+  const min = 56;
+
+  it('drops a gap that starts before the visible part, keeps one that starts inside it', () => {
+    const before = { left: -0.1, width: 0.3 };
+    const inside = { left: 0.2, width: 0.2 };
+    expect(clearGaps([before, inside], [], clip, label, min)).toEqual([inside]);
+  });
+
+  it('drops a gap too narrow for its label, keeps one wider than the minimum', () => {
+    const narrow = { left: 0.1, width: 0.05 };
+    const wide = { left: 0.1, width: 0.1 };
+    expect(clearGaps([narrow, wide], [], clip, label, min)).toEqual([wide]);
+  });
+
+  it('drops a gap whose label would run over a shown tick label, keeps one clear of it', () => {
+    const tick = [{ t: 0, x: 0.5 }];
+    const over = { left: 0.45, width: 0.2 };
+    const clear = { left: 0.6, width: 0.2 };
+    expect(clearGaps([over, clear], tick, clip, label, min)).toEqual([clear]);
   });
 });
 

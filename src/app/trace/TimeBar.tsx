@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import type { TraceJob } from '../../core/trace';
+import './bar.css';
 import { BarControls } from './BarControls';
 import { movedRange, type Side } from './barDrag';
 import type { Visible } from './barModel';

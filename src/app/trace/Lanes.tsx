@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { TraceEvent } from '../../core/trace';
-import { laneRows, placed, ticks } from './barModel';
+import { clearGaps, laneRows, placed, ticks } from './barModel';
 import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
 import { axisOf, shownEvents } from './selectors';
 import { useTrace } from './store';
@@ -117,7 +117,7 @@ export function Lanes() {
   );
   const clipWidth = Math.max(0, boxWidth - NAME_WIDTH - RIGHT_PAD);
   const shownTicks = ticks(time, range).filter((tick) => tick.x * clipWidth + TICK_LABEL_PX <= clipWidth);
-  const labelled = gaps.filter((g) => g.width * clipWidth > GAP_LABEL_MIN_PX);
+  const labelled = clearGaps(gaps, shownTicks, clipWidth, TICK_LABEL_PX, GAP_LABEL_MIN_PX);
 
   return (
     <div className="lanes" ref={setRoot} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}>

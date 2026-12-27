@@ -54,6 +54,25 @@ export function placed(axis: TimeAxis, [a, b]: Visible, start: number, end: numb
   return { left: (x0 - a) / (b - a), width: (x1 - x0) / (b - a) };
 }
 
+/**
+ * The gaps whose label can be written: it starts inside the visible part, it is wider than `minPx`,
+ * and it does not run into the label (`tickLabelPx` wide) of any shown tick. Widths are in pixels.
+ */
+export function clearGaps<T extends Placed>(
+  gaps: T[],
+  shown: Tick[],
+  clipWidth: number,
+  tickLabelPx: number,
+  minPx: number,
+): T[] {
+  return gaps.filter((g) => {
+    const left = g.left * clipWidth;
+    const right = left + g.width * clipWidth;
+    if (g.left < 0 || g.left >= 1 || right - left <= minPx) return false;
+    return shown.every((t) => t.x * clipWidth + tickLabelPx <= left || t.x * clipWidth >= right);
+  });
+}
+
 /** The overlap rows of each track's events, in the order of `tracks`. */
 export function laneRows(events: TraceEvent[], tracks: string[]): Lane[] {
   return tracks.map((track) => ({ track, ...rowsOf(events.filter((e) => trackOf(e) === track)) }));
