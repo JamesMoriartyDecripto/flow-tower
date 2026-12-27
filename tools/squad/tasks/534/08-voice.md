@@ -12,6 +12,6 @@ Why (#534): the page and the voice must give the same answer to the same questio
 3. trace-tools.ts and trace-prompt.ts: the new topic, and one line that says where the answers to "did it work", "what should I improve" and "is this normal" are.
 4. JobView gets the listed jobs, optional, for the comparison; its caller passes them from the trace store.
 5. stats.ts: remove remarks() and what only it uses, with its tests, if nothing else calls it (`grep` once).
-6. Tests in tests/voice-trace-tools.test.ts or the test file of trace-report: each new field, on a small job.
+6. Tests in tests/voice-trace-report.test.ts: each new field, on a small job.
 
-Files: src/app/voice/trace-report.ts, src/app/voice/trace-tools.ts, src/app/voice/trace-prompt.ts, src/app/trace/stats.ts, tests/trace-stats.test.ts, tests/voice-trace-tools.test.ts, tests/voice-trace-report.test.ts (optional), tests/voice-trace-agent.test.ts (optional), src/app/voice/trace-act-tools.ts (optional)
+Files: src/app/voice/trace-report.ts, src/app/voice/trace-tools.ts, src/app/voice/trace-prompt.ts, src/app/trace/stats.ts, tests/trace-stats.test.ts, tests/voice-trace-report.test.ts (optional), tests/voice-trace-agent.test.ts (optional), src/app/voice/trace-act-tools.ts (optional)
