@@ -100,6 +100,35 @@ test('Next problem opens the run that did not finish', async ({ page }) => {
   await expect(page.getByText('Did not finish: timeout')).toBeVisible();
 });
 
+test('a job of another tower gives the empty panel with this tower, and no time bar', async ({ page }) => {
+  await mockTraces(page, { jobs: 1, tower: 'Other Tower' });
+  await page.goto(PAGE);
+  await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing recorded for Team Hub yet' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toHaveCount(0);
+});
+
+test('a job of this tower in another project gives the panel with a button that opens the job', async ({ page }) => {
+  await mockTraces(page, { jobs: 1, repos: { 'team-hub': 'elsewhere' } });
+  await page.goto(PAGE);
+  await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing recorded for Team Hub in this project yet' })).toBeVisible();
+  await page.getByRole('button', { name: 'demo-shop #42' }).click();
+  await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+});
+
+test('opening another tower with a job open shows the empty panel in Trace', async ({ page }) => {
+  await openTrace(page);
+  await page.evaluate(() => {
+    const store = (window as unknown as { __flowTower: { store: { getState(): { openPath(path: string[]): void } } } }).__flowTower.store;
+    store.getState().openPath(['other-tower']);
+  });
+  await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing recorded for Other Tower yet' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toHaveCount(0);
+});
+
 test('Analysis shows the cost card, and narrowing the range changes the count of events', async ({ page }) => {
   await openTrace(page);
   await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();

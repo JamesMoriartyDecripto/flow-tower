@@ -67,14 +67,14 @@ function text(n: number): TraceText {
 }
 
 /** One invented job: a plan, a build with two coder runs (the second did not finish), a review with two findings, a fix. */
-export function demoJob(): TraceJob {
+export function demoJob(tower = 'Team Hub'): TraceJob {
   const runs = [
     run('run-plan', 'architect', 0, 3),
     run('run-build-1', 'developer', 4, 12),
     run('run-build-2', 'developer', 13, 18, { outcome: 'timeout' }),
     run('run-review', 'reviewer', 19, 24),
     run('run-fix', 'developer', 25, 30),
-  ];
+  ].map((r) => ({ ...r, tower }));
   const events = [
     row('ev-issue', 'issue', 0, { name: 'cart', data: { title: 'Cart totals' } }),
     row('ev-in-1', 'input', 4, { runId: 'run-build-1', name: 'prompt', input: text(1) }),
@@ -94,16 +94,22 @@ export function demoJob(): TraceJob {
     }),
     row('ev-decide-1', 'decision', 29, { name: 'ev-find-1', status: 'fixed', data: { reason: 'Rounded per line.', commit: 'a1b2c3d' } }),
     row('ev-commit', 'commit', 30, { name: 'fix: round cart lines', data: { commit: 'a1b2c3d' } }),
-  ];
+  ].map((e) => ({ ...e, tower }));
   return buildJob(KEY, runs, events);
 }
 
-/** The job list and the job's text bodies, answered by page.route. With `jobs: 0` the list is empty. */
-export async function mockTraces(page: Page, { jobs }: { jobs: number }): Promise<void> {
-  const job = demoJob();
+/**
+ * The job list and the job's text bodies, answered by page.route. With `jobs: 0` the list is empty.
+ * The job is recorded under `tower`; `repos` maps a tower id to the folder it runs in.
+ */
+export async function mockTraces(
+  page: Page,
+  { jobs, tower = 'Team Hub', repos = {} }: { jobs: number; tower?: string; repos?: Record<string, string> },
+): Promise<void> {
+  const job = demoJob(tower);
   const summary: TraceJobSummary = {
     source: KEY.source,
-    tower: null,
+    tower,
     project: KEY.project,
     job: KEY.job,
     start: T0,
@@ -114,7 +120,7 @@ export async function mockTraces(page: Page, { jobs }: { jobs: number }): Promis
   };
   const list = Array.from({ length: jobs }, () => summary);
   const at = (path: string) => (url: URL) => url.pathname === path;
-  await page.route(at('/api/traces'), (route) => route.fulfill({ json: { jobs: list } }));
+  await page.route(at('/api/traces'), (route) => route.fulfill({ json: { jobs: list, repos } }));
   await page.route(at('/api/traces/job'), (route) => route.fulfill({ json: job }));
   await page.route(at('/api/traces/text'), (route) => {
     const hash = new URL(route.request().url()).searchParams.get('hash') ?? '';
