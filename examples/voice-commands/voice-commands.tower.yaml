@@ -348,7 +348,7 @@ layers:
           events, objections and the figures of the Analysis cards, all from the code that draws them. trace_view moves the
           time bar as the keyboard does. trace_text reads one raw prompt or result, only when the user asks for it.
         data: { retention: none, description: "Titles, names, numbers and objections of the job go to the voice model (ZDR endpoints). A raw text goes one at a time, on request, cut at 8,000 characters, with known kinds of secrets already removed." }
-        files: [src/app/trace/store.ts, src/app/trace/selectors.ts, src/app/trace/stats.ts, docs/trace.md]
+        files: [src/app/voice/trace-tools.ts, src/app/voice/trace-act-tools.ts, src/app/voice/trace-report.ts, src/app/voice/toolset.ts, src/app/voice/trace-prompt.ts, src/app/trace/store.ts, docs/trace.md]
       - id: ack
         type: process
         label: Acknowledgement

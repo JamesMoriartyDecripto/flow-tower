@@ -74,6 +74,20 @@ The agent reads the tower on screen through its tools (layers, nodes, connection
 - **Always an answer.** A turn has up to 6 steps, and the last one must answer. If the model still says nothing, the caption says so.
 - **Privacy:** the transcript, what is on screen and the tool results go to the model; no audio is kept. Nothing is logged unless you turn on the journal below.
 
+## Trace and Analysis
+
+With a recorded job on screen (#529) the voice works on the job instead of the tower. The same three levels answer, the fastest first:
+
+| Level | Say | What it does |
+|---|---|---|
+| Fixed phrases, at once | "apri la timeline", "vai all'analisi", "torna alla torre", "prossimo evento", "prossima fase", "prossimo problema", "riproduci", "pausa", "tutto il lavoro", "togli i filtri" and the same in English | Moves between the workspaces and along the time bar, as the keyboard does. "Apri la timeline" works from the tower and from the library too |
+| The decision model, about half a second | "portami alla fase Fix 2", "show me just the security runs", "rimetti tutti i ruoli" | Picks a phase, a role or a move among those the job has |
+| The voice agent, 2 to 5 seconds | "quale agente è costato di più?", "how many objections were fixed?", "cosa dovrei migliorare?", "leggimi il prompt del primo coder" | Answers from the records and opens what it talks about |
+
+The agent has its own tools here (`src/app/voice/trace-tools.ts`, `trace-act-tools.ts`): the jobs, the open job, one phase, one event, a search, the figures, the view, and one text at a time. The figures come from the code that draws the cards of Analysis, never from the model. A tool of the tower is refused while a job is on screen, and the other way round.
+
+**What leaves the machine.** Titles, names, figures and objections of the open job go to the voice model when you ask about them. A prompt, a report or the result of a tool goes only when you ask to hear or explain it: one at a time, cut at 8,000 characters, with known kinds of secrets removed. That rule is an instruction to the model, not a lock: turn the voice off for a job whose texts must never leave.
+
 ## Guided tour
 
 Say **"panoramica guidata"** (or "spiegami la torre", "fammi il giro della torre", "visita guidata") or **"guided tour"** (or "walk me through the tower", "explain the tower") and the tower on screen is explained in general: an intro on what the whole system does, then one sentence per layer, from the top, with that layer on screen. The caption shows where you are ("Layer 3 of 14"). "Panoramica" alone still just shows the whole tower.

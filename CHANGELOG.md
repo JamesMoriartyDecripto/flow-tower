@@ -10,7 +10,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - Dev squad run records, off by default (#525): with `"tracing": true` in the user folder's `config.json`, each role run writes its inputs, model calls, tool calls, report and objections, and each step its check and commit, to a private `runs.db` on this machine. Texts expire after 14 days. The tables are neutral (`source`, `job`, `phase`, `agent`, `parent_id`), so other systems can write them.
 - **Trace** and **Analysis**, two workspaces beside the classic tower (#525). They appear once a job is recorded. Trace shows a job as a tower of phases over a time bar, down to each prompt, tool call and objection; Analysis shows time, cost, reviews, files, tools and problems for the part of the bar in view. All figures come from code. Shift + 1, 2, 3 switch workspace. See `docs/trace.md`.
 - A recorded job can be saved as one compressed `.tower` file, with or without prompts, and opened by a teammate from the Share dialog, Settings or a drop on the page (#525). An opened file is checked field by field and stays in that page.
+- Voice in Trace and Analysis (#529): fixed phrases move between the workspaces and along the time bar, the decision model picks a phase or a role, and the agent answers about the open job from its records ("which agent cost the most?", "what should I improve?").
 - `tools/squad/decide.mjs` records what became of a review objection: fixed, dropped or postponed, with the reason (#525).
+
+### Changed
+
+- Links use the lighter blue of the theme, readable on every background (#529).
+
+### Fixed
+
+- Redaction of a long text without spaces no longer takes seconds (#525).
+- The table of the files that kept coming back is ordered by the runs that edited each file, so the most edited one is never left out (#529).
 
 ### Security
 
