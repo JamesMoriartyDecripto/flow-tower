@@ -89,21 +89,33 @@ export function compact(view: Viewport): boolean {
   return view.w < 900 || view.h < 520;
 }
 
+type Open = Partial<Record<Frame, boolean>>;
+
+const SIDES_MAX = 0.8;
+
+function bothSidesOpen(view: Viewport, shrunk: Open): boolean {
+  return !compact(view) && !shrunk.details && !shrunk.feed;
+}
+
 /** The shares to use in this window: each kept between its smallest size in pixels and its largest share. */
-export function framesOf(view: Viewport, shares: Shares): Shares {
-  return {
+export function framesOf(view: Viewport, shares: Shares, shrunk: Open = {}): Shares {
+  const base = {
     details: within(shares.details, LIMIT.details.minPx / view.w, LIMIT.details.maxShare),
     time: within(shares.time, LIMIT.time.minPx / view.h, LIMIT.time.maxShare),
     feed: within(shares.feed, LIMIT.feed.minPx / view.w, LIMIT.feed.maxShare),
   };
+  if (!bothSidesOpen(view, shrunk)) return base;
+  const feed = within(base.feed, LIMIT.feed.minPx / view.w, SIDES_MAX - base.details);
+  return { ...base, feed, details: within(base.details, LIMIT.details.minPx / view.w, SIDES_MAX - feed) };
 }
 
-/** The smallest and the largest size of each frame, in pixels of this window. */
-export function frameBounds(view: Viewport) {
+/** The smallest and the largest size of each frame, in pixels of this window, given the shares now in use. */
+export function frameBounds(view: Viewport, sized: Shares, shrunk: Open = {}) {
+  const sides = bothSidesOpen(view, shrunk);
   return {
-    details: [LIMIT.details.minPx, LIMIT.details.maxShare * view.w] as const,
+    details: [LIMIT.details.minPx, Math.min(LIMIT.details.maxShare, sides ? SIDES_MAX - sized.feed : Infinity) * view.w] as const,
     time: [LIMIT.time.minPx, LIMIT.time.maxShare * view.h] as const,
-    feed: [LIMIT.feed.minPx, LIMIT.feed.maxShare * view.w] as const,
+    feed: [LIMIT.feed.minPx, Math.min(LIMIT.feed.maxShare, sides ? SIDES_MAX - sized.details : Infinity) * view.w] as const,
   };
 }
 

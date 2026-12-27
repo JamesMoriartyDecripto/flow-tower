@@ -37,8 +37,8 @@ export default function TraceSpace() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
   useEffect(() => setCompact(isCompact), [isCompact, setCompact]);
-  const sized = framesOf(view, shares);
-  const bounds = frameBounds(view);
+  const sized = framesOf(view, shares, shrunk);
+  const bounds = frameBounds(view, sized, shrunk);
   const extent: Record<Frame, number> = { details: view.w, time: view.h, feed: view.w };
   const resize = (frame: Frame, px: number) => {
     const [lo, hi] = bounds[frame];

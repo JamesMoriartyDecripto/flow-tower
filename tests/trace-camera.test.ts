@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { distanceFor, framingOf, type Framing } from '../src/app/trace/framing';
+import { distanceFor, framingOf, seenWidth, type Framing } from '../src/app/trace/framing';
 import type { TowerModel } from '../src/app/trace/towerModel';
+
+describe('seenWidth', () => {
+  it('sees a square floor wider than its side, from the corner the camera looks from', () => {
+    expect(seenWidth(10, 10)).toBeCloseTo(13.69, 2);
+  });
+
+  it('sees a long floor as its length projected onto the screen, not as its length', () => {
+    expect(seenWidth(30, 0)).toBeCloseTo(25.86, 2);
+  });
+});
 
 const model: TowerModel = {
   floors: [

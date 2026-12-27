@@ -74,7 +74,7 @@ describe('trace frames', () => {
   });
 
   it('gives the feed bounds in pixels of this window', () => {
-    expect(frameBounds(win).feed).toEqual([240, 400]);
+    expect(frameBounds(win, DEFAULT_SHARES).feed).toEqual([240, 400]);
   });
 
   it('sizes the feed with the width variable and the smallest size', () => {
@@ -98,7 +98,7 @@ describe('trace frames', () => {
   });
 
   it('gives the frame bounds in pixels of this window', () => {
-    expect(frameBounds(win)).toEqual({ details: [200, 500], time: [122, 480], feed: [240, 400] });
+    expect(frameBounds(win, DEFAULT_SHARES)).toEqual({ details: [200, 500], time: [122, 480], feed: [240, 400] });
   });
 
   it('sizes the frames with the viewport variables and the smallest size', () => {
@@ -107,6 +107,28 @@ describe('trace frames', () => {
       '--frame-time': 'max(122px, calc(40 * var(--vh)))',
       '--frame-feed': 'max(240px, calc(30 * var(--vw)))',
     });
+  });
+
+  it('leaves the tower a fifth of the window when details and feed are both open', () => {
+    const shares = framesOf(win, { details: 0.6, time: 0.4, feed: 0.4 });
+    expect(shares.details).toBe(0.5);
+    expect(shares.feed).toBeCloseTo(0.3);
+    expect(1 - shares.details - shares.feed).toBeCloseTo(0.2);
+  });
+
+  it('gives details its full limit when the feed is shrunk', () => {
+    expect(framesOf(win, { details: 0.6, time: 0.4, feed: 0.4 }, { feed: true }).details).toBe(0.5);
+  });
+
+  it('cuts the feed first and never below its smallest size', () => {
+    expect(framesOf(win, { details: 0.5, time: 0.4, feed: 0.4 }).feed).toBeCloseTo(0.3);
+  });
+
+  it('limits the details and the feed in frameBounds to leave a fifth of the window', () => {
+    const sized = framesOf(win, { details: 0.5, time: 0.4, feed: 0.3 });
+    expect(frameBounds(win, sized).details).toEqual([200, 500]);
+    const [, feedMax] = frameBounds(win, { details: 0.5, time: 0.4, feed: 0.4 }).feed;
+    expect(feedMax).toBeCloseTo(300);
   });
 
   it('starts from the usual shares', () => {

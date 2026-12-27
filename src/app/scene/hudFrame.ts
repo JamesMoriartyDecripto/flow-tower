@@ -21,7 +21,7 @@ export interface FreeRect { left: number; top: number; right: number; bottom: nu
 const MARGIN = 16;
 
 /** The visible area not covered by HUD panels, in CSS pixels of the canvas. */
-export function freeRect(width: number, height: number): FreeRect {
+export function freeRect(width: number, height: number, minShare = 0.3): FreeRect {
   // A hidden panel (display: none) reports a 0x0 box at 0,0: it is not on screen, so it is no panel at all.
   const box = (sel: string) => {
     const r = document.querySelector(sel)?.getBoundingClientRect();
@@ -31,7 +31,7 @@ export function freeRect(width: number, height: number): FreeRect {
   // The node list holds the inspector's place on the right while no node is selected, and the open tower
   // card holds it at Tower overview. A reduced card is only a title bar, so the scene keeps the full width.
   const inspectorBox = box('.inspector') ?? box('.nodelist') ?? box('.towerinfo:not(.reduced)');
-  const feedBox = box('.livefeed');
+  const feedBox = box('.livefeed') ?? box('.trace-feed');
   // A panel nearly as wide as the window is a bottom sheet: it does not limit the sides, only the bottom.
   const isSheet = (b?: DOMRect) => !!b && b.width > width * 0.8;
   const sheetTops = [navBox, inspectorBox, feedBox].filter(isSheet).map((b) => b!.top);
@@ -49,7 +49,7 @@ export function freeRect(width: number, height: number): FreeRect {
   const top = (box('.topbar')?.bottom ?? 0) + MARGIN;
   const bottom = Math.min(height, box('.controls')?.top ?? height, box('.trace-time')?.top ?? height, feedBelow ? feed.top : height, ...sheetTops) - MARGIN;
   // Never let panels squeeze the scene into a sliver (tiny windows): fall back to the full canvas.
-  if (right - left < width * 0.3 || bottom - top < height * 0.3) return { left: 0, top: 0, right: width, bottom: height, w: width, h: height };
+  if (right - left < width * minShare || bottom - top < height * minShare) return { left: 0, top: 0, right: width, bottom: height, w: width, h: height };
   return { left, top, right, bottom, w: right - left, h: bottom - top };
 }
 

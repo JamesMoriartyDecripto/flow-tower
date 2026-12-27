@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { PerspectiveCamera } from 'three';
 import { keepAlive } from '../scene/frameBudget';
 import { freeRect, type FreeRect } from '../scene/hudFrame';
+import { MIN_FREE } from './framing';
 
 const PANELS = '.trace-detail, .trace-time, .trace-feed';
 
@@ -32,13 +33,13 @@ export function useTraceFrame(): FreeRect {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
-  const [free, setFree] = useState<FreeRect>(() => freeRect(size.width, size.height));
+  const [free, setFree] = useState<FreeRect>(() => freeRect(size.width, size.height, MIN_FREE));
   const goal = useRef({ x: 0, y: 0 });
   const cur = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     const measure = () => setFree((prev) => {
-      const next = freeRect(size.width, size.height);
+      const next = freeRect(size.width, size.height, MIN_FREE);
       return sameRect(prev, next) ? prev : next;
     });
     const resizes = new ResizeObserver(measure);
