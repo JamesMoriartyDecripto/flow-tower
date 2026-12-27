@@ -1,8 +1,11 @@
 import type { TraceEvent, TraceFinding, TraceRun } from '../../core/trace';
+import { findNode, useStore, useTower } from '../store';
+import { RawEvent } from './RawEvent';
 import { TONE } from './tones';
 import { clock, duration, usd } from './time';
 import { toneOf, toolsOf, type Mark } from './view';
 import { outcomeLine } from './words';
+import { useTrace } from './store';
 
 const LEGEND: [Mark, string][] = [
   ['read', 'read / search'],
@@ -45,11 +48,29 @@ function Finding({ finding }: { finding: TraceFinding }) {
   );
 }
 
+function ShowInTower({ node }: { node: string }) {
+  return (
+    <p>
+      <button
+        type="button"
+        onClick={() => {
+          useStore.getState().select(node);
+          void useTrace.getState().goTo('tower');
+        }}
+      >
+        Show in the tower
+      </button>
+    </p>
+  );
+}
+
 function RunBody({ event, run }: { event: TraceEvent; run: TraceRun }) {
   const tools = toolsOf(event);
+  const onScreen = findNode(useTower(), run.node);
   return (
     <>
       {event.failed && <p className="err">Did not finish: {run.outcome ?? 'no reason recorded'}</p>}
+      {onScreen && run.node && <ShowInTower node={run.node} />}
       <RunFigures event={event} run={run} />
       {tools.length > 0 && (
         <>
@@ -87,6 +108,7 @@ function RunBody({ event, run }: { event: TraceEvent; run: TraceRun }) {
           ))}
         </>
       )}
+      <RawEvent run={run} />
     </>
   );
 }
