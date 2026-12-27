@@ -36,6 +36,11 @@ describe('freeRect', () => {
     expect(freeRect(390, 844)).toEqual({ left: 16, top: 76, right: 374, bottom: 484, w: 358, h: 408 });
   });
 
+  it('keeps the scene clear of the trace detail panel on the left and the time bar below', () => {
+    stubPanels({ '.trace-detail': box(0, 60, 300, 700), '.trace-time': box(0, 780, 1280, 220) });
+    expect(freeRect(1280, 1000)).toMatchObject({ left: 316, top: 16, bottom: 764 });
+  });
+
   it('still limits the left side for a narrow layernav', () => {
     stubPanels({ '.layernav': box(0, 0, 240, 844) });
     expect(freeRect(1280, 800).left).toBe(256);
