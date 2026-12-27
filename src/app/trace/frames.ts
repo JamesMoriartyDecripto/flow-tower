@@ -1,0 +1,45 @@
+/** The sizes of the trace frames, as shares of the window so they follow the monitor. */
+export interface Shares {
+  /** Width of the details panel, as a share of the window width. */
+  details: number;
+  /** Height of the time bar, as a share of the window height. */
+  time: number;
+}
+
+export interface Viewport {
+  w: number;
+  h: number;
+}
+
+const LIMIT = {
+  details: { minPx: 200, maxShare: 0.5, usual: 0.22 },
+  time: { minPx: 122, maxShare: 0.6, usual: 0.38 },
+};
+
+export const DEFAULT_SHARES: Shares = { details: LIMIT.details.usual, time: LIMIT.time.usual };
+
+const within = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+
+/** The shares to use in this window: each kept between its smallest size in pixels and its largest share. */
+export function framesOf(view: Viewport, shares: Shares): Shares {
+  return {
+    details: within(shares.details, LIMIT.details.minPx / view.w, LIMIT.details.maxShare),
+    time: within(shares.time, LIMIT.time.minPx / view.h, LIMIT.time.maxShare),
+  };
+}
+
+/** The smallest and the largest size of each frame, in pixels of this window. */
+export function frameBounds(view: Viewport) {
+  return {
+    details: [LIMIT.details.minPx, LIMIT.details.maxShare * view.w] as const,
+    time: [LIMIT.time.minPx, LIMIT.time.maxShare * view.h] as const,
+  };
+}
+
+/** The CSS variables that size the frames from their shares, never below the smallest size. */
+export function frameVars(shares: Shares): Record<string, string> {
+  return {
+    '--frame-details': `max(${LIMIT.details.minPx}px, calc(${shares.details * 100} * var(--vw)))`,
+    '--frame-time': `max(${LIMIT.time.minPx}px, calc(${shares.time * 100} * var(--vh)))`,
+  };
+}
