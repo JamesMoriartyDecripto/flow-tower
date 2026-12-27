@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { useWorkspaceSync } from './api';
 import { Controls, Issues, LayerNav, Legend, TopBar } from './hud/Chrome';
@@ -32,6 +32,10 @@ import { TowerScene } from './scene/Tower';
 import { FrameDriver } from './scene/frameBudget';
 import { findNode, useStore, useTower } from './store';
 import { CAMERA_START } from './theme';
+import { spaceKey } from './trace/keys';
+import { useTrace } from './trace/store';
+
+const TraceSpace = lazy(() => import('./trace/TraceSpace'));
 
 export function App() {
   useWorkspaceSync();
@@ -42,11 +46,13 @@ export function App() {
   const error = useStore((s) => s.error);
   const selected = useStore((s) => s.selected);
   const quality = useStore((s) => s.quality);
+  const inTower = useTrace((s) => s.space) === 'tower';
   const themeRev = usePrefs((s) => s.themeRev);
   const hints = usePrefs((s) => s.hints);
   const hubOpen = useHub((s) => s.open);
   const feedOpen = useLive((s) => s.feedOpen);
   useDefaultView();
+  useTowerOnOpen();
   const [showIssues, setShowIssues] = useState(false);
   const [sheet, setSheet] = useState<PhoneSheet>();
   const broken = tower && tower.layers.length === 0;
@@ -62,31 +68,32 @@ export function App() {
         onCreated={(state) => { if (import.meta.env.DEV) Object.assign(window, { __flowTower: { store: useStore, three: state, voice: (text: string) => useVoice.getState().run(text), ask: (text: string) => converse(text), hear: (text: string) => useVoice.getState().hear(text) } }); }}
       >
         <Suspense fallback={null}>
-          <TowerScene key={themeRev} />
+          {inTower && <TowerScene key={themeRev} />}
           <FrameDriver />
           <Effects />
           <Snapshot />
         </Suspense>
       </Canvas>
       <div className="scanlines" />
-      <LiveChips />
+      {inTower && <LiveChips />}
       <div className="hud" data-sheet={sheet ?? ''}>
         {CHROME && <TopBar onIssues={() => setShowIssues((v) => !v)} />}
-        {CHROME && <LayerNav />}
-        {CHROME && <Legend />}
-        {CHROME && <Controls />}
-        <PhoneTabs sheet={sheet} onSheet={setSheet} />
-        {CHROME && !selected && hints && !feedOpen && (
+        {!inTower && <Suspense fallback={null}><TraceSpace /></Suspense>}
+        {inTower && CHROME && <LayerNav />}
+        {inTower && CHROME && <Legend />}
+        {inTower && CHROME && <Controls />}
+        {inTower && <PhoneTabs sheet={sheet} onSheet={setSheet} />}
+        {inTower && CHROME && !selected && hints && !feedOpen && (
           <div className="hint">DRAG rotate · SHIFT+DRAG pan · SCROLL zoom · CLICK inspect · DBL-CLICK enter · ARROWS move · M map · ESC back · ? all keys</div>
         )}
         <HubPanel />
         {/* The Hub panel takes the Inspector's place: the node panel and the layer list would fight it for the right edge. */}
-        {!hubOpen && <Inspector />}
-        {!hubOpen && <NodeList />}
+        {inTower && !hubOpen && <Inspector />}
+        {inTower && !hubOpen && <NodeList />}
         {/* Issues takes the same top-right place as the card, so the card waits until Issues is closed. */}
-        {CHROME && !hubOpen && !(showIssues || broken) && <TowerInfo />}
+        {inTower && CHROME && !hubOpen && !(showIssues || broken) && <TowerInfo />}
         <LiveFeed />
-        {(showIssues || broken) && <Issues onClose={() => setShowIssues(false)} />}
+        {inTower && (showIssues || broken) && <Issues onClose={() => setShowIssues(false)} />}
       </div>
       <FileViewer />
       <Settings />
@@ -116,6 +123,14 @@ function useDefaultView() {
     if (new URLSearchParams(location.search).has('view')) return;
     useStore.getState().set({ view });
   }, [tower?.id]);
+}
+
+/** Opening a project from the library (or any tower change in the stack) returns to the tower space. */
+function useTowerOnOpen() {
+  const stack = useStore((s) => s.stack);
+  useEffect(() => {
+    void useTrace.getState().goTo('tower');
+  }, [stack]);
 }
 
 const ARROWS: Record<string, Dir> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
@@ -180,6 +195,11 @@ function useKeyboard() {
         else libraryKey(e);
         return;
       }
+      const trace = useTrace.getState();
+      if (!STATIC && (trace.jobs.length || trace.job)) {
+        const space = spaceKey(e);
+        if (space) { e.preventDefault(); void trace.goTo(space); return; }
+      }
       // Focus inside a HUD panel: arrows walk the panel, Esc returns to the scene.
       const panel = panelOf(t);
       if (panel) {
@@ -191,6 +211,14 @@ function useKeyboard() {
         }
         if (panelKey(panel, e)) { e.preventDefault(); return; }
         if (e.key === 'PageUp' || e.key === 'PageDown') return; // native scrolling of the panel
+      }
+      // The tower's keys wait for the tower space; L, V and H work everywhere.
+      if (trace.space !== 'tower') {
+        const lower = e.key.toLowerCase();
+        if (lower === 'l') { e.preventDefault(); s.showLibrary(true); }
+        else if (lower === 'v' && !e.repeat && !STATIC) useVoice.getState().toggle();
+        else if (lower === 'h' && !e.altKey && !STATIC) useHub.getState().toggle();
+        return;
       }
       const dir = ARROWS[e.key];
       if (dir && tower) {
