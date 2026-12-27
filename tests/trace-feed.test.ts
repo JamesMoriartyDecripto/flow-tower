@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceRun, TraceStep } from '../src/core/trace';
-import { feedAt, feedLines, linesUpTo, type FeedLine } from '../src/app/trace/feedModel';
+import { errorsUpTo, feedAt, feedLines, linesUpTo, nextError, type FeedLine } from '../src/app/trace/feedModel';
+import { runningAt } from '../src/app/trace/feedNow';
 
 function step(over: Partial<TraceStep> & Pick<TraceStep, 'kind' | 'name' | 'start' | 'end'>): TraceStep {
   return { failed: false, tone: 'read', cut: false, ...over };
@@ -128,5 +129,75 @@ describe('feedAt', () => {
     });
     expect(feedAt(counted, 49_999, 'all')).toHaveLength(150);
     expect(reads).toBeLessThan(1000);
+  });
+});
+
+describe('nextError and errorsUpTo', () => {
+  const lines = feedLines([
+    event({ id: 'a', start: 0, end: 5, failed: true }),
+    event({ id: 'b', start: 0, end: 10, failed: true }),
+  ]);
+
+  it('finds the first error after a, up to and including b', () => {
+    expect(nextError(lines, 4, 5)?.event).toBe('a');
+    expect(nextError(lines, 5, 10)?.event).toBe('b');
+  });
+
+  it('finds nothing when the error is at a or after b', () => {
+    expect(nextError(lines, 5, 9)).toBeUndefined();
+    expect(nextError(lines, 10, 20)).toBeUndefined();
+  });
+
+  it('counts the errors before, between and after', () => {
+    expect(errorsUpTo(lines, 1)).toBe(0);
+    expect(errorsUpTo(lines, 7)).toBe(1);
+    expect(errorsUpTo(lines, 20)).toBe(2);
+  });
+});
+
+describe('runningAt', () => {
+  it('lists two runs at the same time by start, with the calls and cost so far', () => {
+    const late = event({
+      id: 'late',
+      start: 2,
+      end: 20,
+      run: run({
+        agent: 'reviewer',
+        model: 'big',
+        steps: [
+          step({ kind: 'call', name: 'model', start: 3, end: 6, cost: 0.5 }),
+          step({ kind: 'call', name: 'model', start: 6, end: 8, cost: 0.25 }),
+          step({ kind: 'call', name: 'model', start: 8, end: 12, cost: 1 }),
+        ],
+      }),
+    });
+    const early = event({
+      id: 'early',
+      start: 0,
+      end: 20,
+      run: run({ agent: 'coder', steps: [step({ kind: 'call', name: 'model', start: 1, end: 4 })] }),
+    });
+    const working = runningAt([late, early], 9);
+    expect(working.map((w) => w.event)).toEqual(['early', 'late']);
+    expect(working[1]).toEqual(expect.objectContaining({ agent: 'reviewer', model: 'big', calls: 2, cost: 0.75 }));
+    expect(working[1].now?.start).toBe(8);
+    expect(working[0].cost).toBeUndefined();
+  });
+
+  it('leaves calls and cost undefined for a rebuilt run', () => {
+    const rebuilt = event({
+      id: 'r',
+      start: 0,
+      end: 10,
+      run: run({ rebuilt: true, calls: 7, steps: [step({ kind: 'tool', name: 'Edit', start: 1, end: 3 })] }),
+    });
+    const [working] = runningAt([rebuilt], 2);
+    expect(working.now?.name).toBe('Edit');
+    expect(working.calls).toBeUndefined();
+    expect(working.cost).toBeUndefined();
+  });
+
+  it('is empty when nobody is at work', () => {
+    expect(runningAt([event({ id: 'x', start: 0, end: 5, run: run() })], 9)).toEqual([]);
   });
 });

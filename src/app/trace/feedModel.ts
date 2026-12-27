@@ -63,6 +63,19 @@ export function linesUpTo(lines: FeedLine[], t: number): number {
   return lo;
 }
 
+/** How many error lines start at or before t. */
+export function errorsUpTo(lines: FeedLine[], t: number): number {
+  return lines.slice(0, linesUpTo(lines, t)).filter((line) => line.tone === 'error').length;
+}
+
+/** The first error line with after < at <= to, if any. */
+export function nextError(lines: FeedLine[], after: number, to: number): FeedLine | undefined {
+  for (let i = linesUpTo(lines, after); i < lines.length && lines[i].at <= to; i++) {
+    if (lines[i].tone === 'error') return lines[i];
+  }
+  return undefined;
+}
+
 function keeps(line: FeedLine, filter: FeedFilter): boolean {
   if (filter === 'all') return true;
   return filter === 'calls' ? line.step !== undefined : line.tone === 'error';
