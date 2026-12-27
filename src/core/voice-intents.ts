@@ -23,8 +23,8 @@ export const INTENTS = {
   tour_every_node: 'Explain the whole tower in full detail, node by node: only when the user asks for every node',
   explain_layer: 'Explain, present or walk through one whole layer, or the nodes of a layer one by one',
   mic_off: 'Turn the microphone off',
-  ask_agent: 'A question, a comparison, an explanation of one node or file, an objection to what the app just said, or a request with several parts: needs a written answer',
-  ignore: 'Noise, thanks, video subtitles, or speech not addressed to the app',
+  ask_agent: 'A question, a comparison, an explanation of one node or file, an objection to what the app just said, a remark on it, a check of it, a complaint that the app did not hear, or a request with several parts: needs a written answer',
+  ignore: 'Noise, thanks, video subtitles, or speech to somebody else, not a remark on the last answer of the app',
 } as const;
 
 export type Intent = keyof typeof INTENTS;

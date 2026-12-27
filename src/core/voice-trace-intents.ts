@@ -16,8 +16,8 @@ export const TRACE_INTENTS = {
   open_tower: 'Go back to the tower',
   library: 'Open the library of projects',
   mic_off: 'Turn the microphone off',
-  ask_agent: 'A question, a figure, a comparison, an explanation, one event or text found by description, or a request with several parts: needs a written answer',
-  ignore: 'Noise, thanks, video subtitles, or speech not addressed to the app',
+  ask_agent: 'A question, a figure, a comparison, an explanation, one event or text found by description, a remark on what the app just said, a check of it, a complaint that the app did not hear, or a request with several parts: needs a written answer',
+  ignore: 'Noise, thanks, video subtitles, or speech to somebody else, not a remark on the last answer of the app',
 } as const;
 
 export type TraceIntent = keyof typeof TRACE_INTENTS;

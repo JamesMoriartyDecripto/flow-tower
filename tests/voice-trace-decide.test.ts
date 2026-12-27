@@ -51,6 +51,25 @@ describe('decision model in Trace (#529)', () => {
       expect(verdict.log).toMatchObject({ action: 'go_to_phase', target: 'phase_2', p: 0.5 });
     });
 
+    it('drops an ignore after the app spoke only from 0.9 on', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-01-01T10:00:00Z'));
+      decide.rememberReply('Il build è durato due minuti');
+      decision('ignore', 'none', 0.83);
+      expect((await decide.decideTrace('ok grazie', job, 0.7)).ignore).toBeUndefined();
+      decision('ignore', 'none', 0.96);
+      expect((await decide.decideTrace('ok grazie', job, 0.7)).ignore).toBe(true);
+    });
+
+    it('drops an ignore without a recent answer from 0.9, not below', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-01-01T10:05:00Z'));
+      decision('ignore', 'none', 0.85);
+      expect((await decide.decideTrace('ok grazie', job, 0.7)).ignore).toBeUndefined();
+      decision('ignore', 'none', 0.95);
+      expect((await decide.decideTrace('ok grazie', job, 0.7)).ignore).toBe(true);
+    });
+
     it('gives no action for ask_agent, so the agent answers', async () => {
       decision('ask_agent', 'none', 0.95);
       const verdict = await decide.decideTrace('quanto è durato il build?', job, 0.7);

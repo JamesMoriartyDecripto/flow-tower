@@ -11,8 +11,6 @@ import { eventsOf, tracksOf } from '../trace/view';
 const VOICE_HEADER = 'x-flow-tower-voice';
 /** An "ignore" is only trusted at this probability or more, whatever the threshold says. */
 export const IGNORE_MIN = 0.9;
-/** The same floor when the app just spoke: an objection to its answer is the likelier reading of a doubtful transcript. */
-const IGNORE_AFTER_REPLY = 0.8;
 export const DECIDE_TIMEOUT_MS = 2500;
 /** A reply this old no longer counts as what the app just said (an objection comes right after it). */
 const LAST_REPLY_MS = 120_000;
@@ -180,8 +178,7 @@ async function ask(
       ms: Math.round(performance.now() - started), cost: out.cost, threshold,
     };
     const verdict: Verdict = { log };
-    const ignoreMin = last ? Math.min(IGNORE_MIN, IGNORE_AFTER_REPLY) : IGNORE_MIN;
-    if (out.action === 'ignore' && out.p >= Math.max(threshold, ignoreMin)) verdict.ignore = true;
+    if (out.action === 'ignore' && out.p >= Math.max(threshold, IGNORE_MIN)) verdict.ignore = true;
     if (out.p >= threshold) verdict.act = actOf(out);
     return verdict;
   } catch {

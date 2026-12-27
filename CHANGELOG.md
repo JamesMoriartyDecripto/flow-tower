@@ -24,6 +24,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Fixed
 
+- The voice assistant no longer drops a remark on its last answer as if it were noise (#544).
 - The header scrolls sideways when the window is small or the page is zoomed: the path of towers stays readable, and every control can be reached (#535).
 - Redaction of a long text without spaces no longer takes seconds (#525).
 - The table of the files that kept coming back is ordered by the runs that edited each file, so the most edited one is never left out (#529).
