@@ -115,7 +115,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const current = get().scope;
     if (current && current.repo === scope.repo && current.names.join('\n') === scope.names.join('\n')) return;
     latestOpen++;
-    set({ scope, ...viewDefaults(), job: undefined, status: 'idle', playing: false });
+    set({ scope, ...viewDefaults(), job: undefined, status: 'idle', playing: false, alone: false });
     const { pending } = get();
     if (!pending) return;
     set({ pending: undefined });
@@ -156,6 +156,10 @@ export const useTrace = create<TraceState>()((set, get) => ({
   },
 
   async goTo(space) {
+    if (space === 'tower' && get().alone) {
+      set({ space, ...viewDefaults(), job: undefined, status: 'idle', playing: false, alone: false });
+      return;
+    }
     set({ space });
     if (space === 'tower' || get().job) return;
     const token = latestOpen;

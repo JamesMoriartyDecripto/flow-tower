@@ -8,6 +8,15 @@ const PAGE = '/?tower=team-hub&quality=eco';
 const workspaces = (page: Page) => page.getByRole('navigation', { name: 'Workspaces' });
 const trace = (page: Page) => page.locator('main.trace');
 
+/** Puts the tower of the library id on screen, the way a person picks it. */
+async function openTower(page: Page, id: string) {
+  await page.waitForFunction(() => (window as unknown as { __flowTower?: unknown }).__flowTower !== undefined);
+  await page.evaluate((path) => {
+    const store = (window as unknown as { __flowTower: { store: { getState(): { openPath(path: string[]): void } } } }).__flowTower.store;
+    store.getState().openPath([path]);
+  }, id);
+}
+
 /** Opens the page on the Trace workspace, with one invented job recorded. */
 async function openTrace(page: Page) {
   await mockTraces(page, { jobs: 1 });
@@ -86,6 +95,7 @@ test('the next run shows its own prompt, not the one before', async ({ page }) =
 
 test('a reload of the workspace keeps the Trace tab open', async ({ page }) => {
   await openTrace(page);
+  await page.waitForFunction(() => (window as unknown as { __flowTower?: unknown }).__flowTower !== undefined);
   await page.evaluate(() => {
     const s = (window as unknown as { __flowTower: { store: { getState(): { workspace: unknown; setWorkspace(w: unknown): void } } } }).__flowTower.store.getState();
     s.setWorkspace(structuredClone(s.workspace));
@@ -109,7 +119,7 @@ test('a job of another tower gives the empty panel with this tower, and no time 
 });
 
 test('a job of this tower in another project gives the panel with a button that opens the job', async ({ page }) => {
-  await mockTraces(page, { jobs: 1, repos: { 'team-hub': 'elsewhere' } });
+  await mockTraces(page, { jobs: 1, repos: { 'team-hub/team-hub.tower.yaml': 'elsewhere' } });
   await page.goto(PAGE);
   await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Nothing recorded for Team Hub in this project yet' })).toBeVisible();
@@ -120,12 +130,9 @@ test('a job of this tower in another project gives the panel with a button that 
 
 test('opening another tower with a job open shows the empty panel in Trace', async ({ page }) => {
   await openTrace(page);
-  await page.evaluate(() => {
-    const store = (window as unknown as { __flowTower: { store: { getState(): { openPath(path: string[]): void } } } }).__flowTower.store;
-    store.getState().openPath(['other-tower']);
-  });
+  await openTower(page, 'voice-commands/voice-commands.tower.yaml');
   await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Nothing recorded for Other Tower yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing recorded for Voice Commands yet' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Time bar' })).toHaveCount(0);
 });
 
@@ -161,12 +168,9 @@ test('Save without prompts downloads a .tower file that opens without prompts', 
 });
 
 test('a saved file of another tower opened from Share ends in Trace with that tower open', async ({ page }) => {
-  await mockTraces(page, { jobs: 1, tower: 'Other Tower' });
+  await mockTraces(page, { jobs: 1, tower: 'Voice Commands' });
   await page.goto(PAGE);
-  await page.evaluate(() => {
-    const store = (window as unknown as { __flowTower: { store: { getState(): { openPath(path: string[]): void } } } }).__flowTower.store;
-    store.getState().openPath(['other-tower']);
-  });
+  await openTower(page, 'voice-commands/voice-commands.tower.yaml');
   await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
 
@@ -175,16 +179,15 @@ test('a saved file of another tower opened from Share ends in Trace with that to
   await page.getByRole('button', { name: 'Save without prompts' }).click();
   const file = await download;
 
-  await page.evaluate(() => {
-    const store = (window as unknown as { __flowTower: { store: { getState(): { openPath(path: string[]): void } } } }).__flowTower.store;
-    store.getState().openPath(['team-hub']);
-  });
+  await openTower(page, 'team-hub/team-hub.tower.yaml');
+  await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Open a file' }).click();
   await (await chooser).setFiles(await file.path());
   await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+  await expect(page.getByRole('banner')).toContainText('Voice Commands');
 });
 
 test('Z hides both frames and brings them back', async ({ page }) => {

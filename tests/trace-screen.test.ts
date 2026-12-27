@@ -38,16 +38,21 @@ describe('the place line of a job', () => {
 
 describe('the empty Trace panel', () => {
   it('names the tower and counts the jobs that name no tower only when there are some', () => {
-    expect(emptyTraceText('Flow Tower', 0, 0)).toEqual({
+    expect(emptyTraceText('Flow Tower', 0, 0, 0)).toEqual({
       title: 'Nothing recorded for Flow Tower yet',
       line: "Jobs appear here when the system this tower describes records them under this tower's name.",
       unnamed: undefined,
     });
-    expect(emptyTraceText('Flow Tower', 3, 0).unnamed).toBe('3 recorded jobs name no tower.');
+    expect(emptyTraceText('Flow Tower', 3, 0, 0).unnamed).toBe('3 recorded jobs name no tower.');
   });
 
   it('says the tower has jobs in other projects when some are recorded there', () => {
-    expect(emptyTraceText('Flow Tower', 0, 2).title).toBe('Nothing recorded for Flow Tower in this project yet');
-    expect(emptyTraceText('Flow Tower', 0, 0).title).toBe('Nothing recorded for Flow Tower yet');
+    expect(emptyTraceText('Flow Tower', 0, 0, 2).title).toBe('Nothing recorded for Flow Tower in this project yet');
+    expect(emptyTraceText('Flow Tower', 0, 0, 0).title).toBe('Nothing recorded for Flow Tower yet');
+  });
+
+  it('asks for a job of the tower when its own jobs exist but none is open', () => {
+    expect(emptyTraceText('Flow Tower', 0, 1, 0)).toMatchObject({ title: 'No job open', line: 'Choose a job of Flow Tower:' });
+    expect(emptyTraceText('Flow Tower', 0, 1, 2).title).toBe('No job open');
   });
 });

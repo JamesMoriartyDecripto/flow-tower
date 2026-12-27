@@ -267,6 +267,21 @@ describe('trace store: spaces', () => {
     expect(useTrace.getState()).toMatchObject({ job: undefined, space: 'tower' });
   });
 
+  it('closes an alone job when the tower is entered and keeps its file opened', async () => {
+    useTrace.getState().openFile(fileOf(undefined), true);
+    await useTrace.getState().goTo('tower');
+    expect(useTrace.getState()).toMatchObject({ job: undefined, alone: false, space: 'tower' });
+    expect(useTrace.getState().opened.map((o) => o.job.id)).toEqual(['file-1']);
+  });
+
+  it('keeps a job of the tower open when the tower is entered', async () => {
+    useTrace.getState().setScope({ names: ['Flow Tower'] });
+    useTrace.getState().openFile(fileOf('Flow Tower'));
+    await useTrace.getState().goTo('tower');
+    expect(useTrace.getState()).toMatchObject({ space: 'tower', alone: false });
+    expect(useTrace.getState().job?.id).toBe('file-1');
+  });
+
   it('keeps the open job when analysis is entered', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

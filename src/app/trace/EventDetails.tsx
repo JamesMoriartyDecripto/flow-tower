@@ -69,10 +69,11 @@ function ShowInTower({ node }: { node: string }) {
 function RunBody({ event, run }: { event: TraceEvent; run: TraceRun }) {
   const tools = toolsOf(event);
   const onScreen = findNode(useTower(), run.node);
+  const alone = useTrace((s) => s.alone);
   return (
     <>
       {event.failed && <p className="err">Did not finish: {run.outcome ?? 'no reason recorded'}</p>}
-      {onScreen && run.node && <ShowInTower node={run.node} />}
+      {!alone && onScreen && run.node && <ShowInTower node={run.node} />}
       <RunFigures event={event} run={run} />
       {tools.length > 0 && (
         <>

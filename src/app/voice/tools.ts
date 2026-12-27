@@ -65,7 +65,7 @@ export const TOOLS: ToolDef[] = [
 /** What the Trace panel says when no job is recorded for the tower on screen. */
 export function nothingRecordedNote(): string {
   const scope = useTrace.getState().scope ?? NO_SCOPE;
-  return `Nothing is recorded for ${scope.names.at(-1)}.`;
+  return `Nothing is recorded for ${scope.names.at(-1) ?? 'this tower'}.`;
 }
 
 type Args = Record<string, unknown>;

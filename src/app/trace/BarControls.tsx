@@ -71,6 +71,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
             else open(jobs[Number(index)]);
           }}
         >
+          {job && jobValue === '' && <option value="" disabled>{jobLabel(job)}</option>}
           {groups.own.length > 0 && <optgroup label="This machine">{groups.own.map(option)}</optgroup>}
           {groups.others.length > 0 && <optgroup label="Other projects">{groups.others.map(option)}</optgroup>}
           {groups.imported.length > 0 && (

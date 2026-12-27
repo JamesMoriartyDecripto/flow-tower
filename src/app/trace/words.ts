@@ -43,12 +43,17 @@ export function jobPlace(job: { tower?: string | null; project?: string | null }
 }
 
 /** The panel that stands in for Trace and Analysis when no job of this tower is recorded. */
-export function emptyTraceText(tower: string, unnamed: number, others: number): { title: string; line: string; unnamed?: string } {
+export function emptyTraceText(tower: string, unnamed: number, own: number, others: number): { title: string; line: string; unnamed?: string } {
+  if (own > 0) return { title: 'No job open', line: `Choose a job of ${tower}:`, unnamed: unnamedNote(unnamed) };
   return {
     title: others > 0 ? `Nothing recorded for ${tower} in this project yet` : `Nothing recorded for ${tower} yet`,
     line: "Jobs appear here when the system this tower describes records them under this tower's name.",
-    unnamed: unnamed > 0 ? `${unnamed} recorded jobs name no tower.` : undefined,
+    unnamed: unnamedNote(unnamed),
   };
+}
+
+function unnamedNote(unnamed: number): string | undefined {
+  return unnamed > 0 ? `${unnamed} recorded jobs name no tower.` : undefined;
 }
 
 /** What became of one objection, with the reason when one is recorded. */

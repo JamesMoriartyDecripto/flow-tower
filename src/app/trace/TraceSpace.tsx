@@ -44,10 +44,10 @@ export default function TraceSpace() {
     setShare(frame, within(px, lo, hi) / extent[frame]);
   };
   if (space !== 'tower' && !job && status !== 'loading') {
-    const { others, unnamed } = jobsFor(jobs, scope);
+    const { own, others, unnamed } = jobsFor(jobs, scope);
     return (
       <main className="trace" aria-label="Trace">
-        <EmptyTrace tower={scope.names[scope.names.length - 1] ?? ''} unnamed={unnamed} others={others} open={open} />
+        <EmptyTrace tower={scope.names[scope.names.length - 1] ?? ''} unnamed={unnamed} own={own} others={others} open={open} />
       </main>
     );
   }

@@ -145,32 +145,37 @@ export function Share() {
     void showTimeline(entry);
   };
 
+  const heading = job ? 'Share this timeline' : 'Open a timeline';
   const dialog = (
     <div className="overlay" onClick={close}>
-      <div className="panel share" ref={panel} role="dialog" aria-modal="true" aria-label="Share this timeline" tabIndex={-1}
+      <div className="panel share" ref={panel} role="dialog" aria-modal="true" aria-label={heading} tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           e.stopPropagation();
           if (e.key === 'Escape') close();
         }}>
         <header>
-          <div className="title">Share this timeline</div>
+          <div className="title">{heading}</div>
           <button className="close" onClick={close} title="Close (Esc)">✕</button>
         </header>
         <div style={{ display: 'grid', gap: 8 }}>
-          <button className="btn" disabled={!job || saving !== undefined} onClick={() => void save(false)}>
-            {saving === 'short' ? 'Saving…' : 'Save without prompts'}
-          </button>
-          <button className="btn" disabled={!job || saving !== undefined} onClick={() => void save(true)}>
-            {saving === 'full' ? 'Saving…' : 'Save everything'}
-          </button>
-          <p className="dim">
-            Everything holds prompts and source code. Known kinds of keys are taken out, but no filter knows them all.
-          </p>
-          <label>
-            Your name (optional)
-            <input type="text" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
+          {job && (
+            <>
+              <button className="btn" disabled={saving !== undefined} onClick={() => void save(false)}>
+                {saving === 'short' ? 'Saving…' : 'Save without prompts'}
+              </button>
+              <button className="btn" disabled={saving !== undefined} onClick={() => void save(true)}>
+                {saving === 'full' ? 'Saving…' : 'Save everything'}
+              </button>
+              <p className="dim">
+                Everything holds prompts and source code. Known kinds of keys are taken out, but no filter knows them all.
+              </p>
+              <label>
+                Your name (optional)
+                <input type="text" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+            </>
+          )}
           {problem && <p className="share-problem" role="alert">{problem}</p>}
           <button className="btn" onClick={openFile}>Open a file</button>
           {stray.length > 0 && (
