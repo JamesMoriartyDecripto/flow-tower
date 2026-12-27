@@ -3,8 +3,6 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { expectNothingWiderThanWindow, openTrace, PAGE, trace, workspaces, type FlowTowerWindow } from './trace-helpers.ts';
 
-type TowerShape = { layers: { id: string; nodes: { id: string }[] }[] };
-
 /** The Analysis tab of the Trace workspace, driven by roles and labels. */
 
 /** Opens the Analysis tab of the trace on screen. */
@@ -65,7 +63,7 @@ test('a click on a point of what went well keeps Did it work? in view and select
 
 test('the sections of Analysis are closed at first, and the Cost jump button opens Cost', async ({ page }) => {
   await openAnalysis(page);
-  const cost = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Cost$/ }) });
+  const cost = page.locator('details.fold').filter({ has: page.locator('.fold-name', { hasText: /^Cost$/ }) });
   await expect(page.locator('details').first()).not.toHaveAttribute('open');
   await expect(cost).not.toHaveAttribute('open');
 
@@ -110,8 +108,8 @@ test('a click on the name of a node opens the Tower tab with that node selected'
     return Boolean(state?.workspace && state.stack.length > 0);
   });
   const node = await page.evaluate(() => {
-    const tower = (window as unknown as FlowTowerWindow).__flowTower.store.getState().stack.at(-1) as TowerShape;
-    const layer = tower.layers[0];
+    const { workspace, stack } = (window as unknown as FlowTowerWindow).__flowTower.store.getState();
+    const layer = workspace.towers[stack.at(-1)!].layers[0];
     return `${layer.id}.${layer.nodes[0].id}`;
   });
   await openTrace(page, node);
@@ -156,6 +154,8 @@ test('All the data sorts by cost, filters by a word and downloads a CSV with the
   await page.getByRole('button', { name: 'Download CSV', exact: true }).click();
   const file = await download;
   const [header] = (await readFile((await file.path())!, 'utf8')).split('\n');
+  expect(header).toContain('Duration (ms)');
+  expect(header).toContain('Cost (USD)');
   for (const label of await page.locator('.data-scroll thead th button').allTextContents()) {
     expect(header).toContain(label);
   }

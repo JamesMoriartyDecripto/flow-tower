@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TracePhase, TraceRun, TraceStep } from '../src/core/trace';
-import { dataRows, filterRows, sortRows, toCsv } from '../src/app/trace/dataRows';
+import { COLUMNS, dataRows, filterRows, sortRows, toCsv } from '../src/app/trace/dataRows';
 
 function step(over: Partial<TraceStep> = {}): TraceStep {
   return { kind: 'call', name: 'read', failed: false, start: 0, end: 2000, tone: 'read', cut: false, ...over };
@@ -102,6 +102,15 @@ describe('toCsv', () => {
     const [header, line] = toCsv(rows).slice(1).split('\r\n');
     expect(header).toBe('Time,Phase,Who,Kind,Name,Model,Target,Duration (ms),Cost (USD),Input tokens,Output tokens,Result');
     expect(line).toBe('1970-01-01T00:00:00.000Z,Build,model,run,Review,gpt,,183000,0.027,,,ok');
+  });
+
+  it('shows Duration and Cost on screen, and the units only in the CSV header', () => {
+    const labels = COLUMNS.map((c) => c.label);
+    expect(labels).toContain('Duration');
+    expect(labels).toContain('Cost');
+    expect(labels).not.toContain('Duration (ms)');
+    const header = toCsv(dataRows([event()], 'events', phases)).slice(1).split('\r\n')[0];
+    expect(header).toContain('Duration (ms),Cost (USD)');
   });
 
   it('starts with a byte order mark so that spreadsheets read UTF-8', () => {

@@ -6,9 +6,18 @@ export const PAGE = '/?tower=team-hub&quality=eco';
 export const workspaces = (page: Page) => page.getByRole('navigation', { name: 'Workspaces' });
 export const trace = (page: Page) => page.locator('main.trace');
 
+type TowerShape = { layers: { id: string; nodes: { id: string }[] }[] };
+
 export type FlowTowerWindow = {
   __flowTower: {
-    store: { getState(): { workspace: unknown; stack: unknown[]; selected: string | undefined; openPath(path: string[]): void } };
+    store: {
+      getState(): {
+        workspace: { towers: Record<string, TowerShape> };
+        stack: string[];
+        selected: string | undefined;
+        openPath(path: string[]): void;
+      };
+    };
   };
 };
 

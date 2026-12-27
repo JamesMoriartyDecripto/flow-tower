@@ -34,6 +34,16 @@ describe('callTime', () => {
     expect(callTime(9949)).toBe('9.9 s');
   });
 
+  it('shows zero as 0 s and anything from 1 ms to 49 ms as under 0.1 s', () => {
+    expect(callTime(0)).toBe('0 s');
+    expect(callTime(1)).toBe('under 0.1 s');
+    expect(callTime(49)).toBe('under 0.1 s');
+  });
+
+  it('shows one decimal from 50 ms on', () => {
+    expect(callTime(50)).toBe('0.1 s');
+  });
+
   it('shows whole seconds from ten seconds to just under two minutes', () => {
     expect(callTime(9950)).toBe('10 s');
     expect(callTime(60461)).toBe('60 s');

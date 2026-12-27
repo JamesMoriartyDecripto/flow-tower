@@ -25,6 +25,8 @@ export function tokens(n: number): string {
 /** A call's duration in words: "5.2 s" under 10 s, "60 s" under 2 minutes, then as `duration`. */
 export function callTime(ms: number): string {
   const seconds = Math.round(ms / 1e3);
+  if (ms === 0) return '0 s';
+  if (ms < 50) return 'under 0.1 s';
   if (ms < 9950) return `${(ms / 1e3).toFixed(1)} s`;
   if (seconds < 120) return `${seconds} s`;
   return duration(ms);

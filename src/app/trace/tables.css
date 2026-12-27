@@ -36,6 +36,7 @@
 }
 
 .trace-charts .data table {
+  min-width: 100%;
   border-collapse: collapse;
   font: 12px var(--ui);
   white-space: nowrap;
