@@ -53,6 +53,64 @@ async function expectNothingWiderThanWindow(page: Page, width: number) {
   expect(rightmost, 'right edge of the widest element in the trace').toBeLessThanOrEqual(width);
 }
 
+async function startReplay(page: Page) {
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+}
+
+test('the replay feed names the running agent and its rows grow as the job replays', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  await startReplay(page);
+  await expect(feed.locator('.feed-now')).toContainText('developer');
+  await expect.poll(() => feed.locator('.feed-row').count()).toBeGreaterThan(0);
+  const first = await feed.locator('.feed-row').count();
+  await expect.poll(() => feed.locator('.feed-row').count()).toBeGreaterThan(first);
+});
+
+test('the Errors filter leaves only error rows, and the job has at least one', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  await page.getByRole('button', { name: 'Errors', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Errors', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => feed.locator('.feed-row').count()).toBeGreaterThan(0);
+  const tones = await feed.locator('.feed-row').evaluateAll((rows) => rows.map((r) => r.className));
+  expect(tones.every((c) => c.includes('error'))).toBe(true);
+});
+
+test('clicking an error stops the replay and shows what went wrong in the details', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  await startReplay(page);
+  await feed.locator('.feed-row.error').first().click();
+  await expect(page.getByRole('button', { name: 'Replay again', exact: true })).toBeVisible();
+  await expect(page.getByText(/Did not finish|This call/).first()).toBeVisible();
+});
+
+test('with Stop at errors on at the highest speed, the replay stops before the end of the job', async ({ page }) => {
+  await openTrace(page);
+  const stop = page.getByRole('button', { name: 'Stop at errors', exact: true });
+  await stop.click();
+  await expect(stop).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Fastest', exact: true }).click();
+  await startReplay(page);
+  await expect(page.getByRole('button', { name: 'Replay again', exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: 'Replay feed' })).not.toContainText('fix: round cart lines');
+});
+
+test.describe('the trace fits the window with the feed open', () => {
+  for (const [width, height] of [
+    [1366, 768],
+    [800, 600],
+  ] as const) {
+    test(`nothing is wider than ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openTrace(page);
+      await expect(page.getByRole('region', { name: 'Replay feed' })).toBeVisible();
+      await expectNothingWiderThanWindow(page, width);
+    });
+  }
+});
+
 test('a horizontal wheel slides the lanes and keeps the event button in place', async ({ page }) => {
   await openTrace(page);
   await page.locator('.lanes').hover();
