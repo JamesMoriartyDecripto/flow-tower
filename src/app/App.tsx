@@ -86,8 +86,12 @@ export function App() {
       <div className="hud" data-sheet={sheet ?? ''}>
         {CHROME && <TopBar onIssues={() => setShowIssues((v) => !v)} />}
         {!inTower && <Suspense fallback={null}><TraceSpace /></Suspense>}
-        {inTower && CHROME && <LayerNav />}
-        {inTower && CHROME && <Legend />}
+        {inTower && CHROME && (
+          <div className="left-column">
+            <LayerNav />
+            <Legend />
+          </div>
+        )}
         {inTower && CHROME && <Controls />}
         {inTower && <PhoneTabs sheet={sheet} onSheet={setSheet} />}
         {inTower && CHROME && !selected && hints && !feedOpen && (

@@ -51,6 +51,7 @@ export function TopBar({ onIssues }: { onIssues(): void }) {
   const issues = tower?.issues ?? [];
   const errors = issues.filter((i) => i.level === 'error').length;
   const warnings = issues.filter((i) => i.level === 'warning').length;
+  const info = issues.filter((i) => i.level === 'info').length;
   // The LIVE error chip counts what the feed shows for this tower: the same scope as the Tower filter.
   const liveEvents = useLive((s) => s.events);
   const desc = useDescendants();
@@ -100,20 +101,23 @@ export function TopBar({ onIssues }: { onIssues(): void }) {
           />
           <kbd>/</kbd>
         </label>
+        <DemoChip />
+        <UpdateChip />
+        <SatChip />
+        <HubChip />
+      </div>
+      <div className="topbar-fixed">
         {/* Labelled as validation: a bare "0 ERR" next to live agent errors read as "nothing failed". */}
-        <button className="issues-btn" onClick={onIssues} title="Validation of the tower file">
-          <span className={`chip ${errors ? 'err' : ''}`}>YAML {errors} ERR</span>
-          <span className={`chip ${warnings ? 'warn' : ''}`}>YAML {warnings} WARN</span>
+        <button className={`issues-btn ${errors || warnings || info ? '' : 'none'}`} onClick={onIssues} title="Validation of the tower file">
+          <span className={`chip ${errors ? 'err' : 'none'}`}>YAML {errors} ERR</span>
+          <span className={`chip ${warnings ? 'warn' : 'none'}`}>YAML {warnings} WARN</span>
+          {!errors && !warnings && info > 0 && <span className="chip info-only">YAML {info} INFO</span>}
         </button>
         {liveErrors > 0 && (
           <button className="chip err clickable" onClick={() => useLive.getState().toggleFeed(true)}
             title="Agents failed on this tower: open the live feed">LIVE {liveErrors} ERR</button>
         )}
-        <DemoChip />
-        <UpdateChip />
         <MicButton />
-        <SatChip />
-        <HubChip />
         <LiveButton flash={flash} />
         <button className="btn gear" onClick={() => usePrefs.getState().set({ open: true })} title="Settings (,)">⚙</button>
       </div>
@@ -171,7 +175,7 @@ function LiveButton({ flash }: { flash: boolean }) {
   return (
     <button className={`live ${flash ? 'flash' : ''} ${feedOpen ? 'on' : ''}`} onClick={() => toggleFeed()}
       title="Live: file reloads + agent events. Click for the live feed.">
-      <i key={last} className={last ? 'ping' : ''} />LIVE{perMin ? ` ${perMin}/min` : ''}
+      <i key={last} className={last ? 'ping' : ''} /><span className="btn-word">LIVE</span>{perMin ? ` ${perMin}/min` : ''}
     </button>
   );
 }
@@ -184,6 +188,10 @@ export function LayerNav() {
   const liveEvents = useLive((s) => s.events);
   const desc = useDescendants();
   const failed = useMemo(() => (tower ? errorLayers(towerScope(liveEvents, tower.id, desc), tower.id) : new Map<string, number>()), [liveEvents, tower, desc]);
+  const focusedButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    focusedButton.current?.scrollIntoView({ block: 'nearest' });
+  }, [focusedLayer]);
   if (!tower) return null;
   // Per layer: how many nodes are running, and whether any failed (recently, or since the feed was cleared).
   const liveOf = (layerId: string) => {
@@ -207,6 +215,7 @@ export function LayerNav() {
         {tower.layers.map((l) => (
           <button
             key={l.id}
+            ref={focusedLayer === l.index ? focusedButton : undefined}
             className={`${focusedLayer === l.index ? 'on' : ''} ${hoveredLayer === l.index ? 'hot' : ''}`}
             onClick={() => focusLayer(l.index)}
             onMouseEnter={() => hoverLayer(l.index)}

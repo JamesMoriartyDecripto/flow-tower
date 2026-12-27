@@ -19,7 +19,7 @@ export function MicButton() {
   if (STATIC || remote) return null;
   return (
     <button className={`btn mic ${status}`} onClick={toggle} aria-pressed={status !== 'off'} title={STATUS[status]}>
-      <i />MIC
+      <i /><span className="btn-word">MIC</span>
     </button>
   );
 }

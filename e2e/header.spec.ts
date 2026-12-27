@@ -71,7 +71,6 @@ for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: HEIGHT });
     await openNested(page);
     const gear = page.locator('button.gear');
-    await gear.scrollIntoViewIfNeeded();
     await gear.click();
     await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
   });
@@ -84,6 +83,74 @@ for (const width of [1440, 1920, 2560]) {
     expect(await gearGap(page)).toBeLessThanOrEqual(24);
   });
 }
+
+for (const width of [390, 640, 800, 1280, 1366, 1920, 2560]) {
+  test(`at ${width}px the settings, the microphone and LIVE are inside the window without scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await openNested(page);
+    await expectInWindow(page.locator('button.gear'), width);
+    await expectInWindow(page.locator('.topbar-fixed button.live'), width);
+    const mic = page.locator('.topbar-fixed button.mic');
+    if ((await mic.count()) > 0) await expectInWindow(mic, width);
+    expect(await gearGap(page)).toBeLessThanOrEqual(24);
+  });
+
+  test(`at ${width}px the current tower name does not overlap the fixed controls`, async ({ page }) => {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await openNested(page);
+    const [current, fixed] = await Promise.all([
+      page.locator('nav.crumbs button.current').boundingBox(),
+      page.locator('.topbar-fixed').boundingBox(),
+    ]);
+    expect(current).not.toBeNull();
+    expect(fixed).not.toBeNull();
+    expect(current!.x + current!.width).toBeLessThanOrEqual(fixed!.x);
+  });
+}
+
+test('at 390px the scroller is at least 120px wide', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  await openNested(page);
+  const box = await page.locator('.topbar-scroll').boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(120);
+});
+
+/** Replaces the issues of the open tower with a new list, so the store notifies its subscribers. */
+async function setTowerIssues(page: Page, issues: object[]) {
+  await page.evaluate(`(() => {
+    const s = window.__flowTower.store;
+    const { workspace, stack } = s.getState();
+    const id = stack[stack.length - 1];
+    const tower = workspace.towers[id];
+    s.setState({ workspace: { ...workspace, towers: { ...workspace.towers, [id]: { ...tower, issues: ${JSON.stringify(issues)} } } } });
+  })()`);
+}
+
+test('at 800px a tower with only notes opens its validation panel from the info chip', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: HEIGHT });
+  await openNested(page);
+  await setTowerIssues(page, [{ level: 'info', message: 'Only a note here' }]);
+  await expect(page.locator('button.issues-btn .info-only')).toBeVisible();
+  await page.locator('button.issues-btn').click();
+  await expect(page.locator('.issues .issue', { hasText: 'Only a note here' })).toBeVisible();
+});
+
+test('at 800px a tower with no issues hides the validation button', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: HEIGHT });
+  await openNested(page);
+  await setTowerIssues(page, []);
+  await expect(page.locator('button.issues-btn')).toBeHidden();
+});
+
+test('at 800px a wheel over the header leaves the settings where they were', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: HEIGHT });
+  await openNested(page);
+  const gear = page.locator('button.gear');
+  const before = await gear.boundingBox();
+  await page.locator('.topbar-scroll').hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await gear.boundingBox())!.x).toBe(before!.x);
+});
 
 for (const width of [1920, 2560]) {
   test(`at ${width}px with the nested tower the settings button sits at the right edge`, async ({ page }) => {
@@ -101,8 +168,8 @@ test('at 1920px with one name the top bar shows no overflow fades', async ({ pag
   await expect(bar).not.toHaveClass(/more-right/);
 });
 
-test('at 800px with the nested tower the top bar shows the right fade', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: HEIGHT });
+test('at 640px with the nested tower the top bar shows the right fade', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: HEIGHT });
   await openNested(page);
   await expect(page.locator('.topbar')).toHaveClass(/more-right/);
 });
@@ -120,8 +187,8 @@ test('after the window narrows to 390px the current tower name is inside the win
     .toBe(true);
 });
 
-test('at 800px a vertical wheel over the header scrolls the breadcrumb sideways', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: HEIGHT });
+test('at 640px a vertical wheel over the header scrolls the breadcrumb sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: HEIGHT });
   await openNested(page);
   const scroller = page.locator('.topbar-scroll');
   const before = await scroller.evaluate((el) => el.scrollLeft);
