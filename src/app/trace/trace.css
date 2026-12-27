@@ -9,6 +9,50 @@
   border-top: 1px solid var(--line);
 }
 
+.overview {
+  position: relative;
+  height: 26px;
+  margin: 4px 0;
+  background: var(--panel-solid);
+}
+
+.overview .ph {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  font: 11px var(--mono);
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--amber);
+  background: color-mix(in srgb, var(--plate) 80%, transparent);
+}
+
+.overview .mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--error);
+}
+
+.overview .win {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 1px solid var(--orange);
+  pointer-events: none;
+}
+
+.trace-dates {
+  padding: 2px 8px;
+  font: 12px var(--mono);
+  color: var(--dim);
+}
+
 .lanes {
   position: relative;
   user-select: none;
