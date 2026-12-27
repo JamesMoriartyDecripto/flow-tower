@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { MIN_SPAN } from './barDrag';
+import { spansIn, spansOf } from './clip';
 import { withOpened, type OpenedJob } from './opened';
 import { belongs, jobsFor, NO_SCOPE, type Scope } from './scope';
+import type { Span } from './replay';
 import { axisOf, focusedEvents, shownEvents } from './selectors';
 import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf } from './view';
 
@@ -28,6 +30,8 @@ interface View {
   query: string;
   /** Playhead as a share of the axis; 1 means no playhead. */
   head: number;
+  from?: number;
+  pinned?: string[];
 }
 
 interface TraceState extends View {
@@ -57,7 +61,9 @@ interface TraceState extends View {
   moveRange(a: number, b: number): void;
   showWhole(): void;
   showPhase(index: number, extend: boolean): void;
-  openEvent(id: string): void;
+  openEvent(id: string, keepClip?: boolean): void;
+  setHead(share: number): void;
+  clearHead(): void;
   step(direction: 1 | -1): void;
   nextProblem(): void;
   toggleTrack(track: string, only: boolean): void;
@@ -68,13 +74,31 @@ interface TraceState extends View {
 const DEFAULTS = { playing: false, speed: 1 };
 
 function viewDefaults(): View {
-  return { range: [0, 1], settled: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: 1 };
+  return { range: [0, 1], settled: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: 1, from: undefined, pinned: undefined };
 }
 
 function clampRange(a: number, b: number): [number, number] {
   const lo = Math.min(Math.max(Math.min(a, b), 0), 1 - MIN_SPAN);
   const hi = Math.min(Math.max(a, b), 1);
   return [lo, Math.max(hi, lo + MIN_SPAN)];
+}
+
+function keptFrom(from: number | undefined, range: [number, number]): number | undefined {
+  return from !== undefined && from >= range[0] && from <= range[1] ? from : undefined;
+}
+
+/** The events the replay plays: the pinned ones, else the open event, else the picked ones. */
+export function clipIds(state: TraceState): string[] {
+  if (state.pinned) return state.pinned;
+  if (state.event !== undefined) return [state.event];
+  return [...state.picked];
+}
+
+/** The stretches of the range the replay plays: the clip's events cut to the range, or the whole range when none is left. */
+export function clipSpans(state: TraceState): Span[] {
+  const ids = clipIds(state);
+  const spans = state.job && ids.length > 0 ? spansIn(spansOf(state.job, ids), state.range) : [];
+  return spans.length > 0 ? spans : [state.range];
 }
 
 /** A failed request, a refusal and a body that is not JSON all answer undefined: the list is then empty. */
@@ -98,6 +122,7 @@ function jobUrl({ source, project, job }: JobKey): string {
 let latestOpen = 0;
 
 const SETTLE_MS = 120;
+const HEAD_INSET = 0.001;
 
 interface Gesture {
   range: [number, number];
@@ -201,7 +226,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
 
   setRange: ([a, b]) => {
     const range = clampRange(a, b);
-    set({ range, settled: range });
+    set({ range, settled: range, from: keptFrom(get().from, range) });
   },
 
   moveRange(a, b) {
@@ -215,7 +240,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     clearTimeout(g.settle);
     g.settle = setTimeout(() => {
       endGesture();
-      set({ range, settled: range });
+      set({ range, settled: range, from: keptFrom(get().from, range) });
     }, SETTLE_MS);
   },
 
@@ -227,11 +252,12 @@ export const useTrace = create<TraceState>()((set, get) => ({
     if (!span) return;
     const [from, to] = extend ? [Math.min(range[0], span.from), Math.max(range[1], span.to)] : [span.from, span.to];
     const next = clampRange(from, to);
-    set({ phase: index, event: undefined, range: next, settled: next });
+    set({ phase: index, event: undefined, range: next, settled: next, pinned: undefined, from: undefined });
   },
 
-  openEvent(id) {
-    const { job, range, head, hidden, phase } = get();
+  openEvent(id, keepClip = false) {
+    const state = get();
+    const { job, range, head, hidden, phase } = state;
     const event = job && eventsOf(job).find((e) => e.id === id);
     if (!job || !event) return;
     const time = axisOf(job);
@@ -246,9 +272,21 @@ export const useTrace = create<TraceState>()((set, get) => ({
       hidden: hidden.has(track) ? new Set([...hidden].filter((t) => t !== track)) : hidden,
       range: next,
       settled: next,
-      head: head === 1 ? head : to,
+      head: head === 1 || keepClip ? head : from,
+      pinned: keepClip ? clipIds(state) : undefined,
+      from: keepClip ? state.from : undefined,
     });
   },
+
+  setHead(share) {
+    const state = get();
+    const [lo, hi] = state.range;
+    const at = Math.min(Math.max(share, lo), hi - HEAD_INSET);
+    const held = clipSpans(state).some(([a, b]) => at >= a && at <= b);
+    set({ head: at, from: at, ...(!held && { pinned: [] }) });
+  },
+
+  clearHead: () => set({ head: 1, from: undefined }),
 
   step(direction) {
     const { job, range, hidden, picked, query, event } = get();
@@ -279,7 +317,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     set({ hidden: hidden.has(track) ? new Set([...hidden].filter((t) => t !== track)) : new Set([...hidden, track]) });
   },
 
-  pick: (ids, add) => set({ picked: new Set(add ? [...get().picked, ...ids] : ids) }),
+  pick: (ids, add) => set({ picked: new Set(add ? [...get().picked, ...ids] : ids), pinned: undefined, from: undefined }),
 
   search: (query) => set({ query }),
 }));
