@@ -5,7 +5,7 @@ import { Details } from './Details';
 import { FrameEdge } from './FrameEdge';
 import { TimeBar } from './TimeBar';
 import { TowerTip } from './TowerTip';
-import { DEFAULT_SHARES, type Frame, frameBounds, frameVars, framesOf, useFrames, type Viewport, within } from './frames';
+import { compact, DEFAULT_SHARES, type Frame, frameBounds, frameVars, framesOf, useFrames, type Viewport, within } from './frames';
 import { useTrace } from './store';
 
 const windowSize = (): Viewport => ({ w: window.innerWidth, h: window.innerHeight });
@@ -16,12 +16,15 @@ export default function TraceSpace() {
   const shrunk = useFrames((s) => s.shrunk);
   const shares = useFrames((s) => s.shares);
   const setShare = useFrames((s) => s.setShare);
+  const setCompact = useFrames((s) => s.setCompact);
   const [view, setView] = useState(windowSize);
+  const isCompact = compact(view);
   useEffect(() => {
     const onResize = () => setView(windowSize());
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  useEffect(() => setCompact(isCompact), [isCompact, setCompact]);
   const sized = framesOf(view, shares);
   const bounds = frameBounds(view);
   const extent: Record<Frame, number> = { details: view.w, time: view.h };
@@ -32,12 +35,12 @@ export default function TraceSpace() {
   const inTrace = space !== 'analysis';
   return (
     <main
-      className={shrunk.time ? 'trace time-shrunk' : 'trace'}
+      className={['trace', shrunk.time && 'time-shrunk', isCompact && 'compact'].filter(Boolean).join(' ')}
       style={frameVars(sized)}
       aria-label="Trace"
     >
       {inTrace ? <Details /> : <Analysis />}
-      {inTrace && !shrunk.details && (
+      {inTrace && !isCompact && !shrunk.details && (
         <FrameEdge
           axis="x"
           label="Width of the details"
@@ -49,7 +52,7 @@ export default function TraceSpace() {
           onReset={() => setShare('details', DEFAULT_SHARES.details)}
         />
       )}
-      {!shrunk.time && (
+      {!isCompact && !shrunk.time && (
         <FrameEdge
           axis="y"
           label="Height of the time bar"

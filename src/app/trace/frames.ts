@@ -46,6 +46,10 @@ function loadShares(): Shares {
 interface FramesState {
   /** A shrunk frame is an icon in its corner; the space it had is given to the tower view. */
   shrunk: Record<Frame, boolean>;
+  /** Whether the window is compact; going compact shrinks the details. */
+  compact: boolean;
+  setCompact(on: boolean): void;
+  /** Sets one frame's shrink state; in a compact window, opening a frame shrinks the other one. */
   setShrunk(frame: Frame, on: boolean): void;
   /** Shrinks both frames, or restores both when both are already shrunk. */
   toggleBoth(): void;
@@ -56,10 +60,16 @@ interface FramesState {
 
 export const useFrames = create<FramesState>()((set, get) => ({
   shrunk: { details: false, time: false },
-  setShrunk: (frame, on) => set((s) => ({ shrunk: { ...s.shrunk, [frame]: on } })),
+  compact: false,
+  setCompact: (on) => set((s) => ({ compact: on, shrunk: on ? { ...s.shrunk, details: true } : s.shrunk })),
+  setShrunk: (frame, on) => set((s) => {
+    const other: Frame = frame === 'details' ? 'time' : 'details';
+    const closeOther = s.compact && !on;
+    return { shrunk: { ...s.shrunk, [frame]: on, ...(closeOther ? { [other]: true } : {}) } };
+  }),
   toggleBoth: () => set((s) => {
     const on = !(s.shrunk.details && s.shrunk.time);
-    return { shrunk: { details: on, time: on } };
+    return { shrunk: { details: on || s.compact, time: on } };
   }),
   shares: loadShares(),
   setShare(frame, share) {
@@ -68,6 +78,11 @@ export const useFrames = create<FramesState>()((set, get) => ({
     try { localStorage.setItem(KEY, JSON.stringify(shares)); } catch { /* not persisted */ }
   },
 }));
+
+/** A window under 900px wide or 520px high is compact: the frames become sheets, one open at a time. */
+export function compact(view: Viewport): boolean {
+  return view.w < 900 || view.h < 520;
+}
 
 /** The shares to use in this window: each kept between its smallest size in pixels and its largest share. */
 export function framesOf(view: Viewport, shares: Shares): Shares {

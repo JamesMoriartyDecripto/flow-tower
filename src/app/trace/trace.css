@@ -465,3 +465,40 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.trace.compact .frame-toggle.time-icon {
+  top: 80px;
+  right: 14px;
+  bottom: auto;
+}
+
+.trace.compact .trace-detail {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: var(--trace-bar);
+  width: auto;
+  max-height: calc(55 * var(--vh));
+}
+
+.trace.compact .trace-time {
+  height: min(var(--trace-bar), calc(55 * var(--vh)));
+}
+
+.trace.compact .bar-controls {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.trace.compact .lanes-ruler > span,
+.trace.compact .who,
+.trace.compact .overview > span {
+  flex-basis: 84px;
+  width: 84px;
+}
+
+.trace.compact .jump {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+}

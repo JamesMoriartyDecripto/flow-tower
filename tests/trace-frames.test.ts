@@ -1,9 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SHARES, frameBounds, frameVars, framesOf, sharesFrom, useFrames } from '../src/app/trace/frames';
+import { compact, DEFAULT_SHARES, frameBounds, frameVars, framesOf, sharesFrom, useFrames } from '../src/app/trace/frames';
 
 const win = { w: 1000, h: 800 };
 
 describe('trace frames', () => {
+  it('is compact under 900px of width and under 520px of height, and not at the limits', () => {
+    expect(compact({ w: 899, h: 800 })).toBe(true);
+    expect(compact({ w: 900, h: 800 })).toBe(false);
+    expect(compact({ w: 1000, h: 519 })).toBe(true);
+    expect(compact({ w: 1000, h: 520 })).toBe(false);
+  });
+
+  it('keeps one frame open at a time in a compact window, and shrinks the details when it goes compact', () => {
+    const { setCompact, setShrunk } = useFrames.getState();
+    setCompact(true);
+    expect(useFrames.getState().shrunk.details).toBe(true);
+    setShrunk('details', false);
+    expect(useFrames.getState().shrunk).toEqual({ details: false, time: true });
+    setShrunk('time', false);
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: false });
+    useFrames.getState().toggleBoth();
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: true });
+    useFrames.getState().toggleBoth();
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: false });
+    setCompact(false);
+  });
+
+  it('opens a frame without shrinking the other in a window that is not compact', () => {
+    const { setShrunk, setCompact } = useFrames.getState();
+    setCompact(false);
+    setShrunk('details', false);
+    setShrunk('time', false);
+    expect(useFrames.getState().shrunk).toEqual({ details: false, time: false });
+  });
+
   it('shrinks both frames with Z, and restores both when they are already shrunk', () => {
     const shrunk = () => useFrames.getState().shrunk;
     useFrames.getState().toggleBoth();
