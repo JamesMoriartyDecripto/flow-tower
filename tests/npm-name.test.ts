@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -29,7 +29,10 @@ function registryCommandsIn(name: string, text: string): string[] {
 describe('the package name is not installed from the npm registry (#525)', () => {
   it('no tracked doc, script or config tells the reader to run flow-tower from npm', () => {
     const listed = execFileSync('git', ['ls-files', '--', ...scope], { cwd: root, encoding: 'utf8' });
-    const files = listed.split('\n').filter((f) => f && !/\.(png|jpe?g|gif|webp|woff2?|mp4|pdf)$/.test(f));
+    const files = listed
+      .split('\n')
+      .filter((f) => f && !/\.(png|jpe?g|gif|webp|woff2?|mp4|pdf)$/.test(f))
+      .filter((f) => existsSync(join(root, f)));
     const hits = files.flatMap((f) => registryCommandsIn(f, readFileSync(join(root, f), 'utf8')));
     expect(hits).toEqual([]);
   });

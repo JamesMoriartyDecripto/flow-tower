@@ -37,6 +37,11 @@ export function jobLabel({ source, project, job }: { source: string; project?: s
   return /^\d+$/.test(job) ? `${name} #${job}` : `${name} · ${job}`;
 }
 
+/** A job's tower and project in one line, e.g. "Flow Tower · flow-tower"; either part may be missing. */
+export function jobPlace(job: { tower?: string | null; project?: string | null }): string {
+  return [job.tower, job.project].filter(Boolean).join(' · ');
+}
+
 /** The panel that stands in for Trace and Analysis when no job of this tower is recorded. */
 export function emptyTraceText(tower: string, unnamed: number, others: number): { title: string; line: string; unnamed?: string } {
   return {

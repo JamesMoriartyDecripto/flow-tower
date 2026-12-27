@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { repoName } from '../src/server/repo-name.ts';
+import { repoName } from '../src/core/repo-name.ts';
 
 const dirs: string[] = [];
 function tempDir(): string {

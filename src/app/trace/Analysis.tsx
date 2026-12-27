@@ -10,6 +10,7 @@ import { Bar, Card, Legend } from './chartParts';
 import { reviewRounds } from './chartRows';
 import { axisOf, focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
+import { jobPlace } from './words';
 import { busy, costOf, remarks, span } from './stats';
 import { TONE } from './tones';
 import { clock, duration, type TimeAxis } from './time';
@@ -122,6 +123,7 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
           <>
             <section ref={overviewRef}>
               <h1>Overview</h1>
+              <p className="dim">{jobPlace(job)}</p>
               <div className="cards">
                 <Overview events={events} runs={runs} />
               </div>

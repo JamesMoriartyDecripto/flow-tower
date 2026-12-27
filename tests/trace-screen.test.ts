@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { selectGroups, type Scope } from '../src/app/trace/scope';
-import { emptyTraceText } from '../src/app/trace/words';
+import { emptyTraceText, jobPlace } from '../src/app/trace/words';
 
 const scope: Scope = { names: ['Flow Tower'], repo: 'flow-tower' };
 const job = (tower: string | null, project: string | null, id: string) => ({ tower, project, id });
@@ -18,6 +18,21 @@ describe('job select groups', () => {
     expect(groups.own.map((j) => j.id)).toEqual(['own']);
     expect(groups.others.map((j) => j.id)).toEqual(['other']);
     expect(groups.imported.map((o) => o.job.id)).toEqual(['imported']);
+  });
+});
+
+describe('the place line of a job', () => {
+  it('shows the tower and the project when both are recorded', () => {
+    expect(jobPlace({ tower: 'Flow Tower', project: 'flow-tower' })).toBe('Flow Tower · flow-tower');
+  });
+
+  it('shows only the part that is recorded', () => {
+    expect(jobPlace({ tower: 'Flow Tower', project: null })).toBe('Flow Tower');
+    expect(jobPlace({ tower: null, project: 'flow-tower' })).toBe('flow-tower');
+  });
+
+  it('is empty when neither is recorded', () => {
+    expect(jobPlace({ tower: undefined, project: null })).toBe('');
   });
 });
 

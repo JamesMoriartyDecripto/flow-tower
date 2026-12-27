@@ -9,7 +9,7 @@ import { useTrace } from './store';
 import { busy, costOf, span, summary } from './stats';
 import { duration } from './time';
 import { eventsOf } from './view';
-import { costText, countOf, phaseLine } from './words';
+import { costText, countOf, jobPlace, phaseLine } from './words';
 
 function Figures({ events }: { events: TraceEvent[] }) {
   const runs = events.filter((e) => e.run !== undefined);
@@ -131,7 +131,7 @@ export function Details() {
       ) : (
         <>
           <h2>{job.title ?? job.id}</h2>
-          <p className="dim">{[job.tower, job.project].filter(Boolean).join(' · ')}</p>
+          <p className="dim">{jobPlace(job)}</p>
           {savedFile && (
             <p className="dim">
               {savedLine(savedFile)} · <button onClick={() => removeOpened(job)}>Remove</button>

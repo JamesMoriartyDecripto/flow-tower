@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseDocument } from 'yaml';
 import type { z } from 'zod';
-import { repoName } from '../server/repo-name.ts';
+import { repoName } from './repo-name.ts';
 import { TowerSchema, type TowerDef } from './schema.ts';
 import { parseEdge } from './edges.ts';
 import { isForbidden, isForbiddenSync, realOrSelf, userHome, within } from './secrets.ts';

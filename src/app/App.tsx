@@ -34,6 +34,7 @@ import { findNode, useStore, useTower } from './store';
 import { CAMERA_START } from './theme';
 import { runTraceAction, spaceKey, traceKey } from './trace/keys';
 import { useTrace } from './trace/store';
+import { scopeOf } from './trace/scope';
 import { TimeTower } from './trace/TimeTower';
 import { useTimelineDrop } from './trace/Share';
 
@@ -57,6 +58,7 @@ export function App() {
   const feedOpen = useLive((s) => s.feedOpen);
   useDefaultView();
   useTowerOnOpen();
+  useTraceScope();
   const [showIssues, setShowIssues] = useState(false);
   const [sheet, setSheet] = useState<PhoneSheet>();
   const broken = tower && tower.layers.length === 0;
@@ -128,6 +130,17 @@ function useDefaultView() {
     if (new URLSearchParams(location.search).has('view')) return;
     useStore.getState().set({ view });
   }, [tower?.id]);
+}
+
+/** The trace scope follows the open tower: its breadcrumb, its project folder, and the library's towers. */
+function useTraceScope() {
+  const stack = useStore((s) => s.stack);
+  const workspace = useStore((s) => s.workspace);
+  const repos = useTrace((s) => s.repos);
+  useEffect(() => {
+    if (!workspace) return;
+    useTrace.getState().setScope(scopeOf(workspace, stack, repos));
+  }, [workspace, stack, repos]);
 }
 
 /** Opening a project from the library (or any tower change in the stack) returns to the tower space. */
