@@ -203,6 +203,40 @@
   width: 4px;
 }
 
+.trace-detail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 45%;
+  width: 280px;
+  overflow: auto;
+  padding: 8px;
+  background: var(--panel-solid);
+  border-right: 1px solid var(--line);
+}
+
+.trace-detail .figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  font: 12px var(--mono);
+}
+
+.trace-detail .figures dt {
+  color: var(--dim);
+}
+
+.trace-detail .row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 12px var(--mono);
+}
+
 .ev-title {
   overflow: hidden;
   text-overflow: ellipsis;

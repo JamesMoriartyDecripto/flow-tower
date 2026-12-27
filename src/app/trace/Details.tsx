@@ -1,0 +1,95 @@
+import type { TraceEvent, TracePhase } from '../../core/trace';
+import { focusedEvents, shownEvents } from './selectors';
+import { useTrace } from './store';
+import { busy, costOf, span, summary } from './stats';
+import { duration, usd } from './time';
+import { eventsOf } from './view';
+import { countOf, phaseLine } from './words';
+
+function Figures({ events }: { events: TraceEvent[] }) {
+  const runs = events.filter((e) => e.run !== undefined);
+  const objections = runs.reduce((sum, e) => sum + (e.run?.findings.length ?? 0), 0);
+  const rows: [string, string][] = [
+    [duration(span(events)), 'start to end'],
+    [duration(busy(runs)), 'a model working'],
+    [usd(costOf(events)), 'model cost'],
+    [countOf(runs.length, 'run', 'runs'), 'model runs'],
+    [countOf(objections, 'objection', 'objections'), 'objections'],
+  ];
+  return (
+    <dl className="figures">
+      {rows.map(([value, label]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The left panel of the trace space: the job's figures and phases, or one phase and its events. */
+export function Details() {
+  const { job, status, phase, compress, range, hidden, picked, query, showPhase, openEvent } = useTrace();
+  if (!job) {
+    return status === 'error' ? (
+      <section className="panel trace-detail">
+        <p>The records of this job cannot be read.</p>
+      </section>
+    ) : null;
+  }
+  const all = eventsOf(job);
+  const keep = new Set(focusedEvents(shownEvents(job, compress, range, hidden), picked, query));
+  const visible = (events: TraceEvent[]) => events.filter((e) => keep.has(e));
+  const current: TracePhase | undefined = phase === undefined ? undefined : job.phases[phase];
+  const events = visible(current ? current.events : all);
+  const filtered = keep.size < all.length ? <p className="dim">only {keep.size} of {countOf(all.length, 'event', 'events')}</p> : null;
+  const rebuilt = all.some((e) => e.run?.rebuilt) ? <p className="dim">Rebuilt from logs: single calls have no time, long results are cut.</p> : null;
+  return (
+    <section className="panel trace-detail">
+      <nav className="trail">
+        <button onClick={() => useTrace.setState({ phase: undefined, event: undefined })}>Whole job</button>
+        {current && (
+          <>
+            {' › '}
+            <span>{current.name}</span>
+          </>
+        )}
+      </nav>
+      {current ? (
+        <>
+          <h2>{current.name}</h2>
+          <p>{phaseLine(events)}</p>
+          {filtered}
+          {rebuilt}
+          {events.map((e) => (
+            <button key={e.id} className="row" onClick={() => openEvent(e.id)}>
+              {e.title}
+            </button>
+          ))}
+        </>
+      ) : (
+        <>
+          <h2>{job.title ?? job.id}</h2>
+          <Figures events={events} />
+          {filtered}
+          {rebuilt}
+          {keep.size === all.length && (
+            <>
+              <h3>In short</h3>
+              {summary(job).map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </>
+          )}
+          <h3>Phases</h3>
+          {job.phases.map((p, index) => (
+            <button key={index} className="row" onClick={() => showPhase(index, false)}>
+              <b>{p.name}</b> <span>{phaseLine(visible(p.events))}</span>
+            </button>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}

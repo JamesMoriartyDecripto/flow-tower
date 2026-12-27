@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import type { TraceEvent, TraceFinding, TraceRun } from '../src/core/trace';
+import { countOf, outcomeLine, phaseLine } from '../src/app/trace/words';
+
+function finding(over: Partial<TraceFinding> = {}): TraceFinding {
+  return { id: 'f', severity: 'medium', what: 'x', ...over };
+}
+
+function runEvent(id: string, cost: number | undefined, findings: TraceFinding[], failed = false): TraceEvent {
+  const run: TraceRun = { agent: 'reviewer', calls: 1, rebuilt: false, inputs: [], steps: [], files: [], findings, cost };
+  return { id, phase: 0, who: 'model', kind: 'run', title: id, start: 0, end: 1, failed, run };
+}
+
+describe('countOf', () => {
+  it('uses the singular word for one', () => {
+    expect(countOf(1, 'run', 'runs')).toBe('1 run');
+  });
+
+  it('uses the plural word for two or more', () => {
+    expect(countOf(2, 'run', 'runs')).toBe('2 runs');
+  });
+
+  it('uses the plural word for zero', () => {
+    expect(countOf(0, 'run', 'runs')).toBe('0 runs');
+  });
+});
+
+describe('phaseLine', () => {
+  it('joins runs, cost, objections and failed runs', () => {
+    const events = [
+      runEvent('a', 0.01, [finding(), finding()]),
+      runEvent('b', 0.011, [finding(), finding(), finding()], true),
+    ];
+    expect(phaseLine(events)).toBe('2 runs · $0.021 · 5 objections · 1 failed');
+  });
+
+  it('uses singular words for one run and one objection, and leaves out failed when none failed', () => {
+    expect(phaseLine([runEvent('a', 0.01, [finding()])])).toBe('1 run · $0.010 · 1 objection');
+  });
+
+  it('reads a phase with no runs as zero', () => {
+    expect(phaseLine([])).toBe('0 runs · $0.000 · 0 objections');
+  });
+});
+
+describe('outcomeLine', () => {
+  it('names a fixed objection', () => {
+    expect(outcomeLine(finding({ outcome: 'fixed' }))).toBe('Fixed');
+  });
+
+  it('gives the reason of a dropped objection', () => {
+    expect(outcomeLine(finding({ outcome: 'dropped', reason: 'out of scope' }))).toBe('Dropped: out of scope');
+  });
+
+  it('says so when no outcome is recorded', () => {
+    expect(outcomeLine(finding())).toBe('No recorded outcome');
+  });
+});
