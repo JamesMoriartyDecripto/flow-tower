@@ -92,7 +92,7 @@ function Plates({ model }: { model: TowerModel }) {
       onClick={(hit: ThreeEvent<MouseEvent>) => {
         if (!isClick(hit) || hit.instanceId === undefined) return;
         hit.stopPropagation();
-        showPhase(hit.instanceId, false);
+        showPhase(model.floors[hit.instanceId].index, false);
       }}
     />
   );
@@ -113,15 +113,28 @@ function Structure({ model }: { model: TowerModel }) {
     const path = { points: model.floors.map((f) => new Vector3(0, f.y, 0)), color: dim };
     return toSegments([...plates, ...edges, path]);
   }, [model]);
-  const titles = useMemo<TextItem[]>(() => model.floors.map((f): TextItem => ({
-    text: f.title.toUpperCase(),
-    position: [-f.width / 2, f.y + 0.4, f.depth / 2 + 0.5],
-    fontSize: 0.5,
-    color: resolveColour('var(--white)', new Map()),
-    opacity: 1,
-    anchorX: 'left',
-    flat: false,
-  })), [model]);
+  const titles = useMemo<TextItem[]>(() => {
+    const white = resolveColour('var(--white)', new Map());
+    const floorTitles = model.floors.map((f): TextItem => ({
+      text: f.title.toUpperCase(),
+      position: [-f.width / 2, f.y + 0.4, f.depth / 2 + 0.5],
+      fontSize: 0.9,
+      color: white,
+      opacity: 1,
+      anchorX: 'left',
+      flat: false,
+    }));
+    const names = model.names.map((n): TextItem => ({
+      text: n.text,
+      position: [n.x, n.y, n.z],
+      fontSize: 0.32,
+      color: white,
+      opacity: 1,
+      anchorX: 'center',
+      flat: false,
+    }));
+    return [...floorTitles, ...names];
+  }, [model]);
   return (
     <>
       <BatchLine points={lines.points} vertexColors={lines.colors} />
@@ -144,8 +157,8 @@ export function TimeTower() {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
   const model = useMemo(
-    () => (job ? towerModel(job, { metric, compress, head, picked, query, event }) : undefined),
-    [job, metric, compress, head, picked, query, event],
+    () => (job ? towerModel(job, { metric, compress, head, picked, query, phase, event }) : undefined),
+    [job, metric, compress, head, picked, query, phase, event],
   );
   useEffect(() => { invalidate(); }, [model, invalidate]);
   const controls = useRef<CameraControls>(null);

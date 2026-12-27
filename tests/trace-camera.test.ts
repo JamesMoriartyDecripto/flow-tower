@@ -4,9 +4,9 @@ import type { TowerModel } from '../src/app/trace/towerModel';
 
 const model: TowerModel = {
   floors: [
-    { title: 'Plan', y: 6.4, width: 20, depth: 12 },
-    { title: 'Build', y: 0, width: 30, depth: 10 },
-    { title: 'Review', y: -6.4, width: 14, depth: 8 },
+    { index: 0, title: 'Plan', y: 6.4, width: 20, depth: 12 },
+    { index: 1, title: 'Build', y: 0, width: 30, depth: 10 },
+    { index: 2, title: 'Review', y: -6.4, width: 14, depth: 8 },
   ],
   markers: {
     model: [{ id: 'n1', x: 4, y: 6.54, z: -2, colour: 'var(--amber)', events: ['e1'] }],
@@ -15,6 +15,7 @@ const model: TowerModel = {
   },
   cells: [{ id: 'c1', x: -5, y: 0.38, z: 3, colour: 'var(--amber)', events: ['e2'] }],
   lines: [],
+  names: [],
 };
 
 describe('framingOf', () => {
@@ -55,7 +56,7 @@ describe('framingOf', () => {
 
   it('frames an event with its stack: the target at half its height, and at least 4 tall', () => {
     const stacked: TowerModel = {
-      floors: [{ title: 'Build', y: 0, width: 10, depth: 10 }],
+      floors: [{ index: 0, title: 'Build', y: 0, width: 10, depth: 10 }],
       markers: {
         model: [
           { id: 'low', x: 1, y: 0, z: 1, colour: 'var(--amber)', events: [] },
@@ -66,6 +67,7 @@ describe('framingOf', () => {
       },
       cells: [],
       lines: [],
+      names: [],
     };
     expect(framingOf(stacked, undefined, 'e')).toMatchObject({ target: [1, 5, 1], height: 14 });
     expect(framingOf(model, undefined, 'e1').height).toBe(4);

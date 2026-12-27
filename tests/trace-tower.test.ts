@@ -51,6 +51,31 @@ describe('tower model: floors', () => {
   });
 });
 
+describe('tower model: open phase', () => {
+  it('leaves out the floors above the open phase and keeps its index', () => {
+    const model = towerModel(job, { ...plain, phase: 1 });
+    expect(model.floors.map((f) => [f.index, f.title])).toEqual([[1, 'work']]);
+  });
+
+  it('keeps the floors below the open phase, dimmed', () => {
+    const model = towerModel(job, { ...plain, phase: 0 });
+    expect(model.floors.map((f) => f.index)).toEqual([0, 1]);
+    expect(model.markers.script[0].colour).toBe('var(--dim)');
+    expect(model.markers.person.find((m) => m.events.includes('d'))?.colour).toBe('var(--plate)');
+  });
+
+  it('names the agent of each model run on the open phase, in front of its marker', () => {
+    const model = towerModel(job, { ...plain, phase: 0 });
+    const marker = model.markers.script[0];
+    expect(model.names).toEqual([{ text: 'coder', x: marker.x, y: marker.y + 0.3, z: marker.z + 0.7 }]);
+  });
+
+  it('names nothing when no phase is open, or the open phase has no model run', () => {
+    expect(towerModel(job, plain).names).toEqual([]);
+    expect(towerModel(job, { ...plain, phase: 1 }).names).toEqual([]);
+  });
+});
+
 describe('tower model: colours', () => {
   it('colours a failed event red and a step by its tone', () => {
     const model = towerModel(job, plain);

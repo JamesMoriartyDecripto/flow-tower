@@ -45,7 +45,7 @@ function stackFraming(model: TowerModel, instance: TowerInstance): Framing {
 export function framingOf(model: TowerModel, phase?: number, event?: string): Framing {
   const instance = event === undefined ? undefined : eventInstance(model, event);
   if (instance) return stackFraming(model, instance);
-  const floor = phase === undefined ? undefined : model.floors[phase];
+  const floor = phase === undefined ? undefined : model.floors.find((f) => f.index === phase);
   if (floor) return { target: [0, floor.y, 0], direction: DIRECTION, width: floor.width + PAD * 2, height: floor.depth + PAD * 2 };
   return wholeJob(model);
 }
