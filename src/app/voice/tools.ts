@@ -26,8 +26,8 @@ export interface ToolDef {
   function: { name: string; description: string; parameters: object };
 }
 
-const str = (description: string) => ({ type: 'string', description });
-const tool = (name: string, description: string, properties: Record<string, object> = {}, required: string[] = []): ToolDef =>
+export const str = (description: string) => ({ type: 'string', description });
+export const tool = (name: string, description: string, properties: Record<string, object> = {}, required: string[] = []): ToolDef =>
   ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } } });
 
 const NODE = str('Node name as the user says it ("triage", "fresh verifier"), its label, agent name or key "layer.node". Searches the tower on screen, then the library. Omit for the selected node.');
