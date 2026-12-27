@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - A recorded job can be saved as one compressed `.tower` file, with or without prompts, and opened by a teammate from the Share dialog, Settings or a drop on the page (#525). An opened file is checked field by field and stays in that page.
 - Voice in Trace and Analysis (#529): fixed phrases move between the workspaces and along the time bar, the decision model picks a phase or a role, and the agent answers about the open job from its records ("which agent cost the most?", "what should I improve?").
 - Trace and Analysis show only the jobs of the tower on screen, with the same tower in other projects listed apart (#530). A `.tower` timeline file names its tower and opens there, or alone when the tower is not in the library.
+- A replay says what is happening: who works, on which call, the errors so far. A line opens its request and answer, and the replay can stop at each error. Speeds down to ¼× (#532).
 - Replay plays what is selected and stops at its end: an event, a phase, or several events without the time between them. The line that says where it starts can be dragged (#531).
 - The time bar of Trace and Analysis scrolls and zooms without losing frames: the lanes slide instead of being redrawn, and the panels follow when the gesture ends (#533).
 - `tools/squad/decide.mjs` records what became of a review objection: fixed, dropped or postponed, with the reason (#525).

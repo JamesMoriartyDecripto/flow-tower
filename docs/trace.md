@@ -39,7 +39,7 @@ A cost that was not recorded is shown as unknown, never as zero, and a total tha
 | **Space**, **Home** | Replay or pause, the whole job without filters |
 | **N** | Next problem |
 | **I**, **O**, **F** | Start the range at the open event, end it there, only its phase |
-| **Z** | Shrink both frames to icons, or restore them |
+| **Z** | Shrink the frames to icons, or restore them |
 | **/**, **Esc** | Search events, go back one level |
 
 ### Replay
@@ -55,7 +55,9 @@ Replay plays what is selected, and stops at its end:
 
 The amber line says where the replay starts. Drag its handle on the ruler, or click the ruler, to start somewhere else; with the keyboard, focus the handle and use the arrows, Page Up, Page Down, Home and End. A double click puts it back. A start outside the selection plays from there to the end of the visible range. **Esc** ends the selection and lights the whole tower again.
 
-The edges of the details and of the time bar can be dragged, or moved with the arrow keys; a double click gives the usual size. Under 900 px of width or 520 px of height one frame is open at a time.
+The panel on the right says what is happening at that moment: who is working, on which call, how many calls and what cost so far, then every call as it ends. **All**, **Calls** and **Errors** choose the lines. A click on a line stops the replay there and shows, in the details, what was asked and what came back. With **Stop at errors** the replay stops at each error and opens it; press Replay to go on. Jobs rebuilt from old logs have no times for their single calls, so the feed shows only when each run starts and ends.
+
+The edges of the details, of the replay panel and of the time bar can be dragged, or moved with the arrow keys; a double click gives the usual size. Under 900 px of width or 520 px of height one frame is open at a time.
 
 ## Share a job as a file
 
