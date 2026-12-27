@@ -33,6 +33,7 @@ type Topic = 'time' | 'cost' | 'reviews' | 'files' | 'tools' | 'problems';
 
 const TEXT_LIMIT = 160;
 const LIST_LIMIT = 12;
+const GROUP_LIMIT = 20;
 const PHASE_EVENT_LIMIT = 40;
 const FOUND_LIMIT = 15;
 
@@ -182,50 +183,69 @@ export function findEvents(view: JobView, words: string[]) {
   };
 }
 
-function figureRows(view: JobView, topic: Topic, focused: TraceEvent[]): Row[] {
+/** One named list of a figures answer; its rows are capped at GROUP_LIMIT, and `more` counts the rest. */
+interface Group {
+  of: string;
+  rows: Row[];
+  more: number;
+}
+
+type Cost = Parameters<typeof costText>[0];
+
+function group(of: string, rows: Row[]): Group {
+  const { items, more } = capped(rows, GROUP_LIMIT);
+  return { of, rows: items, more };
+}
+
+/** Rows of a costed list, the most costly first. */
+function costRows(items: { label: string; cost: Cost }[]): Row[] {
+  return [...items].sort((a, b) => (b.cost.known ?? 0) - (a.cost.known ?? 0)).map(({ label, cost }) => row(label, costText(cost)));
+}
+
+function figureGroups(view: JobView, topic: Topic, focused: TraceEvent[]): Group[] {
   const phases = scopedPhases(view.job, focused);
   switch (topic) {
     case 'time':
       return [
-        ...phaseTimes(phases).map((p) => row(p.name, `${duration(p.total)}, working ${duration(p.working)}`)),
-        row('longest pause', duration(longestPause(focused).ms)),
+        group('phases', phaseTimes(phases).map((p) => row(p.name, `${duration(p.total)}, working ${duration(p.working)}`))),
+        group('pause', [row('longest pause', duration(longestPause(focused).ms))]),
       ];
     case 'cost':
       return [
-        ...phases.map((p) => row(p.name, costText(costOf(p.events)))),
-        ...tracksOf(focused).map((t) => row(t, costText(costOf(focused.filter((e) => trackOf(e) === t))))),
-        ...modelRows(focused).map((m) => row(m.model, costText({ known: m.cost, unknown: m.unknown }))),
+        group('phases', costRows(phases.map((p) => ({ label: p.name, cost: costOf(p.events) })))),
+        group('roles', costRows(tracksOf(focused).map((t) => ({ label: t, cost: costOf(focused.filter((e) => trackOf(e) === t)) })))),
+        group('models', costRows(modelRows(focused).map((m) => ({ label: m.model, cost: { known: m.cost, unknown: m.unknown } })))),
       ];
     case 'reviews':
       return [
-        ...reviewRounds(phases).map((r) => {
+        group('rounds', reviewRounds(phases).map((r) => {
           const { high, medium, low } = r.severity;
           return row(r.name, `${countOf(r.runs.length, 'run', 'runs')}, high ${high}, medium ${medium}, low ${low}`);
-        }),
-        ...Object.entries(outcomes(focused)).map(([k, v]) => row(k, String(v))),
+        })),
+        group('outcomes', Object.entries(outcomes(focused)).map(([k, v]) => row(k, String(v)))),
       ];
     case 'files':
-      return fileTable(phases).rows.map((r) => {
+      return [group('files', fileTable(phases).rows.map((r) => {
         const edits = r.cells.reduce((sum, c) => sum + c.edits, 0);
         const objections = r.cells.reduce((sum, c) => sum + c.objections, 0);
         return row(r.file, `${edits} edits, ${objections} objections`);
-      });
+      }))];
     case 'tools':
       return [
-        ...topTools(focused).map((t) => row(t.name, `${t.calls} calls, ${t.failed} failed`)),
-        ...workers(focused).map((w) => row(w.who, `${w.calls} calls, ${w.failed} failed`)),
-        ...Object.entries(checkCounts(focused)).map(([k, v]) => row(k, String(v))),
+        group('tools', topTools(focused).map((t) => row(t.name, `${t.calls} calls, ${t.failed} failed`))),
+        group('roles', workers(focused).map((w) => row(w.who, `${w.calls} calls, ${w.failed} failed`))),
+        group('checks', Object.entries(checkCounts(focused)).map(([k, v]) => row(k, String(v)))),
       ];
     case 'problems': {
       const numbers = new Map(placed(view.job).map((p) => [p.event, p.number]));
       return [
-        ...focused.filter(isProblem).map((e) => row(clip(e.title), `event ${numbers.get(e)}`)),
-        ...remarks(phases).map((r) => row('remark', clip(r.text))),
+        group('events', focused.filter(isProblem).map((e) => row(clip(e.title), `event ${numbers.get(e)}`))),
+        group('remarks', remarks(phases).map((r) => row('remark', clip(r.text)))),
       ];
     }
   }
 }
 
 export function figures(view: JobView, topic: Topic) {
-  return { topic, rows: capped(figureRows(view, topic, inView(view)), LIST_LIMIT) };
+  return { topic, groups: figureGroups(view, topic, inView(view)) };
 }

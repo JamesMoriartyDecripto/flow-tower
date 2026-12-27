@@ -136,6 +136,7 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       if (!isTouring()) return NOT_UNDERSTOOD;
       return tourControl(a.op);
     case 'space':
+      if (s.library) s.showLibrary(false);
       void useTrace.getState().goTo(a.space);
       return SPACE_NAME[a.space];
     case 'trace':

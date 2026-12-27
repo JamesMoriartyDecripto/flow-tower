@@ -149,7 +149,11 @@ function traceView(job: TraceJob, args: Args): string {
     case 'all_roles': useTrace.setState({ hidden: new Set() }); break;
     case 'search': s.search(String(args.words ?? '')); break;
     case 'show_phases': showPhases(job, args); break;
-    case 'only_roles': onlyRoles(job, args.roles); break;
+    case 'only_roles': {
+      const err = onlyRoles(job, args.roles);
+      if (err) return fail(err);
+      break;
+    }
     default: {
       const action = TRACE_ACTION[args.do as ViewDo];
       if (!action) return fail(`unknown view "${String(args.do)}"`);
@@ -167,11 +171,16 @@ function showPhases(job: TraceJob, args: Args): void {
   if (to > from) useTrace.getState().showPhase(to - 1, true);
 }
 
-function onlyRoles(job: TraceJob, roles: unknown): void {
+/** Keeps the named roles on screen; returns an error, and changes nothing, when a name is not a role of the job. */
+function onlyRoles(job: TraceJob, roles: unknown): string | undefined {
   const tracks = tracksOf(eventsOf(job));
   const wanted = Array.isArray(roles) ? roles : [];
   const keep = wanted.map((role) => bestMatch(tracks, (t) => t, role)).filter((t) => t !== undefined);
+  if (wanted.length === 0 || keep.length < wanted.length) {
+    return `Name the roles to show; the roles of this job are ${tracks.join(', ')}.`;
+  }
   useTrace.setState({ hidden: new Set(tracks.filter((t) => !keep.includes(t))) });
+  return undefined;
 }
 
 /** What the view shows now: the screen line, the time range as dates, and the filters. */

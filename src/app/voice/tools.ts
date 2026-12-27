@@ -384,6 +384,8 @@ const MAX_FILE_CHARS = 8000;
 /** read_file needs the network (/api/file, same guards as the viewer); every other tool is synchronous. */
 export async function runToolAsync(name: string, args: Args): Promise<string> {
   if (name === 'navigate' && (args.to === 'trace' || args.to === 'analysis')) {
+    const { s } = view();
+    if (s.library) s.showLibrary(false);
     await useTrace.getState().goTo(args.to);
     return useTrace.getState().job ? JSON.stringify({ done: args.to }) : JSON.stringify({ error: 'No recorded job: there is no run to show.' });
   }

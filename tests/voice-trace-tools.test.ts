@@ -98,6 +98,19 @@ describe('Trace voice tools', () => {
     expect(reply.filters).toEqual({ roles_hidden: ['coder'], picked: 0, search: '' });
   });
 
+  it('refuses a role the job does not have, changes nothing, and lists the roles', async () => {
+    const run = { agent: 'reviewer', inputs: [], steps: [], files: [], findings: [] };
+    const twoRoles = {
+      id: 'job-4',
+      phases: [{ name: 'Review', kind: 'review', events: [{ ...event('r2', 'Check', 0), run }, event('c2', 'Write', 2000)] }],
+    } as unknown as TraceJob;
+    useTrace.setState({ job: twoRoles, hidden: new Set(['coder']) });
+    const reply = parse(await runTraceTool('trace_view', { do: 'only_roles', roles: ['nobody'] }));
+    expect(String(reply.error)).toContain('reviewer');
+    expect(String(reply.error)).toContain('coder');
+    expect([...useTrace.getState().hidden]).toEqual(['coder']);
+  });
+
   it('shows the named phase as the range on screen', async () => {
     await runTraceTool('trace_view', { do: 'show_phases', phase: 'review' });
     const { phase, range } = useTrace.getState();

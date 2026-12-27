@@ -91,9 +91,31 @@ describe('trace report range', () => {
     const narrow = view({ range: [0, 0.3] });
     expect(overview(narrow).phases).toHaveLength(2);
     expect(overview(narrow).in_view).toBe('a part');
-    const rows = figures(narrow, 'cost').rows.items;
+    const rows = figures(narrow, 'cost').groups[0].rows;
     expect(rows.find((r) => r.label === 'Build')?.value).toBe('at least $0.500');
     expect(rows.find((r) => r.label === 'Review')).toBeUndefined();
+  });
+});
+
+describe('trace report figures', () => {
+  it('gives each figures group its own list, named by its kind', () => {
+    const groups = figures(view(), 'cost').groups;
+    expect(groups.map((g) => g.of)).toEqual(['phases', 'roles', 'models']);
+  });
+
+  it('keeps every role and model of a 25-phase job, the most costly first', () => {
+    const phases = Array.from({ length: 25 }, (_, i) => ({
+      name: `Phase ${i + 1}`,
+      kind: 'work',
+      events: [event(`p${i}`, i, i + 1, { run: run({ agent: i % 2 ? 'coder' : 'tester', model: i % 3 ? 'model-a' : 'model-b', cost: (i + 1) / 100 }) })],
+    }));
+    const big = view({ job: { id: 'j4', source: 'squad', phases } as unknown as TraceJob });
+    const groups = figures(big, 'cost').groups;
+    const phaseGroup = groups.find((g) => g.of === 'phases');
+    expect(phaseGroup).toMatchObject({ rows: expect.any(Array), more: 5 });
+    expect(phaseGroup?.rows).toHaveLength(20);
+    expect(groups.find((g) => g.of === 'roles')?.rows.map((r) => r.label)).toEqual(['tester', 'coder']);
+    expect(groups.find((g) => g.of === 'models')?.rows.map((r) => r.label)).toEqual(['model-a', 'model-b']);
   });
 });
 
