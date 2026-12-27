@@ -83,6 +83,18 @@ describe('/api/voice/decide', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('refuses a space that is neither tower nor trace with 400, and asks the trace questions for trace', async () => {
+    const { calls, config } = harness(answered({ action: { choice: 'go_to_phase', probabilities: { go_to_phase: 0.9 } }, target: { choice: 'a.b', probabilities: { 'a.b': 0.8 } } }));
+    const base = await start(config);
+    expect((await decide(base, { heard, targets, space: 'library' })).status).toBe(400);
+    expect(calls).toHaveLength(0);
+    const traced = await decide(base, { heard, targets, space: 'trace' });
+    expect(await traced.json()).toMatchObject({ action: 'go_to_phase', target: 'a.b', p: 0.8 });
+    expect(calls[0].body).toMatchObject({ state: `Heard: "${heard}"` });
+    expect(JSON.stringify(calls[0].body)).toContain('phases, runs and roles');
+    expect(calls[0].body).toMatchObject({ questions: { action: { criteria: { go_to_phase: expect.any(String), ignore: expect.any(String) } } } });
+  });
+
   it('accepts heard of exactly 500 characters', async () => {
     const { calls, config } = harness(answered(goodAnswers));
     const res = await decide(await start(config), { heard: 'x'.repeat(500), targets });

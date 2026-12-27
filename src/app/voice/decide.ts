@@ -1,7 +1,11 @@
 import type { ResolvedTower } from '../../core/types';
-import { MAX_HEARD, MAX_LAST, MAX_TARGETS, targetsOf, type Decision } from '../../core/voice-intents';
+import type { TraceJob } from '../../core/trace';
+import { MAX_HEARD, MAX_LAST, MAX_TARGETS, targetsOf, type Decision, type DecisionSpace } from '../../core/voice-intents';
+import { traceTargetsOf, type JobNames } from '../../core/voice-trace-intents';
 import { nodeTypeOf, norm, type VoiceAction } from './commands';
+import type { TraceVoice } from './trace-commands';
 import type { Turn } from './journal';
+import { eventsOf, tracksOf } from '../trace/view';
 
 /** Proves a request comes from this page: src/server/voice.ts refuses POSTs without it. */
 const VOICE_HEADER = 'x-flow-tower-voice';
@@ -26,7 +30,7 @@ function recentReply(): string | undefined {
 }
 
 export interface Verdict {
-  act?: VoiceAction;
+  act?: VoiceAction | TraceVoice;
   ignore?: boolean;
   log?: Turn['decision'];
 }
@@ -93,13 +97,68 @@ export function toAction(d: Decision, text: string, tower: ResolvedTower): Voice
 
 interface Answer extends Decision { ms?: number; cost?: number; model?: string }
 
+/** The names a decision can use in a job: its phases with their run counts, and its roles. */
+function jobNames(job: TraceJob): JobNames {
+  return {
+    phases: job.phases.map((p) => ({ name: p.name, runs: p.events.filter((e) => e.run).length })),
+    roles: tracksOf(eventsOf(job)),
+  };
+}
+
+/** The parser action a Trace decision stands for; undefined when it names nothing the job has. */
+export function toTraceAction(d: Decision, job: JobNames): VoiceAction | undefined {
+  const phase = /^phase_(\d+)$/.exec(d.target);
+  switch (d.action) {
+    case 'go_to_phase': {
+      const index = phase ? Number(phase[1]) - 1 : -1;
+      return index >= 0 && index < job.phases.length ? { kind: 'trace', op: 'phase', index } : undefined;
+    }
+    case 'only_role': {
+      const role = d.target.startsWith('role_') ? d.target.slice('role_'.length) : undefined;
+      return role !== undefined && job.roles.includes(role) ? { kind: 'trace', op: 'only_role', role } : undefined;
+    }
+    case 'next': return { kind: 'trace', op: 'next' };
+    case 'previous': return { kind: 'trace', op: 'previous' };
+    case 'next_phase': return { kind: 'trace', op: 'next_phase' };
+    case 'previous_phase': return { kind: 'trace', op: 'previous_phase' };
+    case 'next_problem': return { kind: 'trace', op: 'next_problem' };
+    case 'replay': return { kind: 'trace', op: 'replay' };
+    case 'pause': return { kind: 'trace', op: 'pause' };
+    case 'whole_job': return { kind: 'trace', op: 'whole' };
+    case 'back': return { kind: 'trace', op: 'back' };
+    case 'open_trace': return { kind: 'space', space: 'trace' };
+    case 'open_analysis': return { kind: 'space', space: 'analysis' };
+    case 'open_tower': return { kind: 'space', space: 'tower' };
+    case 'library': return { kind: 'library' };
+    case 'mic_off': return { kind: 'mic-off' };
+    case 'all_roles': return { kind: 'trace', op: 'all_roles' };
+    default: return undefined;
+  }
+}
+
 /**
  * Asks the decision model what the transcript means for this tower (POST /api/voice/decide). Any failure
  * (network, timeout, refusal, a bad answer, too many targets to name) gives an empty verdict: the caller
  * then hands the transcript to the agent as before.
  */
-export async function decide(text: string, tower: ResolvedTower, threshold: number, signal?: AbortSignal): Promise<Verdict> {
-  const targets = targetsOf(tower);
+export function decide(text: string, tower: ResolvedTower, threshold: number, signal?: AbortSignal): Promise<Verdict> {
+  return ask(text, targetsOf(tower), 'tower', threshold, signal, (d) => toAction(d, text, tower));
+}
+
+/** The same question about one recorded job in Trace and Analysis: the answer maps to the job's own ops. */
+export function decideTrace(text: string, job: TraceJob, threshold: number, signal?: AbortSignal): Promise<Verdict> {
+  const names = jobNames(job);
+  return ask(text, traceTargetsOf(names), 'trace', threshold, signal, (d) => toTraceAction(d, names));
+}
+
+async function ask(
+  text: string,
+  targets: Record<string, string>,
+  space: DecisionSpace,
+  threshold: number,
+  signal: AbortSignal | undefined,
+  actOf: (d: Decision) => Verdict['act'],
+): Promise<Verdict> {
   if (Object.keys(targets).length > MAX_TARGETS) return {};
   const timeout = AbortSignal.timeout(DECIDE_TIMEOUT_MS);
   // AbortSignal.any: Chrome 116, Safari 17.4, Firefox 124. Older browsers keep the timeout alone.
@@ -110,7 +169,7 @@ export async function decide(text: string, tower: ResolvedTower, threshold: numb
     const r = await fetch('/api/voice/decide', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', [VOICE_HEADER]: '1' },
-      body: JSON.stringify({ heard: text.slice(0, MAX_HEARD), targets, last }),
+      body: JSON.stringify({ heard: text.slice(0, MAX_HEARD), targets, last, space }),
       signal: abort,
     });
     if (!r.ok) return {};
@@ -123,7 +182,7 @@ export async function decide(text: string, tower: ResolvedTower, threshold: numb
     const verdict: Verdict = { log };
     const ignoreMin = last ? Math.min(IGNORE_MIN, IGNORE_AFTER_REPLY) : IGNORE_MIN;
     if (out.action === 'ignore' && out.p >= Math.max(threshold, ignoreMin)) verdict.ignore = true;
-    if (out.p >= threshold) verdict.act = toAction(out, text, tower);
+    if (out.p >= threshold) verdict.act = actOf(out);
     return verdict;
   } catch {
     return {};

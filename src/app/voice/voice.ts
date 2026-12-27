@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { usePrefs } from '../settings';
 import { useStore } from '../store';
+import { useTrace } from '../trace/store';
 import { isFixed, parseCommand, type VoiceAction } from './commands';
-import { decide, rememberReply, type Verdict } from './decide';
+import { decide, decideTrace, rememberReply, type Verdict } from './decide';
 import { pickOf } from './pick';
 import { followSentence } from './follow';
 import { execute, NOT_UNDERSTOOD } from './actions';
@@ -13,6 +14,7 @@ import { narrateLayer } from './narrate';
 import { narrateTower } from './narrate-tower';
 import { isTouring, stopTour, tourControl, type TourDeps } from './tour';
 import { clearAgentSearch } from './tools';
+import { workspace } from './toolset';
 import { voiceUnavailable } from './unavailable';
 import { keepClip, playedDuring } from './duplex';
 import { createInterrupter } from './interrupt';
@@ -88,7 +90,9 @@ function parseNow(text: string): VoiceAction | undefined {
   const options = useVoice.getState().options;
   const pick = options && pickOf(text);
   if (pick !== undefined && options![pick]) return options![pick].action;
-  return parseCommand(text, { ws, tower: ws.towers[s.stack[s.stack.length - 1]], library: s.library });
+  const trace = useTrace.getState();
+  const traces = trace.job !== undefined || trace.opened.length > 0;
+  return parseCommand(text, { ws, tower: ws.towers[s.stack[s.stack.length - 1]], library: s.library, space: workspace(), traces });
 }
 
 /** What the guided tour (#275) needs from the session: the same speech, narration and caption as the rest. */
@@ -347,11 +351,13 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     if (!agent) return;
   }
   // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
-  const onScreen = tower ? s.workspace?.towers[tower] : undefined;
+  const inTower = workspace() === 'tower';
+  const onScreen = inTower && tower ? s.workspace?.towers[tower] : undefined;
+  const job = inTower ? undefined : useTrace.getState().job;
   let verdict: Verdict | undefined;
-  if (decideAt !== undefined && !picking && onScreen) {
+  if (decideAt !== undefined && !picking && (job || onScreen)) {
     useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
-    verdict = await decide(text, onScreen, decideAt);
+    verdict = (job ? await decideTrace(text, job, decideAt) : onScreen && (await decide(text, onScreen, decideAt))) ?? {};
     if (mine !== session) return;
     if (verdict.ignore) {
       useVoice.setState({ did: 'Not for me, I think: say it again if it was' });

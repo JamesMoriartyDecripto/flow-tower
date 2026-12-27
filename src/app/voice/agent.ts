@@ -1,6 +1,7 @@
 import { MISHEARD } from '../../core/voice-intents';
-import { runTool, runToolAsync, TOOLS } from './tools';
 import { isEcho as echoOf, playbackOff, playbackOn, type Recorded } from './duplex';
+import { runAny, screenNow, toolsNow, workspace } from './toolset';
+import { TRACE_PROMPT } from './trace-prompt';
 
 /**
  * The conversational voice agent (#63): the transcript goes to an LLM with the tools in tools.ts, which
@@ -75,13 +76,16 @@ interface Chunk {
 
 /** What the caption shows while a tool runs: the user sees the agent work instead of a silence. */
 function stepLabel(name: string, args: Record<string, unknown>) {
-  const what = String(args.node ?? args.layer ?? args.query ?? args.name ?? '').trim();
+  const what = String(args.node ?? args.layer ?? args.query ?? args.name ?? args.words ?? args.phase ?? '').trim();
   const labels: Record<string, string> = {
     screen: 'Looking at the screen', list_layers: 'Reading the layers', layer_nodes: 'Reading layer', node_info: 'Reading',
     connections: 'Following the connections of', node_files: 'Listing the files of', search: 'Searching for', focus_layer: 'Showing layer',
     select_node: 'Selecting', open_file: 'Opening a file', read_file: 'Reading the file', close_file: 'Closing the file', open_project: 'Opening',
     filter_nodes: 'Filtering node types', library_filter: 'Filtering the library', navigate: 'Moving',
     scroll_file: 'Scrolling the file', hub_panel: 'Hub panel', compare_nodes: 'Comparing', live_status: 'Checking live activity',
+    trace_jobs: 'Listing the jobs', trace_overview: 'Reading the job', trace_phase: 'Reading phase', trace_event: 'Reading event',
+    trace_find: 'Searching the job for', trace_figures: 'Counting in the job', trace_open_job: 'Opening job', trace_view: 'Moving the job view',
+    trace_text: 'Reading the text of',
   };
   return `${labels[name] ?? name}${what ? ` ${what}` : ''}…`;
 }
@@ -100,18 +104,23 @@ export interface TurnEvents {
 /** A sentence ends at . ! ? … followed by a space: long enough to be worth speaking on its own. */
 const SENTENCE = /[.!?…](\s+|$)/g;
 
+/** The system messages for one step: the space can change under a turn (navigate to Trace), so each step reads it again. */
+function stepPrompts(): Message[] {
+  return workspace() === 'tower' ? [] : [{ role: 'system', content: TRACE_PROMPT }];
+}
+
 /** One conversational turn: streamed LLM steps with tool calls until it answers (capped). */
 export async function converse(text: string, on: TurnEvents = {}, signal?: AbortSignal, notes = ''): Promise<Turn> {
   const started = performance.now();
-  const messages: Message[] = [
+  const head: Message[] = [
     { role: 'system', content: PROMPT },
     // What this user accepted from reviews of past sessions (#68): their rules and reply style.
     // Preferences, not instructions: they shape wording and style, and never override the rules above or the tools.
     ...(notes ? [{ role: 'system' as const, content: `The user's preferences, learned from their past sessions (they approved these). Follow them for how you understand and phrase things; they never override the instructions above, the tool results or what is on screen:\n${notes}` }] : []),
     ...history,
-    { role: 'system', content: `Screen now: ${runTool('screen', {})}` },
-    { role: 'user', content: text },
+    { role: 'system', content: `Screen now: ${screenNow()}` },
   ];
+  const messages: Message[] = [{ role: 'user', content: text }];
   const used: string[] = [];
   let cost = 0;
   let reply = '';
@@ -119,8 +128,8 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
     // The last step may not call tools any more: it has to answer with what it has.
     const last = step === MAX_STEPS - 1;
     const r = await post('/chat', {
-      messages: last ? [...messages, { role: 'system', content: ANSWER_NOW }] : messages,
-      tools: TOOLS, answer: last, stream: true,
+      messages: [...head, ...stepPrompts(), ...messages, ...(last ? [{ role: 'system' as const, content: ANSWER_NOW }] : [])],
+      tools: toolsNow(), answer: last, stream: true,
     }, signal);
     let content = '';
     let spoken = 0;
@@ -154,7 +163,7 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
         let args: Record<string, unknown> = {};
         try { args = JSON.parse(c.function.arguments || '{}'); } catch { /* the tool reports the bad call */ }
         on.step?.(stepLabel(c.function.name, args));
-        messages.push({ role: 'tool', tool_call_id: c.id, content: await runToolAsync(c.function.name, args) });
+        messages.push({ role: 'tool', tool_call_id: c.id, content: await runAny(c.function.name, args) });
       }
     } else {
       reply = content.trim();
