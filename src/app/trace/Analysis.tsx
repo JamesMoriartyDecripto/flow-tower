@@ -2,6 +2,7 @@ import { createRef, type RefObject } from 'react';
 import type { TraceEvent, TraceJob } from '../../core/trace';
 import { AnalysisTime } from './AnalysisTime';
 import { AnalysisReviews } from './AnalysisReviews';
+import { AnalysisWork } from './AnalysisWork';
 import { Bar, Card, Legend, TableToggle } from './chartParts';
 import { reviewRounds } from './chartRows';
 import { axisOf, focusedEvents, scopedPhases, shownEvents } from './selectors';
@@ -18,12 +19,14 @@ const overviewRef = createRef<HTMLElement>();
 const standsRef = createRef<HTMLElement>();
 const timeRef = createRef<HTMLElement>();
 const reviewsRef = createRef<HTMLElement>();
+const workRef = createRef<HTMLElement>();
 const wrongRef = createRef<HTMLElement>();
 const SECTIONS: [string, RefObject<HTMLElement | null>][] = [
   ['Overview', overviewRef],
   ['What stands out', standsRef],
   ['Time', timeRef],
   ['Reviews', reviewsRef],
+  ['Work', workRef],
   ['What went wrong, and when?', wrongRef],
 ];
 
@@ -145,6 +148,10 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
                 <AnalysisReviews phases={phases} />
               </section>
             )}
+            <section ref={workRef}>
+              <h1>Work</h1>
+              <AnalysisWork phases={phases} />
+            </section>
             <section ref={wrongRef}>
               <h1>What went wrong, and when?</h1>
               <Card title="What went wrong, and when?" note="Runs that did not finish, reviews asking for changes, and high objections.">

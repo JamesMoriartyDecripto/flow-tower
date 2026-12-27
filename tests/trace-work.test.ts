@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import type { TraceEvent, TraceFinding, TracePhase, TraceRun, TraceStep } from '../src/core/trace';
+import { checkCounts, fileTable, phaseMix, topTools, workers } from '../src/app/trace/workRows';
+
+function step(over: Partial<TraceStep> = {}): TraceStep {
+  return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone: 'read', untimed: false, cut: false, ...over };
+}
+
+function run(over: Partial<TraceRun> = {}): TraceRun {
+  return { agent: 'coder', calls: 0, rebuilt: false, inputs: [], steps: [], files: [], findings: [], ...over };
+}
+
+function event(id: string, over: Partial<TraceEvent> = {}): TraceEvent {
+  return { id, phase: 0, who: 'model', kind: 'run', title: `title ${id}`, start: 0, end: 1, failed: false, ...over };
+}
+
+function runEvent(id: string, r: Partial<TraceRun> = {}): TraceEvent {
+  return event(id, { run: run(r) });
+}
+
+function finding(file: string): TraceFinding {
+  return { id: `f-${file}`, severity: 'high', file, what: 'x' };
+}
+
+function phase(name: string, events: TraceEvent[], kind: TracePhase['kind'] = 'work'): TracePhase {
+  return { name, kind, events };
+}
+
+describe('fileTable', () => {
+  it('counts, per phase, the runs that edited a file and the objections that name it', () => {
+    const build = runEvent('b', { files: ['src/a.ts'], findings: [finding('src/a.ts')] });
+    const phases = [
+      phase('Work', [runEvent('a', { files: ['src/a.ts', 'src/b.ts'] })]),
+      phase('Review 1', [build], 'review'),
+    ];
+    const table = fileTable(phases);
+    expect(table.phases).toEqual(['Work', 'Review 1']);
+    expect(table.files).toBe(2);
+    expect(table.rows.find((r) => r.file === 'src/a.ts')?.cells).toEqual([
+      { edits: 1, objections: 0 },
+      { edits: 1, objections: 1 },
+    ]);
+  });
+
+  it('lists the files touched in the most phases first, and at most sixteen', () => {
+    const files = Array.from({ length: 20 }, (_, i) => `src/f${i}.ts`);
+    const work = phase('Work', [runEvent('a', { files })]);
+    const again = phase('Fix 1', [runEvent('b', { files: ['src/f7.ts'] })]);
+    const table = fileTable([work, again]);
+    expect(table.rows).toHaveLength(16);
+    expect(table.rows[0].file).toBe('src/f7.ts');
+  });
+});
+
+describe('workers', () => {
+  it('counts calls and failed calls per agent and model, the busiest first', () => {
+    const phases = [
+      phase('Work', [
+        runEvent('a', {
+          agent: 'coder',
+          model: 'opus',
+          steps: [step(), step({ failed: true }), step({ kind: 'call' })],
+        }),
+        runEvent('b', { agent: 'reviewer', model: 'sonnet', steps: [step(), step(), step()] }),
+      ]),
+    ];
+    expect(workers(phases.flatMap((p) => p.events)).map((r) => [r.who, r.calls, r.failed])).toEqual([
+      ['reviewer · sonnet', 3, 0],
+      ['coder · opus', 2, 1],
+    ]);
+  });
+});
+
+describe('topTools', () => {
+  it('gives the ten most used tools by name, with calls and failed calls', () => {
+    const names = Array.from({ length: 12 }, (_, i) => `tool${i}`);
+    const steps = names.flatMap((name, i) => Array.from({ length: 12 - i }, (_, n) => step({ name, failed: n === 0 })));
+    const rows = topTools([runEvent('a', { steps })]);
+    expect(rows).toHaveLength(10);
+    expect(rows[0]).toEqual({ name: 'tool0', calls: 12, failed: 1 });
+    expect(rows[9]).toEqual({ name: 'tool9', calls: 3, failed: 1 });
+  });
+});
+
+describe('phaseMix', () => {
+  it('gives each phase its tool calls by kind, and leaves out a phase with none', () => {
+    const phases = [
+      phase('Plan', [event('p')]),
+      phase('Work', [
+        runEvent('a', {
+          steps: [step({ tone: 'edit' }), step({ tone: 'check', failed: true }), step({ tone: 'check' }), step({ kind: 'call' })],
+        }),
+      ]),
+    ];
+    expect(phaseMix(phases)).toEqual([
+      { name: 'Work', counts: { read: 0, edit: 1, check: 1, fail: 1 }, total: 3 },
+    ]);
+  });
+});
+
+describe('checkCounts', () => {
+  it('sorts runs by whether their checks passed at once, after a fix, or still fail', () => {
+    const passed = runEvent('a', { steps: [step({ tone: 'check' })] });
+    const recovered = runEvent('b', { steps: [step({ tone: 'check', failed: true }), step({ tone: 'check' })] });
+    const failing = runEvent('c', { steps: [step({ tone: 'check' }), step({ tone: 'check', failed: true })] });
+    const none = runEvent('d', { steps: [step({ tone: 'edit' })] });
+    expect(checkCounts([passed, recovered, failing, none])).toEqual({ first: 1, recovered: 1, failing: 1 });
+  });
+});
