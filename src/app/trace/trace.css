@@ -1,0 +1,131 @@
+.trace-time {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 45%;
+  overflow: auto;
+  background: var(--panel-solid);
+  border-top: 1px solid var(--line);
+}
+
+.lanes {
+  position: relative;
+  user-select: none;
+  touch-action: none;
+}
+
+.lanes-ruler,
+.lane {
+  display: flex;
+  position: relative;
+}
+
+.lanes-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel-solid);
+}
+
+.lanes-ruler > span,
+.who {
+  flex: 0 0 122px;
+}
+
+.who {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  text-align: left;
+  padding: 2px 8px;
+  font: 600 11px var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--amber);
+  background: var(--panel-solid);
+}
+
+.who[aria-pressed='false'] {
+  color: var(--dim);
+}
+
+.ruler {
+  position: relative;
+  flex: 1;
+  height: 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  padding-left: 4px;
+  border-left: 1px solid var(--dim);
+  color: var(--dim);
+  font: 12px/18px var(--mono);
+  pointer-events: none;
+}
+
+.clip {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+.lane.off .clip {
+  opacity: 0.35;
+}
+
+.gap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, var(--line-soft) 0 2px, transparent 2px 6px);
+  pointer-events: none;
+}
+
+.gap span {
+  padding-left: 4px;
+  color: var(--dim);
+  font: 11px var(--mono);
+}
+
+.ev {
+  position: absolute;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--plate) 80%, transparent);
+  font: 11px var(--mono);
+  white-space: nowrap;
+}
+
+.ev.on {
+  border-color: var(--orange);
+  box-shadow: var(--glow);
+}
+
+.ev.bad {
+  border-color: var(--live-error);
+}
+
+.strip {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 1px;
+  height: 10px;
+}
+
+.strip i {
+  width: 4px;
+}
+
+.ev-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
