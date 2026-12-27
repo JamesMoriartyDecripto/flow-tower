@@ -8,6 +8,7 @@ import { AnalysisReviews } from './AnalysisReviews';
 import { AnalysisWork } from './AnalysisWork';
 import { AnalysisAnswers, hasNode, type TowerShape } from './AnalysisAnswers';
 import './charts.css';
+import './tables.css';
 import { Bar, Card, Legend } from './chartParts';
 import { phaseTimes, reviewRounds } from './chartRows';
 import type { Comparison } from './normal';

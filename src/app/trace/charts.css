@@ -57,14 +57,27 @@
 
 .trace-charts .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px 36px;
   align-items: start;
   justify-content: start;
 }
 
+@container analysis (min-width: 700px) {
+  .trace-charts .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container analysis (min-width: 1100px) {
+  .trace-charts .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .trace-charts .card {
   min-width: 0;
+  max-width: 760px;
 }
 
 .trace-charts .card h2 {
@@ -159,41 +172,6 @@
   color: var(--dim);
 }
 
-.trace-charts .data-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-}
-
-.trace-charts .data-scroll {
-  max-height: 480px;
-  overflow: auto;
-}
-
-.trace-charts .data table {
-  border-collapse: collapse;
-  font: 12px var(--ui);
-  white-space: nowrap;
-}
-
-.trace-charts .data th,
-.trace-charts .data td {
-  padding: 3px 8px;
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-
-.trace-charts .data th.num,
-.trace-charts .data td.num {
-  text-align: right;
-}
-
-.trace-charts .data tbody tr {
-  cursor: pointer;
-}
-
 .trace-charts .card ul {
   margin: 0;
   padding: 0;
@@ -234,14 +212,6 @@
   }
 }
 
-.trace-charts .card {
-  max-width: 760px;
-}
-
-.trace-charts .card svg {
-  max-width: 640px;
-}
-
 .trace-charts .fold > summary {
   display: flex;
   align-items: baseline;
@@ -271,6 +241,7 @@
   display: block;
   width: 100%;
   height: auto;
+  max-width: 640px;
   font: 500 12px var(--ui);
 }
 
@@ -283,63 +254,6 @@
   .trace-charts .answer {
     font-size: 28px;
   }
-}
-
-.trace-charts .table-scroll {
-  max-height: 320px;
-  max-width: 1100px;
-  overflow: auto;
-}
-
-@container analysis (max-width: 559px) {
-  .trace-charts .table-scroll thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .trace-charts .table-scroll tr {
-    display: block;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .trace-charts .table-scroll td {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 2px 0;
-    white-space: normal;
-  }
-
-  .trace-charts .table-scroll td:first-child {
-    display: block;
-    font-weight: 600;
-  }
-
-  .trace-charts .table-scroll td[data-label]::before {
-    content: attr(data-label);
-    color: var(--dim);
-  }
-}
-
-.trace-charts .table-scroll table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.trace-charts .table-scroll th,
-.trace-charts .table-scroll td {
-  padding: 4px 8px;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.trace-charts .table-scroll .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .trace-charts .row {
@@ -362,64 +276,12 @@
   background: color-mix(in srgb, var(--orange) 8%, transparent);
 }
 
-.trace-charts table {
-  border-spacing: 0;
-  font-size: 13px;
-}
-
-.trace-charts th,
-.trace-charts td {
-  padding: 3px 12px 3px 0;
-  text-align: left;
-}
-
-.trace-charts th {
-  color: var(--dim);
-}
-
 .trace-charts {
   --cost-orange: #e8772e;
   --cost-cyan: #1fa2c0;
   --cost-green: #3f9e4d;
   --cost-violet: #9165d8;
   --cost-yellow: #c08e12;
-}
-
-.trace-charts .scroll-x {
-  overflow-x: auto;
-  background-image:
-    linear-gradient(to right, var(--fade-bg, #08172f) 30%, transparent),
-    linear-gradient(to left, var(--fade-bg, #08172f) 30%, transparent),
-    linear-gradient(to right, rgb(0 0 0 / 0.25), transparent),
-    linear-gradient(to left, rgb(0 0 0 / 0.25), transparent);
-  background-repeat: no-repeat;
-  background-size: 24px 100%, 24px 100%, 14px 100%, 14px 100%;
-  background-position: left, right, left, right;
-  background-attachment: local, local, scroll, scroll;
-}
-
-.trace-charts .file-table td {
-  text-align: center;
-}
-
-.trace-charts .objection-cell {
-  min-width: 36px;
-  padding: 2px 8px;
-  border: 1px solid var(--orange);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.trace-charts .objection-cell:hover,
-.trace-charts .objection-cell:focus-visible {
-  text-decoration: underline;
-}
-
-.trace-charts .file-table th:first-child {
-  position: sticky;
-  left: 0;
-  background: var(--fade-bg, #08172f);
 }
 
 .trace-charts .legend-key {

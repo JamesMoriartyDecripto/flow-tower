@@ -3,6 +3,7 @@ import { useLive } from './live';
 import { useStore, type Quality } from './store';
 import { applyTheme, themeById } from './themes';
 import { qualityToSave } from './softwareGl';
+import { readScale } from './readScale';
 import type { FlowLook } from './scene/Particles';
 import type { VoicePause } from './voice/takes';
 
@@ -197,11 +198,6 @@ const FIT = { w: 1180, h: 620 };
 /** The scale actually applied: the chosen one, capped so the panels still fit this window. */
 export function effectiveScale(scale = usePrefs.getState().uiScale) {
   return Math.max(0.7, Math.min(scale, innerWidth / FIT.w, innerHeight / FIT.h));
-}
-
-/** How much the text grows past the HUD scale in use: the chosen size over the size in use, never under 1. */
-export function readScale(chosen: number, used: number): number {
-  return Math.max(1, chosen / used);
 }
 
 /** Fonts and HUD scale are CSS variables: the HUD restyles without re-rendering anything. */
