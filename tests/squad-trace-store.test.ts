@@ -1,6 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
@@ -230,6 +230,45 @@ describe('trace store', () => {
     expect(store.runs({ source: 'sys-b', project: 'p', job: 2 }).map((r: { id: string }) => r.id)).toEqual(['b1']);
     expect(store.events({ source: 'sys-a', project: 'p', job: 2 }).map((e: StoredEvent) => e.id)).toEqual(['ea']);
     expect(store.events({ source: 'sys-b', project: 'p', job: 2 }).map((e: StoredEvent) => e.id)).toEqual(['eb']);
+    store.close();
+  });
+
+  it('gives a version 1 file its tower column, naming its dev-squad rows and leaving other sources null', async () => {
+    const path = tempPath();
+    mkdirSync(dirname(path), { recursive: true });
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE runs (id TEXT PRIMARY KEY, source TEXT NOT NULL, project TEXT, job TEXT, phase TEXT, agent TEXT, model TEXT, node TEXT,
+      commit_sha TEXT, parent_id TEXT, config_hash TEXT, started INTEGER NOT NULL, ended INTEGER, outcome TEXT, mode TEXT, cost REAL,
+      prompt_tokens INTEGER, cached_tokens INTEGER, output_tokens INTEGER)`);
+    old.exec(`CREATE TABLE events (id TEXT PRIMARY KEY, source TEXT NOT NULL, run_id TEXT, project TEXT, job TEXT, phase TEXT, kind TEXT NOT NULL,
+      name TEXT, started INTEGER NOT NULL, ended INTEGER NOT NULL, status TEXT, data TEXT, input TEXT, output TEXT)`);
+    old.exec(`INSERT INTO runs (id, source, project, job, started) VALUES ('d1', 'dev-squad', 'p', '1', ${T0}), ('o1', 'sys-a', 'p', '1', ${T0})`);
+    old.exec(`INSERT INTO events (id, source, project, job, kind, started, ended) VALUES ('de1', 'dev-squad', 'p', '1', 'call', ${T0}, ${T0}), ('oe1', 'sys-a', 'p', '1', 'call', ${T0}, ${T0})`);
+    old.exec('PRAGMA user_version = 1');
+    old.close();
+
+    const moved = await openStore(path, T0);
+    expect(moved.run('d1')).toMatchObject({ id: 'd1', tower: 'Dev Squad' });
+    expect(moved.run('o1')).toMatchObject({ id: 'o1', tower: null });
+    expect(moved.events({ source: 'dev-squad', project: 'p', job: 1 })).toMatchObject([{ id: 'de1', tower: 'Dev Squad' }]);
+    expect(moved.events({ source: 'sys-a', project: 'p', job: 1 })).toMatchObject([{ id: 'oe1', tower: null }]);
+    moved.close();
+
+    const again = await openStore(path, T0);
+    expect(again.run('d1')).toMatchObject({ tower: 'Dev Squad' });
+    expect(again.runs({ source: 'dev-squad', project: 'p', job: 1 })).toHaveLength(1);
+    again.close();
+    const check = new DatabaseSync(path);
+    expect(check.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+    check.close();
+  });
+
+  it('stores the tower of a run and of its events, and reads it back', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.startRun({ id: 'rt', source: 'sys-a', tower: 'Sales Tower', project: 'p', job: 3, started: T0 });
+    store.addEvent({ id: 'et', source: 'sys-a', tower: 'Sales Tower', project: 'p', job: 3, kind: 'call', started: T0, ended: T0 });
+    expect(store.run('rt')).toMatchObject({ tower: 'Sales Tower' });
+    expect(store.events({ source: 'sys-a', project: 'p', job: 3 })).toMatchObject([{ id: 'et', tower: 'Sales Tower' }]);
     store.close();
   });
 

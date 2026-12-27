@@ -9,7 +9,7 @@ import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { issueOf, projectOf } from './ledger.mjs';
 import { realRelIfAllowed, relPosix } from './guard.mjs';
-import { openTrace } from './trace.mjs';
+import { openTrace, towerName } from './trace.mjs';
 
 // A run's output is a header line, the model's answer and a footer starting with "--- ". The JSON is cut out between
 // the first '{' and the last '}', so a ```json fence or a prefix line does not break the parse.
@@ -246,7 +246,7 @@ async function main() {
   }
   const text = `${lines.join('\n')}\n`;
   stdout.write(text);
-  const trace = await openTrace(process.env, { project: projectOf(repo), job: issueOf(undefined, run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repo).trim()) });
+  const trace = await openTrace(process.env, { tower: towerName(process.env, repo), project: projectOf(repo), job: issueOf(undefined, run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repo).trim()) });
   trace.event({
     kind: 'gate',
     name: `PR #${n}`,

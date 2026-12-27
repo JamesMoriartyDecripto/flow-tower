@@ -111,7 +111,7 @@ describe('trace reader', () => {
     const path = join(tempDir(), 'newer.db');
     await seed(path);
     const db = new DatabaseSync(path);
-    db.exec('PRAGMA user_version = 2');
+    db.exec('PRAGMA user_version = 99');
     db.close();
     expect(await openTraces(path)).toBeUndefined();
   });

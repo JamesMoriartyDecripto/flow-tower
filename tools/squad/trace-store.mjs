@@ -8,7 +8,7 @@ import { redact, redactAll } from './redact.mjs';
 /** How long texts and rows are kept, in days, counted from `now` at open. */
 export const KEEP = { textDays: 14, rowDays: 395 };
 const DAY = 86_400_000;
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const SQLITE_BUSY = 5;
 const BUSY_RETRY_MS = 25;
 const BUSY_LIMIT_MS = 1000;
@@ -16,10 +16,10 @@ const BUSY_TIMEOUT_MS = 2000;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS texts (hash TEXT PRIMARY KEY, body TEXT NOT NULL, seen INTEGER NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, source TEXT NOT NULL, project TEXT, job TEXT, phase TEXT, agent TEXT, model TEXT, node TEXT,
+  `CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, source TEXT NOT NULL, tower TEXT, project TEXT, job TEXT, phase TEXT, agent TEXT, model TEXT, node TEXT,
     commit_sha TEXT, parent_id TEXT, config_hash TEXT, started INTEGER NOT NULL, ended INTEGER, outcome TEXT, mode TEXT, cost REAL,
     prompt_tokens INTEGER, cached_tokens INTEGER, output_tokens INTEGER)`,
-  `CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, source TEXT NOT NULL, run_id TEXT, project TEXT, job TEXT, phase TEXT, kind TEXT NOT NULL,
+  `CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, source TEXT NOT NULL, tower TEXT, run_id TEXT, project TEXT, job TEXT, phase TEXT, kind TEXT NOT NULL,
     name TEXT, started INTEGER NOT NULL, ended INTEGER NOT NULL, status TEXT, data TEXT, input TEXT, output TEXT)`,
   `CREATE INDEX IF NOT EXISTS runs_by_job ON runs(source, project, job, started)`,
   `CREATE INDEX IF NOT EXISTS events_by_job ON events(source, project, job, started)`,
@@ -92,17 +92,39 @@ function openPrepared(DatabaseSync, path, now) {
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA synchronous = NORMAL');
     db.exec('PRAGMA secure_delete = ON');
-    const version = db.prepare('PRAGMA user_version').get().user_version;
-    if (version > SCHEMA_VERSION) {
-      throw new Error(`trace store ${path} has schema version ${version}, newer than ${SCHEMA_VERSION}; refusing to open it`);
-    }
-    for (const sql of SCHEMA) db.exec(sql);
-    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    migrate(db, path);
     for (const suffix of ['-wal', '-shm']) if (existsSync(`${path}${suffix}`)) ownerOnly(`${path}${suffix}`, 0o600);
     prune(db, now);
     return db;
   } catch (err) {
     db.close();
+    throw err;
+  }
+}
+
+/**
+ * Brings the file to SCHEMA_VERSION in one write transaction. The version is read inside it, so a process that waits
+ * for the lock finds the move done and changes nothing. A version 1 file gets the tower column; its dev-squad rows
+ * take the name of that system.
+ */
+function migrate(db, path) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const version = db.prepare('PRAGMA user_version').get().user_version;
+    if (version > SCHEMA_VERSION) {
+      throw new Error(`trace store ${path} has schema version ${version}, newer than ${SCHEMA_VERSION}; refusing to open it`);
+    }
+    if (version === 1) {
+      db.exec('ALTER TABLE runs ADD COLUMN tower TEXT');
+      db.exec('ALTER TABLE events ADD COLUMN tower TEXT');
+      db.exec(`UPDATE runs SET tower = 'Dev Squad' WHERE source = 'dev-squad'`);
+      db.exec(`UPDATE events SET tower = 'Dev Squad' WHERE source = 'dev-squad'`);
+    }
+    for (const sql of SCHEMA) db.exec(sql);
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
     throw err;
   }
 }
@@ -125,12 +147,12 @@ function putText(db, text, seen) {
 }
 
 function storeOf(db) {
-  const startRunStmt = db.prepare(`INSERT INTO runs (id, source, project, job, phase, agent, model, node, commit_sha, parent_id, config_hash, started)
-    VALUES (@id, @source, @project, @job, @phase, @agent, @model, @node, @commit, @parentId, @configHash, @started)`);
+  const startRunStmt = db.prepare(`INSERT INTO runs (id, source, tower, project, job, phase, agent, model, node, commit_sha, parent_id, config_hash, started)
+    VALUES (@id, @source, @tower, @project, @job, @phase, @agent, @model, @node, @commit, @parentId, @configHash, @started)`);
   const endRunStmt = db.prepare(`UPDATE runs SET ended = @ended, outcome = @outcome, mode = @mode, cost = @cost,
     prompt_tokens = @promptTokens, cached_tokens = @cachedTokens, output_tokens = @outputTokens WHERE id = @id`);
-  const addEventStmt = db.prepare(`INSERT INTO events (id, source, run_id, project, job, phase, kind, name, started, ended, status, data, input, output)
-    VALUES (@id, @source, @runId, @project, @job, @phase, @kind, @name, @started, @ended, @status, @data, @input, @output)`);
+  const addEventStmt = db.prepare(`INSERT INTO events (id, source, tower, run_id, project, job, phase, kind, name, started, ended, status, data, input, output)
+    VALUES (@id, @source, @tower, @runId, @project, @job, @phase, @kind, @name, @started, @ended, @status, @data, @input, @output)`);
   const runStmt = db.prepare('SELECT * FROM runs WHERE id = ?');
   const runsStmt = db.prepare('SELECT * FROM runs WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
   const eventsStmt = db.prepare('SELECT * FROM events WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
@@ -140,7 +162,7 @@ function storeOf(db) {
   return {
     startRun(r) {
       startRunStmt.run(redactAll({
-        ...r, job: asText(r.job), commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null,
+        ...r, job: asText(r.job), tower: r.tower ?? null, commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null,
         parentId: r.parentId ?? null, configHash: r.configHash ?? null,
       }));
     },
@@ -152,7 +174,7 @@ function storeOf(db) {
     },
     addEvent(e) {
       const row = redactAll({
-        id: e.id ?? randomUUID(), source: e.source, runId: e.runId ?? null, project: e.project ?? null, job: asText(e.job), phase: e.phase ?? null,
+        id: e.id ?? randomUUID(), source: e.source, tower: e.tower ?? null, runId: e.runId ?? null, project: e.project ?? null, job: asText(e.job), phase: e.phase ?? null,
         kind: e.kind, name: e.name ?? null, started: e.started, ended: e.ended, status: e.status ?? null, data: e.data ?? null,
       });
       db.exec('BEGIN');

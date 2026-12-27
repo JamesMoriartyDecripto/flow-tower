@@ -106,6 +106,16 @@ async function waitForFile(file: string, ms = 20_000) {
   }
 }
 
+// The distinct towers of the events the test's run wrote, read straight from runs.db.
+function eventTowers(t: Setup): string[] {
+  const db = new DatabaseSync(tracePath({ FLOW_TOWER_HOME: t.dir, SQUAD_LEDGER: t.env.SQUAD_LEDGER }), { readOnly: true });
+  try {
+    return (db.prepare('SELECT DISTINCT tower FROM events').all() as { tower: string }[]).map((r) => r.tower);
+  } finally {
+    db.close();
+  }
+}
+
 // The one run row the test's run wrote, read straight from runs.db (a test runs one job, so one row).
 function onlyRun(t: Setup) {
   const db = new DatabaseSync(tracePath({ FLOW_TOWER_HOME: t.dir, SQUAD_LEDGER: t.env.SQUAD_LEDGER }), { readOnly: true });
@@ -362,6 +372,27 @@ describe('a run row says what it sent and which run started it', () => {
     t.env.SQUAD_STEP = '01-one';
     expect((await runSeq(t, [FINISH_REPLY], 'finish', loopArgs(t)).done).code).toBe(0);
     expect(onlyRun(t)).toMatchObject([{ phase: '01-one' }]);
+  });
+
+  it('a run and its events carry the tower named by SQUAD_TOWER', SPAWN, async () => {
+    const t = setup('finish', true);
+    t.env.SQUAD_TOWER = 'Sales Tower';
+    expect((await runSeq(t, [FINISH_REPLY], 'finish', loopArgs(t)).done).code).toBe(0);
+    expect(onlyRun(t)).toMatchObject([{ tower: 'Sales Tower' }]);
+    expect(eventTowers(t)).toEqual(['Sales Tower']);
+  });
+
+  it('add records its event in a folder with no squad.json under the default tower, and with a broken one under null', SPAWN, async () => {
+    const { SQUAD_TOWER: _tower, ...host } = process.env;
+    const add = (t: Setup) => execFileSync('node', [join(process.cwd(), 'tools/squad/trace.mjs'), 'add', '--repo', t.repo, '--job', '5', '--kind', 'check', '--name', 'check', '--status', 'ok'], { env: { ...host, ...t.env } as NodeJS.ProcessEnv });
+    const missing = setup('finish', true);
+    add(missing);
+    expect(eventTowers(missing)).toEqual(['Dev Squad']);
+    const broken = setup('finish', true);
+    mkdirSync(join(broken.repo, 'tools', 'squad'), { recursive: true });
+    writeFileSync(join(broken.repo, 'tools', 'squad', 'squad.json'), '{ not json');
+    add(broken);
+    expect(eventTowers(broken)).toEqual([null]);
   });
 
   it('a run started with SQUAD_PARENT_RUN stores that id as its parent_id, and a first run stores none', SPAWN, async () => {

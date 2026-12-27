@@ -7,7 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { TraceEventRow, TraceRunRow, TraceText } from '../core/trace.ts';
 import { importSqlite } from './history/db.ts';
 
-const TRACE_VERSION = 1;
+const TRACE_VERSION = 2;
 const JOB_LIMIT = 500;
 const BUSY_TIMEOUT_MS = 250;
 

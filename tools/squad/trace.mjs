@@ -5,12 +5,19 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { ledgerPath, projectOf } from './ledger.mjs';
 import { openStore } from './trace-store.mjs';
+import { loadConfig } from './config.mjs';
 import { redact } from './redact.mjs';
 
 /** The system name every row of this recorder carries, so a trace store shared with other systems reads apart. */
 export const SOURCE = 'dev-squad';
 const OFF = { on: false, startRun() {}, endRun() {}, event() {}, close() {} };
 const userHome = (env) => env.FLOW_TOWER_HOME || join(homedir(), '.config', 'flow-tower');
+
+/** The tower a record names: SQUAD_TOWER, else the project's config tower, else null. A config that cannot be read gives null. */
+export function towerName(env, repo) {
+  if (env.SQUAD_TOWER) return env.SQUAD_TOWER;
+  try { return loadConfig(repo).tower; } catch { return null; }
+}
 
 /** The id of a finding: the run that gave the verdict, then the finding's place in it, counted from 1. */
 export const findingId = (runId, place) => `${runId}.${place}`;
@@ -90,7 +97,7 @@ export async function openTrace(env, base, warn = console.error) {
 
 // ---- command line ----
 // steps.sh calls `add` after each check and commit. The call never fails the chain: it exits 0 on every path.
-const USAGE = 'usage: node tools/squad/trace.mjs add --repo <path> --job <n> --kind check|commit --name <text> --status ok|error [--started <ms>] [--phase <phase>] [--output-file <path>] [--commit <sha>]';
+const USAGE = 'usage: node tools/squad/trace.mjs add --repo <path> --job <n> --kind check|commit --name <text> --status ok|error [--started <ms>] [--phase <phase>] [--tower <name>] [--output-file <path>] [--commit <sha>]';
 const KINDS = ['check', 'commit'];
 const STATUSES = ['ok', 'error'];
 const OUTPUT_MAX = 40_000;
@@ -108,7 +115,7 @@ function parseAdd(args) {
   const parsed = { repo: get('repo'), job: get('job'), kind: get('kind'), name: get('name'), status: get('status'), started };
   if (!parsed.repo || !parsed.job || !parsed.name) return null;
   if (!KINDS.includes(parsed.kind) || !STATUSES.includes(parsed.status) || !Number.isFinite(started)) return null;
-  return { ...parsed, phase: get('phase'), outputFile: get('output-file'), commit: get('commit') };
+  return { ...parsed, phase: get('phase'), tower: get('tower'), outputFile: get('output-file'), commit: get('commit') };
 }
 
 // The last OUTPUT_MAX characters of the redacted file, or undefined when it cannot be read: the event then has no output.
@@ -128,7 +135,7 @@ async function addEvent(args) {
     return;
   }
   if (!tracingOn(process.env)) return;
-  const trace = await openTrace(process.env, { project: projectOf(a.repo), job: a.job, phase: a.phase });
+  const trace = await openTrace(process.env, { tower: a.tower ?? towerName(process.env, a.repo), project: projectOf(a.repo), job: a.job, phase: a.phase });
   trace.event({
     kind: a.kind,
     name: a.name,

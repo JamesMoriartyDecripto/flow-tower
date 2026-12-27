@@ -23,7 +23,7 @@ import { pruneLogs } from './log-prune.mjs';
 import { ONESHOT_TIMEOUT_MS, budgetCut, emptyReport, httpFailure, loopBody, oneshotBody, oneshotSystem, withBudget } from './oneshot.mjs';
 import { STEP_DEFAULT, appendReminder, incompleteText, parseSteps } from './step-limit.mjs';
 import { toolSchema } from './tool-schema.mjs';
-import { callData, configHash, findingId, openTrace } from './trace.mjs';
+import { callData, configHash, findingId, openTrace, towerName } from './trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
@@ -293,7 +293,7 @@ let costUnknown = false;
 let promptTokens = 0, cachedTokens = 0, outputTokens = 0;
 // A failed run still cost money, so every exit writes its line; steps counts the model calls that completed.
 let recorded = false, stepsDone = 0, recordedOutcome = 'crash';
-const trace = await openTrace(env, { project: projectOf(REPO), job: issue, phase: env.SQUAD_STEP || null });
+const trace = await openTrace(env, { tower: towerName(env, REPO), project: projectOf(REPO), job: issue, phase: env.SQUAD_STEP || null });
 const runId = `${role}-${Date.now()}-${randomBytes(3).toString('hex')}`;
 const commit = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(); } catch { return null; } })();
 const record = (outcome, steps) => {
