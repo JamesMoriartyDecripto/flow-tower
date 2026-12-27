@@ -446,8 +446,8 @@ layers:
         runtime: laptop
         type: memory
         label: Run records
-        description: "What every run did, in runs.db beside the cost ledger: its inputs, calls, tools, report and objections, plus each check, step commit, gate answer and decision, with start and end. Owner-only, never sent to a hub, never in history.db. Known kinds of secrets are removed first; a failed write never fails the run."
-        meta: { tables: "runs, events, texts; neutral words (source, job, phase, agent, parent run, configuration hash)", retention: "Texts 14 days after their last use, rows 395 days" }
+        description: "What every run did, in runs.db beside the cost ledger: its inputs, calls, tools, report and objections, plus each check, step commit, gate answer and decision, with start and end, and the name of the tower it belongs to (SQUAD_TOWER, else squad.json tower; #530). Owner-only, never sent to a hub, never in history.db. Known kinds of secrets are removed first; a failed write never fails the run."
+        meta: { tables: "runs, events, texts; neutral words (source, tower, job, phase, agent, parent run, configuration hash)", retention: "Texts 14 days after their last use, rows 395 days" }
         files: [README.md]
       - id: decide
         runtime: laptop
@@ -459,19 +459,19 @@ layers:
         runtime: laptop
         type: process
         label: Records route
-        description: "#525. The viewer's server lists the recorded jobs, gives one job without its texts, and one text when a person opens it. Read-only, this machine only: a remote viewer and another site are refused. With no records the list is empty, and the viewer shows no new tab."
+        description: "#525. The viewer's server lists the recorded jobs with their tower and the project folder of each tower in the library (#530), gives one job without its texts, and one text when a person opens it. Read-only, this machine only: a remote viewer and another site are refused. With no records the list is empty, and the viewer shows no new tab."
         files: [README.md]
       - id: trace_view
         runtime: laptop
         type: output
         label: Trace and Analysis
-        description: "#525. Two workspaces of the viewer beside Tower: Trace shows what one job did, phase by phase, on a time bar; Analysis its time, cost and reviews, for the part of the bar in view. Figures come from code, and a run opens the tower node that did it when that tower is on screen."
+        description: "#525. Two workspaces of the viewer beside Tower. They show only the jobs of the tower on screen, or of one it is nested in; the same tower in another project is listed apart, and a tower with no job says so (#530). Trace shows what one job did, phase by phase, on a time bar; Analysis its time, cost and reviews, for the part of the bar in view. Figures come from code, and a run opens the tower node that did it when that tower is on screen."
         files: [README.md]
       - id: trace_file
         runtime: laptop
         type: output
         label: Timeline file
-        description: "#525. One job saved as one .tower file to hand to a teammate, with or without prompts and tool results. Opening one checks every field, keeps its texts apart from this machine's, and stores nothing on the server."
+        description: "#525. One job saved as one .tower file to hand to a teammate, with or without prompts and tool results. It names its tower: opening it goes to that tower when the library has it, else the job opens alone and says so (#530). Every field is checked, its texts stay apart from this machine's, and nothing is stored on the server."
         files: [README.md]
     edges:
       - { from: tracing, to: runs_db, label: "on" }
