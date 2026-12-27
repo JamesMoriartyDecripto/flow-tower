@@ -139,13 +139,22 @@ describe('buildJob', () => {
     expect(finding?.laterEvent).toBeUndefined();
   });
 
-  it('takes the title from the issue row, else the first commit without a step suffix', () => {
+  it('takes the title from the issue row when there is one', () => {
     const withIssue = buildJob(KEY, [], [row('i1', 'issue', 1, { data: { title: 'Trace view' } })]);
     expect(withIssue.title).toBe('Trace view');
-    const commits = [
+  });
+
+  it('takes the title from the first commit, with a step suffix cut off', () => {
+    const steps = [
       row('c1', 'commit', 1, { name: 'feat: a, step 2 of 3 (#2)' }),
       row('c2', 'commit', 2, { name: 'feat: b' }),
     ];
-    expect(buildJob(KEY, [], commits).title).toBe('feat: b');
+    expect(buildJob(KEY, [], steps).title).toBe('feat: a');
+    expect(buildJob(KEY, [], steps.slice(1)).title).toBe('feat: b');
+  });
+
+  it('titles a job made only of step commits', () => {
+    const commits = [row('c1', 'commit', 1, { name: 'fix: c, step 02-b-route (#525)' })];
+    expect(buildJob(KEY, [], commits).title).toBe('fix: c');
   });
 });

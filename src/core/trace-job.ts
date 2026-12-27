@@ -110,8 +110,8 @@ function idOf(key: Key): string {
 function titleOf(events: TraceEventRow[]): string | undefined {
   const sorted = [...events].sort((a, b) => a.started - b.started);
   const issue = sorted.find((e) => e.kind === 'issue');
-  const commit = sorted.find((e) => e.kind === 'commit' && e.name !== null && !STEP_SUFFIX.test(e.name));
-  return (issue ? textField(issue.data, 'title') : undefined) ?? commit?.name ?? undefined;
+  const commit = sorted.find((e) => e.kind === 'commit' && e.name !== null);
+  return (issue ? textField(issue.data, 'title') : undefined) ?? commit?.name?.replace(STEP_SUFFIX, '');
 }
 
 /** Builds the job view from its run and event rows. Rows of a run that is not in `runs` are skipped. */

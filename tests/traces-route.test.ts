@@ -105,6 +105,27 @@ describe('traces route: one job and its text (#525)', () => {
     expect((await call(handler, get('/job?source=squad&project=p&job=99'))).status).toBe(404);
   });
 
+  it('answers a job that has runs but no events as 200, not 404', async () => {
+    const path = join(tempDir(), 'runs.db');
+    const store = await openStore(path, T0);
+    store.startRun({ id: 'r1', source: 'squad', project: 'p', job: 8, agent: 'coder', started: T0 });
+    store.endRun('r1', { ended: T0 + 5, outcome: 'finish' });
+    store.close();
+    const job = await call(tracesHandler({ path, remote: local }), get('/job?source=squad&project=p&job=8'));
+
+    expect(job.status).toBe(200);
+    expect(JSON.parse(job.body)).toMatchObject({ id: 'p #8', phases: [{ name: 'Build', kind: 'work' }] });
+  });
+
+  it('answers 500 for a job when the store is not a database', async () => {
+    const path = join(tempDir(), 'runs.db');
+    writeFileSync(path, 'this is not sqlite');
+    const job = await call(tracesHandler({ path, remote: local }), get('/job?source=squad&project=p&job=7'));
+
+    expect(job.status).toBe(500);
+    expect(JSON.parse(job.body)).toEqual({ error: 'the records cannot be read' });
+  });
+
   it('answers the stored text of a hash as text/plain, 400 for a bad hash and 404 for a hash that is gone', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);

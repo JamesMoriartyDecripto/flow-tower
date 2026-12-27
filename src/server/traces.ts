@@ -25,7 +25,7 @@ function answer(url: URL, reader: TraceReader | undefined): Answer {
   if (url.pathname === '/job') {
     const key = { source: params.get('source') ?? '', project: params.get('project'), job: params.get('job') };
     const { runs, events } = reader?.rows(key) ?? { runs: [], events: [] };
-    return events.length === 0 ? json(404, { error: 'no such job' }) : json(200, buildJob(key, runs, events));
+    return runs.length === 0 && events.length === 0 ? json(404, { error: 'no such job' }) : json(200, buildJob(key, runs, events));
   }
   if (url.pathname === '/text') {
     const hash = params.get('hash') ?? '';

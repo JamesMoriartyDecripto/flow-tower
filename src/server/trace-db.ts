@@ -62,10 +62,15 @@ export async function openTraces(path: string): Promise<TraceReader | undefined>
   const sqlite = await importSqlite();
   if (!sqlite) return undefined;
   const db = new sqlite.DatabaseSync(path, { readOnly: true });
-  db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
-  if (db.prepare('PRAGMA user_version').get()?.user_version !== TRACE_VERSION) {
+  try {
+    db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    if (db.prepare('PRAGMA user_version').get()?.user_version !== TRACE_VERSION) {
+      db.close();
+      return undefined;
+    }
+  } catch (error) {
     db.close();
-    return undefined;
+    throw error;
   }
   return readerOf(db);
 }
