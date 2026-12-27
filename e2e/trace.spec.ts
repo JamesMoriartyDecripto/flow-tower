@@ -62,7 +62,7 @@ test('the replay feed names the running agent and its rows grow as the job repla
   const feed = page.getByRole('region', { name: 'Replay feed' });
   await page.getByRole('combobox', { name: 'Speed' }).selectOption('0.25');
   await startReplay(page);
-  await expect(feed.locator('.feed-now')).toContainText('developer');
+  await expect(feed.locator('.feed-now')).toContainText('architect');
   await expect.poll(() => feed.locator('.feed-row').count()).toBeGreaterThan(0);
   const first = await feed.locator('.feed-row').count();
   await expect.poll(() => feed.locator('.feed-row').count()).toBeGreaterThan(first);
@@ -305,6 +305,16 @@ test('on a phone-sized window nothing in the trace is wider than the window', as
 async function head(page: Page): Promise<number> {
   return Number(await page.getByRole('slider', { name: 'Start of the replay' }).getAttribute('aria-valuenow'));
 }
+
+test('hovering an event shows the tooltip with the name of its phase first', async ({ page }) => {
+  await openTrace(page);
+  await page.getByRole('button', { name: /^developer, developer,/ }).first().hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  const phases = await page.locator('.ph').allTextContents();
+  const [first] = (await tip.innerText()).split('\n');
+  expect(phases).toContain(first);
+});
 
 test('replaying an event starts at its left edge and stops at its right edge', async ({ page }) => {
   await openTrace(page);

@@ -74,6 +74,10 @@ export function Lanes() {
   }, []);
   const events = useMemo(() => (job ? eventsOf(job) : []), [job]);
   const lanes = useMemo(() => laneRows(events, tracksOf(events)), [events]);
+  const phaseOf = useMemo(
+    () => new Map((job?.phases ?? []).flatMap((p) => p.events.map((e) => [e.id, p.name] as const))),
+    [job],
+  );
 
   // Not passive, so the wheel can be cancelled and the page never zooms with it.
   useEffect(() => {
@@ -184,6 +188,7 @@ export function Lanes() {
                     lead={leadPx(left, width, drawn, settled, clipWidth)}
                     on={e.id === event}
                     picked={picked.has(e.id)}
+                    phase={phaseOf.get(e.id)}
                     onOpen={onOpen}
                   />
                 ))}

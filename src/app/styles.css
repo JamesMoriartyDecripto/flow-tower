@@ -377,6 +377,7 @@ input[type=range] { accent-color: var(--orange); width: 110px; }
   font: 500 12.5px/1.35 var(--ui); color: var(--white); background: color-mix(in srgb, var(--bg) 94%, transparent);
   border: 1px solid var(--line); box-shadow: 0 0 12px color-mix(in srgb, var(--orange) 25%, transparent); animation: fade .12s; }
 .hud-tip.long { max-width: 420px; }
+.hud-tip.lines { white-space: pre-line; }
 /* A tip taller than the window is cut here and faded out at the bottom: it cannot scroll (pointer-events: none). */
 .hud-tip.capped { max-height: calc(100 * var(--vh) - 16px); overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }

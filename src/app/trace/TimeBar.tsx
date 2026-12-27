@@ -8,6 +8,7 @@ import type { Visible } from './barModel';
 import { FrameToggle } from './Details';
 import { useFrames } from './frames';
 import { Lanes } from './Lanes';
+import { phaseLabel } from './labels';
 import { axisOf } from './selectors';
 import { useTrace } from './store';
 import { eventsOf, isProblem, phaseSpans } from './view';
@@ -68,7 +69,7 @@ function Overview({ job }: { job: TraceJob }) {
           <button
             key={span.index}
             className="ph"
-            title={span.name}
+            title={phaseLabel(job.phases[span.index]).join('\n')}
             style={{ left: pct(span.from), width: pct(span.to - span.from) }}
             onClick={(e) => showPhase(span.index, e.shiftKey)}
           >
