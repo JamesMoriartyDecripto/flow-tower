@@ -101,14 +101,29 @@ describe('openItems', () => {
     expect(openItems(job([r]))).toEqual([{ text: '2 objections postponed.', events: [r] }]);
   });
 
+  it('says one postponed objection in the singular', () => {
+    const r = ev('r', 1, 2, { run: run({ findings: [finding({ outcome: 'postponed' })] }) });
+    expect(openItems(job([r]))).toEqual([{ text: '1 objection postponed.', events: [r] }]);
+  });
+
   it('lists objections with no recorded outcome when some outcome is recorded', () => {
     const r = ev('r', 1, 2, { run: run({ findings: [finding({ outcome: 'fixed' }), finding({})] }) });
     expect(openItems(job([r]))).toEqual([{ text: '1 objection with no recorded outcome.', events: [r] }]);
   });
 
+  it('counts two objections with no recorded outcome in the plural', () => {
+    const r = ev('r', 1, 2, { run: run({ findings: [finding({ outcome: 'fixed' }), finding({}), finding({})] }) });
+    expect(openItems(job([r]))).toEqual([{ text: '2 objections with no recorded outcome.', events: [r] }]);
+  });
+
   it('says the outcomes were not recorded when no outcome is recorded at all', () => {
     const r = ev('r', 1, 2, { run: run({ findings: [finding({}), finding({})] }) });
-    expect(openItems(job([r]))).toEqual([{ text: 'What became of the 2 objections was not recorded.', events: [r] }]);
+    expect(openItems(job([r]))).toEqual([{ text: 'What became of the 2 objections were not recorded.', events: [r] }]);
+  });
+
+  it('says what became of one objection in the singular', () => {
+    const r = ev('r', 1, 2, { run: run({ findings: [finding({})] }) });
+    expect(openItems(job([r]))).toEqual([{ text: 'What became of the 1 objection was not recorded.', events: [r] }]);
   });
 
   it('lists nothing when the job has no objections', () => {

@@ -140,7 +140,7 @@ describe('trace report answers', () => {
 
   it('lists the objections still open, and the points that went well and wrong', () => {
     const report = overview(view());
-    expect(report.still_open.items).toEqual(['What became of the 1 objections was not recorded.']);
+    expect(report.still_open.items).toEqual(['What became of the 1 objection was not recorded.']);
     expect(report.went_well.items).toEqual(['3 runs finished.']);
     expect(report.went_wrong.items).toEqual(['1 serious objection was right or are still open.']);
   });

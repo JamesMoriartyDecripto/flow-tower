@@ -102,7 +102,8 @@ export function openItems(job: TraceJob): { text: string; events: TraceEvent[] }
   } else {
     const all = findingsWith(events, () => true);
     if (all.count > 0) {
-      items.push({ text: `What became of the ${all.count} objections was not recorded.`, events: all.events });
+      const verb = all.count === 1 ? 'was' : 'were';
+      items.push({ text: `What became of the ${countOf(all.count, 'objection', 'objections')} ${verb} not recorded.`, events: all.events });
     }
   }
   return items;
