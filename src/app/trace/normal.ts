@@ -74,3 +74,9 @@ export function summaryOf(job: TraceJobKey, jobs: TraceJobSummary[]): TraceJobSu
     (j) => j.source === job.source && (j.project ?? null) === (job.project ?? null) && (j.job ?? null) === (job.job ?? null),
   );
 }
+
+/** How `job` compares with its tower, or undefined when `job` is not one of the listed jobs. */
+export function comparisonOf(job: TraceJobKey, jobs: TraceJobSummary[]): Comparison | undefined {
+  const summary = summaryOf(job, jobs);
+  return summary && compare(summary, jobs);
+}

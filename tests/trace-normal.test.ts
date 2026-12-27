@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceJobSummary } from '../src/server/trace-db';
-import { compare, summaryOf, type UsualRow } from '../src/app/trace/normal';
+import { compare, comparisonOf, summaryOf, type UsualRow } from '../src/app/trace/normal';
 
 function summary(over: Partial<TraceJobSummary>): TraceJobSummary {
   return { source: 'flow', tower: 'Billing', project: 'shop', job: '1', start: 0, end: 60e3, runs: 2, cost: 1, failed: 0, ...over };
@@ -84,5 +84,17 @@ describe('trace normal: which listed job is this job', () => {
   it('finds no summary for a file, which is not listed as a job', () => {
     const jobs = [earlier(1, 1)];
     expect(summaryOf({ source: 'flow', project: null, job: null }, jobs)).toBeUndefined();
+  });
+
+  it('compares a listed job with its tower', () => {
+    const jobs = [earlier(1, 1), earlier(2, 2), earlier(3, 6), now(4)];
+    const result = comparisonOf({ source: 'flow', project: 'shop', job: '9' }, jobs);
+    expect(result?.earlier).toBe(3);
+    expect(costRow(result?.rows ?? [])).toEqual({ name: 'Cost', now: '$4.000', usual: '$2.000', ratio: 2, word: 'more than usual' });
+  });
+
+  it('has no comparison for a file, which is not listed as a job', () => {
+    const jobs = [earlier(1, 1), earlier(2, 2), earlier(3, 6)];
+    expect(comparisonOf({ source: 'flow', project: null, job: null }, jobs)).toBeUndefined();
   });
 });

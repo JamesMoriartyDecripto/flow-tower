@@ -147,15 +147,33 @@ export function AnalysisAnswers({ job, events, partial, comparison, tower, onPic
         </Card>
         <Card title="Is this normal?">
           {comparison === undefined ? (
-            <p>The earlier jobs of this tower are not loaded on this page.</p>
+            <p>This job was opened from a file, so there are no earlier jobs to compare it with.</p>
           ) : comparison.earlier < MIN_EARLIER ? (
             <p>{`Only ${comparison.earlier} earlier jobs of this tower are recorded: at least ${MIN_EARLIER} are needed to compare.`}</p>
           ) : (
-            <ul>
-              {comparison.rows.map((r) => (
-                <li key={r.name}>{`${r.name}: now ${r.now}, usual ${r.usual}, ${r.word}.`}</li>
-              ))}
-            </ul>
+            <>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Figure</th>
+                    <th>This job</th>
+                    <th>Usual</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {comparison.rows.map((r) => (
+                    <tr key={r.name}>
+                      <td>{r.name}</td>
+                      <td>{r.now}</td>
+                      <td>{r.usual}</td>
+                      <td style={r.word === 'as usual' ? undefined : { color: 'var(--amber)' }}>{r.word}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="dim">{`Usual is the middle value of the ${comparison.earlier} earlier jobs of this tower.`}</p>
+            </>
           )}
         </Card>
       </div>

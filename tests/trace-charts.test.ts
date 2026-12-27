@@ -7,6 +7,7 @@ vi.stubGlobal('location', { search: '' });
 const { AnalysisPanel } = await import('../src/app/trace/Analysis');
 import { niceMax } from '../src/app/trace/chartParts';
 import { phaseTimes } from '../src/app/trace/chartRows';
+import type { Comparison } from '../src/app/trace/normal';
 
 const MIN = 60e3;
 
@@ -22,11 +23,12 @@ function jobWith(events: TraceEvent[]): TraceJob {
   return { id: 'job', source: 'squad', phases: [{ name: 'Work', kind: 'work', events }] };
 }
 
-function render(job: TraceJob, focused: TraceEvent[]): string {
+function render(job: TraceJob, focused: TraceEvent[], comparison?: Comparison): string {
   return renderToStaticMarkup(
     createElement(AnalysisPanel, {
       job,
       focused,
+      comparison,
       onOpen: () => undefined,
       onPick: () => undefined,
       tower: undefined,
@@ -193,6 +195,16 @@ describe('AnalysisPanel', () => {
     const html = render(jobWith(events), events);
     expect(html).not.toContain('Did the objections go down?');
     expect(html).not.toContain('How did the objections end?');
+  });
+
+  it('shows the usual cost of the job in Is this normal? when a comparison is given', () => {
+    const comparison: Comparison = {
+      earlier: 3,
+      rows: [{ name: 'Cost', now: '$4.00', usual: '$2.00', ratio: 2, word: 'more than usual' }],
+    };
+    const html = render(jobWith(events), events, comparison);
+    expect(html).toContain('<td>$2.00</td>');
+    expect(html).toContain('more than usual');
   });
 
   it('says nothing went wrong when every run finished cleanly', () => {

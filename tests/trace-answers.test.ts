@@ -63,8 +63,21 @@ describe('the answers page', () => {
       earlier: 3,
       rows: [{ name: 'Cost', now: '$1.00', usual: '$1.00', ratio: 1, word: 'as usual' }],
     });
-    expect(html).toContain('Cost: now $1.00, usual $1.00, as usual.');
+    expect(html).toContain('<td>Cost</td><td>$1.00</td><td>$1.00</td><td>as usual</td>');
+    expect(html).toContain('Usual is the middle value of the 3 earlier jobs of this tower.');
     expect(html).not.toContain('Only 3');
+  });
+
+  it('marks a figure that is not as usual in amber', () => {
+    const html = render({
+      earlier: 3,
+      rows: [{ name: 'Cost', now: '$4.00', usual: '$2.00', ratio: 2, word: 'more than usual' }],
+    });
+    expect(html).toContain('<td style="color:var(--amber)">more than usual</td>');
+  });
+
+  it('says a job opened from a file has no earlier jobs to compare with', () => {
+    expect(render(undefined)).toContain('This job was opened from a file, so there are no earlier jobs to compare it with.');
   });
 });
 

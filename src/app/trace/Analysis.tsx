@@ -1,4 +1,4 @@
-import { createRef, type RefObject } from 'react';
+import { createRef, useEffect, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent, TraceJob } from '../../core/trace';
 import { AnalysisTime } from './AnalysisTime';
@@ -9,6 +9,8 @@ import { AnalysisAnswers, hasNode, type TowerShape } from './AnalysisAnswers';
 import './charts.css';
 import { Bar, Card, Legend } from './chartParts';
 import { phaseTimes, reviewRounds } from './chartRows';
+import type { Comparison } from './normal';
+import { comparisonOf } from './normal';
 import { focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { useStore, useTower } from '../store';
@@ -89,6 +91,7 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
 interface PanelProps {
   job: TraceJob;
   focused: TraceEvent[];
+  comparison: Comparison | undefined;
   onOpen: (event: TraceEvent) => void;
   onPick: (events: TraceEvent[]) => void;
   tower: TowerShape | undefined;
@@ -96,7 +99,7 @@ interface PanelProps {
 }
 
 /** The analysis cards for the events in range; `focused` is what the time bar has in scope. */
-export function AnalysisPanel({ job, focused, onOpen, onPick, tower, onNode }: PanelProps) {
+export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower, onNode }: PanelProps) {
   const phases = scopedPhases(job, focused);
   const events = phases.flatMap((p) => p.events);
   const runs = events.filter((e) => e.run !== undefined);
@@ -136,7 +139,7 @@ export function AnalysisPanel({ job, focused, onOpen, onPick, tower, onNode }: P
                 job={job}
                 events={events}
                 partial={focused.length < total}
-                comparison={undefined}
+                comparison={comparison}
                 tower={tower}
                 onPick={onPick}
                 onNode={onNode}
@@ -190,9 +193,10 @@ export function AnalysisPanel({ job, focused, onOpen, onPick, tower, onNode }: P
 
 /** The analysis space: reads the time bar's range from the store and draws the cards for it. */
 export function Analysis() {
-  const { job, range, hidden, picked, query, pick, openEvent, goTo } = useTrace(
+  const { job, jobs, range, hidden, picked, query, pick, openEvent, goTo, refresh } = useTrace(
     useShallow((s) => ({
       job: s.job,
+      jobs: s.jobs,
       range: s.settled,
       hidden: s.hidden,
       picked: s.picked,
@@ -200,16 +204,22 @@ export function Analysis() {
       pick: s.pick,
       openEvent: s.openEvent,
       goTo: s.goTo,
+      refresh: s.refresh,
     })),
   );
   const tower = useTower();
   const select = useStore((s) => s.select);
+  const loaded = jobs.length > 0;
+  useEffect(() => {
+    if (!loaded) void refresh();
+  }, [loaded, refresh]);
   if (!job) return null;
   const focused = focusedEvents(shownEvents(job, range, hidden), picked, query);
   return (
     <AnalysisPanel
       job={job}
       focused={focused}
+      comparison={comparisonOf(job, jobs)}
       onOpen={(e) => {
         openEvent(e.id);
         void goTo('trace');
