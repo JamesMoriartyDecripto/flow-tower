@@ -1,5 +1,6 @@
 import type { TracePhase } from '../../core/trace';
 import { Bar, Card } from './chartParts';
+import { AnalysisReads } from './AnalysisReads';
 import { checkCounts, fileTable, topTools, workers, type FileCell } from './workRows';
 import { useTrace } from './store';
 import { TONE } from './tones';
@@ -146,6 +147,7 @@ export function AnalysisWork({ phases }: { phases: TracePhase[] }) {
   return (
     <>
       <FilesCard phases={phases} />
+      <AnalysisReads phases={phases} />
       <ToolsCard phases={phases} />
       <ChecksCard phases={phases} />
     </>

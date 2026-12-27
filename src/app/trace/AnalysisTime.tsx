@@ -1,6 +1,7 @@
-import type { TracePhase } from '../../core/trace';
+import type { TraceEvent, TracePhase } from '../../core/trace';
 import { Bar, Card, Legend, TableToggle } from './chartParts';
 import { phaseTimes } from './chartRows';
+import { runTimes } from './runTime';
 import { TONE } from './tones';
 import { duration } from './time';
 
@@ -54,7 +55,43 @@ function PhaseTimeCard({ phases }: { phases: TracePhase[] }) {
   );
 }
 
-/** The Time section: where the time went by phase. */
+function RunTimeCard({ events }: { events: TraceEvent[] }) {
+  const { rows, rebuilt } = runTimes(events);
+  if (rows.length === 0) return null;
+  const longest = Math.max(1, ...rows.map((r) => r.total));
+  return (
+    <Card title="Where did the time of the runs go?" note="Each agent's runs, against the longest agent.">
+      {rows.map((r) => (
+        <Bar
+          key={r.agent}
+          name={r.agent}
+          max={longest}
+          parts={[
+            { value: r.model, color: TONE.read, tip: `${r.agent}: a model for ${duration(r.model)}` },
+            { value: r.tools, color: TONE.edit, tip: `${r.agent}: tools for ${duration(r.tools)}` },
+            { value: r.other, color: IDLE, tip: `${r.agent}: neither for ${duration(r.other)}` },
+          ]}
+          label={duration(r.total)}
+        />
+      ))}
+      <Legend
+        items={[
+          [TONE.read, 'a model'],
+          [TONE.edit, 'tools'],
+          [IDLE, 'neither'],
+        ]}
+      />
+      {rebuilt > 0 && <p className="dim">{`${rebuilt} rebuilt ${rebuilt === 1 ? 'run' : 'runs'} left out.`}</p>}
+    </Card>
+  );
+}
+
+/** The Time section: where the time went by phase, and by model and tools within the runs. */
 export function AnalysisTime({ phases }: { phases: TracePhase[] }) {
-  return <PhaseTimeCard phases={phases} />;
+  return (
+    <>
+      <PhaseTimeCard phases={phases} />
+      <RunTimeCard events={phases.flatMap((p) => p.events)} />
+    </>
+  );
 }
