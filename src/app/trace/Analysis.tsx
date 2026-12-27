@@ -1,4 +1,4 @@
-import { createRef, useEffect, type RefObject } from 'react';
+import { createRef, useEffect, type ReactNode, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent, TraceJob } from '../../core/trace';
 import { AnalysisTime } from './AnalysisTime';
@@ -98,6 +98,18 @@ interface PanelProps {
   onNode: (node: string) => void;
 }
 
+function Fold({ name, hint, foldRef, children }: { name: string; hint: string; foldRef: RefObject<HTMLDetailsElement | null>; children: ReactNode }) {
+  return (
+    <details ref={foldRef} className="fold">
+      <summary>
+        <span className="fold-name">{name}</span>
+        <span className="dim">{hint}</span>
+      </summary>
+      <div className="cards">{children}</div>
+    </details>
+  );
+}
+
 /** The analysis cards for the events in range; `focused` is what the time bar has in scope. */
 export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower, onNode }: PanelProps) {
   const phases = scopedPhases(job, focused);
@@ -153,36 +165,24 @@ export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower,
               </div>
             </section>
             {hasTime && (
-              <details ref={timeRef}>
-                <summary>Time</summary>
-                <div className="cards">
-                  <AnalysisTime phases={phases} />
-                </div>
-              </details>
+              <Fold name="Time" hint="where the time went" foldRef={timeRef}>
+                <AnalysisTime phases={phases} />
+              </Fold>
             )}
             {hasReviews && (
-              <details ref={reviewsRef}>
-                <summary>Reviews</summary>
-                <div className="cards">
-                  <AnalysisReviews phases={phases} />
-                </div>
-              </details>
+              <Fold name="Reviews" hint="objections and how they ended" foldRef={reviewsRef}>
+                <AnalysisReviews phases={phases} />
+              </Fold>
             )}
             {showWork && (
-              <details ref={workRef}>
-                <summary>Work</summary>
-                <div className="cards">
-                  <AnalysisWork phases={phases} />
-                </div>
-              </details>
+              <Fold name="Work" hint="files, tools and checks" foldRef={workRef}>
+                <AnalysisWork phases={phases} />
+              </Fold>
             )}
             {hasCost && (
-              <details ref={costRef}>
-                <summary>Cost</summary>
-                <div className="cards">
-                  <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
-                </div>
-              </details>
+              <Fold name="Cost" hint="by phase, model and run" foldRef={costRef}>
+                <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
+              </Fold>
             )}
           </>
         )}

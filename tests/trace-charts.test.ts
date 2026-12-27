@@ -121,8 +121,8 @@ describe('AnalysisPanel', () => {
   it('folds each of Time, Reviews, Work and Cost into a closed details named after it', () => {
     const priced = events.map((e) => event(e.id, e.start, e.end, { run: run(e.run?.agent ?? 'coder', { cost: 0.5 }) }));
     const html = render(jobWith(priced), priced);
-    expect(html).toContain('<details><summary>Time</summary>');
-    expect(html).toContain('<details><summary>Cost</summary>');
+    expect(html).toContain('<summary><span class="fold-name">Time</span><span class="dim">where the time went</span></summary>');
+    expect(html).toContain('<summary><span class="fold-name">Cost</span><span class="dim">by phase, model and run</span></summary>');
     expect(html).not.toContain('<h1>Time</h1>');
   });
 
@@ -136,13 +136,13 @@ describe('AnalysisPanel', () => {
 
   it('draws no Cost section when no run records a cost', () => {
     const html = render(jobWith(events), events);
-    expect(html).not.toContain('<summary>Cost</summary>');
+    expect(html).not.toContain('fold-name">Cost</span>');
   });
 
   it('draws no Work or Reviews section when the range has no files, tools, checks or reviews', () => {
     const html = render(jobWith(events), events);
-    expect(html).not.toContain('<summary>Work</summary>');
-    expect(html).not.toContain('<summary>Reviews</summary>');
+    expect(html).not.toContain('fold-name">Work</span>');
+    expect(html).not.toContain('fold-name">Reviews</span>');
     expect(html).not.toContain('Which files kept coming back?');
     expect(html).not.toContain('Who used which tools?');
     expect(html).not.toContain('Did the checks pass?');
@@ -151,7 +151,7 @@ describe('AnalysisPanel', () => {
   it('draws the Work section and its files card when a run edited a file', () => {
     const edit = event('e', 0, MIN, { run: run('coder', { files: ['src/a.ts'] }) });
     const html = render(jobWith([edit]), [edit]);
-    expect(html).toContain('<summary>Work</summary>');
+    expect(html).toContain('fold-name">Work</span>');
     expect(html).toContain('Which files kept coming back?');
     expect(html).toContain('Files that runs edited, or that an objection names.');
   });

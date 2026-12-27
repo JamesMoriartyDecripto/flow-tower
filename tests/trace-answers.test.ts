@@ -43,9 +43,21 @@ function render(comparison: Parameters<typeof AnalysisAnswers>[0]['comparison'],
 describe('the answers page', () => {
   it('answers Yes from the merge, and says nothing needs a change when no proposal is raised', () => {
     const html = render(undefined);
-    expect(html).toContain('>Yes<');
     expect(html).toContain('Merged: PR 7.');
     expect(html).toContain('Nothing here needs a change, by these rules.');
+  });
+
+  it('marks Yes with a check in the check colour, and the answer word in the same colour', () => {
+    const html = render(undefined);
+    expect(html).toContain('<span aria-hidden="true" style="color:var(--live-done)">✓</span> Yes');
+    expect(html).toContain('<p class="answer" style="color:var(--live-done)">');
+  });
+
+  it('keeps the node table outside the card of the proposals', () => {
+    const html = render(undefined);
+    const table = html.indexOf('How did each part of the tower do?');
+    expect(table).toBeGreaterThan(html.indexOf('What to improve in the tower?'));
+    expect(html.slice(html.indexOf('What to improve in the tower?'), table)).not.toContain('<table');
   });
 
   it('says the answer speaks of the whole job when the range is only a part', () => {

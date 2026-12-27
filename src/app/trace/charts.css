@@ -89,6 +89,59 @@
   list-style: none;
 }
 
+.trace-charts .card li {
+  margin: 4px 0;
+}
+
+.trace-charts .card li > p,
+.trace-charts .card li > .look {
+  margin: 0;
+}
+
+.trace-charts .answer-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 36px;
+  align-items: start;
+}
+
+.trace-charts .answer-stack {
+  display: grid;
+  gap: 24px;
+}
+
+@media (max-width: 1099px) {
+  .trace-charts .answer-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 699px) {
+  .trace-charts .answer-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.trace-charts .fold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 36px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.trace-charts .fold-name {
+  font: 600 14px var(--display);
+  text-transform: uppercase;
+  color: var(--orange);
+}
+
+.trace-charts .show {
+  color: var(--dim);
+}
+
 .trace-charts .card > p {
   margin: 3px 0 12px;
   color: var(--dim);
@@ -123,14 +176,25 @@
   white-space: nowrap;
 }
 
+.trace-charts .table-scroll .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .trace-charts .row {
   display: block;
   width: 100%;
-  padding: 6px 0;
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
   text-align: left;
+  cursor: pointer;
+}
+
+.trace-charts .row:hover .show,
+.trace-charts .row:focus-visible .show {
+  text-decoration: underline;
 }
 
 .trace-charts .row:hover {
