@@ -175,7 +175,7 @@ export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower,
             )}
             {hasReviews && (
               <Fold name="Reviews" hint="objections and how they ended" foldRef={reviewsRef}>
-                <AnalysisReviews phases={phases} />
+                <AnalysisReviews phases={phases} onPick={onPick} />
               </Fold>
             )}
             {showWork && (

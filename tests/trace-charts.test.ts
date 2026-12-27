@@ -6,7 +6,7 @@ import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/t
 vi.stubGlobal('location', { search: '' });
 const { AnalysisPanel } = await import('../src/app/trace/Analysis');
 import { niceMax } from '../src/app/trace/chartParts';
-import { phaseTimes } from '../src/app/trace/chartRows';
+import { decisionsByAgent, objectionGrid, phaseTimes } from '../src/app/trace/chartRows';
 import type { Comparison } from '../src/app/trace/normal';
 
 const MIN = 60e3;
@@ -69,6 +69,33 @@ describe('phaseTimes', () => {
   it('drops a phase with no time in it', () => {
     const empty = { name: 'Gate', kind: 'review' as const, events: [event('g', MIN, MIN)] };
     expect(phaseTimes([empty])).toEqual([]);
+  });
+});
+
+describe('objectionGrid and decisionsByAgent', () => {
+  const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
+
+  it('files each objection under its severity and outcome, with the runs that raised it', () => {
+    const coder = event('c', 0, MIN, {
+      run: run('coder', {
+        findings: [finding('a', { outcome: 'fixed' }), finding('b', { severity: 'low', outcome: 'postponed' }), finding('c', { severity: 'medium' })],
+      }),
+    });
+    const grid = objectionGrid([coder]);
+    expect(grid.high.fixed).toEqual({ count: 1, runs: [coder] });
+    expect(grid.high.unknown.count).toBe(0);
+    expect(grid.medium.unknown).toEqual({ count: 1, runs: [coder] });
+    expect(grid.low.postponed).toEqual({ count: 1, runs: [coder] });
+    expect(grid.low.dropped.count).toBe(0);
+  });
+
+  it('gives an agent with no decided objection zero decided, and counts only fixed or dropped as decided', () => {
+    const coder = event('c', 0, MIN, { run: run('coder', { findings: [finding('a', { outcome: 'fixed' }), finding('b', { outcome: 'dropped' })] }) });
+    const reviewer = event('r', MIN, 2 * MIN, { run: run('reviewer', { findings: [finding('c', { outcome: 'postponed' })] }) });
+    expect(decisionsByAgent([coder, reviewer])).toEqual([
+      { agent: 'coder', decided: 2, fixed: 1 },
+      { agent: 'reviewer', decided: 0, fixed: 0 },
+    ]);
   });
 });
 
@@ -185,10 +212,44 @@ describe('AnalysisPanel', () => {
     expect(html).toContain('Did the objections go down?');
     expect(html).toContain('Objections in each review, by how serious they are.');
     expect(html).not.toContain('converge');
-    expect(html).toContain('Review 1 · reviewer: asked for changes');
+    expect(html).toContain('<td>reviewer: asked for changes</td>');
     expect(html).toContain('How did the objections end?');
     expect(html).toContain('Of 2 objections in these reviews.');
     expect(html).toContain('no outcome recorded');
+  });
+
+  it('counts each objection in its severity and outcome cell, and in the agent who was right', () => {
+    const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
+    const review = event('r', MIN, 2 * MIN, {
+      phase: 1,
+      run: run('reviewer', {
+        verdict: 'changes',
+        findings: [
+          finding('f1', { outcome: 'fixed' }),
+          finding('f2', { severity: 'medium', outcome: 'dropped' }),
+          finding('f3', { severity: 'low', outcome: 'postponed' }),
+          finding('f4', {}),
+        ],
+      }),
+    });
+    const html = render(jobWith([events[0], review]), [events[0], review]);
+    expect(html).toContain('<th>postponed</th>');
+    expect(html).toContain('<th>no outcome recorded</th>');
+    expect(html).toContain('<th>Total</th>');
+    expect(html).toContain('Who was right?');
+    expect(html).toContain('1 of 2');
+    expect(html).toContain('few cases');
+  });
+
+  it('gives a click target only to a cell with an objection, and dims an empty one', () => {
+    const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
+    const review = event('r', MIN, 2 * MIN, {
+      phase: 1,
+      run: run('reviewer', { verdict: 'changes', findings: [finding('f1', { outcome: 'fixed' })] }),
+    });
+    const html = render(jobWith([review]), [review]);
+    expect(html.split('class="objection-cell"').length - 1).toBe(1);
+    expect(html).toContain('<td class="dim">0</td>');
   });
 
   it('leaves out the Reviews section when no review ran in range', () => {

@@ -241,6 +241,20 @@
   text-align: center;
 }
 
+.trace-charts .objection-cell {
+  min-width: 36px;
+  padding: 2px 8px;
+  border: 1px solid var(--orange);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.trace-charts .objection-cell:hover,
+.trace-charts .objection-cell:focus-visible {
+  text-decoration: underline;
+}
+
 .trace-charts .file-table th:first-child {
   position: sticky;
   left: 0;

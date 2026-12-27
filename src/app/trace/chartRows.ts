@@ -18,6 +18,59 @@ export function phaseTimes(phases: TracePhase[]): PhaseTime[] {
     .filter((row) => row.total > 0);
 }
 
+export const OUTCOMES = ['fixed', 'dropped', 'postponed', 'unknown'] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+export interface GridCell {
+  count: number;
+  runs: TraceEvent[];
+}
+
+export type ObjectionGrid = Record<TraceFinding['severity'], Record<Outcome, GridCell>>;
+
+function emptyRow(): Record<Outcome, GridCell> {
+  return {
+    fixed: { count: 0, runs: [] },
+    dropped: { count: 0, runs: [] },
+    postponed: { count: 0, runs: [] },
+    unknown: { count: 0, runs: [] },
+  };
+}
+
+/** The objections of the review runs by severity and outcome: each cell with its count and the runs that raised them. */
+export function objectionGrid(reviews: TraceEvent[]): ObjectionGrid {
+  const grid: ObjectionGrid = { high: emptyRow(), medium: emptyRow(), low: emptyRow() };
+  for (const e of reviews) {
+    for (const f of e.run?.findings ?? []) {
+      const cell = grid[f.severity][f.outcome ?? 'unknown'];
+      cell.count++;
+      if (!cell.runs.includes(e)) cell.runs.push(e);
+    }
+  }
+  return grid;
+}
+
+export interface AgentDecisions {
+  agent: string;
+  decided: number;
+  fixed: number;
+}
+
+/** For each agent of the review runs: its decided objections (fixed or dropped) and how many were fixed. */
+export function decisionsByAgent(reviews: TraceEvent[]): AgentDecisions[] {
+  const byAgent = new Map<string, AgentDecisions>();
+  for (const e of reviews) {
+    if (e.run === undefined) continue;
+    const row = byAgent.get(e.run.agent) ?? { agent: e.run.agent, decided: 0, fixed: 0 };
+    for (const f of e.run.findings) {
+      if (f.outcome === 'fixed') row.fixed++;
+      if (f.outcome === 'fixed' || f.outcome === 'dropped') row.decided++;
+    }
+    byAgent.set(row.agent, row);
+  }
+  return [...byAgent.values()];
+}
+
 export interface ReviewRound {
   name: string;
   runs: TraceEvent[];
