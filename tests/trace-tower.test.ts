@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun, TraceStep } from '../src/core/trace';
-import { towerModel, type TowerView } from '../src/app/trace/towerModel';
+import { passedCount, towerModel, type TowerView } from '../src/app/trace/towerModel';
 
 function step(tone: TraceStep['tone']): TraceStep {
   return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone, untimed: false, cut: false };
@@ -28,7 +28,23 @@ const job: TraceJob = {
   ],
 };
 
-const plain: TowerView = { metric: 'actions', compress: false, head: 1, picked: new Set(), query: '' };
+const plain: TowerView = { metric: 'actions', compress: false, passed: 4, picked: new Set(), query: '' };
+
+describe('tower model: playhead count', () => {
+  it('counts every event when the playhead is at the end', () => {
+    expect(passedCount(job, false, 1)).toBe(4);
+  });
+
+  it('gives the same count for two playheads between the same two events', () => {
+    expect(passedCount(job, false, 0.5)).toBe(2);
+    expect(passedCount(job, false, 0.6)).toBe(2);
+  });
+
+  it('counts the events that start at or before the playhead, in start order', () => {
+    expect(passedCount(job, false, 0.1)).toBe(1);
+    expect(passedCount(job, false, 0.8)).toBe(3);
+  });
+});
 
 describe('tower model: floors', () => {
   it('stacks the first phase at the top, one floor per phase', () => {
@@ -94,7 +110,7 @@ describe('tower model: colours', () => {
   });
 
   it('dims an event that starts after the playhead, and keeps one before it', () => {
-    const model = towerModel(job, { ...plain, head: 0.4 });
+    const model = towerModel(job, { ...plain, passed: passedCount(job, false, 0.4) });
     expect(model.markers.script[0].colour).toBe('var(--plate)');
     expect(model.cells.every((c) => c.colour === 'var(--plate)')).toBe(true);
     expect(model.markers.person.find((m) => m.events.includes('a'))?.colour).toBe('var(--white)');

@@ -17,8 +17,8 @@ const CELL_LIFT = (who: TraceEvent['who']): number => (who === 'person' ? 1.2 : 
 export interface TowerView {
   metric: Metric;
   compress: boolean;
-  /** Playhead as a share of the axis; 1 means no playhead. */
-  head: number;
+  /** How many events, in start order, have passed the playhead; all of them when there is no playhead. */
+  passed: number;
   picked: Set<string>;
   query: string;
   /** The open phase, by its index in the job: its floor and the floors below it stay, the floors above go. */
@@ -45,6 +45,17 @@ export interface TowerModel {
   names: { text: string; x: number; y: number; z: number }[];
 }
 
+function inStartOrder(job: TraceJob): TraceEvent[] {
+  return [...eventsOf(job)].sort((a, b) => a.start - b.start);
+}
+
+/** How many events, in start order, the playhead has passed: all of them when there is no playhead. */
+export function passedCount(job: TraceJob, compress: boolean, head: number): number {
+  if (head >= 1) return eventsOf(job).length;
+  const time = axisOf(job, compress);
+  return inStartOrder(job).filter((e) => time.x(e.start) <= head).length;
+}
+
 /** Names of the model runs on the open phase's floor; the open event's name is always kept. */
 function namesOf(nodes: FloorNode[], y: number, open: string | undefined): TowerModel['names'] {
   const runs = nodes.flatMap((node) => node.events.flatMap((e) => (e.run ? [{ id: e.id, agent: e.run.agent, node }] : [])));
@@ -66,9 +77,9 @@ function namesOf(nodes: FloorNode[], y: number, open: string | undefined): Tower
  */
 export function towerModel(job: TraceJob, view: TowerView): TowerModel {
   const floors = floorsOf(job, view.metric);
-  const time = axisOf(job, view.compress);
+  const started = new Set(inStartOrder(job).slice(0, view.passed));
   const focused = new Set(focusedEvents(eventsOf(job), view.picked, view.query));
-  const dimmed = (e: TraceEvent) => !focused.has(e) || (view.head < 1 && time.x(e.start) > view.head);
+  const dimmed = (e: TraceEvent) => !focused.has(e) || !started.has(e);
   const yOf = (i: number) => ((floors.length - 1) / 2 - i) * GAP;
   const phase = view.phase;
   const names = phase === undefined ? [] : namesOf(floors[phase]?.nodes ?? [], yOf(phase), view.event);
