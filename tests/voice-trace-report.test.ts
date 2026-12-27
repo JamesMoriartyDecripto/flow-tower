@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
-import { eventReport, figures, findEvents, overview, phaseReport, promptOf, type JobView } from '../src/app/voice/trace-report';
+import { figures, findEvents, overview, phaseReport, promptOf, type JobView } from '../src/app/voice/trace-report';
+import { eventReport } from '../src/app/voice/trace-event-report';
 import { duration } from '../src/app/trace/time';
 
 const MIN = 60_000;
@@ -201,7 +202,93 @@ describe('trace report limits', () => {
     const tools = Array.from({ length: 14 }, (_, i) => ({ kind: 'tool' as const, name: `t${i}`, failed: false, start: 0, end: 1, tone: 'read' as const, cut: false }));
     const withTools = view({ job: { id: 'j3', source: 'squad', phases: [{ name: 'Tools', kind: 'work', events: [event('x', 0, 1, { run: run({ steps: tools }) })] }] } });
     const detail = eventReport(withTools, 1);
-    expect(detail.tools.items).toHaveLength(12);
-    expect(detail.tools.more).toBe(2);
+    expect(detail.tools.items).toHaveLength(14);
+    expect(detail.tools.more).toBe(0);
+  });
+
+  it('lists at most 40 tool calls, then says how many more, but always lists a failed one', () => {
+    const steps = Array.from({ length: 45 }, (_, i) => ({ kind: 'tool' as const, name: `t${i}`, failed: i === 44, start: 0, end: 1, tone: 'read' as const, cut: false }));
+    const big: JobView = view({ job: { id: 'j7', source: 'squad', phases: [{ name: 'Tools', kind: 'work', events: [event('x', 0, 1, { run: run({ steps }) })] }] } });
+    const detail = eventReport(big, 1);
+    expect(detail.tools.items).toHaveLength(41);
+    expect(detail.tools.items[40]).toMatchObject({ number: 45, name: 't44', failed: true });
+    expect(detail.tools.more).toBe(4);
+  });
+});
+
+describe('trace report event detail', () => {
+  const detailed: JobView = view({
+    job: {
+      id: 'j8',
+      source: 'squad',
+      phases: [{
+        name: 'Work',
+        kind: 'work',
+        events: [event('d', 0, 2, {
+          title: 'T'.repeat(700),
+          step: 'build',
+          commit: 'abc123',
+          url: 'https://example.test/run',
+          run: run({
+            inputTokens: 1200,
+            cachedTokens: 400,
+            outputTokens: 90,
+            calls: 3,
+            rebuilt: true,
+            steps: [
+              { kind: 'call', name: 'model', failed: false, start: 0, end: 1, tone: 'read', cut: false },
+              { kind: 'tool', name: 'read', target: 'a.ts', failed: false, start: 1000, end: 2000, tone: 'read', cut: false, input: { hash: 'h-in' } },
+            ],
+            findings: [{ id: 'f2', severity: 'low', what: 'Naming.', why: 'Unclear.', fix: 'Rename.', outcome: 'fixed', reason: 'Done.', commit: 'def456' }],
+          }),
+        })],
+      }],
+    } as unknown as TraceJob,
+  });
+
+  it('gives the clock times, the step, commit, url, tokens and model calls of the event', () => {
+    const detail = eventReport(detailed, 1);
+    expect(detail).toMatchObject({
+      started: new Date(0).toISOString(),
+      ended: new Date(2 * MIN).toISOString(),
+      step: 'build',
+      commit: 'abc123',
+      url: 'https://example.test/run',
+      tokens: { in: 1200, cached: 400, out: 90 },
+      model_calls: 3,
+      rebuilt: 'the times of its single calls are not recorded',
+    });
+  });
+
+  it('gives the why, fix, reason and commit of an objection, and cuts a text at 600 characters', () => {
+    const detail = eventReport(detailed, 1);
+    expect(detail.title).toHaveLength(600);
+    expect(detail.objections.items[0]).toMatchObject({ why: 'Unclear.', fix: 'Rename.', reason: 'Done.', commit: 'def456' });
+  });
+
+  it('leaves out a field with no value instead of inventing it', () => {
+    const detail = eventReport(view(), 1);
+    expect(detail).not.toHaveProperty('step');
+    expect(detail).not.toHaveProperty('commit');
+    expect(detail).not.toHaveProperty('rebuilt');
+    expect(detail).not.toHaveProperty('open_call');
+    expect(detail.tokens).not.toHaveProperty('in');
+  });
+
+  it('gives each tool call its number, its time, and whether its request and answer can be read', () => {
+    const detail = eventReport(detailed, 1);
+    expect(detail.tools.items).toEqual([
+      { number: 1, name: 'read', target: 'a.ts', failed: false, start: new Date(1000).toISOString(), end: new Date(2000).toISOString(), request: true, answer: false },
+    ]);
+  });
+
+  it('names the open call when it is a tool call of the open event', () => {
+    const detail = eventReport({ ...detailed, event: 'd', call: 1 }, 1);
+    expect(detail.open_call).toMatchObject({ call: 1, name: 'read', target: 'a.ts' });
+  });
+
+  it('names the open call as a model call when it is not a tool call', () => {
+    const detail = eventReport({ ...detailed, event: 'd', call: 0 }, 1);
+    expect(detail.open_call).toMatchObject({ call: 'model call', name: 'model' });
   });
 });

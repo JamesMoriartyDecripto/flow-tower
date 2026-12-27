@@ -54,6 +54,41 @@ describe('Trace voice tools', () => {
     expect(reply.title).toBe('Check the tools');
   });
 
+  it('keeps the open call when trace_event names the event already open', async () => {
+    useTrace.setState({ event: 'e1', call: 0 });
+    await runTraceTool('trace_event', { event: 1 });
+    expect(useTrace.getState().event).toBe('e1');
+    expect(useTrace.getState().call).toBe(0);
+  });
+
+  it('reads the input of the open tool call when no tool is given', async () => {
+    const callJob = {
+      id: 'job-6',
+      title: 'Flow Tower #529',
+      phases: [{
+        name: 'Build',
+        kind: 'work',
+        events: [{
+          ...event('c6', 'Write tools', 0),
+          run: {
+            agent: 'coder',
+            inputs: [],
+            steps: [
+              { kind: 'call', name: 'model', failed: false, start: 0, end: 1, tone: 'read', cut: false },
+              { kind: 'tool', name: 'read', failed: false, start: 1, end: 2, tone: 'read', cut: false, input: { hash: 'h-in' } },
+            ],
+            files: [],
+            findings: [],
+          },
+        }],
+      }],
+    } as unknown as TraceJob;
+    const entry = { job: callJob, from: 'a file', made: 0, texts: { 'h-in': 'the call input' } };
+    useTrace.setState({ job: callJob, opened: [entry], event: 'c6', call: 1 });
+    const reply = parse(await runTraceTool('trace_text', { which: 'tool_input' }));
+    expect(reply).toEqual({ event: 1, which: 'tool_input', text: 'the call input', truncated: false });
+  });
+
   it('answers every figures topic for the open job', async () => {
     for (const topic of ['time', 'cost', 'reviews', 'files', 'tools', 'problems']) {
       const reply = parse(await runTraceTool('trace_figures', { topic }));
