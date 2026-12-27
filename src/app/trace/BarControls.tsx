@@ -5,6 +5,7 @@ import { filtersText } from './replay';
 import { axisOf } from './selectors';
 import { Share } from './Share';
 import { useTrace } from './store';
+import { NO_SCOPE, selectGroups } from './scope';
 import { clock } from './time';
 import { eventsOf, isProblem } from './view';
 import { jobLabel } from './words';
@@ -22,7 +23,7 @@ function isOpen(listed: TraceJobSummary, job: TraceJob | undefined): boolean {
 
 /** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
 export function BarControls({ job }: { job?: TraceJob }) {
-  const { jobs, opened, open, showOpened, playing, speed, range, hidden, picked, query, atEnd, step, nextProblem, search, showWhole } =
+  const { jobs, opened, open, showOpened, playing, speed, range, hidden, picked, query, atEnd, step, nextProblem, search, showWhole, scope } =
     useTrace(
       useShallow((s) => ({
         jobs: s.jobs,
@@ -40,8 +41,18 @@ export function BarControls({ job }: { job?: TraceJob }) {
         nextProblem: s.nextProblem,
         search: s.search,
         showWhole: s.showWhole,
+        scope: s.scope ?? NO_SCOPE,
       })),
     );
+  const groups = selectGroups(jobs, opened, scope);
+  const option = (j: (typeof jobs)[number]) => {
+    const index = jobs.indexOf(j);
+    return (
+      <option key={`listed:${index}`} value={`listed:${index}`}>
+        {jobLabel(j)}
+      </option>
+    );
+  };
   const listed = jobs.findIndex((j) => isOpen(j, job));
   const openedAt = opened.findIndex((o) => o.job === job);
   const jobValue = listed >= 0 ? `listed:${listed}` : openedAt >= 0 ? `opened:${openedAt}` : '';
@@ -50,7 +61,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
   const time = job && axisOf(job);
   return (
     <div className="bar-controls">
-      {jobs.length + opened.length > 1 && (
+      {groups.own.length + groups.others.length + groups.imported.length > 1 && (
         <select
           aria-label="Job"
           value={jobValue}
@@ -60,17 +71,12 @@ export function BarControls({ job }: { job?: TraceJob }) {
             else open(jobs[Number(index)]);
           }}
         >
-          <optgroup label="This machine">
-            {jobs.map((j, index) => (
-              <option key={`listed:${index}`} value={`listed:${index}`}>
-                {jobLabel(j)}
-              </option>
-            ))}
-          </optgroup>
-          {opened.length > 0 && (
-            <optgroup label="Opened files">
-              {opened.map((o, index) => (
-                <option key={`opened:${index}`} value={`opened:${index}`}>
+          {groups.own.length > 0 && <optgroup label="This machine">{groups.own.map(option)}</optgroup>}
+          {groups.others.length > 0 && <optgroup label="Other projects">{groups.others.map(option)}</optgroup>}
+          {groups.imported.length > 0 && (
+            <optgroup label="Imported">
+              {groups.imported.map((o) => (
+                <option key={`opened:${opened.indexOf(o)}`} value={`opened:${opened.indexOf(o)}`}>
                   {jobLabel(o.job)}
                 </option>
               ))}

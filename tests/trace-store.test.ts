@@ -58,6 +58,15 @@ describe('trace store: the list and opening a job', () => {
     expect(useTrace.getState().jobs).toEqual([]);
   });
 
+  it('keeps the project folders of the last answer when a later request fails', async () => {
+    const repos = { 'tower-1': 'flow-tower' };
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ jobs: [summary('a')], repos }) })));
+    await useTrace.getState().refresh();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    await useTrace.getState().refresh();
+    expect(useTrace.getState().repos).toEqual(repos);
+  });
+
   it('opens a job by its key and resets the view to the whole job', async () => {
     const fetchMock = vi.fn(async (_url: string) => jobJson(job));
     vi.stubGlobal('fetch', fetchMock);

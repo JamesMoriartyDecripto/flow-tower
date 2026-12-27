@@ -37,6 +37,15 @@ export function jobLabel({ source, project, job }: { source: string; project?: s
   return /^\d+$/.test(job) ? `${name} #${job}` : `${name} · ${job}`;
 }
 
+/** The panel that stands in for Trace and Analysis when no job of this tower is recorded. */
+export function emptyTraceText(tower: string, unnamed: number, others: number): { title: string; line: string; unnamed?: string } {
+  return {
+    title: others > 0 ? `Nothing recorded for ${tower} in this project yet` : `Nothing recorded for ${tower} yet`,
+    line: "Jobs appear here when the system this tower describes records them under this tower's name.",
+    unnamed: unnamed > 0 ? `${unnamed} recorded jobs name no tower.` : undefined,
+  };
+}
+
 /** What became of one objection, with the reason when one is recorded. */
 export function outcomeLine(finding: TraceFinding): string {
   const word = OUTCOME_WORDS[finding.outcome ?? 'unknown'];

@@ -6,10 +6,12 @@ export interface Scope {
   repo?: string;
 }
 
+export const NO_SCOPE: Scope = { names: [] };
+
 /** The part of a job the scope reads: the tower it names, and the project folder it ran in. */
 export interface ScopeJob {
   tower?: string | null;
-  project: string | null;
+  project?: string | null;
 }
 
 const norm = (name: string) => name.trim().toLowerCase();
@@ -36,6 +38,12 @@ export function jobsFor<T extends ScopeJob>(jobs: T[], scope: Scope) {
     (scope.repo === undefined || scope.repo === job.project ? own : others).push(job);
   }
   return { own, others, unnamed };
+}
+
+/** The jobs the job select offers: this project's, another project's of this tower, and opened files of this tower. */
+export function selectGroups<T extends ScopeJob, O extends { job: ScopeJob }>(jobs: T[], opened: O[], scope: Scope) {
+  const { own, others } = jobsFor(jobs, scope);
+  return { own, others, imported: opened.filter((o) => belongs(scope, o.job.tower)) };
 }
 
 /** The tower a timeline file belongs to: same name, in the project of the same folder name first, else the first in library order. */

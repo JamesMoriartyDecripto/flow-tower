@@ -8,6 +8,8 @@ import { TowerTip } from './TowerTip';
 import { compact, DEFAULT_SHARES, type Frame, frameBounds, frameVars, framesOf, useFrames, type Viewport, within } from './frames';
 import { useReplay } from './useReplay';
 import { useTrace } from './store';
+import { EmptyTrace } from './EmptyTrace';
+import { NO_SCOPE, jobsFor } from './scope';
 
 const windowSize = (): Viewport => ({ w: window.innerWidth, h: window.innerHeight });
 
@@ -16,6 +18,11 @@ export default function TraceSpace() {
   const space = useTrace((s) => s.space);
   const playing = useTrace((s) => s.playing);
   const speed = useTrace((s) => s.speed);
+  const scope = useTrace((s) => s.scope ?? NO_SCOPE);
+  const jobs = useTrace((s) => s.jobs);
+  const job = useTrace((s) => s.job);
+  const status = useTrace((s) => s.status);
+  const open = useTrace((s) => s.open);
   useReplay(playing, speed);
   const shrunk = useFrames((s) => s.shrunk);
   const shares = useFrames((s) => s.shares);
@@ -36,6 +43,14 @@ export default function TraceSpace() {
     const [lo, hi] = bounds[frame];
     setShare(frame, within(px, lo, hi) / extent[frame]);
   };
+  if (space !== 'tower' && !job && status !== 'loading') {
+    const { others, unnamed } = jobsFor(jobs, scope);
+    return (
+      <main className="trace" aria-label="Trace">
+        <EmptyTrace tower={scope.names[scope.names.length - 1] ?? ''} unnamed={unnamed} others={others} open={open} />
+      </main>
+    );
+  }
   const inTrace = space !== 'analysis';
   return (
     <main

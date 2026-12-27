@@ -3,7 +3,7 @@ import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { MIN_SPAN } from './barDrag';
 import { withOpened, type OpenedJob } from './opened';
-import { jobsFor, type Scope } from './scope';
+import { jobsFor, NO_SCOPE, type Scope } from './scope';
 import { axisOf, focusedEvents, shownEvents } from './selectors';
 import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf } from './view';
 
@@ -101,7 +101,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
   async refresh() {
     const body = await getJson<{ jobs: TraceJobSummary[]; repos?: Record<string, string> }>('/api/traces');
     const jobs = body?.jobs ?? [];
-    set({ jobs, repos: body?.repos ?? {} });
+    set({ jobs, repos: body?.repos ?? get().repos });
     return jobs;
   },
 
@@ -144,7 +144,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const token = latestOpen;
     const jobs = get().jobs.length ? get().jobs : await get().refresh();
     // The list is newest first. A file opened or a job opened while the list loaded wins.
-    const newest = jobsFor(jobs, get().scope ?? { names: [] }).own[0];
+    const newest = jobsFor(jobs, get().scope ?? NO_SCOPE).own[0];
     if (newest && !get().job && token === latestOpen) await get().open(newest);
   },
 

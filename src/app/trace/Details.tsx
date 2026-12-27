@@ -131,6 +131,7 @@ export function Details() {
       ) : (
         <>
           <h2>{job.title ?? job.id}</h2>
+          <p className="dim">{[job.tower, job.project].filter(Boolean).join(' · ')}</p>
           {savedFile && (
             <p className="dim">
               {savedLine(savedFile)} · <button onClick={() => removeOpened(job)}>Remove</button>
