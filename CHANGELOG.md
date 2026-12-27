@@ -12,7 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Security
 
-- The GitHub Actions example of the hub ran `npm i -g flow-tower`, a name that is not registered on npm: anyone could have published it and run code in that job. It now uses a tagged checkout, the optimize skill no longer suggests `npx flow-tower`, and a test refuses both. If you copied `integrations/hub/github-actions.yml`, copy it again.
+- The GitHub Actions example of the hub ran `npm i -g flow-tower`, a name nobody had registered on npm: anyone could have published it and run code in that job. The name is now held by the maintainer with a placeholder package. It now uses a tagged checkout, the optimize skill no longer suggests `npx flow-tower`, and a test refuses both. If you copied `integrations/hub/github-actions.yml`, copy it again.
 
 ## [0.22.0] - 2026-12-25
 

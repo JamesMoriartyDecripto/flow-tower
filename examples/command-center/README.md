@@ -16,7 +16,7 @@ sudo install -d /opt/node22 && sudo tar -xJf node-$NODE-$ARCH.tar.xz -C /opt/nod
 /opt/node22/bin/node --version
 ```
 
-Flow Tower is not on npm: run it from a checkout with its dependencies installed.
+The npm package of Flow Tower is only a placeholder: run it from a checkout with its dependencies installed.
 
 ```bash
 sudo useradd --system --create-home --home-dir /home/flowtower flowtower
