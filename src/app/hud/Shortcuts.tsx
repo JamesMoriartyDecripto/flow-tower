@@ -48,6 +48,7 @@ export const GROUPS: [string, [string, string][]][] = [
     ['↑ ↓', 'Previous / next phase (up from the first: the whole job)'],
     ['Space', 'Replay or pause'],
     ['Home', 'The whole job, without filters'],
+    ['Z', 'Shrink both frames to icons, or restore them'],
     ['N', 'Next problem'],
     ['I  O', 'Range starts / ends at the open event'],
     ['F', 'Only the open phase'],

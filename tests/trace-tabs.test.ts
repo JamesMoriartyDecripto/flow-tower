@@ -46,6 +46,11 @@ describe('trace and analysis keys', () => {
     }
   });
 
+  it('maps Z to shrinking the frames', () => {
+    expect(traceKey(key('z'))).toBe('shrink');
+    expect(traceKey(key('Z'))).toBe('shrink');
+  });
+
   it('refuses keys that have no trace action', () => {
     expect(traceKey(key('q'))).toBeUndefined();
     expect(traceKey(key('Enter'))).toBeUndefined();

@@ -2,6 +2,44 @@
   --trace-bar: 340px;
 }
 
+.trace.time-shrunk {
+  --trace-bar: 0px;
+}
+
+.frame-toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+  color: var(--white);
+  font: 600 16px/1 var(--mono);
+  cursor: pointer;
+}
+
+.frame-toggle.frame-icon {
+  position: absolute;
+  z-index: 4;
+}
+
+.frame-toggle.details-icon {
+  top: 80px;
+  left: 14px;
+}
+
+.frame-toggle.time-icon {
+  right: 14px;
+  bottom: 14px;
+}
+
+.trace-detail > .frame-toggle,
+.trace-time > .frame-toggle {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
 .trace-time {
   position: absolute;
   left: 0;

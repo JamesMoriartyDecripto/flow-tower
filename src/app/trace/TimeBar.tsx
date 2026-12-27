@@ -3,6 +3,8 @@ import type { TraceJob } from '../../core/trace';
 import { BarControls } from './BarControls';
 import { movedRange, type Side } from './barDrag';
 import type { Visible } from './barModel';
+import { FrameToggle } from './Details';
+import { useFrames } from './frames';
 import { Lanes } from './Lanes';
 import { axisOf } from './selectors';
 import { useTrace } from './store';
@@ -103,8 +105,11 @@ function Overview({ job }: { job: TraceJob }) {
 /** The time bar: the controls row, the phase overview, then the lanes. */
 export function TimeBar() {
   const { job } = useTrace();
+  const shrunk = useFrames((s) => s.shrunk.time);
+  if (shrunk) return <FrameToggle frame="time" corner />;
   return (
     <section className="trace-time" aria-label="Time bar">
+      <FrameToggle frame="time" />
       <BarControls job={job} />
       {job && (
         <>

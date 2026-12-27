@@ -1,3 +1,4 @@
+import { useFrames } from './frames';
 import { axisOf } from './selectors';
 import { useTrace, type Space } from './store';
 import { eventsOf } from './view';
@@ -16,9 +17,10 @@ export function spaceKey(event: Pick<KeyboardEvent, 'code' | 'shiftKey' | 'ctrlK
 
 export type TraceAction =
   | 'prevEvent' | 'nextEvent' | 'prevPhase' | 'nextPhase' | 'replay' | 'whole'
-  | 'nextProblem' | 'rangeStart' | 'rangeEnd' | 'phaseOnly' | 'search' | 'back';
+  | 'nextProblem' | 'rangeStart' | 'rangeEnd' | 'phaseOnly' | 'search' | 'back' | 'shrink';
 
 const ACTION_BY_KEY = new Map<string, TraceAction>([
+  ['z', 'shrink'],
   ['ArrowLeft', 'prevEvent'],
   ['ArrowRight', 'nextEvent'],
   ['ArrowUp', 'prevPhase'],
@@ -57,6 +59,7 @@ export function runTraceAction(action: TraceAction): void {
     case 'nextPhase': return showPhase((phase ?? -1) + 1, false);
     case 'replay': return useTrace.setState({ playing: !playing });
     case 'whole': return showWhole();
+    case 'shrink': return useFrames.getState().toggleBoth();
     case 'nextProblem': return nextProblem();
     case 'rangeStart':
       if (job && open) setRange([axisOf(job, compress).x(open.start), range[1]]);

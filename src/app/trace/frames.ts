@@ -20,6 +20,27 @@ export const DEFAULT_SHARES: Shares = { details: LIMIT.details.usual, time: LIMI
 
 const within = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
+import { create } from 'zustand';
+
+export type Frame = 'details' | 'time';
+
+interface FramesState {
+  /** A shrunk frame is an icon in its corner; the space it had is given to the tower view. */
+  shrunk: Record<Frame, boolean>;
+  setShrunk(frame: Frame, on: boolean): void;
+  /** Shrinks both frames, or restores both when both are already shrunk. */
+  toggleBoth(): void;
+}
+
+export const useFrames = create<FramesState>()((set) => ({
+  shrunk: { details: false, time: false },
+  setShrunk: (frame, on) => set((s) => ({ shrunk: { ...s.shrunk, [frame]: on } })),
+  toggleBoth: () => set((s) => {
+    const on = !(s.shrunk.details && s.shrunk.time);
+    return { shrunk: { details: on, time: on } };
+  }),
+}));
+
 /** The shares to use in this window: each kept between its smallest size in pixels and its largest share. */
 export function framesOf(view: Viewport, shares: Shares): Shares {
   return {

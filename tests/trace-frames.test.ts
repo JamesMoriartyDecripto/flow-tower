@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SHARES, frameBounds, frameVars, framesOf } from '../src/app/trace/frames';
+import { DEFAULT_SHARES, frameBounds, frameVars, framesOf, useFrames } from '../src/app/trace/frames';
 
 const win = { w: 1000, h: 800 };
 
 describe('trace frames', () => {
+  it('shrinks both frames with Z, and restores both when they are already shrunk', () => {
+    const shrunk = () => useFrames.getState().shrunk;
+    useFrames.getState().toggleBoth();
+    expect(shrunk()).toEqual({ details: true, time: true });
+    useFrames.getState().toggleBoth();
+    expect(shrunk()).toEqual({ details: false, time: false });
+  });
+
+  it('shrinks the other frame when only one is shrunk', () => {
+    useFrames.getState().setShrunk('time', true);
+    useFrames.getState().toggleBoth();
+    expect(useFrames.getState().shrunk).toEqual({ details: true, time: true });
+    useFrames.getState().toggleBoth();
+    expect(useFrames.getState().shrunk).toEqual({ details: false, time: false });
+  });
+
   it('keeps a share that fits between the smallest and largest size', () => {
     expect(framesOf(win, { details: 0.3, time: 0.4 })).toEqual({ details: 0.3, time: 0.4 });
   });

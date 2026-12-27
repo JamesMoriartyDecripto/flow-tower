@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { TraceEvent, TracePhase } from '../../core/trace';
 import { EventDetails } from './EventDetails';
+import { useFrames, type Frame } from './frames';
 import { openedOf, savedLine } from './opened';
 import { focusedEvents, shownEvents } from './selectors';
 import { useTrace } from './store';
@@ -31,9 +32,27 @@ function Figures({ events }: { events: TraceEvent[] }) {
   );
 }
 
+/** The button that shrinks a frame to an icon in its corner, or brings the icon back at the frame's size. */
+export function FrameToggle({ frame, corner = false }: { frame: Frame; corner?: boolean }) {
+  const shrunk = useFrames((s) => s.shrunk[frame]);
+  const setShrunk = useFrames((s) => s.setShrunk);
+  const name = frame === 'details' ? 'details' : 'time bar';
+  return (
+    <button
+      className={corner ? `frame-toggle frame-icon ${frame}-icon` : 'frame-toggle'}
+      aria-label={shrunk ? `Show the ${name}` : `Shrink the ${name}`}
+      title={shrunk ? `Show the ${name}` : `Shrink the ${name}`}
+      onClick={() => setShrunk(frame, !shrunk)}
+    >
+      {shrunk ? '+' : '–'}
+    </button>
+  );
+}
+
 function Sheet({ children }: { children: ReactNode }) {
   return (
     <section className="panel trace-detail">
+      <FrameToggle frame="details" />
       <div className="panel-scroll">{children}</div>
     </section>
   );
@@ -42,7 +61,9 @@ function Sheet({ children }: { children: ReactNode }) {
 /** The left panel of the trace space: the job's figures and phases, or one phase and its events. */
 export function Details() {
   const { job, opened, status, phase, event, compress, range, hidden, picked, query, showPhase, openEvent, removeOpened } = useTrace();
+  const shrunk = useFrames((s) => s.shrunk.details);
   const savedFile = openedOf(opened, job);
+  if (shrunk) return <FrameToggle frame="details" corner />;
   if (!job) {
     return status === 'error' ? (
       <Sheet>
