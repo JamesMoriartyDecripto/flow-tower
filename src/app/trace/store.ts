@@ -113,7 +113,12 @@ export const useTrace = create<TraceState>()((set, get) => ({
 
   setScope(scope) {
     const current = get().scope;
-    if (current && current.repo === scope.repo && current.names.join('\n') === scope.names.join('\n')) return;
+    const sameNames = current !== undefined && current.names.join('\n') === scope.names.join('\n');
+    if (sameNames && !current.repo) {
+      set({ scope });
+      return;
+    }
+    if (sameNames && current.repo === scope.repo) return;
     latestOpen++;
     set({ scope, ...viewDefaults(), job: undefined, status: 'idle', playing: false, alone: false });
     const { pending } = get();

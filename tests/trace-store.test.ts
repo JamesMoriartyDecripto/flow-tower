@@ -249,6 +249,29 @@ describe('trace store: spaces', () => {
     expect(useTrace.getState()).toMatchObject({ job, range: [0.2, 0.3] });
   });
 
+  it('keeps the open job when the folder name arrives for the same tower', () => {
+    useTrace.setState({ job, scope: { names: ['Shop'] }, range: [0.2, 0.3] });
+    useTrace.getState().setScope({ names: ['Shop'], repo: 'shop-repo' });
+    expect(useTrace.getState()).toMatchObject({ job, range: [0.2, 0.3], scope: { names: ['Shop'], repo: 'shop-repo' } });
+  });
+
+  it('still opens a job being loaded when the folder name arrives for the same tower', async () => {
+    const slow = deferred<unknown>();
+    vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(slow.promise));
+    useTrace.setState({ scope: { names: ['Shop'] } });
+    const opening = useTrace.getState().open({ source: 'squad', project: null, job: 'late' });
+    useTrace.getState().setScope({ names: ['Shop'], repo: 'shop-repo' });
+    slow.resolve({ ok: true, json: async () => ({ ...job, id: 'late' }) });
+    await opening;
+    expect(useTrace.getState().job?.id).toBe('late');
+  });
+
+  it('closes the open job when the folder changes to another one', () => {
+    useTrace.setState({ job, scope: { names: ['Shop'], repo: 'shop-repo' } });
+    useTrace.getState().setScope({ names: ['Shop'], repo: 'other-repo' });
+    expect(useTrace.getState().job).toBeUndefined();
+  });
+
   it('does not replace a file opened while the job list loads', async () => {
     const list = deferred<unknown>();
     const fetchMock = vi.fn((url: string) => (url === '/api/traces' ? list.promise : Promise.resolve(jobJson(job))));
