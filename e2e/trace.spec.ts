@@ -13,8 +13,26 @@ async function openTrace(page: Page) {
   await mockTraces(page, { jobs: 1 });
   await page.goto(PAGE);
   await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
-  await expect(trace(page)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+}
+
+async function expectNothingWiderThanWindow(page: Page, width: number) {
+  const rightmost = await trace(page)
+    .locator('*')
+    .evaluateAll((els) => {
+      const main = document.querySelector('main.trace');
+      return Math.max(
+        ...els
+          .filter((el) => {
+            for (let p = el.parentElement; p && p !== main; p = p.parentElement) {
+              if (getComputedStyle(p).overflowX !== 'visible') return false;
+            }
+            return true;
+          })
+          .map((el) => el.getBoundingClientRect().right),
+      );
+    });
+  expect(rightmost, 'right edge of the widest element in the trace').toBeLessThanOrEqual(width);
 }
 
 test('with no records there are no Trace and Analysis tabs', async ({ page }) => {
@@ -28,7 +46,7 @@ test('with no records there are no Trace and Analysis tabs', async ({ page }) =>
 
 test('Trace opens from its tab with the job title and the time bar, and Tower brings the classic view back', async ({ page }) => {
   await openTrace(page);
-  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
 
   await workspaces(page).getByRole('button', { name: 'Tower', exact: true }).click();
   await expect(trace(page)).toHaveCount(0);
@@ -77,10 +95,11 @@ test('Save without prompts downloads a .tower file that opens without prompts', 
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/\.tower$/);
 
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Open a file' }).click();
   await (await chooser).setFiles(await file.path());
-  await expect(page.getByText(/^From /)).toBeVisible();
+  await expect(page.getByText(/^Saved \d+ \w+/)).toBeVisible();
 
   await page.getByRole('button', { name: /^developer, developer,/ }).first().click();
   await expect(page.getByText(/^prompt · \d+ bytes$/)).toHaveCount(0);
@@ -101,6 +120,11 @@ test('Z hides both frames and brings them back', async ({ page }) => {
 test('on a phone-sized window nothing in the trace is wider than the window', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openTrace(page);
-  const rightmost = await trace(page).locator('*').evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().right)));
-  expect(rightmost, 'right edge of the widest element in the trace').toBeLessThanOrEqual(390);
+  await page.getByRole('button', { name: 'Show the details' }).click();
+  await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
+  await expectNothingWiderThanWindow(page, 390);
+
+  await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
+  await expectNothingWiderThanWindow(page, 390);
 });
