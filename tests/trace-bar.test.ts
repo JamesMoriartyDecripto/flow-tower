@@ -20,26 +20,26 @@ describe('bar tones', () => {
 
 describe('ticks', () => {
   it('puts round-minute ticks across a plain axis', () => {
-    const ts = ticks(axis([{ start: 0, end: 10 * MIN }], true), [0, 1]);
+    const ts = ticks(axis([{ start: 0, end: 10 * MIN }]), [0, 1]);
     expect(ts.map((t) => t.t)).toEqual([0, 2 * MIN, 4 * MIN, 6 * MIN, 8 * MIN]);
     expect(ts[1].x).toBeCloseTo(0.2);
   });
 
   it('places ticks inside the visible part as shares of that part', () => {
-    const ts = ticks(axis([{ start: 0, end: 10 * MIN }], true), [0.5, 1]);
+    const ts = ticks(axis([{ start: 0, end: 10 * MIN }]), [0.5, 1]);
     expect(ts.map((t) => t.t)).toEqual([5 * MIN, 6 * MIN, 7 * MIN, 8 * MIN, 9 * MIN]);
     expect(ts[0].x).toBeCloseTo(0);
     expect(ts[2].x).toBeCloseTo(0.4);
   });
 
   it('puts no tick inside a compressed gap', () => {
-    const ts = ticks(axis([{ start: 0, end: MIN }, { start: 30 * MIN, end: 31 * MIN }], true), [0, 1]);
+    const ts = ticks(axis([{ start: 0, end: MIN }, { start: 30 * MIN, end: 31 * MIN }]), [0, 1]);
     expect(ts.map((t) => t.t)).toEqual([0, MIN, 30 * MIN]);
   });
 
   it('jumps over a 100 year pause with few axis calls, keeping the ticks on both sides', () => {
     const YEAR = 365 * 24 * 36e5;
-    const base = axis([{ start: 0, end: MIN }, { start: 100 * YEAR, end: 100 * YEAR + MIN }], true);
+    const base = axis([{ start: 0, end: MIN }, { start: 100 * YEAR, end: 100 * YEAR + MIN }]);
     const x = vi.fn(base.x);
     const ts = ticks({ ...base, x }, [0, 1]);
     expect(x.mock.calls.length).toBeLessThan(1000);
@@ -51,13 +51,13 @@ describe('ticks', () => {
       { start: 0, end: 10 * MIN },
       { start: 70 * MIN, end: 80 * MIN },
     ];
-    const ts = ticks(axis(events, true), [0, 1]);
+    const ts = ticks(axis(events), [0, 1]);
     expect(ts.map((t) => t.t)).toEqual([0, 5 * MIN, 10 * MIN, 75 * MIN]);
   });
 });
 
 describe('placed', () => {
-  const plain = axis([{ start: 0, end: 10 * MIN }], false);
+  const plain = axis([{ start: 0, end: 10 * MIN }]);
 
   it('gives left and width as shares of the visible part', () => {
     const p = placed(plain, [0.5, 1], 6 * MIN, 8 * MIN);

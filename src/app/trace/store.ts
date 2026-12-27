@@ -32,7 +32,6 @@ interface TraceState extends View {
   opened: OpenedJob[];
   job?: TraceJob;
   status: 'idle' | 'loading' | 'error';
-  compress: boolean;
   playing: boolean;
   speed: number;
 
@@ -56,7 +55,7 @@ interface TraceState extends View {
 /** A range is never narrower than this share of the axis, so one event stays clickable. */
 const MIN_SPAN = 0.004;
 
-const DEFAULTS = { compress: true, playing: false, speed: 1 };
+const DEFAULTS = { playing: false, speed: 1 };
 
 function viewDefaults(): View {
   return { range: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: 1 };
@@ -142,18 +141,18 @@ export const useTrace = create<TraceState>()((set, get) => ({
   showWhole: () => set({ ...viewDefaults(), playing: false }),
 
   showPhase(index, extend) {
-    const { job, compress, range } = get();
-    const span = job && phaseSpans(job, axisOf(job, compress))[index];
+    const { job, range } = get();
+    const span = job && phaseSpans(job, axisOf(job))[index];
     if (!span) return;
     const [from, to] = extend ? [Math.min(range[0], span.from), Math.max(range[1], span.to)] : [span.from, span.to];
     set({ phase: index, event: undefined, range: clampRange(from, to) });
   },
 
   openEvent(id) {
-    const { job, compress, range, head, hidden, phase } = get();
+    const { job, range, head, hidden, phase } = get();
     const event = job && eventsOf(job).find((e) => e.id === id);
     if (!job || !event) return;
-    const time = axisOf(job, compress);
+    const time = axisOf(job);
     const from = time.x(event.start);
     const to = time.x(event.end);
     const track = trackOf(event);
@@ -168,9 +167,9 @@ export const useTrace = create<TraceState>()((set, get) => ({
   },
 
   step(direction) {
-    const { job, compress, range, hidden, picked, query, event } = get();
+    const { job, range, hidden, picked, query, event } = get();
     if (!job) return;
-    const focused = focusedEvents(shownEvents(job, compress, range, hidden), picked, query);
+    const focused = focusedEvents(shownEvents(job, range, hidden), picked, query);
     const at = focused.findIndex((e) => e.id === event);
     const last = focused.length - 1;
     const target = at < 0 ? (direction > 0 ? 0 : last) : Math.min(Math.max(at + direction, 0), last);

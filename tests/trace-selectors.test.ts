@@ -58,23 +58,23 @@ const ids = (events: TraceEvent[]) => events.map((e) => e.id);
 
 describe('shownEvents', () => {
   it('keeps the events that overlap the range', () => {
-    expect(ids(shownEvents(job, false, [0, 0.3], new Set()))).toEqual(['a']);
+    expect(ids(shownEvents(job, [0, 0.3], new Set()))).toEqual(['a']);
   });
 
   it('drops the events on a hidden track', () => {
-    expect(ids(shownEvents(job, false, [0, 1], new Set(['reviewer'])))).toEqual(['a', 'c']);
+    expect(ids(shownEvents(job, [0, 1], new Set(['reviewer'])))).toEqual(['a', 'c']);
   });
 });
 
 describe('focusedEvents', () => {
   it('narrows shown events to the picked ids, then to the query', () => {
-    const shown = shownEvents(job, false, [0, 1], new Set());
+    const shown = shownEvents(job, [0, 1], new Set());
     expect(ids(focusedEvents(shown, new Set(['a', 'b']), 'REVIEW'))).toEqual(['b']);
     expect(ids(focusedEvents(shown, new Set(['a', 'c']), 'LOGIN'))).toEqual(['a']);
   });
 
   it('matches the title, agent, files and step names in any case', () => {
-    const shown = shownEvents(job, false, [0, 1], new Set());
+    const shown = shownEvents(job, [0, 1], new Set());
     expect(ids(focusedEvents(shown, new Set(), 'refine'))).toEqual(['c']);
     expect(ids(focusedEvents(shown, new Set(), 'REVIEWER'))).toEqual(['b']);
     expect(ids(focusedEvents(shown, new Set(), 'src/login'))).toEqual(['a']);
@@ -82,13 +82,13 @@ describe('focusedEvents', () => {
   });
 
   it('returns nothing and no phases when no event matches', () => {
-    const focused = focusedEvents(shownEvents(job, false, [0, 1], new Set()), new Set(), 'zzz');
+    const focused = focusedEvents(shownEvents(job, [0, 1], new Set()), new Set(), 'zzz');
     expect(focused).toEqual([]);
     expect(scopedPhases(job, focused)).toEqual([]);
   });
 
   it('returns the same array for the same inputs', () => {
-    const shown = shownEvents(job, false, [0, 1], new Set());
+    const shown = shownEvents(job, [0, 1], new Set());
     const picked = new Set(['a']);
     expect(focusedEvents(shown, picked, 'login')).toBe(focusedEvents(shown, picked, 'login'));
   });
@@ -109,15 +109,15 @@ describe('shownEvents memoisation', () => {
   it('returns the same array for the same inputs', () => {
     const hidden = new Set<string>();
     const range: [number, number] = [0, 1];
-    expect(shownEvents(job, false, range, hidden)).toBe(shownEvents(job, false, range, hidden));
+    expect(shownEvents(job, range, hidden)).toBe(shownEvents(job, range, hidden));
   });
 
   it('keeps the last two results, so two callers that alternate each get their own array back', () => {
     const hidden = new Set<string>();
     const whole: [number, number] = [0, 1];
     const early: [number, number] = [0, 0.3];
-    const first = shownEvents(job, false, whole, hidden);
-    shownEvents(job, false, early, hidden);
-    expect(shownEvents(job, false, whole, hidden)).toBe(first);
+    const first = shownEvents(job, whole, hidden);
+    shownEvents(job, early, hidden);
+    expect(shownEvents(job, whole, hidden)).toBe(first);
   });
 });

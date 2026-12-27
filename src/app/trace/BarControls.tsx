@@ -22,7 +22,7 @@ function isOpen(listed: TraceJobSummary, job: TraceJob | undefined): boolean {
 
 /** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
 export function BarControls({ job }: { job?: TraceJob }) {
-  const { jobs, opened, open, showOpened, playing, speed, range, compress, hidden, picked, query, atEnd, step, nextProblem, search, showWhole } =
+  const { jobs, opened, open, showOpened, playing, speed, range, hidden, picked, query, atEnd, step, nextProblem, search, showWhole } =
     useTrace(
       useShallow((s) => ({
         jobs: s.jobs,
@@ -32,7 +32,6 @@ export function BarControls({ job }: { job?: TraceJob }) {
         playing: s.playing,
         speed: s.speed,
         range: s.range,
-        compress: s.compress,
         hidden: s.hidden,
         picked: s.picked,
         query: s.query,
@@ -48,7 +47,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
   const jobValue = listed >= 0 ? `listed:${listed}` : openedAt >= 0 ? `opened:${openedAt}` : '';
   const problems = job ? eventsOf(job).filter(isProblem).length : 0;
   const filters = filtersText({ range, hidden, picked, query });
-  const time = job && axisOf(job, compress);
+  const time = job && axisOf(job);
   return (
     <div className="bar-controls">
       {jobs.length + opened.length > 1 && (

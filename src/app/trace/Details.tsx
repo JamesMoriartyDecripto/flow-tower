@@ -61,14 +61,13 @@ function Sheet({ children }: { children: ReactNode }) {
 
 /** The left panel of the trace space: the job's figures and phases, or one phase and its events. */
 export function Details() {
-  const { job, opened, status, phase, event, compress, range, hidden, picked, query, showPhase, openEvent, removeOpened } = useTrace(
+  const { job, opened, status, phase, event, range, hidden, picked, query, showPhase, openEvent, removeOpened } = useTrace(
     useShallow((s) => ({
       job: s.job,
       opened: s.opened,
       status: s.status,
       phase: s.phase,
       event: s.event,
-      compress: s.compress,
       range: s.range,
       hidden: s.hidden,
       picked: s.picked,
@@ -100,7 +99,7 @@ export function Details() {
       </Sheet>
     );
   }
-  const keep = new Set(focusedEvents(shownEvents(job, compress, range, hidden), picked, query));
+  const keep = new Set(focusedEvents(shownEvents(job, range, hidden), picked, query));
   const visible = (events: TraceEvent[]) => events.filter((e) => keep.has(e));
   const current: TracePhase | undefined = phase === undefined ? undefined : job.phases[phase];
   const events = visible(current ? current.events : all);

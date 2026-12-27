@@ -27,7 +27,7 @@ function render(job: TraceJob, focused: TraceEvent[]): string {
     createElement(AnalysisPanel, {
       job,
       focused,
-      time: axis(events, false),
+      time: axis(events),
       range: [0, 1],
       onOpen: () => undefined,
       onPick: () => undefined,
@@ -75,7 +75,7 @@ describe('spendSteps', () => {
     const second = event('b', 5 * MIN, 8 * MIN, { run: run('coder', { cost: 0.5 }) });
     const first = event('a', 0, 2 * MIN, { run: run('coder', { cost: 0.25 }) });
     const script = event('s', 0, 9 * MIN, { who: 'script' });
-    const steps = spendSteps([second, script, first], axis([first, second], false), [0, 1]);
+    const steps = spendSteps([second, script, first], axis([first, second]), [0, 1]);
     expect(steps.map((s) => s.event.id)).toEqual(['a', 'b']);
     expect(steps.map((s) => s.total)).toEqual([0.25, 0.75]);
   });
@@ -83,7 +83,7 @@ describe('spendSteps', () => {
   it('places each run on the range and clamps one that ends outside it', () => {
     const early = event('a', 0, 2 * MIN, { run: run('coder', { cost: 1 }) });
     const late = event('b', 8 * MIN, 10 * MIN, { run: run('coder', { cost: 1 }) });
-    const time = axis([early, late], false);
+    const time = axis([early, late]);
     const steps = spendSteps([early, late], time, [0, 0.5]);
     expect(steps.map((s) => s.x)).toEqual([time.x(2 * MIN) / 0.5, 1]);
   });

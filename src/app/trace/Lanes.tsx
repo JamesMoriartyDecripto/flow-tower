@@ -41,10 +41,9 @@ function useWidth(): [(el: HTMLDivElement | null) => void, number] {
 
 /** The ruler and one lane per track over the visible range; the lanes scroll, the names and the ruler stay in sight. */
 export function Lanes() {
-  const { job, compress, range, hidden, event, picked, openEvent, toggleTrack, pick } = useTrace(
+  const { job, range, hidden, event, picked, openEvent, toggleTrack, pick } = useTrace(
     useShallow((s) => ({
       job: s.job,
-      compress: s.compress,
       range: s.range,
       hidden: s.hidden,
       event: s.event,
@@ -122,8 +121,8 @@ export function Lanes() {
     pick(far ? idsIn(root.current, sweepBox(sweep)) : [], sweep.add);
   };
 
-  const time = axisOf(job, compress);
-  const bars = shownEvents(job, compress, range, NO_HIDDEN).flatMap((e) => {
+  const time = axisOf(job);
+  const bars = shownEvents(job, range, NO_HIDDEN).flatMap((e) => {
     const p = placed(time, range, e.start, e.end);
     return p ? [{ event: e, ...p }] : [];
   });

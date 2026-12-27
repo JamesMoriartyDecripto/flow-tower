@@ -28,21 +28,21 @@ const job: TraceJob = {
   ],
 };
 
-const plain: TowerView = { compress: false, passed: 4, picked: new Set(), query: '' };
+const plain: TowerView = { passed: 4, picked: new Set(), query: '' };
 
 describe('tower model: playhead count', () => {
   it('counts every event when the playhead is at the end', () => {
-    expect(passedCount(job, false, 1)).toBe(4);
+    expect(passedCount(job, 1)).toBe(4);
   });
 
   it('gives the same count for two playheads between the same two events', () => {
-    expect(passedCount(job, false, 0.5)).toBe(2);
-    expect(passedCount(job, false, 0.6)).toBe(2);
+    expect(passedCount(job, 0.5)).toBe(2);
+    expect(passedCount(job, 0.6)).toBe(2);
   });
 
   it('counts the events that start at or before the playhead, in start order', () => {
-    expect(passedCount(job, false, 0.1)).toBe(1);
-    expect(passedCount(job, false, 0.8)).toBe(3);
+    expect(passedCount(job, 0.1)).toBe(1);
+    expect(passedCount(job, 0.8)).toBe(3);
   });
 });
 
@@ -110,7 +110,7 @@ describe('tower model: colours', () => {
   });
 
   it('dims an event that starts after the playhead, and keeps one before it', () => {
-    const model = towerModel(job, { ...plain, passed: passedCount(job, false, 0.4) });
+    const model = towerModel(job, { ...plain, passed: passedCount(job, 0.4) });
     expect(model.markers.script[0].colour).toBe('var(--plate)');
     expect(model.cells.every((c) => c.colour === 'var(--plate)')).toBe(true);
     expect(model.markers.person.find((m) => m.events.includes('a'))?.colour).toBe('var(--white)');

@@ -157,8 +157,8 @@ function Structure({ model }: { model: TowerModel }) {
 }
 
 /** The layout the camera frames: the open phase and event only, so the playhead, the pick and the search do not aim it. */
-function layoutOf(job: TraceJob, compress: boolean, phase: number | undefined, event: string | undefined): TowerModel {
-  return towerModel(job, { compress, passed: passedCount(job, compress, 1), picked: new Set(), query: '', phase, event });
+function layoutOf(job: TraceJob, phase: number | undefined, event: string | undefined): TowerModel {
+  return towerModel(job, { passed: passedCount(job, 1), picked: new Set(), query: '', phase, event });
 }
 
 const HEX_SCALE: [number, number, number] = [1, 1, 1];
@@ -169,7 +169,6 @@ const CELL_SCALE: [number, number, number] = [0.2, 0.1, 0.2];
 /** The job's phases as a tower of floors in the trace space: marks and cells are instanced, the frame is one batch. */
 export function TimeTower() {
   const job = useTrace((s) => s.job);
-  const compress = useTrace((s) => s.compress);
   const head = useTrace((s) => s.head);
   const picked = useTrace((s) => s.picked);
   const query = useTrace((s) => s.query);
@@ -178,10 +177,10 @@ export function TimeTower() {
   const invalidate = useThree((s) => s.invalidate);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
-  const passed = useMemo(() => (job ? passedCount(job, compress, head) : 0), [job, compress, head]);
+  const passed = useMemo(() => (job ? passedCount(job, head) : 0), [job, head]);
   const model = useMemo(
-    () => (job ? towerModel(job, { compress, passed, picked, query, phase, event }) : undefined),
-    [job, compress, passed, picked, query, phase, event],
+    () => (job ? towerModel(job, { passed, picked, query, phase, event }) : undefined),
+    [job, passed, picked, query, phase, event],
   );
   useEffect(() => { invalidate(); }, [model, invalidate]);
   const controls = useRef<CameraControls>(null);
@@ -189,14 +188,14 @@ export function TimeTower() {
   useEffect(() => {
     const c = controls.current;
     if (!job || !c) return;
-    const f = framingOf(layoutOf(job, compress, phase, event), phase, event);
+    const f = framingOf(layoutOf(job, phase, event), phase, event);
     const distance = distanceFor(f, camera.fov, free, size);
     const [dx, dy, dz] = f.direction;
     const [tx, ty, tz] = f.target;
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     c.setLookAt(tx + dx * distance, ty + dy * distance, tz + dz * distance, tx, ty, tz, smooth);
     invalidate();
-  }, [job, compress, phase, event, free, size, camera, invalidate]);
+  }, [job, phase, event, free, size, camera, invalidate]);
   if (!model) return null;
   return (
     <>

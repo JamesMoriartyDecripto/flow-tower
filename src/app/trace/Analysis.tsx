@@ -197,10 +197,9 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
 
 /** The analysis space: reads the time bar's range from the store and draws the cards for it. */
 export function Analysis() {
-  const { job, compress, range, hidden, picked, query, pick, openEvent, goTo } = useTrace(
+  const { job, range, hidden, picked, query, pick, openEvent, goTo } = useTrace(
     useShallow((s) => ({
       job: s.job,
-      compress: s.compress,
       range: s.range,
       hidden: s.hidden,
       picked: s.picked,
@@ -211,12 +210,12 @@ export function Analysis() {
     })),
   );
   if (!job) return null;
-  const focused = focusedEvents(shownEvents(job, compress, range, hidden), picked, query);
+  const focused = focusedEvents(shownEvents(job, range, hidden), picked, query);
   return (
     <AnalysisPanel
       job={job}
       focused={focused}
-      time={axisOf(job, compress)}
+      time={axisOf(job)}
       range={range}
       onOpen={(e) => {
         openEvent(e.id);

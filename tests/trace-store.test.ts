@@ -247,7 +247,7 @@ describe('trace store: phases', () => {
     useTrace.setState({ job: flow });
     useTrace.getState().showPhase(1, false);
     const s = useTrace.getState();
-    expect(shownEvents(flow, s.compress, s.range, s.hidden).map((e) => e.id)).toEqual(['r1']);
+    expect(shownEvents(flow, s.range, s.hidden).map((e) => e.id)).toEqual(['r1']);
   });
 
   it('ignores a phase that does not exist', () => {

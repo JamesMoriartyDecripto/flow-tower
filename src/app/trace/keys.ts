@@ -43,7 +43,7 @@ export function traceKey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey
 
 /** Runs a trace action on the open job; Esc steps back one level: event, phase, then filters. */
 export function runTraceAction(action: TraceAction): void {
-  const { job, compress, phase, event, range, playing, hidden, picked, query } = useTrace.getState();
+  const { job, phase, event, range, playing, hidden, picked, query } = useTrace.getState();
   const open = job && eventsOf(job).find((e) => e.id === event);
   const { step, showPhase, nextProblem, setRange, showWhole } = useTrace.getState();
   switch (action) {
@@ -59,10 +59,10 @@ export function runTraceAction(action: TraceAction): void {
     case 'shrink': return useFrames.getState().toggleBoth();
     case 'nextProblem': return nextProblem();
     case 'rangeStart':
-      if (job && open) setRange([axisOf(job, compress).x(open.start), range[1]]);
+      if (job && open) setRange([axisOf(job).x(open.start), range[1]]);
       return;
     case 'rangeEnd':
-      if (job && open) setRange([range[0], axisOf(job, compress).x(open.end)]);
+      if (job && open) setRange([range[0], axisOf(job).x(open.end)]);
       return;
     case 'phaseOnly': {
       const index = job?.phases.findIndex((p) => p.events.some((e) => e.id === event)) ?? -1;

@@ -22,12 +22,11 @@ export interface AxisGap {
 
 export interface TimeAxis {
   gaps: AxisGap[];
-  width: number;
   x: (t: number) => number;
   t: (x: number) => number;
 }
 
-function buildSpans(events: Timed[], compress: boolean): { spans: Span[]; length: number } {
+function buildSpans(events: Timed[]): { spans: Span[]; length: number } {
   const spans: Span[] = [];
   let length = 0;
   let end = events[0].start;
@@ -41,7 +40,7 @@ function buildSpans(events: Timed[], compress: boolean): { spans: Span[]; length
     if (e.start > end) {
       const idle = e.start - end;
       const long = idle > IDLE_MS;
-      push(end, e.start, compress && long ? gapWidth : idle, long);
+      push(end, e.start, long ? gapWidth : idle, long);
     }
     if (e.end > end) {
       const from = Math.max(end, e.start);
@@ -80,19 +79,18 @@ function lengthToTime(spans: Span[], x: number): number {
 }
 
 /**
- * Maps event times to a 0..1 horizontal axis. With `compress`, idle time over
- * 10 minutes becomes a short gap; the gaps are returned so the view can label them.
+ * Maps event times to a 0..1 horizontal axis. Idle time over 10 minutes becomes a short gap;
+ * the gaps are returned so the view can label them.
  */
-export function axis(events: Timed[], compress: boolean): TimeAxis {
-  if (events.length === 0) return { gaps: [], width: 1, x: () => 0, t: () => 0 };
-  const { spans, length } = buildSpans(events, compress);
-  if (length === 0) return { gaps: [], width: 1, x: () => 0, t: () => events[0].start };
-  const width = length || 1;
+export function axis(events: Timed[]): TimeAxis {
+  if (events.length === 0) return { gaps: [], x: () => 0, t: () => 0 };
+  const { spans, length } = buildSpans(events);
+  if (length === 0) return { gaps: [], x: () => 0, t: () => events[0].start };
+  const width = length;
   return {
     gaps: spans
       .filter((s) => s.gap)
       .map((s) => ({ from: s.from, to: s.to, x0: s.x0 / width, x1: s.x1 / width })),
-    width,
     x: (t) => timeToLength(spans, t) / width,
     t: (x) => lengthToTime(spans, x * width),
   };

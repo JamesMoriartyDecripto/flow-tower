@@ -15,7 +15,6 @@ const NODE_LIFT: Record<TraceEvent['who'], number> = { model: 0.14, script: 0.14
 const CELL_LIFT = (who: TraceEvent['who']): number => (who === 'person' ? 1.2 : 0.38);
 
 export interface TowerView {
-  compress: boolean;
   /** How many events, in start order, have passed the playhead; all of them when there is no playhead. */
   passed: number;
   picked: Set<string>;
@@ -49,9 +48,9 @@ function inStartOrder(job: TraceJob): TraceEvent[] {
 }
 
 /** How many events, in start order, the playhead has passed: all of them when there is no playhead. */
-export function passedCount(job: TraceJob, compress: boolean, head: number): number {
+export function passedCount(job: TraceJob, head: number): number {
   if (head >= 1) return eventsOf(job).length;
-  const time = axisOf(job, compress);
+  const time = axisOf(job);
   return inStartOrder(job).filter((e) => time.x(e.start) <= head).length;
 }
 

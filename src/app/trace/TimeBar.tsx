@@ -24,10 +24,10 @@ interface Drag {
 const KEY_STEP = 0.01;
 
 function Overview({ job }: { job: TraceJob }) {
-  const { compress, range, showPhase, setRange } = useTrace(
-    useShallow((s) => ({ compress: s.compress, range: s.range, showPhase: s.showPhase, setRange: s.setRange })),
+  const { range, showPhase, setRange } = useTrace(
+    useShallow((s) => ({ range: s.range, showPhase: s.showPhase, setRange: s.setRange })),
   );
-  const time = axisOf(job, compress);
+  const time = axisOf(job);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const share = (clientX: number) => {

@@ -19,12 +19,12 @@ function matchesQuery(event: TraceEvent, needle: string): boolean {
   return names.some((name) => name?.toLowerCase().includes(needle));
 }
 
-export const axisOf = memo((job: TraceJob, compress: boolean): TimeAxis => axis(eventsOf(job), compress));
+export const axisOf = memo((job: TraceJob): TimeAxis => axis(eventsOf(job)));
 
 /** The events on screen: inside the range (by share of the axis) and on a track that is not hidden. */
 export const shownEvents = memo(
-  (job: TraceJob, compress: boolean, range: [number, number], hidden: Set<string>): TraceEvent[] => {
-    const time = axisOf(job, compress);
+  (job: TraceJob, range: [number, number], hidden: Set<string>): TraceEvent[] => {
+    const time = axisOf(job);
     return eventsOf(job).filter((event) => {
       const from = time.x(event.start);
       const to = time.x(event.end);
