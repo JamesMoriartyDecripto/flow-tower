@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { CameraControls } from '@react-three/drei';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
+import { useShallow } from 'zustand/react/shallow';
 import { Color, InstancedMesh, MeshStandardMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import { BatchLine } from '../scene/BatchLine';
 import { commit, GLYPHS, setInstance, toSegments, UNIT_BOX } from '../scene/batch';
@@ -8,7 +9,7 @@ import { TextBatch, type TextItem } from '../scene/TextBatch';
 import { FONTS } from '../theme';
 import { distanceFor, framingOf } from './framing';
 import { useHover } from './hover';
-import { useTrace } from './store';
+import { clipIds, useTrace } from './store';
 import type { TraceJob } from '../../core/trace';
 import { useTraceFrame } from './useTraceFrame';
 import { colourAt, passedCount, towerModel, type TowerInstance, type TowerModel } from './towerModel';
@@ -177,13 +178,14 @@ export function TimeTower() {
   const query = useTrace((s) => s.query);
   const event = useTrace((s) => s.event);
   const phase = useTrace((s) => s.phase);
+  const clip = useTrace(useShallow((s) => (s.head !== undefined ? clipIds(s) : [])));
   const invalidate = useThree((s) => s.invalidate);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
-  const passed = useMemo(() => (job ? passedCount(job, head) : 0), [job, head]);
+  const passed = useMemo(() => (job ? passedCount(job, head ?? 1) : 0), [job, head]);
   const model = useMemo(
-    () => (job ? towerModel(job, { picked, query, phase, event }) : undefined),
-    [job, picked, query, phase, event],
+    () => (job ? towerModel(job, { picked, query, phase, event, clip }) : undefined),
+    [job, picked, query, phase, event, clip],
   );
   useEffect(() => { invalidate(); }, [model, invalidate]);
   const controls = useRef<CameraControls>(null);

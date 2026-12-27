@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
-import { useTrace } from '../src/app/trace/store';
-import { shownEvents } from '../src/app/trace/selectors';
+import { clipIds, clipSpans, useTrace } from '../src/app/trace/store';
+import { axisOf, shownEvents } from '../src/app/trace/selectors';
 
 const MIN = 60e3;
 
@@ -130,7 +130,7 @@ describe('trace store: the list and opening a job', () => {
     const s = useTrace.getState();
     expect(s.job).toEqual(job);
     expect(s.status).toBe('idle');
-    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: 1 });
+    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: undefined });
     expect(s.hidden.size).toBe(0);
     expect(s.picked.size).toBe(0);
   });
@@ -429,15 +429,117 @@ describe('trace store: events', () => {
     expect(useTrace.getState().range).toEqual([0, 1]);
   });
 
-  it('moves the playhead to the end of the event when one is on', () => {
+  it('moves the playhead to the start of the event when one is on', () => {
     useTrace.setState({ head: 0.05 });
     useTrace.getState().openEvent('a1');
-    expect(useTrace.getState().head).toBeGreaterThan(0.05);
+    expect(useTrace.getState().head).toBeCloseTo(axisOf(job).x(MIN));
+  });
+
+  it('keeps the playhead unset when there is none', () => {
+    useTrace.getState().openEvent('a1');
+    expect(useTrace.getState().head).toBeUndefined();
+  });
+
+  it('keeps the playhead where it is when asked to keep the clip', () => {
+    useTrace.setState({ head: 0.05, event: 'p1' });
+    useTrace.getState().openEvent('a1', true);
+    expect(useTrace.getState().head).toBe(0.05);
+  });
+
+  it('pins the clip it had when asked to keep it, and drops the pin otherwise', () => {
+    useTrace.setState({ event: 'p1', from: 0.02 });
+    useTrace.getState().openEvent('a1', true);
+    expect(useTrace.getState()).toMatchObject({ event: 'a1', pinned: ['p1'], from: 0.02 });
+    useTrace.getState().openEvent('r1');
+    expect(useTrace.getState()).toMatchObject({ event: 'r1', pinned: undefined, from: undefined });
   });
 
   it('does nothing for an event that is not in the job', () => {
     useTrace.getState().openEvent('nope');
     expect(useTrace.getState().event).toBeUndefined();
+  });
+});
+
+describe('trace store: the replay clip and the playhead', () => {
+  beforeEach(() => {
+    useTrace.setState({ job });
+  });
+
+  it('plays the open event, then the picked events when none is open', () => {
+    useTrace.setState({ picked: new Set(['r1', 'r2']), event: 'a1' });
+    expect(clipIds(useTrace.getState())).toEqual(['a1']);
+    useTrace.setState({ event: undefined });
+    expect(clipIds(useTrace.getState())).toEqual(['r1', 'r2']);
+  });
+
+  it('plays the whole range when nothing is picked or open', () => {
+    expect(clipSpans(useTrace.getState())).toEqual([[0, 1]]);
+  });
+
+  it('plays the spans of the open event, not the whole range', () => {
+    useTrace.getState().openEvent('a1');
+    expect(clipSpans(useTrace.getState())).toEqual([[axisOf(job).x(MIN), axisOf(job).x(2 * MIN)]]);
+  });
+
+  it('sets the playhead and its start to the share, kept inside the range', () => {
+    useTrace.setState({ range: [0.2, 0.5] });
+    useTrace.getState().setHead(0.9);
+    expect(useTrace.getState()).toMatchObject({ head: 0.499, from: 0.499 });
+    useTrace.getState().setHead(0.1);
+    expect(useTrace.getState()).toMatchObject({ head: 0.2, from: 0.2 });
+  });
+
+  it('keeps the playhead MIN_SPAN inside the end of the range', () => {
+    useTrace.setState({ range: [0.2, 0.5] });
+    useTrace.getState().setHead(0.5);
+    expect(useTrace.getState().head).toBeCloseTo(0.499);
+    expect(useTrace.getState().head).toBeLessThan(0.5);
+  });
+
+  it('leaves the clip alone when the playhead is on it', () => {
+    useTrace.getState().openEvent('a1');
+    const at = axisOf(job).x(MIN) + 0.01;
+    useTrace.getState().setHead(at);
+    expect(useTrace.getState().pinned).toBeUndefined();
+  });
+
+  it('replays to the end of the range when the playhead is off the clip', () => {
+    useTrace.getState().openEvent('a1');
+    useTrace.getState().setHead(axisOf(job).x(20 * MIN));
+    expect(useTrace.getState().pinned).toEqual([]);
+    expect(clipSpans(useTrace.getState())).toEqual([[0, 1]]);
+  });
+
+  it('clears the playhead and its start', () => {
+    useTrace.getState().setHead(0.3);
+    useTrace.getState().clearHead();
+    expect(useTrace.getState()).toMatchObject({ head: undefined, from: undefined });
+  });
+
+  it('plays nothing from a picked event that is out of the range', () => {
+    useTrace.setState({ range: [0, 0.1], settled: [0, 0.1], picked: new Set(['r1']) });
+    expect(clipIds(useTrace.getState())).toEqual([]);
+    expect(clipSpans(useTrace.getState())).toEqual([[0, 0.1]]);
+  });
+
+  it('gives up the open event as the clip when the playhead is set on its end', () => {
+    useTrace.getState().openEvent('a1');
+    useTrace.getState().setHead(axisOf(job).x(2 * MIN));
+    expect(useTrace.getState().pinned).toEqual([]);
+  });
+
+  it('keeps the start of the playhead when the range changes around it', () => {
+    useTrace.setState({ from: 0.3, head: 0.3 });
+    useTrace.getState().setRange([0.2, 0.5]);
+    expect(useTrace.getState().from).toBe(0.3);
+    useTrace.getState().setRange([0.4, 0.6]);
+    expect(useTrace.getState().from).toBeUndefined();
+  });
+
+  it('drops the pinned clip and the start when a pick is made', () => {
+    useTrace.setState({ pinned: ['a1'], from: 0.1 });
+    useTrace.getState().pick(['r1'], false);
+    expect(useTrace.getState()).toMatchObject({ pinned: undefined, from: undefined });
   });
 });
 
@@ -522,6 +624,18 @@ describe('trace store: problems, tracks, picks, search', () => {
     expect([...useTrace.getState().picked]).toEqual(['r2']);
   });
 
+  it('closes the open event when a pick is made', () => {
+    useTrace.setState({ event: 'a1' });
+    useTrace.getState().pick(['r1'], false);
+    expect(useTrace.getState().event).toBeUndefined();
+  });
+
+  it('keeps the open event when the pick is empty', () => {
+    useTrace.setState({ event: 'a1' });
+    useTrace.getState().pick([], false);
+    expect(useTrace.getState().event).toBe('a1');
+  });
+
   it('keeps the search text', () => {
     useTrace.getState().search('lint');
     expect(useTrace.getState().query).toBe('lint');
@@ -543,7 +657,7 @@ describe('trace store: whole job', () => {
     });
     useTrace.getState().showWhole();
     const s = useTrace.getState();
-    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: 1, playing: false });
+    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: undefined, playing: false });
     expect(s.hidden.size).toBe(0);
     expect(s.picked.size).toBe(0);
     expect(s.job).toEqual(job);

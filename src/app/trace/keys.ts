@@ -74,9 +74,9 @@ export function runTraceAction(action: TraceAction): void {
       document.querySelector<HTMLInputElement>('input[aria-label="Search events"]')?.focus();
       return;
     case 'back':
-      if (event !== undefined) return useTrace.setState({ event: undefined });
-      if (phase !== undefined) return useTrace.setState({ phase: undefined, range: [0, 1], settled: [0, 1] });
-      if (hidden.size || picked.size || query) return useTrace.setState({ hidden: new Set(), picked: new Set(), query: '' });
+      if (event !== undefined) return useTrace.setState({ event: undefined, pinned: undefined, from: undefined, playing: false, head: undefined });
+      if (phase !== undefined) return useTrace.setState({ phase: undefined, range: [0, 1], settled: [0, 1], pinned: undefined, from: undefined, playing: false, head: undefined });
+      if (hidden.size || picked.size || query) return useTrace.setState({ hidden: new Set(), picked: new Set(), query: '', pinned: undefined, from: undefined, playing: false, head: undefined });
       if (alone) void goTo('tower');
   }
 }

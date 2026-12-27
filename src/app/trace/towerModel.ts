@@ -20,6 +20,8 @@ export interface TowerView {
   /** The open phase, by its index in the job: its floor and the floors below it stay, the floors above go. */
   phase?: number;
   event?: string;
+  /** The ids the replay plays: while it runs, the events outside them are never lit. Empty means no clip. */
+  clip?: string[];
 }
 
 /** One instance of a mesh: where it stands, its colour, the place it lights from, and the events it stands for. */
@@ -93,8 +95,10 @@ export function towerModel(job: TraceJob, view: TowerView): TowerModel {
   const floors = floorsOf(job);
   const place = new Map(inStartOrder(job).map((e, i): [TraceEvent, number] => [e, i]));
   const focused = new Set(focusedEvents(eventsOf(job), view.picked, view.query));
+  const clip = new Set(view.clip ?? []);
+  const lights = (e: TraceEvent): boolean => focused.has(e) && (clip.size === 0 || clip.has(e.id));
   const litFrom = (events: TraceEvent[]): number =>
-    Math.min(...events.filter((e) => focused.has(e)).map((e) => place.get(e) ?? Infinity));
+    Math.min(...events.filter(lights).map((e) => place.get(e) ?? Infinity));
   const yOf = (i: number) => ((floors.length - 1) / 2 - i) * GAP;
   const phase = view.phase;
   const names = phase === undefined ? [] : namesOf(floors[phase]?.nodes ?? [], yOf(phase), view.event);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent } from '../../core/trace';
 import { drawnRange, drawnStill, laneRows, layerStyle, leadPx, placed, type Visible } from './barModel';
-import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
+import { idsIn, pickedWith, shareOnAxis, sweepBox, wheelRange, type Sweep } from './laneHands';
 import { uiScale } from '../hud/Tooltip';
 import { LaneEvent, pct } from './LaneEvent';
 import { Playhead } from './Playhead';
@@ -65,12 +65,12 @@ export function Lanes() {
   const [sweep, setSweep] = useState<Sweep | null>(null);
   const scrubbing = useRef(false);
   const onOpen = useCallback((e: TraceEvent, m: MouseEvent<HTMLButtonElement>) => {
-    const { picked: now, openEvent, pick } = useTrace.getState();
+    const { picked: now, event, openEvent, pick } = useTrace.getState();
     if (!(m.ctrlKey || m.metaKey || m.shiftKey)) {
       openEvent(e.id);
       return;
     }
-    pick(now.has(e.id) ? [...now].filter((p) => p !== e.id) : [...now, e.id], false);
+    pick(pickedWith(event, now, e.id), false);
   }, []);
   const events = useMemo(() => (job ? eventsOf(job) : []), [job]);
   const lanes = useMemo(() => laneRows(events, tracksOf(events)), [events]);
@@ -115,8 +115,8 @@ export function Lanes() {
   const scrub = (clientX: number) => {
     const box = root.current?.querySelector('.clip')?.getBoundingClientRect();
     if (!box) return;
-    const [a, b] = useTrace.getState().range;
-    useTrace.setState({ head: a + shareAt(clientX, box) * (b - a) });
+    const { range, setHead } = useTrace.getState();
+    setHead(shareOnAxis(clientX, box, range));
   };
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     const target = e.target instanceof Element ? e.target : null;
