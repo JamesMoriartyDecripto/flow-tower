@@ -1,4 +1,5 @@
 import type { TraceEvent, TracePhase } from '../../core/trace';
+import { EventDetails } from './EventDetails';
 import { focusedEvents, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { busy, costOf, span, summary } from './stats';
@@ -30,7 +31,7 @@ function Figures({ events }: { events: TraceEvent[] }) {
 
 /** The left panel of the trace space: the job's figures and phases, or one phase and its events. */
 export function Details() {
-  const { job, status, phase, compress, range, hidden, picked, query, showPhase, openEvent } = useTrace();
+  const { job, status, phase, event, compress, range, hidden, picked, query, showPhase, openEvent } = useTrace();
   if (!job) {
     return status === 'error' ? (
       <section className="panel trace-detail">
@@ -39,6 +40,17 @@ export function Details() {
     ) : null;
   }
   const all = eventsOf(job);
+  const open = all.find((e) => e.id === event);
+  if (open) {
+    return (
+      <section className="panel trace-detail">
+        <nav className="trail">
+          <button onClick={() => useTrace.setState({ event: undefined })}>Back</button>
+        </nav>
+        <EventDetails event={open} />
+      </section>
+    );
+  }
   const keep = new Set(focusedEvents(shownEvents(job, compress, range, hidden), picked, query));
   const visible = (events: TraceEvent[]) => events.filter((e) => keep.has(e));
   const current: TracePhase | undefined = phase === undefined ? undefined : job.phases[phase];

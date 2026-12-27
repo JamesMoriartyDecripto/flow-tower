@@ -203,6 +203,13 @@
   width: 4px;
 }
 
+.legend-key i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+}
+
 .trace-detail {
   position: absolute;
   top: 0;
