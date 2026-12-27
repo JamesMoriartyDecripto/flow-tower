@@ -220,6 +220,45 @@
   z-index: 4;
 }
 
+.playhead.idle {
+  opacity: 0.4;
+}
+
+.playhead-handle {
+  position: absolute;
+  top: 0;
+  left: -11px;
+  width: 22px;
+  height: 20px;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.playhead-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 5.5px;
+  border-left: 5.5px solid transparent;
+  border-right: 5.5px solid transparent;
+  border-top: 11px solid var(--amber);
+}
+
+.playhead-handle:focus-visible {
+  outline: 1px solid var(--amber);
+}
+
+.playhead-time {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  color: var(--amber);
+  font: 11px/18px var(--mono);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .lasso {
   position: fixed;
   border: 1px dashed var(--amber);

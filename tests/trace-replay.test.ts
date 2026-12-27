@@ -2,7 +2,26 @@ import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob } from '../src/core/trace';
 import { filtersText, headAfter, lineAt, REPLAY_MS, replayLabel } from '../src/app/trace/replay';
 import { tickOf } from '../src/app/trace/useReplay';
+import { shareOnAxis } from '../src/app/trace/laneHands';
 import { useTrace } from '../src/app/trace/store';
+
+describe('shareOnAxis', () => {
+  const box = { left: 100, width: 200 };
+
+  it('maps the clip box ends to the ends of the visible range', () => {
+    expect(shareOnAxis(100, box, [0.2, 0.6])).toBe(0.2);
+    expect(shareOnAxis(300, box, [0.2, 0.6])).toBe(0.6);
+  });
+
+  it('maps the middle of the clip box to the middle of the range', () => {
+    expect(shareOnAxis(200, box, [0.2, 0.6])).toBeCloseTo(0.4);
+  });
+
+  it('holds the range ends for a point outside the clip box', () => {
+    expect(shareOnAxis(50, box, [0.2, 0.6])).toBe(0.2);
+    expect(shareOnAxis(400, box, [0.2, 0.6])).toBe(0.6);
+  });
+});
 
 describe('replay timing', () => {
   it('crosses the whole range in about 30 seconds at speed 1', () => {

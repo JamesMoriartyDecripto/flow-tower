@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent } from '../../core/trace';
 import { drawnRange, drawnStill, laneRows, layerStyle, leadPx, placed, type Visible } from './barModel';
-import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
+import { idsIn, shareOnAxis, sweepBox, wheelRange, type Sweep } from './laneHands';
 import { uiScale } from '../hud/Tooltip';
 import { LaneEvent, pct } from './LaneEvent';
 import { Playhead } from './Playhead';
@@ -115,8 +115,8 @@ export function Lanes() {
   const scrub = (clientX: number) => {
     const box = root.current?.querySelector('.clip')?.getBoundingClientRect();
     if (!box) return;
-    const [a, b] = useTrace.getState().range;
-    useTrace.setState({ head: a + shareAt(clientX, box) * (b - a) });
+    const { range, setHead } = useTrace.getState();
+    setHead(shareOnAxis(clientX, box, range));
   };
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     const target = e.target instanceof Element ? e.target : null;

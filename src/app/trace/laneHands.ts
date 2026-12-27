@@ -19,8 +19,14 @@ export interface Box {
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** A share of the clip box under a pointer x, from 0 at its left edge to 1 at its right edge. */
-export function shareAt(clientX: number, box: DOMRect): number {
+export function shareAt(clientX: number, box: Pick<DOMRect, 'left' | 'width'>): number {
   return clamp01((clientX - box.left) / box.width);
+}
+
+/** The share of the axis under a pointer x: the clip box's edges are the ends of `range`, and outside them the ends hold. */
+export function shareOnAxis(clientX: number, box: Pick<DOMRect, 'left' | 'width'>, range: Visible): number {
+  const [a, b] = range;
+  return a + shareAt(clientX, box) * (b - a);
 }
 
 /**
