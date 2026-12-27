@@ -124,6 +124,14 @@ describe('AnalysisPanel', () => {
     expect(html).not.toContain('<h1>Time</h1>');
   });
 
+  it('anchors the first time tick at the axis and the last at the right border', () => {
+    const priced = events.map((e) => event(e.id, e.start, e.end, { run: run(e.run?.agent ?? 'coder', { cost: 0.5 }) }));
+    const html = render(jobWith(priced), priced);
+    expect(html).toMatch(/text-anchor="start"[^>]*>0 min</);
+    expect(html).toMatch(/text-anchor="end"[^>]*>10 min</);
+    expect(html).not.toMatch(/text-anchor="middle"[^>]*>(0|10) min</);
+  });
+
   it('draws no Cost section when no run records a cost', () => {
     const html = render(jobWith(events), events);
     expect(html).not.toContain('<summary>Cost</summary>');

@@ -21,9 +21,23 @@ describe('agent hues', () => {
     const costs: Record<string, number> = { a: 6, b: 5, c: 4, d: 3, e: 2, f: 1 };
     const events = Object.entries(costs).map(([agent, cost], i) => runEvent(agent, 0, MIN * i, { agent, cost }));
     const hues = agentHues(events);
-    expect(hues.get('a')).toBe('var(--orange)');
-    expect(hues.get('e')).toBe('var(--warn)');
+    expect(hues.get('a')).toBe('var(--cost-orange)');
+    expect(hues.get('e')).toBe('var(--cost-yellow)');
     expect(hues.get('f')).toBe('var(--dim)');
+  });
+
+  it('gives the five costliest agents five colours that differ in hue', () => {
+    const events = ['a', 'b', 'c', 'd', 'e'].map((agent, i) => runEvent(agent, 0, MIN, { agent, cost: 5 - i }));
+    const hues = agentHues(events);
+    const top = ['a', 'b', 'c', 'd', 'e'].map((agent) => hues.get(agent));
+    expect(top).toEqual([
+      'var(--cost-orange)',
+      'var(--cost-cyan)',
+      'var(--cost-green)',
+      'var(--cost-violet)',
+      'var(--cost-yellow)',
+    ]);
+    expect(new Set(top).size).toBe(5);
   });
 
   it('ranks agents by their total cost over the whole job, not by one run', () => {
@@ -33,8 +47,8 @@ describe('agent hues', () => {
       runEvent('3', 0, MIN, { agent: 'steady', cost: 0.6 }),
     ];
     const hues = agentHues(events);
-    expect(hues.get('steady')).toBe('var(--orange)');
-    expect(hues.get('big')).toBe('var(--live-run)');
+    expect(hues.get('steady')).toBe('var(--cost-orange)');
+    expect(hues.get('big')).toBe('var(--cost-cyan)');
   });
 
   it('names the agents in the legend and adds grey only when some agent is beyond five', () => {
@@ -44,7 +58,7 @@ describe('agent hues', () => {
     expect(withRest).toHaveLength(6);
 
     const few = costLegend(agentHues([runEvent('x', 0, MIN, { agent: 'coder', cost: 1 })]));
-    expect(few).toEqual([['var(--orange)', 'coder']]);
+    expect(few).toEqual([['var(--cost-orange)', 'coder']]);
   });
 });
 
@@ -102,6 +116,6 @@ describe('run dots', () => {
     const events = [runEvent('a', 0, 3 * MIN, { agent: 'coder', cost: 0.2 }), runEvent('b', 0, MIN, { agent: 'coder' })];
     const dots = runDots(events, agentHues(events));
     expect(dots).toHaveLength(1);
-    expect(dots[0]).toMatchObject({ agent: 'coder', ms: 3 * MIN, cost: 0.2, color: 'var(--orange)' });
+    expect(dots[0]).toMatchObject({ agent: 'coder', ms: 3 * MIN, cost: 0.2, color: 'var(--cost-orange)' });
   });
 });

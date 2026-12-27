@@ -3,7 +3,7 @@ import type { Part } from './chartParts';
 import { busy, costOf } from './stats';
 import { usd } from './time';
 
-const HUES = ['var(--orange)', 'var(--live-run)', 'var(--live-done)', 'var(--amber)', 'var(--warn)'];
+const HUES = ['var(--cost-orange)', 'var(--cost-cyan)', 'var(--cost-green)', 'var(--cost-violet)', 'var(--cost-yellow)'];
 const OTHER = 'var(--dim)';
 
 export interface PhaseCost {
