@@ -16,6 +16,11 @@ export interface TraceStep {
   cut: boolean;
   input?: TraceText;
   output?: TraceText;
+  inputTokens?: number;
+  cachedTokens?: number;
+  outputTokens?: number;
+  /** True when the model stopped because it reached its output limit. */
+  limited?: boolean;
 }
 
 export interface TraceFinding {

@@ -52,6 +52,10 @@ const step = z.object({
   cut: z.boolean(),
   input: textRef.optional(),
   output: textRef.optional(),
+  inputTokens: z.number().optional(),
+  cachedTokens: z.number().optional(),
+  outputTokens: z.number().optional(),
+  limited: z.boolean().optional(),
 });
 
 const run = z.object({

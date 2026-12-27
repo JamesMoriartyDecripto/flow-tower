@@ -55,6 +55,13 @@ describe('trace file round trip', () => {
     expect(textHashes(j, false)).toEqual([report]);
   });
 
+  it('keeps the tokens and the limit of a model step, and opens a step without them', async () => {
+    const call = { kind: 'call' as const, name: 'vendor-a/model-x', failed: false, start: MADE, end: MADE, tone: 'read' as const, cut: false, inputTokens: 900, cachedTokens: 300, outputTokens: 50, limited: true };
+    const old = { kind: 'tool' as const, name: 'edit_file', failed: false, start: MADE, end: MADE, tone: 'edit' as const, cut: false };
+    const out = await unpackJob(await pack(job([event('e1', { run: { agent: 'coder', calls: 1, rebuilt: false, inputs: [], steps: [call, old], files: [], findings: [] } })])));
+    expect(out.job.phases[0].events[0].run?.steps).toEqual([call, old]);
+  });
+
   it('keeps the tower the job ran in', async () => {
     const out = await unpackJob(await pack({ ...job(), tower: 'Flow Tower' }));
     expect(out.job.tower).toBe('Flow Tower');

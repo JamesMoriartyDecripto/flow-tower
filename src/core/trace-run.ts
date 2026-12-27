@@ -21,12 +21,25 @@ function textOrUndefined(v: TraceText | null): TraceText | undefined {
   return v ?? undefined;
 }
 
+function limitedOf(finishReason: string | undefined): boolean | undefined {
+  return finishReason === undefined ? undefined : finishReason === 'length';
+}
+
 function stepOf(e: TraceEventRow): TraceStep {
   const data = isObject(e.data) ? e.data : {};
   const isCall = e.kind === 'call';
   const name = e.name ?? '';
   const tone: TraceStep['tone'] = EDIT_TOOLS.has(name) ? 'edit' : name === 'run' ? 'check' : 'read';
+  const usage = isCall
+    ? {
+        inputTokens: num(data.promptTokens),
+        cachedTokens: num(data.cachedTokens),
+        outputTokens: num(data.outputTokens),
+        limited: limitedOf(str(data.finishReason)),
+      }
+    : {};
   return {
+    ...usage,
     kind: isCall ? 'call' : 'tool',
     name,
     target: str(data.target),
