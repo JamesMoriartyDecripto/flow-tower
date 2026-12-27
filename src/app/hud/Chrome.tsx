@@ -11,6 +11,7 @@ import { EMBED, STATIC } from '../staticData';
 import { useCurrentTowerLive, useDescendants } from '../liveHooks';
 import { useStore, useTower } from '../store';
 import { EDGE_STYLE, NODE_STYLE, RUNTIME_ICON } from '../theme';
+import { useHeaderScroll } from './headerScroll';
 import { MicButton } from './Voice';
 import { HubChip } from './Hub';
 import { SatChip } from './Sharing';
@@ -24,6 +25,7 @@ export function TopBar({ onIssues }: { onIssues(): void }) {
   const { workspace, stack, search, revision, goTo, set, showLibrary } = useStore();
   const [flash, setFlash] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const { header, scroller, current } = useHeaderScroll(stack);
 
   useEffect(() => {
     if (revision < 2) return;
@@ -63,51 +65,58 @@ export function TopBar({ onIssues }: { onIssues(): void }) {
   };
 
   return (
-    <header className="panel topbar">
-      <div className="logo">FLOW<b>//</b>TOWER</div>
-      <Spaces />
-      {(workspace?.projects.length ?? 0) > 1 && (
-        <button className="btn" onClick={() => showLibrary(true)} title="Project library (L)">▦ Library {workspace!.projects.length}</button>
-      )}
-      <nav className="crumbs">
-        {stack.map((id, i) => (
-          <span key={id} style={{ display: 'contents' }}>
-            {i > 0 && <span className="sep">›</span>}
-            <button onClick={() => goTo(i)} title={i === stack.length - 1 ? 'Current tower' : 'Go back up to this tower (Backspace)'}>{workspace?.towers[id]?.name ?? id}</button>
-          </span>
-        ))}
-      </nav>
-      <label className="search">
-        <span className="dim">⌕</span>
-        <input
-          ref={input}
-          value={search}
-          placeholder="Search nodes, models, tools"
-          onChange={(e) => set({ search: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') jump();
-            if (e.key === 'Escape') { set({ search: '' }); input.current?.blur(); }
-            e.stopPropagation();
-          }}
-        />
-        <kbd>/</kbd>
-      </label>
-      {/* Labelled as validation: a bare "0 ERR" next to live agent errors read as "nothing failed". */}
-      <button className="issues-btn" onClick={onIssues} title="Validation of the tower file">
-        <span className={`chip ${errors ? 'err' : ''}`}>YAML {errors} ERR</span>
-        <span className={`chip ${warnings ? 'warn' : ''}`}>YAML {warnings} WARN</span>
-      </button>
-      {liveErrors > 0 && (
-        <button className="chip err clickable" onClick={() => useLive.getState().toggleFeed(true)}
-          title="Agents failed on this tower: open the live feed">LIVE {liveErrors} ERR</button>
-      )}
-      <DemoChip />
-      <UpdateChip />
-      <MicButton />
-      <SatChip />
-      <HubChip />
-      <LiveButton flash={flash} />
-      <button className="btn gear" onClick={() => usePrefs.getState().set({ open: true })} title="Settings (,)">⚙</button>
+    <header ref={header} className="panel topbar">
+      <div ref={scroller} className="topbar-scroll">
+        <div className="logo">FLOW<b>//</b>TOWER</div>
+        <Spaces />
+        <nav className="crumbs">
+          {stack.map((id, i) => {
+            const name = workspace?.towers[id]?.name ?? id;
+            const isCurrent = i === stack.length - 1;
+            return (
+              <span key={id} style={{ display: 'contents' }}>
+                {i > 0 && <span className="sep">›</span>}
+                <button ref={isCurrent ? current : undefined} className={isCurrent ? 'current' : undefined} onClick={() => goTo(i)}
+                  title={`${name}: ${isCurrent ? 'current tower' : 'go back up to this tower (Backspace)'}`}>{name}</button>
+              </span>
+            );
+          })}
+        </nav>
+        {(workspace?.projects.length ?? 0) > 1 && (
+          <button className="btn" onClick={() => showLibrary(true)} title="Project library (L)">▦ Library {workspace!.projects.length}</button>
+        )}
+        <label className="search">
+          <span className="dim">⌕</span>
+          <input
+            ref={input}
+            value={search}
+            placeholder="Search nodes, models, tools"
+            onChange={(e) => set({ search: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') jump();
+              if (e.key === 'Escape') { set({ search: '' }); input.current?.blur(); }
+              e.stopPropagation();
+            }}
+          />
+          <kbd>/</kbd>
+        </label>
+        {/* Labelled as validation: a bare "0 ERR" next to live agent errors read as "nothing failed". */}
+        <button className="issues-btn" onClick={onIssues} title="Validation of the tower file">
+          <span className={`chip ${errors ? 'err' : ''}`}>YAML {errors} ERR</span>
+          <span className={`chip ${warnings ? 'warn' : ''}`}>YAML {warnings} WARN</span>
+        </button>
+        {liveErrors > 0 && (
+          <button className="chip err clickable" onClick={() => useLive.getState().toggleFeed(true)}
+            title="Agents failed on this tower: open the live feed">LIVE {liveErrors} ERR</button>
+        )}
+        <DemoChip />
+        <UpdateChip />
+        <MicButton />
+        <SatChip />
+        <HubChip />
+        <LiveButton flash={flash} />
+        <button className="btn gear" onClick={() => usePrefs.getState().set({ open: true })} title="Settings (,)">⚙</button>
+      </div>
     </header>
   );
 }

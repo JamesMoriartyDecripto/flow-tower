@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useRef } from 'react';
+
 export interface WheelDelta {
   deltaX: number;
   deltaY: number;
@@ -30,4 +32,49 @@ export function edges(el: Scroller): { left: boolean; right: boolean } {
     left: el.scrollLeft > TOLERANCE_PX,
     right: el.scrollWidth - el.clientWidth - el.scrollLeft > TOLERANCE_PX,
   };
+}
+
+/**
+ * Wiring for the top bar's sideways scroll: wheel shift, fade classes on the header, and keeping the
+ * current tower's name in view whenever the stack changes.
+ */
+export function useHeaderScroll(stack: readonly string[]) {
+  const header = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const current = useRef<HTMLButtonElement>(null);
+
+  const syncEdges = useCallback(() => {
+    const el = scroller.current;
+    if (!el || !header.current) return;
+    const { left, right } = edges(el);
+    header.current.classList.toggle('more-left', left);
+    header.current.classList.toggle('more-right', right);
+  }, []);
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const shift = wheelShift(e, el);
+      if (shift === 0) return;
+      e.preventDefault();
+      el.scrollLeft += shift;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('scroll', syncEdges, { passive: true });
+    window.addEventListener('resize', syncEdges);
+    syncEdges();
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('scroll', syncEdges);
+      window.removeEventListener('resize', syncEdges);
+    };
+  }, [syncEdges]);
+
+  useEffect(() => {
+    current.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    syncEdges();
+  }, [stack, syncEdges]);
+
+  return { header, scroller, current };
 }
