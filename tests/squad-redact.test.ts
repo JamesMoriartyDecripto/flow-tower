@@ -70,11 +70,20 @@ describe('redact', () => {
     expect(redact(text)).not.toContain('ann');
   });
 
-  it('returns a 1 MB text without spaces in under 5 s', () => {
-    const text = 'token_key_'.repeat(100_000);
-    const started = performance.now();
-    expect(redact(text)).toBe(text);
-    expect(performance.now() - started).toBeLessThan(5000);
+  it('returns 1 MB texts without spaces in under 1 s', () => {
+    for (const text of ['token_key_'.repeat(100_000), '_key'.repeat(250_000), 'x_pass'.repeat(166_000)]) {
+      const started = performance.now();
+      expect(redact(text)).toBe(text);
+      expect(performance.now() - started).toBeLessThan(1000);
+    }
+  });
+
+  it('hides the value of a long name ending in _key and keeps the name', () => {
+    const name = 'a'.repeat(60);
+    const value = 'b'.repeat(24);
+    const out = redact(`${name}_key=${value}`);
+    expect(out).toContain(`${name}_key=`);
+    expect(out).not.toContain(value);
   });
 });
 
