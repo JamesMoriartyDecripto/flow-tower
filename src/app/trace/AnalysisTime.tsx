@@ -88,7 +88,13 @@ function SpendCard({ events, time, range, onOpen }: Omit<Props, 'phases'> & { ev
             </text>
           </g>
         ))}
-        <path d={`${line}H${W - R}`} fill="none" style={{ stroke: 'var(--dim)' }} strokeWidth={2} strokeLinejoin="round" />
+          <path d={`${line}H${W - R}`} fill="none" style={{ stroke: 'var(--dim)' }} strokeWidth={2} strokeLinejoin="round" />
+        <text x={L} y={H - 5} textAnchor="start" style={{ fill: 'var(--dim)' }}>
+          {clock(time.t(range[0]))}
+        </text>
+        <text x={W - R} y={H - 5} textAnchor="end" style={{ fill: 'var(--dim)' }}>
+          {clock(time.t(range[1]))}
+        </text>
         {steps.map((s) => (
           <circle
             key={s.event.id}

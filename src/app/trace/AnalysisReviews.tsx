@@ -1,7 +1,10 @@
 import type { TraceEvent, TracePhase } from '../../core/trace';
-import { Card, TableToggle } from './chartParts';
+import { Bar, Card, Legend, TableToggle } from './chartParts';
 import { reviewRounds } from './chartRows';
 import { outcomes } from './stats';
+import { TONE } from './tones';
+
+const SEVERITY = ['high', 'medium', 'low'] as const;
 
 function verdictOf(e: TraceEvent): string {
   return e.run?.verdict === 'changes' ? 'asked for changes' : 'approved';
@@ -9,15 +12,22 @@ function verdictOf(e: TraceEvent): string {
 
 function ConvergeCard({ phases }: { phases: TracePhase[] }) {
   const rounds = reviewRounds(phases);
+  const totals = rounds.map((r) => SEVERITY.reduce((sum, s) => sum + r.severity[s], 0));
+  const max = Math.max(1, ...totals);
   return (
     <Card title="Did the reviews converge?" note="Findings per review phase by severity, and each review with its verdict.">
+      {rounds.map((r, i) => (
+        <Bar
+          key={r.name}
+          name={r.name}
+          max={max}
+          label={String(totals[i])}
+          parts={SEVERITY.map((s) => ({ value: r.severity[s], color: TONE[s], tip: `${r.name}: ${r.severity[s]} ${s}` }))}
+        />
+      ))}
+      <Legend items={SEVERITY.map((s): [string, string] => [TONE[s], s])} />
       <ul>
-        {rounds.map((r) => (
-          <li key={r.name}>
-            {`${r.name}: ${r.runs.map((e) => `${e.run?.agent} ${verdictOf(e)}`).join(', ')}. `}
-            {`Findings: ${r.severity.high} high, ${r.severity.medium} medium, ${r.severity.low} low.`}
-          </li>
-        ))}
+        {rounds.flatMap((r) => r.runs.map((e) => <li key={e.id}>{`${r.name} · ${e.run?.agent}: ${verdictOf(e)}`}</li>))}
       </ul>
       <TableToggle>
         <table>
@@ -58,11 +68,9 @@ function OutcomeCard({ reviews }: { reviews: TraceEvent[] }) {
   ];
   return (
     <Card title="How did the objections end?" note={`Of ${total} ${total === 1 ? 'objection' : 'objections'} in these reviews.`}>
-      <ul>
-        {rows.map(([label, n]) => (
-          <li key={label}>{`${label}: ${n}`}</li>
-        ))}
-      </ul>
+      {rows.map(([label, n]) => (
+        <Bar key={label} name={label} max={Math.max(1, total)} label={String(n)} parts={[{ value: n, color: TONE.measure, tip: `${label}: ${n}` }]} />
+      ))}
     </Card>
   );
 }

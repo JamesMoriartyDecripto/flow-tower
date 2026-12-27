@@ -135,6 +135,12 @@ describe('AnalysisPanel', () => {
     expect(html).toContain('How did the spend grow?');
   });
 
+  it('writes the clock time of the start and of the end of the range under the spend chart', () => {
+    const html = render(jobWith(events), events);
+    const start = new Date(0).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    expect(html).toContain(`>${start}</text>`);
+  });
+
   it('shows how the review objections ended, and says which ones have no recorded outcome', () => {
     const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
     const review = event('r', MIN, 2 * MIN, {
@@ -154,10 +160,10 @@ describe('AnalysisPanel', () => {
     };
     const html = render(job, [events[0], review]);
     expect(html).toContain('Did the reviews converge?');
-    expect(html).toContain('Review 1: reviewer asked for changes. Findings: 1 high, 0 medium, 1 low.');
+    expect(html).toContain('Review 1 · reviewer: asked for changes');
     expect(html).toContain('How did the objections end?');
     expect(html).toContain('Of 2 objections in these reviews.');
-    expect(html).toContain('no outcome recorded: 1');
+    expect(html).toContain('no outcome recorded');
   });
 
   it('leaves out the Reviews section when no review ran in range', () => {

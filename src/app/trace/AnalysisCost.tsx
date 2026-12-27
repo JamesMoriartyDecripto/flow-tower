@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceJob, TracePhase } from '../../core/trace';
-import { Bar, Card, Legend, TableToggle, niceMax } from './chartParts';
+import { Bar, Card, Legend, niceMax } from './chartParts';
 import { agentHues, costLegend, modelRows, phaseCosts, runDots } from './costRows';
 import { duration, usd } from './time';
 import { eventsOf } from './view';
@@ -86,7 +86,7 @@ export function AnalysisCost({ job, phases, onOpen }: Props) {
         ))}
         <Legend items={legend} />
         <h3>By model</h3>
-        <TableToggle>
+        <div className="scroll-x">
           <table>
             <thead>
               <tr>
@@ -109,7 +109,7 @@ export function AnalysisCost({ job, phases, onOpen }: Props) {
               ))}
             </tbody>
           </table>
-        </TableToggle>
+        </div>
       </Card>
       <Card
         title="Which runs were slow or expensive?"
