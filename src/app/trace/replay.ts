@@ -59,6 +59,13 @@ export interface ViewFilters {
   query: string;
 }
 
+/** The replay button's text when it is not playing: what a press plays. */
+export function replayLabel(count: number, phase: boolean): string {
+  if (count === 1) return 'Replay event';
+  if (count > 1) return `Replay ${count} events`;
+  return phase ? 'Replay phase' : 'Replay';
+}
+
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 /** The filters that narrow the view, each named in order; empty when the whole job is on screen. */

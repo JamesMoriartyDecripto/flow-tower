@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { filtersText, headAfter, lineAt, REPLAY_MS } from '../src/app/trace/replay';
+import type { TraceEvent, TraceJob } from '../src/core/trace';
+import { filtersText, headAfter, lineAt, REPLAY_MS, replayLabel } from '../src/app/trace/replay';
+import { tickOf } from '../src/app/trace/useReplay';
+import { useTrace } from '../src/app/trace/store';
 
 describe('replay timing', () => {
   it('crosses the whole range in about 30 seconds at speed 1', () => {
@@ -87,5 +90,82 @@ describe('filtersText', () => {
     expect(
       filtersText({ range: [0.1, 0.5], hidden: new Set(['model']), picked: new Set(['a', 'b']), query: 'fail' }),
     ).toEqual(['time 10%–50%', 'hidden lanes: model', '2 picked events', 'search "fail"']);
+  });
+});
+
+describe('replayLabel', () => {
+  it('names one event when the clip is one event', () => {
+    expect(replayLabel(1, false)).toBe('Replay event');
+  });
+
+  it('counts the events when the clip is more than one', () => {
+    expect(replayLabel(3, false)).toBe('Replay 3 events');
+  });
+
+  it('names the phase when a phase is open and no event is picked', () => {
+    expect(replayLabel(0, true)).toBe('Replay phase');
+  });
+
+  it('is plain Replay when nothing is open', () => {
+    expect(replayLabel(0, false)).toBe('Replay');
+  });
+});
+
+const event = (id: string, start: number, end: number): TraceEvent => ({
+  id,
+  phase: 0,
+  who: 'model',
+  kind: 'step',
+  title: id,
+  start,
+  end,
+  failed: false,
+});
+
+// The job runs from 0 to 1000 ms, so the axis share of a time is time / 1000.
+const job: TraceJob = {
+  id: 'job',
+  source: 'test',
+  phases: [
+    {
+      name: 'work',
+      kind: 'work',
+      events: [event('first', 0, 100), event('second', 200, 300), event('last', 900, 1000)],
+    },
+  ],
+};
+
+/** Opens a replay of the clip with the given events, the playhead at `head`. */
+function clipOf(pinned: string[], head: number, from?: number) {
+  useTrace.setState({ job, range: [0, 1], settled: [0, 1], event: undefined, pinned, head, from, playing: true, speed: 1 });
+  return useTrace.getState();
+}
+
+describe('tickOf', () => {
+  it('plays one event of a job that goes on to its own end, then stops', () => {
+    const state = clipOf(['first'], 0);
+    const mid = tickOf(state, 3000, 1);
+    expect(mid.head).toBeCloseTo(0.05);
+    expect(mid.playing).toBe(true);
+    expect(tickOf(state, 10000, 1)).toEqual({ head: 0.1, playing: false });
+  });
+
+  it('never gives a head between two events that are apart', () => {
+    const state = clipOf(['first', 'second'], 0);
+    for (let elapsed = 0; elapsed < 6000; elapsed += 100) {
+      const { head } = tickOf(state, elapsed, 1);
+      expect(head <= 0.1 || head >= 0.2).toBe(true);
+    }
+    expect(tickOf(state, 10000, 1)).toEqual({ head: 0.3, playing: false });
+  });
+
+  it('starts over from the first event when replay is pressed again after the end', () => {
+    const state = clipOf(['first'], 0.1);
+    expect(tickOf(state, 0, 1)).toEqual({ head: 0, playing: true });
+  });
+
+  it('respects a chosen start inside the event', () => {
+    const state = clipOf(['first'], 0.05, 0.05);
+    expect(tickOf(state, 0, 1)).toEqual({ head: 0.05, playing: true });
   });
 });

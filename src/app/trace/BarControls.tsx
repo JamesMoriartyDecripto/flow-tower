@@ -1,9 +1,9 @@
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceJob } from '../../core/trace';
-import { filtersText } from './replay';
+import { filtersText, replayLabel } from './replay';
 import { axisOf } from './selectors';
 import { Share } from './Share';
-import { useTrace } from './store';
+import { clipIds, useTrace } from './store';
 import { NO_SCOPE, selectGroups, selectValue } from './scope';
 import { clock } from './time';
 import { eventsOf, isProblem } from './view';
@@ -13,7 +13,7 @@ const SPEEDS = [1, 2, 4, 0.5];
 
 /** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
 export function BarControls({ job }: { job?: TraceJob }) {
-  const { jobs, opened, open, showOpened, playing, speed, range, hidden, picked, query, atEnd, step, nextProblem, search, showWhole, scope } =
+  const { jobs, opened, open, showOpened, playing, speed, range, hidden, picked, query, atEnd, replay, step, nextProblem, search, showWhole, scope } =
     useTrace(
       useShallow((s) => ({
         jobs: s.jobs,
@@ -27,6 +27,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
         picked: s.picked,
         query: s.query,
         atEnd: s.head === 1,
+        replay: replayLabel(clipIds(s).length, s.phase !== undefined),
         step: s.step,
         nextProblem: s.nextProblem,
         search: s.search,
@@ -74,7 +75,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
         </select>
       )}
       <button className="btn" onClick={() => useTrace.setState({ playing: !playing })}>
-        {playing ? 'Pause' : 'Replay'}
+        {playing ? 'Pause' : replay}
       </button>
       <select aria-label="Speed" value={speed} onChange={(e) => useTrace.setState({ speed: Number(e.target.value) })}>
         {SPEEDS.map((s) => (
