@@ -301,6 +301,58 @@ test('on a phone-sized window nothing in the trace is wider than the window', as
   await expectNothingWiderThanWindow(page, 390);
 });
 
+/** Opens the Analysis tab of the trace on screen. */
+async function openAnalysis(page: Page) {
+  await openTrace(page);
+  await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Analysis' })).toBeVisible();
+}
+
+test('Analysis asks the four questions in order, before the charts, and Did it work? has an answer', async ({ page }) => {
+  await openAnalysis(page);
+  const titles = [
+    'Did it work?',
+    'What went well, and what went wrong?',
+    'What to improve in the tower?',
+    'Is this normal?',
+  ];
+  const tops = await Promise.all(
+    [...titles, 'Overview'].map(async (title) => (await page.getByRole('heading', { name: title, exact: true }).boundingBox())!.y),
+  );
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  await expect(page.locator('p.answer')).toHaveText(/^(Yes|Not yet|No|Not recorded)$/);
+});
+
+test('a click on a point of what went wrong selects its events in the time bar', async ({ page }) => {
+  await openAnalysis(page);
+  await page.locator('h3:text-is("Went wrong") + ul button.row').first().click();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toContainText(/picked events/);
+});
+
+test('the sections of Analysis are closed at first, and the Cost jump button opens Cost', async ({ page }) => {
+  await openAnalysis(page);
+  const cost = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Cost$/ }) });
+  await expect(page.locator('details').first()).not.toHaveAttribute('open');
+  await expect(cost).not.toHaveAttribute('open');
+
+  await page.getByRole('button', { name: 'Cost', exact: true }).click();
+  await expect(cost).toHaveAttribute('open', '');
+  await expect(cost.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
+});
+
+test.describe('the analysis fits the window', () => {
+  for (const [width, height] of [
+    [1366, 768],
+    [800, 600],
+  ] as const) {
+    test(`nothing is wider than ${width}x${height} on Analysis`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openAnalysis(page);
+      await expectNothingWiderThanWindow(page, width);
+    });
+  }
+});
+
 /** The value of the "Start of the replay" slider, as a number. */
 async function head(page: Page): Promise<number> {
   return Number(await page.getByRole('slider', { name: 'Start of the replay' }).getAttribute('aria-valuenow'));
