@@ -9,6 +9,23 @@ const camera = (page: Page) => page.evaluate(() => {
   return { distance: c.distance, x: t.x, y: t.y, z: t.z };
 });
 
+type Vec = { x: number; y: number; z: number; distanceTo(v: Vec): number };
+
+const goalDistance = (page: Page) => page.evaluate(() => {
+  const { camera, controls } = (window as unknown as { __flowTower: { three: { get(): { camera: { position: { clone(): Vec } }; controls: { getPosition(out: Vec, enableTransition: boolean): Vec; getTarget(out: Vec, enableTransition: boolean): Vec } } } } })
+    .__flowTower.three.get();
+  const position = controls.getPosition(camera.position.clone(), true);
+  const target = controls.getTarget(camera.position.clone(), true);
+  return position.distanceTo(target);
+});
+
+const goalTarget = (page: Page) => page.evaluate(() => {
+  const { camera, controls } = (window as unknown as { __flowTower: { three: { get(): { camera: { position: { clone(): Vec } }; controls: { getTarget(out: Vec, enableTransition: boolean): Vec } } } } })
+    .__flowTower.three.get();
+  const target = controls.getTarget(camera.position.clone(), true);
+  return { x: target.x, z: target.z };
+});
+
 /**
  * Waits until the camera has stopped gliding (three reads 250 ms apart agree on distance and x) and returns it.
  * The camera eases for well over a second after a key, so a fixed wait can read it mid-glide.
@@ -62,16 +79,27 @@ test('zoom is kept when moving to the next node of the same layer', async ({ pag
   await openProject(page, DEV);
   await pressUntil(page, 'PageDown', (s) => s.focusedLayer === 0);
   await pressUntil(page, 'PageDown', (s) => s.focusedLayer === 1);
+  const beforeSelect = await goalDistance(page);
   await pressUntil(page, 'ArrowRight', (s) => !!s.selected);
-  const unzoomed = (await settledCamera(page)).distance;
+  await expect
+    .poll(() => goalDistance(page), { message: 'goal after selecting' })
+    .not.toBe(beforeSelect);
+  const unzoomed = await goalDistance(page);
   for (let i = 0; i < 4; i++) await page.keyboard.press('+');
   await expect
-    .poll(async () => (await settledCamera(page)).distance, { message: 'closer after zooming in' })
+    .poll(() => goalDistance(page), { message: 'closer after zooming in' })
     .toBeLessThan(unzoomed * 0.6);
-  const zoomed = (await settledCamera(page)).distance;
+  const zoomed = await goalDistance(page);
   const first = (await state(page)).selected;
+  const aimedAt = await goalTarget(page);
   await pressUntil(page, 'ArrowRight', (s) => s.selected !== first);
-  expect(Math.abs((await settledCamera(page)).distance - zoomed), 'camera distance after selecting the neighbour').toBeLessThan(0.5);
+  await expect
+    .poll(async () => {
+      const t = await goalTarget(page);
+      return t.x !== aimedAt.x || t.z !== aimedAt.z;
+    }, { message: 'camera aimed at the neighbour' })
+    .toBe(true);
+  expect(Math.abs((await goalDistance(page)) - zoomed), 'camera distance after selecting the neighbour').toBeLessThan(0.5);
 });
 
 test('coming back from a nested tower aims at the node that opened it', async ({ page }) => {
