@@ -1,6 +1,7 @@
 import { createRef, type RefObject } from 'react';
 import type { TraceEvent, TraceJob } from '../../core/trace';
 import { AnalysisTime } from './AnalysisTime';
+import { AnalysisCost } from './AnalysisCost';
 import { AnalysisReviews } from './AnalysisReviews';
 import { AnalysisWork } from './AnalysisWork';
 import { Bar, Card, Legend, TableToggle } from './chartParts';
@@ -20,6 +21,7 @@ const standsRef = createRef<HTMLElement>();
 const timeRef = createRef<HTMLElement>();
 const reviewsRef = createRef<HTMLElement>();
 const workRef = createRef<HTMLElement>();
+const costRef = createRef<HTMLElement>();
 const wrongRef = createRef<HTMLElement>();
 const SECTIONS: [string, RefObject<HTMLElement | null>][] = [
   ['Overview', overviewRef],
@@ -27,6 +29,7 @@ const SECTIONS: [string, RefObject<HTMLElement | null>][] = [
   ['Time', timeRef],
   ['Reviews', reviewsRef],
   ['Work', workRef],
+  ['Cost', costRef],
   ['What went wrong, and when?', wrongRef],
 ];
 
@@ -151,6 +154,10 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
             <section ref={workRef}>
               <h1>Work</h1>
               <AnalysisWork phases={phases} />
+            </section>
+            <section ref={costRef}>
+              <h1>Cost</h1>
+              <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
             </section>
             <section ref={wrongRef}>
               <h1>What went wrong, and when?</h1>
