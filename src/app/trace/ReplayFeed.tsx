@@ -66,7 +66,7 @@ function FeedBody() {
       </div>
       <div className="feed">
         {feedAt(lines, moment, filter).map((line) => (
-          <button type="button" key={line.id} className={`feed-row ${line.tone}`} title={`${clock(line.at, started)} ${line.who} ${line.what}`} onClick={() => useTrace.getState().openCall(line.event, line.step, axisOf(job).x(line.at))}>
+          <button type="button" key={line.id} className={`feed-row ${line.tone}`} title={`${clock(line.at, started)} ${line.who} ${line.full}`} onClick={() => useTrace.getState().openCall(line.event, line.step, axisOf(job).x(line.at))}>
             <span className="t">{clock(line.at, started)}</span>
             <span className="k">{GLYPH[line.tone]}</span>
             <span className="msg">

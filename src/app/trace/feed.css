@@ -6,7 +6,7 @@
 .trace-feed > * { flex: none; }
 .trace-feed > .feed { flex: 1; min-height: 0; overflow-y: auto; }
 .trace-feed .feed-row, .trace-feed .feed-now { flex: none; line-height: 20px; }
-.feed-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.feed-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-right: 36px; }
 .feed-errors { color: var(--live-error); }
 .feed-now span { display: block; }
 .feed-filters button { padding: 4px 8px; border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; }

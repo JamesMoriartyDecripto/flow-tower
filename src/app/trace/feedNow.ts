@@ -1,4 +1,5 @@
 import type { TraceEvent, TraceStep } from '../../core/trace';
+import { shortTarget } from './feedModel';
 import { usd } from './time';
 import { countOf } from './words';
 
@@ -31,7 +32,7 @@ function costSoFar(steps: TraceStep[], t: number): { calls: number; cost?: numbe
 function doing(step: TraceStep | undefined): string {
   if (!step) return 'starting';
   if (step.kind === 'call') return 'waiting for the model';
-  return step.target ? `${step.name} ${step.target}` : step.name;
+  return step.target ? `${step.name} ${shortTarget(step.target)}` : step.name;
 }
 
 /** The two lines of a working run: agent and model; what it does, its calls and cost so far. */

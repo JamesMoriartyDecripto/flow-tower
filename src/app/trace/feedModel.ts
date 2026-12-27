@@ -7,6 +7,7 @@ export interface FeedLine {
   tone: 'run' | 'done' | 'error' | 'info';
   who: string;
   what: string;
+  full: string;
   event: string;
   step?: number;
   count: number;
@@ -14,17 +15,24 @@ export interface FeedLine {
 
 export type FeedFilter = 'all' | 'calls' | 'errors';
 
-function lineOf(event: TraceEvent, part: string, at: number, tone: FeedLine['tone'], what: string, step?: number): FeedLine {
-  return { id: `${event.id}:${part}`, at, tone, who: trackOf(event), what, event: event.id, step, count: 1 };
+/** The last two parts of a path such as `src/app/trace/Lanes.tsx`; any other target is shown as it is. */
+export function shortTarget(target: string): string {
+  if (!target.includes('/') || target.includes(' ')) return target;
+  return target.split('/').slice(-2).join('/');
+}
+
+function lineOf(event: TraceEvent, part: string, at: number, tone: FeedLine['tone'], what: string, step?: number, full = what): FeedLine {
+  return { id: `${event.id}:${part}`, at, tone, who: trackOf(event), what, full, event: event.id, step, count: 1 };
 }
 
 function stepLines(event: TraceEvent, run: TraceRun): FeedLine[] {
   if (run.rebuilt) return [];
   return run.steps.flatMap((step: TraceStep, index) => {
     if (step.kind === 'call' && !step.failed) return [];
-    const what = step.target ? `${step.name} ${step.target}` : step.name;
+    const full = step.target ? `${step.name} ${step.target}` : step.name;
+    const what = step.target ? `${step.name} ${shortTarget(step.target)}` : step.name;
     const tone = step.failed ? 'error' : 'done';
-    return [lineOf(event, `step${index}`, step.end, tone, what, index)];
+    return [lineOf(event, `step${index}`, step.end, tone, what, index, full)];
   });
 }
 
@@ -88,7 +96,7 @@ export function feedAt(lines: FeedLine[], t: number, filter: FeedFilter, limit =
     const line = lines[i];
     if (!keeps(line, filter)) continue;
     const last = out.at(-1);
-    if (last && last.event === line.event && last.what === line.what && last.tone === line.tone) last.count += line.count;
+    if (last && last.event === line.event && last.full === line.full && last.tone === line.tone) last.count += line.count;
     else out.push({ ...line });
   }
   return out;
