@@ -59,6 +59,19 @@ for (const width of WIDTHS) {
   });
 }
 
+test('after the window narrows to 390px the current tower name is inside the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: HEIGHT });
+  await openNested(page);
+  await page.setViewportSize({ width: 390, height: HEIGHT });
+  const current = page.locator('nav.crumbs button.current');
+  await expect
+    .poll(async () => {
+      const box = await current.boundingBox();
+      return box !== null && box.x >= 0 && box.x + box.width <= 390;
+    })
+    .toBe(true);
+});
+
 test('at 800px a vertical wheel over the header scrolls the breadcrumb sideways', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: HEIGHT });
   await openNested(page);

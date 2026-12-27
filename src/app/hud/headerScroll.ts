@@ -62,12 +62,25 @@ export function useHeaderScroll(stack: readonly string[]) {
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('scroll', syncEdges, { passive: true });
-    window.addEventListener('resize', syncEdges);
+    let width = el.clientWidth;
+    const resizeObserver = new ResizeObserver(() => {
+      if (el.clientWidth !== width) {
+        width = el.clientWidth;
+        if (!el.contains(document.activeElement)) {
+          current.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        }
+      }
+      syncEdges();
+    });
+    resizeObserver.observe(el);
+    const mutationObserver = new MutationObserver(syncEdges);
+    mutationObserver.observe(el, { childList: true, subtree: true, characterData: true });
     syncEdges();
     return () => {
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('scroll', syncEdges);
-      window.removeEventListener('resize', syncEdges);
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
     };
   }, [syncEdges]);
 
