@@ -83,9 +83,11 @@ input { font: inherit; color: inherit; }
 .topbar.more-left .topbar-scroll { --fade-left: 24px; }
 .topbar.more-right .topbar-scroll { --fade-right: 24px; }
 .topbar-fixed { flex: none; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.info-only { display: none; }
 @media (max-width: 900px) {
   .topbar-fixed { gap: 6px; }
   .topbar-fixed .none { display: none; }
+  .topbar-fixed .info-only { display: inline-flex; }
   .topbar-fixed > button { min-width: 32px; min-height: 32px; }
   .topbar-fixed .btn-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

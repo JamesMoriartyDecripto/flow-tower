@@ -115,6 +115,33 @@ test('at 390px the scroller is at least 120px wide', async ({ page }) => {
   expect(box!.width).toBeGreaterThanOrEqual(120);
 });
 
+/** Replaces the issues of the open tower with a new list, so the store notifies its subscribers. */
+async function setTowerIssues(page: Page, issues: object[]) {
+  await page.evaluate(`(() => {
+    const s = window.__flowTower.store;
+    const { workspace, stack } = s.getState();
+    const id = stack[stack.length - 1];
+    const tower = workspace.towers[id];
+    s.setState({ workspace: { ...workspace, towers: { ...workspace.towers, [id]: { ...tower, issues: ${JSON.stringify(issues)} } } } });
+  })()`);
+}
+
+test('at 800px a tower with only notes opens its validation panel from the info chip', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: HEIGHT });
+  await openNested(page);
+  await setTowerIssues(page, [{ level: 'info', message: 'Only a note here' }]);
+  await expect(page.locator('button.issues-btn .info-only')).toBeVisible();
+  await page.locator('button.issues-btn').click();
+  await expect(page.locator('.issues .issue', { hasText: 'Only a note here' })).toBeVisible();
+});
+
+test('at 800px a tower with no issues hides the validation button', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: HEIGHT });
+  await openNested(page);
+  await setTowerIssues(page, []);
+  await expect(page.locator('button.issues-btn')).toBeHidden();
+});
+
 test('at 800px a wheel over the header leaves the settings where they were', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: HEIGHT });
   await openNested(page);

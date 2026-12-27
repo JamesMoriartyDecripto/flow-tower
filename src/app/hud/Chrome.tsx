@@ -51,6 +51,7 @@ export function TopBar({ onIssues }: { onIssues(): void }) {
   const issues = tower?.issues ?? [];
   const errors = issues.filter((i) => i.level === 'error').length;
   const warnings = issues.filter((i) => i.level === 'warning').length;
+  const info = issues.filter((i) => i.level === 'info').length;
   // The LIVE error chip counts what the feed shows for this tower: the same scope as the Tower filter.
   const liveEvents = useLive((s) => s.events);
   const desc = useDescendants();
@@ -107,9 +108,10 @@ export function TopBar({ onIssues }: { onIssues(): void }) {
       </div>
       <div className="topbar-fixed">
         {/* Labelled as validation: a bare "0 ERR" next to live agent errors read as "nothing failed". */}
-        <button className={`issues-btn ${errors || warnings ? '' : 'none'}`} onClick={onIssues} title="Validation of the tower file">
+        <button className={`issues-btn ${errors || warnings || info ? '' : 'none'}`} onClick={onIssues} title="Validation of the tower file">
           <span className={`chip ${errors ? 'err' : 'none'}`}>YAML {errors} ERR</span>
           <span className={`chip ${warnings ? 'warn' : 'none'}`}>YAML {warnings} WARN</span>
+          {!errors && !warnings && info > 0 && <span className="chip info-only">YAML {info} INFO</span>}
         </button>
         {liveErrors > 0 && (
           <button className="chip err clickable" onClick={() => useLive.getState().toggleFeed(true)}
