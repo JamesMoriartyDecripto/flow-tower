@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TraceEvent } from '../src/core/trace';
 import { clearGaps, laneRows, placed, ticks } from '../src/app/trace/barModel';
 import { axis } from '../src/app/trace/time';
@@ -35,6 +35,15 @@ describe('ticks', () => {
   it('puts no tick inside a compressed gap', () => {
     const ts = ticks(axis([{ start: 0, end: MIN }, { start: 30 * MIN, end: 31 * MIN }], true), [0, 1]);
     expect(ts.map((t) => t.t)).toEqual([0, MIN, 30 * MIN]);
+  });
+
+  it('jumps over a 100 year pause with few axis calls, keeping the ticks on both sides', () => {
+    const YEAR = 365 * 24 * 36e5;
+    const base = axis([{ start: 0, end: MIN }, { start: 100 * YEAR, end: 100 * YEAR + MIN }], true);
+    const x = vi.fn(base.x);
+    const ts = ticks({ ...base, x }, [0, 1]);
+    expect(x.mock.calls.length).toBeLessThan(1000);
+    expect(ts.map((t) => t.t)).toEqual([0, MIN, 100 * YEAR]);
   });
 
   it('skips a tick closer than 6% of the width to the one before', () => {

@@ -86,6 +86,7 @@ function lengthToTime(spans: Span[], x: number): number {
 export function axis(events: Timed[], compress: boolean): TimeAxis {
   if (events.length === 0) return { gaps: [], width: 1, x: () => 0, t: () => 0 };
   const { spans, length } = buildSpans(events, compress);
+  if (length === 0) return { gaps: [], width: 1, x: () => 0, t: () => events[0].start };
   const width = length || 1;
   return {
     gaps: spans

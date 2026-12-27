@@ -36,12 +36,17 @@ export function ticks(axis: TimeAxis, [a, b]: Visible): Tick[] {
   const hidden = axis.gaps.reduce((sum, g) => sum + Math.max(0, Math.min(t1, g.to) - Math.max(t0, g.from)), 0);
   const step = stepOf(Math.max(MIN_MS, t1 - t0 - hidden));
   const out: Tick[] = [];
-  for (let t = Math.ceil(t0 / step) * step; t < t1; t += step) {
-    if (axis.gaps.some((g) => t > g.from && t < g.to)) continue;
+  let t = Math.ceil(t0 / step) * step;
+  while (t < t1) {
+    const gap = axis.gaps.find((g) => t > g.from && t < g.to);
+    if (gap) {
+      t = Math.ceil(gap.to / step) * step;
+      continue;
+    }
     const x = (axis.x(t) - a) / (b - a);
     const last = out.at(-1);
-    if (last && x - last.x < MIN_SPACING) continue;
-    out.push({ t, x });
+    if (!last || x - last.x >= MIN_SPACING) out.push({ t, x });
+    t += step;
   }
   return out;
 }

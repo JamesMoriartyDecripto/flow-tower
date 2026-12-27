@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
 import { useTrace } from '../src/app/trace/store';
+import { shownEvents } from '../src/app/trace/selectors';
 
 const MIN = 60e3;
 
@@ -18,7 +19,7 @@ const job: TraceJob = {
   source: 'squad',
   phases: [
     { name: 'Plan', kind: 'plan', events: [event('p1', 0, MIN, { who: 'person', run: undefined }), event('a1', MIN, 2 * MIN, { run: run('architect') })] },
-    { name: 'Review', kind: 'review', events: [event('r1', 20 * MIN, 21 * MIN, { run: run('reviewer', { verdict: 'changes' }) }), event('r2', 21 * MIN, 22 * MIN, { failed: true })] },
+    { name: 'Review', kind: 'review', events: [event('r1', 20 * MIN, 21 * MIN, { phase: 1, run: run('reviewer', { verdict: 'changes' }) }), event('r2', 21 * MIN, 22 * MIN, { phase: 1, failed: true })] },
   ],
 };
 
@@ -86,6 +87,25 @@ describe('trace store: the list and opening a job', () => {
     expect(useTrace.getState()).toMatchObject({ job: undefined, status: 'error' });
   });
 
+  it('stops playing when a job is opened', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jobJson(job)));
+    useTrace.setState({ playing: true });
+    await useTrace.getState().open({ source: 'squad', project: null, job: 'a' });
+    expect(useTrace.getState().playing).toBe(false);
+  });
+
+  it('stops playing when a file is opened', () => {
+    useTrace.setState({ playing: true });
+    useTrace.getState().openFile({ job, from: '', made: 0, texts: {} });
+    expect(useTrace.getState().playing).toBe(false);
+  });
+
+  it('stops playing when an opened job is shown', () => {
+    useTrace.setState({ playing: true });
+    useTrace.getState().showOpened({ job, from: '', made: 0, texts: {} });
+    expect(useTrace.getState().playing).toBe(false);
+  });
+
   it('never lets a slower older answer replace a newer job', async () => {
     const older = deferred<unknown>();
     const newer = deferred<unknown>();
@@ -127,6 +147,24 @@ describe('trace store: spaces', () => {
     expect(useTrace.getState().space).toBe('trace');
     expect(fetchMock.mock.calls[1][0]).toBe('/api/traces/job?source=squad&project=flow-tower&job=newest');
     expect(useTrace.getState().job).toEqual(job);
+  });
+
+  it('does not replace a file opened while the job list loads', async () => {
+    const list = deferred<unknown>();
+    const fetchMock = vi.fn((url: string) => (url === '/api/traces' ? list.promise : Promise.resolve(jobJson(job))));
+    vi.stubGlobal('fetch', fetchMock);
+    const entering = useTrace.getState().goTo('trace');
+    useTrace.getState().openFile({ job: { ...job, id: 'picked' }, from: '', made: 0, texts: {} });
+    list.resolve(listJson([summary('newest')]));
+    await entering;
+    expect(useTrace.getState().job?.id).toBe('picked');
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/traces']);
+  });
+
+  it('goes to the tower space when the shown job is removed and nothing else is open', () => {
+    useTrace.setState({ space: 'trace', job, opened: [{ job, from: '', made: 0, texts: {} }] });
+    useTrace.getState().removeOpened(job);
+    expect(useTrace.getState()).toMatchObject({ job: undefined, space: 'tower' });
   });
 
   it('keeps the open job when analysis is entered', async () => {
@@ -196,6 +234,22 @@ describe('trace store: phases', () => {
     expect(useTrace.getState().range[0]).toBe(0);
   });
 
+  it('shows only the events of the phase when its range ends where the next phase starts', () => {
+    const flow: TraceJob = {
+      id: 'flow',
+      source: 'squad',
+      phases: [
+        { name: 'Build', kind: 'work', events: [event('b1', 0, MIN, { phase: 0 })] },
+        { name: 'Review 1', kind: 'review', events: [event('r1', MIN, 2 * MIN, { phase: 1 })] },
+        { name: 'Fix 1', kind: 'work', events: [event('f1', 2 * MIN, 3 * MIN, { phase: 2 })] },
+      ],
+    };
+    useTrace.setState({ job: flow });
+    useTrace.getState().showPhase(1, false);
+    const s = useTrace.getState();
+    expect(shownEvents(flow, s.compress, s.range, s.hidden).map((e) => e.id)).toEqual(['r1']);
+  });
+
   it('ignores a phase that does not exist', () => {
     useTrace.getState().showPhase(9, false);
     expect(useTrace.getState()).toMatchObject({ phase: undefined, range: [0, 1] });
@@ -217,6 +271,18 @@ describe('trace store: events', () => {
     // r1 runs at 20 min, after the compressed gap: the range must reach past the Review phase's start.
     expect(s.range[0]).toBe(0);
     expect(s.range[1]).toBeGreaterThan(0.75);
+  });
+
+  it('closes the open phase when the event belongs to another one', () => {
+    useTrace.setState({ phase: 0 });
+    useTrace.getState().openEvent('r1');
+    expect(useTrace.getState()).toMatchObject({ event: 'r1', phase: undefined });
+  });
+
+  it('keeps the open phase when the event belongs to it', () => {
+    useTrace.setState({ phase: 0 });
+    useTrace.getState().openEvent('a1');
+    expect(useTrace.getState().phase).toBe(0);
   });
 
   it('keeps the range when the event is already inside it', () => {

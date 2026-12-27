@@ -27,7 +27,9 @@ export const shownEvents = memo(
     return eventsOf(job).filter((event) => {
       const from = time.x(event.start);
       const to = time.x(event.end);
-      return to >= range[0] && from <= range[1] && !hidden.has(trackOf(event));
+      const endsAfterStart = to > range[0] || from === range[0];
+      const startsBeforeEnd = from < range[1] || range[1] === 1;
+      return endsAfterStart && startsBeforeEnd && !hidden.has(trackOf(event));
     });
   },
 );
