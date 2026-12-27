@@ -1,25 +1,15 @@
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceJob } from '../../core/trace';
-import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { filtersText } from './replay';
 import { axisOf } from './selectors';
 import { Share } from './Share';
 import { useTrace } from './store';
-import { NO_SCOPE, selectGroups } from './scope';
+import { NO_SCOPE, selectGroups, selectValue } from './scope';
 import { clock } from './time';
 import { eventsOf, isProblem } from './view';
 import { jobLabel } from './words';
 
 const SPEEDS = [1, 2, 4, 0.5];
-
-function isOpen(listed: TraceJobSummary, job: TraceJob | undefined): boolean {
-  return (
-    job !== undefined &&
-    listed.source === job.source &&
-    (listed.project ?? null) === (job.project ?? null) &&
-    (listed.job ?? null) === (job.job ?? null)
-  );
-}
 
 /** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
 export function BarControls({ job }: { job?: TraceJob }) {
@@ -32,7 +22,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
         showOpened: s.showOpened,
         playing: s.playing,
         speed: s.speed,
-        range: s.range,
+        range: s.settled,
         hidden: s.hidden,
         picked: s.picked,
         query: s.query,
@@ -53,9 +43,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
       </option>
     );
   };
-  const listed = jobs.findIndex((j) => isOpen(j, job));
-  const openedAt = opened.findIndex((o) => o.job === job);
-  const jobValue = listed >= 0 ? `listed:${listed}` : openedAt >= 0 ? `opened:${openedAt}` : '';
+  const jobValue = selectValue(jobs, opened, scope, job);
   const problems = job ? eventsOf(job).filter(isProblem).length : 0;
   const filters = filtersText({ range, hidden, picked, query });
   const time = job && axisOf(job);

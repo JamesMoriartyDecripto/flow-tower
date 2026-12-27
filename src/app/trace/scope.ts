@@ -46,6 +46,29 @@ export function selectGroups<T extends ScopeJob, O extends { job: ScopeJob }>(jo
   return { own, others, imported: opened.filter((o) => belongs(scope, o.job.tower)) };
 }
 
+interface Named extends ScopeJob {
+  source: string;
+  job?: string | null;
+}
+
+function isOpen(listed: Named, job: Named | undefined): boolean {
+  return (
+    job !== undefined &&
+    listed.source === job.source &&
+    (listed.project ?? null) === (job.project ?? null) &&
+    (listed.job ?? null) === (job.job ?? null)
+  );
+}
+
+/** The value the job select shows for `job`: its option when the select offers one, else '' (no option carries it). */
+export function selectValue(jobs: Named[], opened: { job: Named }[], scope: Scope, job: Named | undefined): string {
+  const listed = jobs.findIndex((j) => isOpen(j, job));
+  if (listed >= 0 && belongs(scope, jobs[listed].tower)) return `listed:${listed}`;
+  const openedAt = opened.findIndex((o) => o.job === job);
+  if (openedAt >= 0 && belongs(scope, opened[openedAt].job.tower)) return `opened:${openedAt}`;
+  return '';
+}
+
 /** The opened files whose tower is not in the scope. */
 export function strayFiles<O extends { job: ScopeJob }>(opened: O[], scope: Scope): O[] {
   return opened.filter((o) => !belongs(scope, o.job.tower));

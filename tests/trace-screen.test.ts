@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { selectGroups, type Scope } from '../src/app/trace/scope';
+import { selectGroups, selectValue, type Scope } from '../src/app/trace/scope';
 import { emptyTraceText, jobPlace } from '../src/app/trace/words';
 
 const scope: Scope = { names: ['Flow Tower'], repo: 'flow-tower' };
 const job = (tower: string | null, project: string | null, id: string) => ({ tower, project, id });
+const summary = (tower: string | null, project: string | null, id: string) => ({ source: 'squad', ...job(tower, project, id), job: id });
+
+describe('job select value', () => {
+  it('names the option of a job the select lists, the file of this tower, or nothing for a file of another tower', () => {
+    const listed = summary('Flow Tower', 'flow-tower', 'own');
+    const imported = { job: { source: 'squad', ...job('Flow Tower', 'other-repo', 'imported') } };
+    const foreign = { job: { source: 'squad', ...job('Elsewhere', null, 'foreign') } };
+
+    expect(selectValue([listed], [], scope, listed)).toBe('listed:0');
+    expect(selectValue([], [imported], scope, imported.job)).toBe('opened:0');
+    expect(selectValue([], [foreign], scope, foreign.job)).toBe('');
+  });
+
+  it('is empty for a listed job of another tower, which the select does not offer', () => {
+    const stranger = summary('Elsewhere', 'flow-tower', 'stranger');
+    expect(selectValue([stranger], [], scope, stranger)).toBe('');
+  });
+});
 
 describe('job select groups', () => {
   it('puts this project first, other projects of the tower next, and opened files of the tower last', () => {

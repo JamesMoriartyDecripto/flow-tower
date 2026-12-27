@@ -202,7 +202,7 @@ export function Analysis() {
   const { job, range, hidden, picked, query, pick, openEvent, goTo } = useTrace(
     useShallow((s) => ({
       job: s.job,
-      range: s.range,
+      range: s.settled,
       hidden: s.hidden,
       picked: s.picked,
       query: s.query,

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
+import { wheelRange } from '../src/app/trace/laneHands';
+import { runTraceAction } from '../src/app/trace/keys';
 import { rangeAsked, useTrace } from '../src/app/trace/store';
 
 const MIN = 60e3;
@@ -103,5 +105,28 @@ describe('trace store: a gesture moves the range once per frame', () => {
     useTrace.getState().setRange([0.2, 0.4]);
     expect(useTrace.getState().range).toEqual([0.2, 0.4]);
     expect(useTrace.getState().settled).toEqual([0.2, 0.4]);
+  });
+
+  it('moves the range ten wheel steps when each step starts from rangeAsked in one frame', () => {
+    const box = { left: 0, top: 0, width: 100, height: 10 } as DOMRect;
+    useTrace.setState({ range: [0.1, 0.3] });
+    const wheel = { deltaX: 0, deltaY: 80, shiftKey: true, ctrlKey: false, clientX: 0 } as WheelEvent;
+    for (let i = 0; i < 10; i++) {
+      const next = wheelRange(wheel, rangeAsked(), box, false);
+      if (next) useTrace.getState().moveRange(...next);
+    }
+    runFrame();
+    const [a, b] = useTrace.getState().range;
+    expect(a).toBeCloseTo(0.3);
+    expect(b).toBeCloseTo(0.5);
+  });
+});
+
+describe('Esc from a phase', () => {
+  it('resets the range and the settled range to the whole job', () => {
+    useTrace.setState({ job, phase: 0, range: [0, 0.1], settled: [0, 0.1] });
+    runTraceAction('back');
+    expect(useTrace.getState().range).toEqual([0, 1]);
+    expect(useTrace.getState().settled).toEqual([0, 1]);
   });
 });
