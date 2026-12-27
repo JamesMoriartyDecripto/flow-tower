@@ -1,7 +1,9 @@
 import { createRef, type RefObject } from 'react';
 import type { TraceEvent, TraceJob } from '../../core/trace';
 import { AnalysisTime } from './AnalysisTime';
+import { AnalysisReviews } from './AnalysisReviews';
 import { Bar, Card, Legend, TableToggle } from './chartParts';
+import { reviewRounds } from './chartRows';
 import { axisOf, focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { busy, costOf, remarks, span } from './stats';
@@ -15,11 +17,13 @@ const IDLE = 'var(--line)';
 const overviewRef = createRef<HTMLElement>();
 const standsRef = createRef<HTMLElement>();
 const timeRef = createRef<HTMLElement>();
+const reviewsRef = createRef<HTMLElement>();
 const wrongRef = createRef<HTMLElement>();
 const SECTIONS: [string, RefObject<HTMLElement | null>][] = [
   ['Overview', overviewRef],
   ['What stands out', standsRef],
   ['Time', timeRef],
+  ['Reviews', reviewsRef],
   ['What went wrong, and when?', wrongRef],
 ];
 
@@ -92,12 +96,13 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
   const stands = remarks(phases);
   const problems = runs.filter(isProblem);
   const total = eventsOf(job).length;
+  const hasReviews = reviewRounds(phases).length > 0;
 
   return (
     <section className="panel trace-charts" aria-label="Analysis">
       <div className="panel-scroll">
         <nav className="jump">
-          {SECTIONS.map(([name, ref]) => (
+          {SECTIONS.filter(([name]) => name !== 'Reviews' || hasReviews).map(([name, ref]) => (
             <button key={name} onClick={() => ref.current?.scrollIntoView({ block: 'start' })}>
               {name}
             </button>
@@ -134,6 +139,12 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
               <h1>Time</h1>
               <AnalysisTime phases={phases} time={time} range={range} onOpen={onOpen} />
             </section>
+            {hasReviews && (
+              <section ref={reviewsRef}>
+                <h1>Reviews</h1>
+                <AnalysisReviews phases={phases} />
+              </section>
+            )}
             <section ref={wrongRef}>
               <h1>What went wrong, and when?</h1>
               <Card title="What went wrong, and when?" note="Runs that did not finish, reviews asking for changes, and high objections.">

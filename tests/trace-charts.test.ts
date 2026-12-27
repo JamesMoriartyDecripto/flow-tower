@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
+import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/trace';
 import { AnalysisPanel } from '../src/app/trace/Analysis';
 import { niceMax } from '../src/app/trace/chartParts';
 import { phaseTimes, spendSteps } from '../src/app/trace/chartRows';
@@ -126,6 +126,37 @@ describe('AnalysisPanel', () => {
     const html = render(jobWith(events), events);
     expect(html).toContain('Where did the time go?');
     expect(html).toContain('How did the spend grow?');
+  });
+
+  it('shows how the review objections ended, and says which ones have no recorded outcome', () => {
+    const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
+    const review = event('r', MIN, 2 * MIN, {
+      phase: 1,
+      run: run('reviewer', {
+        verdict: 'changes',
+        findings: [finding('f1', { outcome: 'fixed' }), finding('f2', { severity: 'low' })],
+      }),
+    });
+    const job: TraceJob = {
+      id: 'job',
+      source: 'squad',
+      phases: [
+        { name: 'Work', kind: 'work', events: [events[0]] },
+        { name: 'Review 1', kind: 'review', events: [review] },
+      ],
+    };
+    const html = render(job, [events[0], review]);
+    expect(html).toContain('Did the reviews converge?');
+    expect(html).toContain('Review 1: reviewer asked for changes. Findings: 1 high, 0 medium, 1 low.');
+    expect(html).toContain('How did the objections end?');
+    expect(html).toContain('Of 2 objections in these reviews.');
+    expect(html).toContain('no outcome recorded: 1');
+  });
+
+  it('leaves out the Reviews section when no review ran in range', () => {
+    const html = render(jobWith(events), events);
+    expect(html).not.toContain('Did the reviews converge?');
+    expect(html).not.toContain('How did the objections end?');
   });
 
   it('says nothing went wrong when every run finished cleanly', () => {

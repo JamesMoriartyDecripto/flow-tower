@@ -1,4 +1,4 @@
-import type { TraceEvent, TracePhase } from '../../core/trace';
+import type { TraceEvent, TracePhase, TraceFinding } from '../../core/trace';
 import { busy, span } from './stats';
 import type { TimeAxis } from './time';
 
@@ -23,6 +23,24 @@ export function phaseTimes(phases: TracePhase[]): PhaseTime[] {
       working: busy(phase.events.filter((e) => e.run !== undefined)),
     }))
     .filter((row) => row.total > 0);
+}
+
+export interface ReviewRound {
+  name: string;
+  runs: TraceEvent[];
+  severity: Record<TraceFinding['severity'], number>;
+}
+
+/** Each review phase: its runs with their verdicts, and its findings counted by severity. */
+export function reviewRounds(phases: TracePhase[]): ReviewRound[] {
+  return phases
+    .map((phase) => {
+      const runs = phase.events.filter((e) => e.run?.verdict !== undefined);
+      const severity = { high: 0, medium: 0, low: 0 };
+      for (const e of runs) for (const f of e.run?.findings ?? []) severity[f.severity]++;
+      return { name: phase.name, runs, severity };
+    })
+    .filter((round) => round.runs.length > 0);
 }
 
 /** The model runs in order of their end, each with the running cost and its place on the range. */
