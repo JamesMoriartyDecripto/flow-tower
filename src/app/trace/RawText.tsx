@@ -1,6 +1,8 @@
 import { useState, type SyntheticEvent } from 'react';
 import { MarkdownView } from '../hud/MarkdownView';
-import { textOf } from './texts';
+import { openedOf } from './opened';
+import { useTrace } from './store';
+import { fileTextOf, textOf } from './texts';
 
 type Loaded = { text: string | undefined } | 'failed';
 
@@ -19,9 +21,14 @@ function indented(text: string): string {
 export function RawText({ label, hash, bytes, format }: { label: string; hash: string; bytes: number; format: 'markdown' | 'json' }) {
   const [loaded, setLoaded] = useState<Loaded>();
   const [exact, setExact] = useState(false);
+  const fromFile = useTrace((s) => openedOf(s.opened, s.job) !== undefined);
 
   function onToggle(e: SyntheticEvent<HTMLDetailsElement>) {
     if (!e.currentTarget.open || loaded) return;
+    if (fromFile) {
+      setLoaded({ text: fileTextOf(hash) });
+      return;
+    }
     textOf(hash).then(
       (text) => setLoaded({ text }),
       () => setLoaded('failed'),
@@ -32,7 +39,7 @@ export function RawText({ label, hash, bytes, format }: { label: string; hash: s
     <details className="raw-text" onToggle={onToggle}>
       <summary>{label} · {bytes.toLocaleString('en-GB')} bytes</summary>
       {loaded === 'failed' && <p>The text could not be loaded.</p>}
-      {loaded && loaded !== 'failed' && (loaded.text === undefined ? <p>Prompts and results are kept for 14 days. This one is gone.</p> : <Body text={loaded.text} format={format} exact={exact} onExact={() => setExact(true)} />)}
+      {loaded && loaded !== 'failed' && (loaded.text === undefined ? <p>{fromFile ? 'Left out when this timeline was saved.' : 'Prompts and results are kept for 14 days. This one is gone.'}</p> : <Body text={loaded.text} format={format} exact={exact} onExact={() => setExact(true)} />)}
     </details>
   );
 }

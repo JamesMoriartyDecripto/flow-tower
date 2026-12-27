@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
+import { withOpened, type OpenedFile, type OpenedJob } from './opened';
 import { axisOf, focusedEvents, shownEvents } from './selectors';
+import { setTexts } from './texts';
 import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf, type Metric } from './view';
 
 export type Space = 'tower' | 'trace' | 'analysis';
@@ -28,6 +30,7 @@ interface View {
 interface TraceState extends View {
   space: Space;
   jobs: TraceJobSummary[];
+  opened: OpenedJob[];
   job?: TraceJob;
   status: 'idle' | 'loading' | 'error';
   compress: boolean;
@@ -37,6 +40,8 @@ interface TraceState extends View {
 
   refresh(): Promise<TraceJobSummary[]>;
   open(key: JobKey): Promise<void>;
+  openFile(file: OpenedFile): void;
+  removeOpened(job: TraceJob): void;
   goTo(space: Space): Promise<void>;
   setRange(range: [number, number]): void;
   showPhase(index: number, extend: boolean): void;
@@ -87,6 +92,7 @@ let latestOpen = 0;
 export const useTrace = create<TraceState>()((set, get) => ({
   space: 'tower',
   jobs: [],
+  opened: [],
   status: 'idle',
   ...DEFAULTS,
   ...viewDefaults(),
@@ -103,6 +109,17 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const job = await getJson<TraceJob>(jobUrl(key));
     if (token !== latestOpen) return;
     set({ ...viewDefaults(), job, status: job ? 'idle' : 'error' });
+  },
+
+  openFile(file) {
+    latestOpen++;
+    setTexts(file.texts);
+    set({ opened: withOpened(get().opened, file), ...viewDefaults(), job: file.job, status: 'idle' });
+  },
+
+  removeOpened(job) {
+    set({ opened: get().opened.filter((o) => o.job !== job) });
+    if (get().job === job) set({ ...viewDefaults(), job: undefined, status: 'idle' });
   },
 
   async goTo(space) {

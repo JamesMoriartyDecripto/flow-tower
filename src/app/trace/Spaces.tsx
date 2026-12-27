@@ -12,7 +12,7 @@ const REFRESH_MS = 10_000;
 
 /** Tower, Trace and Analysis tabs: shown only once a job is recorded (never in the static demo). */
 export function Spaces() {
-  const { space, jobs, job, goTo, refresh } = useTrace();
+  const { space, jobs, opened, job, goTo, refresh } = useTrace();
 
   useEffect(() => {
     if (STATIC) return;
@@ -28,7 +28,7 @@ export function Spaces() {
     return () => window.removeEventListener('focus', load);
   }, [refresh]);
 
-  if (STATIC || (!jobs.length && !job)) return null;
+  if (!jobs.length && !opened.length && !job) return null;
   return (
     <nav className="seg" aria-label="Workspaces">
       {SPACES.map(([key, label]) => (

@@ -1,8 +1,17 @@
 const known = new Map<string, Promise<string | undefined>>();
+const fromFiles = new Map<string, string>();
 
 /** Bodies a job already carries (a job opened from a file): they answer before the server is asked. */
 export function setTexts(record: Record<string, string>): void {
-  for (const [hash, body] of Object.entries(record)) known.set(hash, Promise.resolve(body));
+  for (const [hash, body] of Object.entries(record)) {
+    known.set(hash, Promise.resolve(body));
+    fromFiles.set(hash, body);
+  }
+}
+
+/** The body an opened file carries under a hash; undefined when the file left it out. */
+export function fileTextOf(hash: string): string | undefined {
+  return fromFiles.get(hash);
 }
 
 /**

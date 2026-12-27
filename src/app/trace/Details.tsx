@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { TraceEvent, TracePhase } from '../../core/trace';
 import { EventDetails } from './EventDetails';
+import { openedOf, savedLine } from './opened';
 import { focusedEvents, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { busy, costOf, span, summary } from './stats';
@@ -40,7 +41,8 @@ function Sheet({ children }: { children: ReactNode }) {
 
 /** The left panel of the trace space: the job's figures and phases, or one phase and its events. */
 export function Details() {
-  const { job, status, phase, event, compress, range, hidden, picked, query, showPhase, openEvent } = useTrace();
+  const { job, opened, status, phase, event, compress, range, hidden, picked, query, showPhase, openEvent, removeOpened } = useTrace();
+  const savedFile = openedOf(opened, job);
   if (!job) {
     return status === 'error' ? (
       <Sheet>
@@ -92,6 +94,11 @@ export function Details() {
       ) : (
         <>
           <h2>{job.title ?? job.id}</h2>
+          {savedFile && (
+            <p className="dim">
+              {savedLine(savedFile)} · <button onClick={() => removeOpened(job)}>Remove</button>
+            </p>
+          )}
           <Figures events={events} />
           {filtered}
           {rebuilt}
