@@ -17,6 +17,14 @@ export function openedOf(list: OpenedJob[], job: TraceJob | undefined): OpenedJo
   return list.find((o) => o.job === job);
 }
 
+/** What the panel of a job opened alone says about its file: who sent it, and the tower it names. */
+export function aloneLine({ job, from }: OpenedJob): string {
+  if (!job.tower) return 'This file does not name its tower.';
+  return from
+    ? `Imported from ${from}. Its tower, ${job.tower}, is not on this machine.`
+    : `Imported. Its tower, ${job.tower}, is not on this machine.`;
+}
+
 export function savedLine({ from, made }: OpenedJob): string {
   const day = new Date(made).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return from ? `From ${from}, saved ${day}` : `Saved ${day}`;

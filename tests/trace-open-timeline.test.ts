@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Workspace } from '../src/core/types';
 import type { TraceJob } from '../src/core/trace';
 import { placeTimeline } from '../src/app/trace/openTimeline';
-import type { OpenedJob } from '../src/app/trace/opened';
+import { aloneLine, type OpenedJob } from '../src/app/trace/opened';
 
 const workspace = {
   projects: ['lib'],
@@ -34,5 +34,19 @@ describe('placing a timeline file', () => {
 
   it('opens alone a file whose tower is not in the library', () => {
     expect(placeTimeline(fileOf('Missing'), { workspace, repos, scope: { names: [] } })).toEqual({ kind: 'alone' });
+  });
+});
+
+describe('the line of a job opened alone', () => {
+  it('names who sent the file and the tower it is missing', () => {
+    expect(aloneLine({ ...fileOf('Core'), from: 'Ana' })).toBe('Imported from Ana. Its tower, Core, is not on this machine.');
+  });
+
+  it('says it is imported when the file names no sender', () => {
+    expect(aloneLine({ ...fileOf('Core'), from: '' })).toBe('Imported. Its tower, Core, is not on this machine.');
+  });
+
+  it('says the file names no tower when it has none', () => {
+    expect(aloneLine(fileOf(undefined))).toBe('This file does not name its tower.');
   });
 });

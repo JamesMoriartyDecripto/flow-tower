@@ -223,7 +223,7 @@ export function Settings() {
               <Toggle on={prefs.hints} onChange={(hints) => prefs.set({ hints })} />
             </Row>
             <Row label="Open a timeline file" hint="Opens a .tower file saved with Share, in the trace space.">
-              <button className="btn" onClick={openTimelineFile}>Open a timeline file</button>
+              <button className="btn" onClick={() => openTimelineFile(() => prefs.set({ open: false }))}>Open a timeline file</button>
             </Row>
             <Row label="Reset" hint="Forget all saved preferences in this browser.">
               <button className="btn" onClick={resetPrefs} title="Forget all saved preferences in this browser and reload">Reset to defaults</button>

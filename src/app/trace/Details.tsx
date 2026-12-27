@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent, TracePhase } from '../../core/trace';
 import { EventDetails } from './EventDetails';
 import { useFrames, type Frame } from './frames';
-import { openedOf, savedLine } from './opened';
+import { aloneLine, openedOf, savedLine } from './opened';
 import { focusedEvents, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { busy, costOf, span, summary } from './stats';
@@ -61,10 +61,11 @@ function Sheet({ children }: { children: ReactNode }) {
 
 /** The left panel of the trace space: the job's figures and phases, or one phase and its events. */
 export function Details() {
-  const { job, opened, status, phase, event, range, hidden, picked, query, showPhase, openEvent, removeOpened } = useTrace(
+  const { job, opened, alone, status, phase, event, range, hidden, picked, query, showPhase, openEvent, removeOpened } = useTrace(
     useShallow((s) => ({
       job: s.job,
       opened: s.opened,
+      alone: s.alone,
       status: s.status,
       phase: s.phase,
       event: s.event,
@@ -132,6 +133,7 @@ export function Details() {
         <>
           <h2>{job.title ?? job.id}</h2>
           <p className="dim">{jobPlace(job)}</p>
+          {alone && savedFile && <p className="dim">{aloneLine(savedFile)}</p>}
           {savedFile && (
             <p className="dim">
               {savedLine(savedFile)} · <button onClick={() => removeOpened(job)}>Remove</button>

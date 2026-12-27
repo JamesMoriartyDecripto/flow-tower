@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import type { TraceJob } from '../../core/trace';
 import { MESSAGE, packJob, textHashes, tooLarge, unpackJob } from '../../core/trace-file';
 import { useDialogFocus } from '../hud/dialog';
-import { openedOf } from './opened';
+import { placeTimeline } from './openTimeline';
+import { openedOf, type OpenedJob } from './opened';
+import { NO_SCOPE, strayFiles } from './scope';
 import { useTrace } from './store';
 import { textsOf } from './texts';
 import './share.css';
@@ -34,14 +36,27 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'The timeline could not be read.';
 }
 
+/** Shows an opened file where its tower is: over the tower on screen, over the library's tower, or alone. */
+async function showTimeline(file: OpenedJob): Promise<void> {
+  const { repos, scope, space, openFile, hold, goTo } = useTrace.getState();
+  const { useStore } = await import('../store');
+  const app = useStore.getState();
+  const placement = placeTimeline(file, { workspace: app.workspace, repos, scope: scope ?? NO_SCOPE });
+  if (placement.kind === 'tower') {
+    hold(file);
+    app.openPath(placement.path);
+    return;
+  }
+  app.showLibrary(false);
+  openFile(file, placement.kind === 'alone');
+  await goTo(placement.kind === 'alone' || space === 'tower' ? 'trace' : space);
+}
+
 /** Opens a .tower file in the trace space; resolves to the problem a person can read, or undefined when it opened. */
 async function readTimeline(file: File): Promise<string | undefined> {
   if (tooLarge(file.size)) return MESSAGE.large;
   try {
-    const opened = await unpackJob(new Uint8Array(await file.arrayBuffer()));
-    const { space, openFile, goTo } = useTrace.getState();
-    openFile(opened);
-    await goTo(space === 'tower' ? 'trace' : space);
+    await showTimeline(await unpackJob(new Uint8Array(await file.arrayBuffer())));
     return undefined;
   } catch (error) {
     return messageOf(error);
@@ -64,9 +79,9 @@ export function pickTimelineFile(onResult: (problem: string | undefined) => void
   input.click();
 }
 
-/** Opens a chosen .tower file in the trace space, from Settings. */
-export function openTimelineFile() {
-  pickTimelineFile(alertProblem);
+/** Opens a chosen .tower file in the trace space, from Settings; `onOpened` runs once it is open, a problem is alerted. */
+export function openTimelineFile(onOpened: () => void) {
+  pickTimelineFile((problem) => (problem ? alertProblem(problem) : onOpened()));
 }
 
 /** A .tower file dropped anywhere on the page opens in whichever space is shown. */
@@ -93,6 +108,10 @@ export function useTimelineDrop() {
 /** Share button of the trace bar: saves the shown job as a .tower file, or opens one. */
 export function Share() {
   const job = useTrace((s) => s.job);
+  const opened = useTrace((s) => s.opened);
+  const scope = useTrace((s) => s.scope);
+  const removeOpened = useTrace((s) => s.removeOpened);
+  const stray = strayFiles(opened, scope ?? NO_SCOPE);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [saving, setSaving] = useState<'short' | 'full'>();
@@ -120,6 +139,11 @@ export function Share() {
     if (result) setProblem(result);
     else close();
   });
+
+  const showFile = (entry: OpenedJob) => {
+    close();
+    void showTimeline(entry);
+  };
 
   const dialog = (
     <div className="overlay" onClick={close}>
@@ -149,6 +173,17 @@ export function Share() {
           </label>
           {problem && <p className="share-problem" role="alert">{problem}</p>}
           <button className="btn" onClick={openFile}>Open a file</button>
+          {stray.length > 0 && (
+            <section>
+              <h3>Files of other towers</h3>
+              {stray.map((entry) => (
+                <p key={entry.job.id}>
+                  <button className="btn" onClick={() => showFile(entry)}>{entry.job.title ?? entry.job.id}</button>{' '}
+                  <button className="btn" onClick={() => removeOpened(entry.job)}>Remove</button>
+                </p>
+              ))}
+            </section>
+          )}
         </div>
       </div>
     </div>

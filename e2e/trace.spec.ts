@@ -160,6 +160,33 @@ test('Save without prompts downloads a .tower file that opens without prompts', 
   await expect(page.getByText(/^prompt · \d+ bytes$/)).toHaveCount(0);
 });
 
+test('a saved file of another tower opened from Share ends in Trace with that tower open', async ({ page }) => {
+  await mockTraces(page, { jobs: 1, tower: 'Other Tower' });
+  await page.goto(PAGE);
+  await page.evaluate(() => {
+    const store = (window as unknown as { __flowTower: { store: { getState(): { openPath(path: string[]): void } } } }).__flowTower.store;
+    store.getState().openPath(['other-tower']);
+  });
+  await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save without prompts' }).click();
+  const file = await download;
+
+  await page.evaluate(() => {
+    const store = (window as unknown as { __flowTower: { store: { getState(): { openPath(path: string[]): void } } } }).__flowTower.store;
+    store.getState().openPath(['team-hub']);
+  });
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Open a file' }).click();
+  await (await chooser).setFiles(await file.path());
+  await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+});
+
 test('Z hides both frames and brings them back', async ({ page }) => {
   await openTrace(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
