@@ -61,48 +61,46 @@ function Overview({ job }: { job: TraceJob }) {
     setRange(movedRange(range, side, delta));
   };
   return (
-    <>
-      <div className="overview">
-        <span />
-        <div className="overview-track" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-          {phaseSpans(job, time).map((span) => (
-            <button
-              key={span.index}
-              className="ph"
-              title={span.name}
-              style={{ left: pct(span.from), width: pct(span.to - span.from) }}
-              onClick={(e) => showPhase(span.index, e.shiftKey)}
-            >
-              {span.name}
-            </button>
+    <div className="overview">
+      <span />
+      <div className="overview-track" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        {phaseSpans(job, time).map((span) => (
+          <button
+            key={span.index}
+            className="ph"
+            title={span.name}
+            style={{ left: pct(span.from), width: pct(span.to - span.from) }}
+            onClick={(e) => showPhase(span.index, e.shiftKey)}
+          >
+            {span.name}
+          </button>
+        ))}
+        {eventsOf(job)
+          .filter(isProblem)
+          .map((e) => (
+            <i key={e.id} className="mark" style={{ left: pct(time.x(e.start)) }} />
           ))}
-          {eventsOf(job)
-            .filter(isProblem)
-            .map((e) => (
-              <i key={e.id} className="mark" style={{ left: pct(time.x(e.start)) }} />
-            ))}
-          <div
-            className="win"
-            style={{ left: pct(range[0]), width: pct(range[1] - range[0]) }}
-            onPointerDown={onDown('window')}
-          />
-          <button
-            className="grip start"
-            aria-label="Start of the visible range"
-            style={{ left: pct(range[0]) }}
-            onPointerDown={onDown('start')}
-            onKeyDown={onKey('start')}
-          />
-          <button
-            className="grip end"
-            aria-label="End of the visible range"
-            style={{ left: pct(range[1]) }}
-            onPointerDown={onDown('end')}
-            onKeyDown={onKey('end')}
-          />
-        </div>
+        <div
+          className="win"
+          style={{ left: pct(range[0]), width: pct(range[1] - range[0]) }}
+          onPointerDown={onDown('window')}
+        />
+        <button
+          className="grip start"
+          aria-label="Start of the visible range"
+          style={{ left: pct(range[0]) }}
+          onPointerDown={onDown('start')}
+          onKeyDown={onKey('start')}
+        />
+        <button
+          className="grip end"
+          aria-label="End of the visible range"
+          style={{ left: pct(range[1]) }}
+          onPointerDown={onDown('end')}
+          onKeyDown={onKey('end')}
+        />
       </div>
-    </>
+    </div>
   );
 }
 

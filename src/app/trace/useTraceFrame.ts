@@ -4,7 +4,7 @@ import type { PerspectiveCamera } from 'three';
 import { keepAlive } from '../scene/frameBudget';
 import { freeRect, type FreeRect } from '../scene/hudFrame';
 
-const PANELS = '.trace-detail, .trace-charts, .trace-time';
+const PANELS = '.trace-detail, .trace-time';
 
 function sameRect(a: FreeRect, b: FreeRect): boolean {
   return a.left === b.left && a.top === b.top && a.w === b.w && a.h === b.h;

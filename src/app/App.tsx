@@ -220,8 +220,7 @@ function useKeyboard() {
       // The tower's keys wait for the tower space; L, V and H work everywhere.
       if (trace.space !== 'tower') {
         const action = traceKey(e);
-        const onButton = e.key === ' ' && t.closest('button, [role="button"], a');
-        if (action && !onButton && !t.matches('input, textarea, select, [contenteditable]')) {
+        if (action && !t.matches('input, textarea, select, [contenteditable]')) {
           e.preventDefault();
           runTraceAction(action);
           return;

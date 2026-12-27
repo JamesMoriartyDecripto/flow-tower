@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
+import { MIN_SPAN } from './barDrag';
 import { withOpened, type OpenedJob } from './opened';
 import { axisOf, focusedEvents, shownEvents } from './selectors';
 import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf } from './view';
@@ -51,9 +52,6 @@ interface TraceState extends View {
   pick(ids: string[], add: boolean): void;
   search(query: string): void;
 }
-
-/** A range is never narrower than this share of the axis, so one event stays clickable. */
-const MIN_SPAN = 0.004;
 
 const DEFAULTS = { playing: false, speed: 1 };
 
