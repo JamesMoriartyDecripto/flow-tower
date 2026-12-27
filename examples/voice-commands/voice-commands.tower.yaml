@@ -271,9 +271,8 @@ layers:
         runtime: browser
         description: >-
           Asks the decision model which action and which layer or node the user meant (#518). From 0.7 the action runs;
-          "not for the app" needs 0.9, or 0.8 when the last answer goes along as context. A question, a lower score, an
-          error or more than 2.5 s sends the words to the agent. In Trace and Analysis (#529) it picks among the job's
-          actions, phases and roles. FLOW_TOWER_DECISION_MODEL=off skips it.
+          "not for the app" needs 0.9. A question, a lower score, an error or more than 2.5 s sends the words to the
+          agent. In Trace and Analysis (#529) it picks among the job's actions, phases and roles. FLOW_TOWER_DECISION_MODEL=off skips it.
         decision: { output: choice, candidates: [act, ignore, agent], threshold: 0.7, fail: closed }
         limits: { timeout: 2.5s }
         files: [src/app/voice/decide.ts, src/core/voice-intents.ts, src/app/voice/voice.ts, tests/voice-decide.test.ts]
