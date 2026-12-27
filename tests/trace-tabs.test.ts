@@ -96,6 +96,12 @@ describe('trace actions on the open event and phase', () => {
     expect(useTrace.getState()).toMatchObject({ phase: undefined, event: undefined, range: [0, 1] });
   });
 
+  it('brings the playhead back to the end and stops a paused replay on Home', () => {
+    useTrace.setState({ head: 0.4, playing: false, event: 'r1' });
+    runTraceAction('whole');
+    expect(useTrace.getState()).toMatchObject({ head: 1, playing: false, event: undefined });
+  });
+
   it('does nothing on Up with no phase open, keeping the filters', () => {
     useTrace.setState({ hidden: new Set(['coder']), range: [0.2, 0.3] });
     runTraceAction('prevPhase');

@@ -55,7 +55,7 @@ function useReplay(playing: boolean, speed: number) {
 
 /** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
 export function BarControls({ job }: { job?: TraceJob }) {
-  const { jobs, opened, open, showOpened, playing, speed, range, compress, hidden, picked, query, step, nextProblem, search } =
+  const { jobs, opened, open, showOpened, playing, speed, range, compress, hidden, picked, query, head, step, nextProblem, search, showWhole } =
     useTrace();
   useReplay(playing, speed);
   const listed = jobs.findIndex((j) => isOpen(j, job));
@@ -64,8 +64,6 @@ export function BarControls({ job }: { job?: TraceJob }) {
   const problems = job ? eventsOf(job).filter(isProblem).length : 0;
   const filters = filtersText({ range, hidden, picked, query });
   const time = job && axisOf(job, compress);
-  const showWhole = () =>
-    useTrace.setState({ range: [0, 1], hidden: new Set(), picked: new Set(), query: '', phase: undefined, playing: false });
   return (
     <div className="bar-controls">
       {jobs.length + opened.length > 1 && (
@@ -115,7 +113,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
       <button className="btn" onClick={nextProblem}>
         Next problem ({problems})
       </button>
-      <button className="btn" disabled={filters.length === 0} onClick={showWhole}>
+      <button className="btn" disabled={filters.length === 0 && head === 1} onClick={showWhole}>
         Whole job
       </button>
       <Share />

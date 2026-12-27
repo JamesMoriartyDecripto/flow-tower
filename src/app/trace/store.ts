@@ -44,6 +44,7 @@ interface TraceState extends View {
   removeOpened(job: TraceJob): void;
   goTo(space: Space): Promise<void>;
   setRange(range: [number, number]): void;
+  showWhole(): void;
   showPhase(index: number, extend: boolean): void;
   openEvent(id: string): void;
   step(direction: 1 | -1): void;
@@ -135,6 +136,8 @@ export const useTrace = create<TraceState>()((set, get) => ({
   },
 
   setRange: ([a, b]) => set({ range: clampRange(a, b) }),
+
+  showWhole: () => set({ ...viewDefaults(), playing: false }),
 
   showPhase(index, extend) {
     const { job, compress, range } = get();

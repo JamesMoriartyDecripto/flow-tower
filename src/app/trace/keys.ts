@@ -41,15 +41,11 @@ export function traceKey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey
   return ACTION_BY_KEY.get(event.key.length === 1 ? event.key.toLowerCase() : event.key);
 }
 
-function showWhole(): void {
-  useTrace.setState({ range: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '' });
-}
-
 /** Runs a trace action on the open job; Esc steps back one level: event, phase, then filters. */
 export function runTraceAction(action: TraceAction): void {
   const { job, compress, phase, event, range, playing, hidden, picked, query } = useTrace.getState();
   const open = job && eventsOf(job).find((e) => e.id === event);
-  const { step, showPhase, nextProblem, setRange } = useTrace.getState();
+  const { step, showPhase, nextProblem, setRange, showWhole } = useTrace.getState();
   switch (action) {
     case 'prevEvent': return step(-1);
     case 'nextEvent': return step(1);

@@ -324,6 +324,28 @@ describe('trace store: problems, tracks, picks, search', () => {
   });
 });
 
+describe('trace store: whole job', () => {
+  it('clears the filters, the phase, the event and the playhead, and stops the replay', () => {
+    useTrace.setState({
+      job,
+      range: [0.2, 0.3],
+      phase: 1,
+      event: 'r1',
+      hidden: new Set(['coder']),
+      picked: new Set(['a1']),
+      query: 'lint',
+      head: 0.4,
+      playing: true,
+    });
+    useTrace.getState().showWhole();
+    const s = useTrace.getState();
+    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: 1, playing: false });
+    expect(s.hidden.size).toBe(0);
+    expect(s.picked.size).toBe(0);
+    expect(s.job).toEqual(job);
+  });
+});
+
 describe('trace store: reset', () => {
   it('puts every option and view field back to its start', () => {
     useTrace.setState({ job, compress: false, metric: 'cost', playing: true, speed: 4, range: [0.2, 0.3], query: 'x', head: 0.5 });
