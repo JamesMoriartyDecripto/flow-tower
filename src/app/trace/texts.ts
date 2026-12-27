@@ -16,6 +16,23 @@ export function textOf(hash: string): Promise<string | undefined> {
   return text;
 }
 
+const LANES = 6;
+
+/** The bodies of the hashes the server still has, asked for at most six at a time; the gone ones are left out. */
+export async function textsOf(hashes: string[]): Promise<Record<string, string>> {
+  const found: Record<string, string> = {};
+  let next = 0;
+  const lane = async () => {
+    while (next < hashes.length) {
+      const hash = hashes[next++];
+      const body = await textOf(hash);
+      if (body !== undefined) found[hash] = body;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(LANES, hashes.length) }, lane));
+  return found;
+}
+
 async function fetchText(hash: string): Promise<string | undefined> {
   const res = await fetch(`/api/traces/text?${new URLSearchParams({ hash })}`);
   if (res.status === 404) return undefined;

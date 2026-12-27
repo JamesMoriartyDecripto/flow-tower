@@ -56,6 +56,10 @@ describe('trace store: jobs opened from a file', () => {
   it('says who saved an opened file and when, in the day of the save', () => {
     expect(savedLine({ job: job('f1'), from: 'Ada', made: MADE, texts: {} })).toBe('From Ada, saved 26 Dec');
   });
+
+  it('says only when it was saved when the file has no name', () => {
+    expect(savedLine({ job: job('f1'), from: '', made: MADE, texts: {} })).toBe('Saved 26 Dec');
+  });
 });
 
 describe('trace share: texts by where the job came from', () => {

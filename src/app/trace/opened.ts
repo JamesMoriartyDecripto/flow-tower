@@ -19,5 +19,5 @@ export function openedOf(list: OpenedJob[], job: TraceJob | undefined): OpenedJo
 
 export function savedLine({ from, made }: OpenedJob): string {
   const day = new Date(made).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  return `From ${from}, saved ${day}`;
+  return from ? `From ${from}, saved ${day}` : `Saved ${day}`;
 }

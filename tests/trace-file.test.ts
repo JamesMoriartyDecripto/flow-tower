@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packJob, unpackJob } from '../src/core/trace-file';
+import { packJob, textHashes, unpackJob } from '../src/core/trace-file';
 import type { TraceEvent, TraceJob } from '../src/core/trace';
 
 const HASH = 'a'.repeat(64);
@@ -44,6 +44,15 @@ describe('trace file round trip', () => {
     expect(out.texts).toEqual({ [HASH]: BODY });
     expect(out.job.phases[0].events[0].run?.inputs).toEqual([]);
     expect(out.job.phases[0].events[0].run?.report).toEqual(report);
+  });
+
+  it('lists fewer texts for a short file than for a full one', () => {
+    const prompt = 'c'.repeat(64);
+    const report = 'd'.repeat(64);
+    const run = { agent: 'reviewer', calls: 0, rebuilt: false, inputs: [{ name: 'prompt', text: { hash: prompt, size: 3 } }], steps: [], files: [], findings: [], report: { hash: report, size: 3 } };
+    const j = job([event('e1', { run })]);
+    expect(textHashes(j, true)).toEqual([prompt, report]);
+    expect(textHashes(j, false)).toEqual([report]);
   });
 
   it('redacts a secret in a text while packing', async () => {

@@ -139,12 +139,21 @@ function shortJob(j: TraceJob): TraceJob {
   return { ...j, phases: j.phases.map((p) => ({ ...p, events: p.events.map(shortEvent) })) };
 }
 
+function shapedJob(j: TraceJob, full: boolean) {
+  return job.parse(full ? j : shortJob(j));
+}
+
+/** The hashes of the texts a file of this job holds: a short file holds no prompts. */
+export function textHashes(j: TraceJob, full: boolean): string[] {
+  return [...referencedHashes(shapedJob(j, full))];
+}
+
 /** Job, and the texts it refers to, to the bytes of a file. Every text is redacted; fields the file does not list are left out. */
 export async function packJob(
   j: TraceJob,
   { texts, full, from, made }: { texts: Record<string, string>; full: boolean; from: string; made: number },
 ): Promise<Uint8Array> {
-  const shaped = job.parse(full ? j : shortJob(j));
+  const shaped = shapedJob(j, full);
   const refs = referencedHashes(shaped);
   const kept = Object.fromEntries([...refs].filter((h) => Object.hasOwn(texts, h)).map((h) => [h, texts[h]]));
   const redacted = JSON.parse(
