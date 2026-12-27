@@ -104,10 +104,12 @@ export function duration(ms: number): string {
   return `${Math.round(ms / 864e5)} days`;
 }
 
-export function clock(t: number): string {
+/** The clock time, with the day only when it differs from `previous`, the tick before. */
+export function clock(t: number, previous?: number): string {
+  const day = (v: number) => new Date(v).toDateString();
+  const sameDay = previous !== undefined && day(previous) === day(t);
   return new Date(t).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
+    ...(!sameDay && { day: 'numeric', month: 'short' }),
     hour: '2-digit',
     minute: '2-digit',
   });

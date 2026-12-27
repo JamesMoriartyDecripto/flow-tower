@@ -7,17 +7,63 @@
   left: 0;
   right: 0;
   bottom: 0;
-  max-height: var(--trace-bar);
-  overflow: auto;
+  height: var(--trace-bar);
+  display: flex;
+  flex-direction: column;
   background: var(--panel-solid);
   border-top: 1px solid var(--line);
 }
 
+.bar-controls {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 6px 8px;
+  font: 500 14px var(--ui);
+}
+
+.bar-controls select,
+.bar-controls input[type='search'] {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: var(--plate);
+  color: var(--white);
+  font: 500 14px var(--ui);
+}
+
+.bar-controls input[type='search'] {
+  width: 180px;
+}
+
+.bar-showing {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 12px var(--mono);
+  color: var(--dim);
+}
+
 .overview {
-  position: relative;
+  display: flex;
+  flex: 0 0 auto;
   height: 26px;
   margin: 4px 0;
   background: var(--panel-solid);
+}
+
+.overview > span {
+  flex: 0 0 122px;
+}
+
+.overview-track {
+  position: relative;
+  flex: 1;
+  margin-right: 6px;
 }
 
 .overview .ph {
@@ -63,14 +109,12 @@
   cursor: ew-resize;
 }
 
-.trace-dates {
-  padding: 2px 8px;
-  font: 12px var(--mono);
-  color: var(--dim);
-}
-
 .lanes {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  padding-right: 6px;
+  overflow-y: auto;
   user-select: none;
   touch-action: none;
 }
@@ -124,6 +168,19 @@
   border-left: 1px solid var(--dim);
   color: var(--dim);
   font: 12px/18px var(--mono);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.gap-label {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  padding-left: 4px;
+  color: var(--dim);
+  font: 11px/18px var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
   pointer-events: none;
 }
 
@@ -165,12 +222,6 @@
   bottom: 0;
   background: repeating-linear-gradient(135deg, var(--line-soft) 0 2px, transparent 2px 6px);
   pointer-events: none;
-}
-
-.gap span {
-  padding-left: 4px;
-  color: var(--dim);
-  font: 11px var(--mono);
 }
 
 .ev {

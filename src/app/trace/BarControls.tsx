@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import type { TraceJob } from '../../core/trace';
+import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { filtersText, headAfter } from './replay';
+import { axisOf } from './selectors';
 import { useTrace } from './store';
+import { clock } from './time';
 import { eventsOf, isProblem } from './view';
 
 const SPEEDS = [1, 2, 4, 0.5];
@@ -10,6 +13,19 @@ const STEP_MS = 1000;
 
 function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function jobLabel(job: TraceJobSummary): string {
+  return [job.source, job.project, job.job].filter(Boolean).join(' / ');
+}
+
+function isOpen(listed: TraceJobSummary, job: TraceJob | undefined): boolean {
+  return (
+    job !== undefined &&
+    listed.source === job.source &&
+    (listed.project ?? null) === (job.project ?? null) &&
+    (listed.job ?? null) === (job.job ?? null)
+  );
 }
 
 /** Moves the playhead while replay is on: smoothly across the range, or event by event when reduced. */
@@ -39,30 +55,63 @@ function useReplay(playing: boolean, speed: number) {
   }, [playing, speed]);
 }
 
-/** The replay, step and search controls over the time bar, and the line naming the filters on. */
-export function BarControls({ job }: { job: TraceJob }) {
-  const { playing, speed, range, hidden, picked, query, step, nextProblem, search } = useTrace();
+/** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
+export function BarControls({ job }: { job?: TraceJob }) {
+  const { jobs, open, playing, speed, range, compress, hidden, picked, query, step, nextProblem, search } = useTrace();
   useReplay(playing, speed);
-  const problems = eventsOf(job).filter(isProblem).length;
+  const problems = job ? eventsOf(job).filter(isProblem).length : 0;
   const filters = filtersText({ range, hidden, picked, query });
+  const time = job && axisOf(job, compress);
   const showWhole = () =>
     useTrace.setState({ range: [0, 1], hidden: new Set(), picked: new Set(), query: '', phase: undefined, playing: false });
   return (
     <div className="bar-controls">
-      <button onClick={() => useTrace.setState({ playing: !playing })}>{playing ? 'Pause' : 'Replay'}</button>
-      {SPEEDS.map((s) => (
-        <button key={s} aria-pressed={speed === s} onClick={() => useTrace.setState({ speed: s })}>
-          {s}×
-        </button>
-      ))}
-      <button onClick={() => step(-1)}>Previous event</button>
-      <button onClick={() => step(1)}>Next event</button>
-      <button onClick={nextProblem}>Next problem ({problems})</button>
-      <button disabled={filters.length === 0} onClick={showWhole}>
+      {jobs.length > 1 && (
+        <select
+          aria-label="Job"
+          value={jobs.findIndex((j) => isOpen(j, job))}
+          onChange={(e) => open(jobs[Number(e.target.value)])}
+        >
+          {jobs.map((j, index) => (
+            <option key={index} value={index}>
+              {jobLabel(j)}
+            </option>
+          ))}
+        </select>
+      )}
+      <button className="btn" onClick={() => useTrace.setState({ playing: !playing })}>
+        {playing ? 'Pause' : 'Replay'}
+      </button>
+      <select aria-label="Speed" value={speed} onChange={(e) => useTrace.setState({ speed: Number(e.target.value) })}>
+        {SPEEDS.map((s) => (
+          <option key={s} value={s}>
+            {s}×
+          </option>
+        ))}
+      </select>
+      <button className="btn" aria-label="Previous event" onClick={() => step(-1)}>
+        ‹
+      </button>
+      <button className="btn" aria-label="Next event" onClick={() => step(1)}>
+        ›
+      </button>
+      <button className="btn" onClick={nextProblem}>
+        Next problem ({problems})
+      </button>
+      <button className="btn" disabled={filters.length === 0} onClick={showWhole}>
         Whole job
       </button>
-      <input type="search" aria-label="Search events" value={query} onChange={(e) => search(e.target.value)} />
-      <p className="bar-showing">Showing: {filters.join('; ') || 'everything'}</p>
+      <input
+        type="search"
+        aria-label="Search events"
+        placeholder="Search events"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+      />
+      <p className="bar-showing">
+        {time && `${clock(time.t(range[0]))} – ${clock(time.t(range[1]))} · `}
+        Showing: {filters.join('; ') || 'everything'}
+      </p>
     </div>
   );
 }

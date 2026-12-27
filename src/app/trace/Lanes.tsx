@@ -13,6 +13,8 @@ const RIGHT_PAD = 6;
 const ROW_HEIGHT = 22;
 const STRIP_MIN_PX = 46;
 const TITLE_MIN_PX = 90;
+const TICK_LABEL_PX = 90;
+const GAP_LABEL_MIN_PX = 56;
 
 const pct = (share: number) => `${share * 100}%`;
 
@@ -56,8 +58,7 @@ export function Lanes() {
     const onWheel = (e: WheelEvent) => {
       const clip = el.querySelector('.clip');
       if (!clip) return;
-      const scroller = el.closest<HTMLElement>('.trace-time');
-      const overflows = scroller !== null && scroller.scrollHeight > scroller.clientHeight + 1;
+      const overflows = el.scrollHeight > el.clientHeight + 1;
       const next = wheelRange(e, useTrace.getState().range, clip.getBoundingClientRect(), overflows);
       if (!next) return;
       e.preventDefault();
@@ -115,15 +116,22 @@ export function Lanes() {
     tracksOf(eventsOf(job)),
   );
   const clipWidth = Math.max(0, boxWidth - NAME_WIDTH - RIGHT_PAD);
+  const shownTicks = ticks(time, range).filter((tick) => tick.x * clipWidth + TICK_LABEL_PX <= clipWidth);
+  const labelled = gaps.filter((g) => g.width * clipWidth > GAP_LABEL_MIN_PX);
 
   return (
     <div className="lanes" ref={setRoot} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}>
       <div className="lanes-ruler">
         <span />
         <div className="ruler">
-          {ticks(time, range).map((tick) => (
+          {labelled.map((g) => (
+            <span key={g.from} className="gap-label" style={{ left: pct(g.left), width: pct(g.width) }}>
+              {duration(g.to - g.from)}
+            </span>
+          ))}
+          {shownTicks.map((tick, i) => (
             <span key={tick.t} className="tick" style={{ left: pct(tick.x) }}>
-              {clock(tick.t)}
+              {clock(tick.t, shownTicks[i - 1]?.t)}
             </span>
           ))}
         </div>
@@ -135,9 +143,7 @@ export function Lanes() {
           </button>
           <div className="clip" style={{ height: n * ROW_HEIGHT }}>
             {gaps.map((g) => (
-              <div key={g.from} className="gap" style={{ left: pct(g.left), width: pct(g.width) }}>
-                <span>{duration(g.to - g.from)}</span>
-              </div>
+              <div key={g.from} className="gap" style={{ left: pct(g.left), width: pct(g.width) }} />
             ))}
             {bars
               .filter((b) => trackOf(b.event) === track)
