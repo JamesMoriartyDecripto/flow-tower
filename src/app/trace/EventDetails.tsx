@@ -1,6 +1,7 @@
 import type { TraceEvent, TraceFinding, TraceRun } from '../../core/trace';
 import { findNode, useStore, useTower } from '../store';
 import { RawEvent } from './RawEvent';
+import { RawText } from './RawText';
 import { TONE } from './tones';
 import { clock, duration, usd } from './time';
 import { toneOf, toolsOf, type Mark } from './view';
@@ -133,6 +134,7 @@ export function EventDetails({ event }: { event: TraceEvent }) {
         </p>
       )}
       {run ? <RunBody event={event} run={run} /> : event.note && <p>{event.note}</p>}
+      {!run && event.text && <RawText label="Output" hash={event.text.hash} bytes={event.text.size} format="plain" />}
     </>
   );
 }

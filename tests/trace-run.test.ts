@@ -50,7 +50,7 @@ describe('a run row becomes one model event with its steps', () => {
       row({ id: 't', kind: 'tool', name: 'edit_file', started: 1900, ended: 2100, data: { target: 'src/a.ts' } }),
       row({ id: 'r', kind: 'report', name: 'coder', started: 2100, ended: 2100, output: { hash: 'h', size: 4 }, data: null }),
     ];
-    const e = runEvent(run(), events);
+    const e = runEvent(run(), events, 9000);
     expect(e).toMatchObject({ id: 'coder-1', kind: 'run', who: 'model', title: 'coder: write', start: 1000, end: 5000, failed: false });
     expect(e.run).toMatchObject({ agent: 'coder', calls: 1, rebuilt: false, files: ['src/a.ts'], cost: 0.002, inputTokens: 100 });
     expect(e.run?.steps).toMatchObject([
@@ -61,12 +61,28 @@ describe('a run row becomes one model event with its steps', () => {
   });
 
   it('a run with no end row ends at its last event', () => {
-    const e = runEvent(run({ ended: null, outcome: null }), [row({ id: 'c', started: 1100, ended: 2600 })]);
+    const e = runEvent(run({ ended: null, outcome: null }), [row({ id: 'c', started: 1100, ended: 2600 })], 2700);
     expect(e).toMatchObject({ end: 2600, failed: false });
   });
 
+  it('a run with no outcome and no end, last seen over an hour ago, is failed with no end recorded', () => {
+    const e = runEvent(run({ ended: null, outcome: null }), [row({ id: 'c', started: 1100, ended: 2600 })], 2600 + 3_600_001);
+    expect(e).toMatchObject({ failed: true, run: { outcome: 'no end recorded' } });
+  });
+
+  it('a run with no outcome and no end, last seen within the hour, is still running', () => {
+    const e = runEvent(run({ ended: null, outcome: null }), [row({ id: 'c', started: 1100, ended: 2600 })], 2600 + 3_600_000);
+    expect(e.failed).toBe(false);
+    expect(e.run?.outcome).toBeUndefined();
+  });
+
+  it('a finding with no severity is high, not low', () => {
+    const e = runEvent(run(), [row({ id: 'f', kind: 'finding', name: 'a.ts', data: { what: 'x' } })], 9000);
+    expect(e.run?.findings[0].severity).toBe('high');
+  });
+
   it('a run whose outcome is not finish is failed', () => {
-    expect(runEvent(run({ outcome: 'http-error' }), [])).toMatchObject({ failed: true });
+    expect(runEvent(run({ outcome: 'http-error' }), [], 9000)).toMatchObject({ failed: true });
   });
 
   it('a rebuilt run is marked rebuilt and takes its call count from the import row', () => {
@@ -74,13 +90,13 @@ describe('a run row becomes one model event with its steps', () => {
       row({ id: 'i', kind: 'import', name: null, data: { calls: 7 } }),
       row({ id: 'c', kind: 'call', data: { imported: true, cut: true } }),
     ];
-    const e = runEvent(run(), events);
+    const e = runEvent(run(), events, 9000);
     expect(e.run).toMatchObject({ rebuilt: true, calls: 7 });
     expect(e.run?.steps[0]).toMatchObject({ untimed: true, cut: true });
   });
 
   it('a failed tool step is failed, and the run is still a model event', () => {
-    const e = runEvent(run(), [row({ id: 't', kind: 'tool', name: 'read_file', status: 'error', data: { target: 'missing.txt' } })]);
+    const e = runEvent(run(), [row({ id: 't', kind: 'tool', name: 'read_file', status: 'error', data: { target: 'missing.txt' } })], 9000);
     expect(e.run?.steps[0]).toMatchObject({ kind: 'tool', failed: true, target: 'missing.txt' });
   });
 });

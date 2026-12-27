@@ -49,8 +49,19 @@ type EventDbRow = Omit<TraceEventRow, 'data' | 'input' | 'output'> & {
   outputSize: number | null;
 };
 
+/** A text whose body has expired keeps its hash and has no size. */
 function textRef(hash: string | null, size: number | null): TraceText | null {
-  return hash === null || size === null ? null : { hash, size };
+  if (hash === null) return null;
+  return size === null ? { hash } : { hash, size };
+}
+
+function dataOf(data: string | null): unknown {
+  if (data === null) return null;
+  try {
+    return JSON.parse(data);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -106,7 +117,7 @@ function readerOf(db: DatabaseSync): TraceReader {
       const events = (eventsStmt.all(...bind) as unknown as EventDbRow[]).map(
         ({ data, input, inputSize, output, outputSize, ...rest }) => ({
           ...rest,
-          data: data === null ? null : JSON.parse(data),
+          data: dataOf(data),
           input: textRef(input, inputSize),
           output: textRef(output, outputSize),
         }),

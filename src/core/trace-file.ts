@@ -22,8 +22,11 @@ class Refused extends Error {}
 
 const when = z.number().min(FIRST_TIME).max(LAST_TIME);
 const hash = z.string().regex(/^[0-9a-f]{64}$/);
-const textRef = z.object({ hash, size: z.number().min(0) });
+const textRef = z.object({ hash, size: z.number().min(0).optional() });
 const web = z.url({ protocol: /^https?$/ });
+
+/** The count is checked before the items, so a file with too many is refused without validating each one. */
+const listOf = <T extends z.ZodType>(item: T, max: number) => z.array(z.unknown()).max(max).pipe(z.array(item));
 
 const finding = z.object({
   id: z.string(),
@@ -65,11 +68,11 @@ const run = z.object({
   outputTokens: z.number().optional(),
   calls: z.number().int().min(0),
   rebuilt: z.boolean(),
-  inputs: z.array(z.object({ name: z.string(), text: textRef })),
-  steps: z.array(step),
-  files: z.array(z.string()),
+  inputs: listOf(z.object({ name: z.string(), text: textRef }), LIMIT.parts),
+  steps: listOf(step, LIMIT.parts),
+  files: listOf(z.string(), LIMIT.parts),
   verdict: z.enum(['approve', 'changes']).optional(),
-  findings: z.array(finding),
+  findings: listOf(finding, LIMIT.parts),
   report: textRef.optional(),
 });
 
@@ -95,7 +98,7 @@ const event = z
 const phase = z.object({
   name: z.string(),
   kind: z.enum(['plan', 'work', 'review']),
-  events: z.array(event).min(1),
+  events: listOf(event, LIMIT.events).check(z.minLength(1)),
 });
 
 const job = z.object({
@@ -105,7 +108,7 @@ const job = z.object({
   job: z.string().optional(),
   title: z.string().optional(),
   url: web.optional(),
-  phases: z.array(phase).min(1),
+  phases: listOf(phase, LIMIT.events).check(z.minLength(1)),
 });
 
 const content = z.object({
@@ -115,6 +118,12 @@ const content = z.object({
   job,
   texts: z.record(hash, z.string()),
 });
+
+/** A list over its count is "too large"; any other failure names the first path that is not valid. */
+function refuse(error: z.ZodError): never {
+  if (error.issues.some((i) => i.code === 'too_big' && i.origin === 'array')) throw new Refused(MESSAGE.large);
+  throw new Refused(`${MESSAGE.invalid} (${error.issues[0].path.join('.')}).`);
+}
 
 /** Keeps the texts that an event refers to: every object with a `hash` field is a reference. */
 function referencedHashes(value: unknown, found = new Set<string>()): Set<string> {
@@ -129,10 +138,10 @@ function shortRun(r: TraceRun): TraceRun {
   return { ...r, inputs: [], steps: r.steps.map(({ input, output, ...s }) => s) };
 }
 
-/** Without what the model said, the prompts and what the tools read or returned: reports, times and costs stay. */
+/** Without the texts: prompts, what the tools read or returned, and the output of a check; reports, times and costs stay. */
 function shortEvent(e: TraceEvent): TraceEvent {
   const { text, run: r, ...rest } = e;
-  return { ...rest, ...(e.who !== 'model' && text && { text }), ...(r && { run: shortRun(r) }) };
+  return { ...rest, ...(r && { run: shortRun(r) }) };
 }
 
 function shortJob(j: TraceJob): TraceJob {
@@ -140,7 +149,9 @@ function shortJob(j: TraceJob): TraceJob {
 }
 
 function shapedJob(j: TraceJob, full: boolean) {
-  return job.parse(full ? j : shortJob(j));
+  const parsed = job.safeParse(full ? j : shortJob(j));
+  if (!parsed.success) refuse(parsed.error);
+  return parsed.data;
 }
 
 /** The hashes of the texts a file of this job holds: a short file holds no prompts. */
@@ -169,7 +180,9 @@ export async function packJob(
   const redacted = JSON.parse(
     JSON.stringify({ made, from, full, job: shaped, texts: kept }, (_key, v: unknown) => (typeof v === 'string' ? redact(v) : v)),
   );
-  const checked = content.parse(redacted);
+  const parsed = content.safeParse(redacted);
+  if (!parsed.success) refuse(parsed.error);
+  const checked = parsed.data;
   const json = JSON.stringify(checked);
   if (new Blob([json]).size > LIMIT.inflated || overCounts(checked.job)) throw new Refused(MESSAGE.large);
   const body = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
@@ -226,7 +239,7 @@ export async function unpackJob(bytes: Uint8Array) {
   }
 
   const read = content.safeParse(raw);
-  if (!read.success) throw new Refused(`${MESSAGE.invalid} (${read.error.issues[0].path.join('.')}).`);
+  if (!read.success) refuse(read.error);
   const job = withPhaseIndex(read.data.job);
   const events = job.phases.flatMap((p) => p.events);
   if (overCounts(job)) throw new Refused(MESSAGE.large);

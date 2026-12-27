@@ -56,8 +56,8 @@ export function tracesHandler({ path, remote }: TracesDeps): (req: IncomingMessa
       res.setHeader('Allow', 'GET');
       return reply(res, json(405, { error: 'method not allowed' }));
     }
-    const url = new URL(req.url ?? '', 'http://local');
     try {
+      const url = new URL(req.url ?? '', 'http://local');
       const reader = await openTraces(path);
       try {
         reply(res, answer(url, reader));

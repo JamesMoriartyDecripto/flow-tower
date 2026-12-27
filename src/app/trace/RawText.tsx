@@ -18,7 +18,7 @@ function indented(text: string): string {
 }
 
 /** A prompt or a result the trace keeps by hash: the body is asked for when the section opens. */
-export function RawText({ label, hash, bytes, format }: { label: string; hash: string; bytes: number; format: 'markdown' | 'json' }) {
+export function RawText({ label, hash, bytes, format }: { label: string; hash: string; bytes?: number; format: 'markdown' | 'json' | 'plain' }) {
   const [loaded, setLoaded] = useState<Loaded>();
   const [exact, setExact] = useState(false);
   const ownTexts = useTrace((s) => openedOf(s.opened, s.job)?.texts);
@@ -38,15 +38,16 @@ export function RawText({ label, hash, bytes, format }: { label: string; hash: s
 
   return (
     <details className="raw-text" onToggle={onToggle}>
-      <summary>{label} · {bytes.toLocaleString('en-GB')} bytes</summary>
+      <summary>{bytes === undefined ? label : `${label} · ${bytes.toLocaleString('en-GB')} bytes`}</summary>
       {loaded === 'failed' && <p>The text could not be loaded.</p>}
       {loaded && loaded !== 'failed' && (loaded.text === undefined ? <p>{fromFile ? 'Left out when this timeline was saved.' : 'Prompts and results are kept for 14 days. This one is gone.'}</p> : <Body text={loaded.text} format={format} exact={exact} onExact={() => setExact(true)} />)}
     </details>
   );
 }
 
-function Body({ text, format, exact, onExact }: { text: string; format: 'markdown' | 'json'; exact: boolean; onExact(): void }) {
+function Body({ text, format, exact, onExact }: { text: string; format: 'markdown' | 'json' | 'plain'; exact: boolean; onExact(): void }) {
   if (format === 'json') return <pre>{indented(text)}</pre>;
+  if (format === 'plain') return <pre>{text}</pre>;
   if (exact) return <pre>{text}</pre>;
   return (
     <>

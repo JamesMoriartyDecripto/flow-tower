@@ -85,6 +85,22 @@ describe('trace reader', () => {
     expect(events.map((e) => [e.id, e.kind, e.name])).toEqual([['e2', 'check', 'lint']]);
   });
 
+  it('keeps the reference of an expired text with no size, and reads data that is not JSON as null', async () => {
+    const path = join(tempDir(), 'runs.db');
+    await seed(path);
+    const db = new DatabaseSync(path);
+    db.prepare('DELETE FROM texts WHERE body = ?').run('the prompt');
+    db.prepare("UPDATE events SET data = 'not json' WHERE id = 'e1'").run();
+    db.close();
+    const reader = await openTraces(path);
+    if (!reader) throw new Error('node:sqlite is needed for these tests');
+    const { events } = reader.rows({ source: 'squad', project: 'p', job: '7' });
+    reader.close();
+    expect(events[0].data).toBeNull();
+    expect(events[0].input).toEqual({ hash: expect.any(String) });
+    expect(events[0].input).not.toHaveProperty('size');
+  });
+
   it('resolves to undefined for a missing file, and creates no file', async () => {
     const path = join(tempDir(), 'absent.db');
     expect(await openTraces(path)).toBeUndefined();

@@ -1,7 +1,7 @@
 /** A long text stored by reference: its body is read from the store when it is asked for. */
 export interface TraceText {
   hash: string;
-  size: number;
+  size?: number;
 }
 
 export interface TraceStep {

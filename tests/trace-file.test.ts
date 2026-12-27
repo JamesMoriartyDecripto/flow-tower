@@ -188,6 +188,20 @@ describe('trace file without prompts', () => {
     event('e2', { who: 'model', kind: 'answer', text: refs.model }),
   ]);
 
+  it('keeps no check output in a short file, and keeps it in a full one', async () => {
+    const log = { hash: 'f'.repeat(64), size: 17 };
+    const check = job([event('e1', { who: 'script', kind: 'check', title: 'lint', failed: true, text: log })]);
+    const short = await unpackJob(await packJob(check, { texts: { [log.hash]: 'lint failed here' }, full: false, from: 'me', made: MADE }));
+    expect(short.job.phases[0].events[0].text).toBeUndefined();
+    const full = await unpackJob(await packJob(check, { texts: { [log.hash]: 'lint failed here' }, full: true, from: 'me', made: MADE }));
+    expect(full.job.phases[0].events[0].text).toEqual(log);
+  });
+
+  it('says too large for too many events before it looks at each event', async () => {
+    const events = Array.from({ length: 5001 }, (_, i) => ({ ...event(`e${i}`), start: 1, end: 1 }));
+    await expect(unpackJob(await raw(job(events)))).rejects.toThrow('too large');
+  });
+
   it('keeps no input, output or model text in a short file', async () => {
     const out = await unpackJob(await packJob(withAll, { texts: bodies, full: false, from: 'me', made: MADE }));
     const json = JSON.stringify(out);

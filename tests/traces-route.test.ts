@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { tracesHandler } from '../src/server/traces.ts';
+import { isRemote } from '../src/server/auth.ts';
 // The runner's helper is plain .mjs with no types; the test imports it directly.
 import { openStore } from '../tools/squad/trace-store.mjs';
 
@@ -117,6 +118,15 @@ describe('traces route: one job and its text (#525)', () => {
     expect(JSON.parse(job.body)).toMatchObject({ id: 'p #8', phases: [{ name: 'Build', kind: 'work' }] });
   });
 
+  it('answers a malformed URL with an error status and goes on serving the next request', async () => {
+    const path = join(tempDir(), 'runs.db');
+    await seed(path);
+    const handler = tracesHandler({ path, remote: local });
+    const bad = await call(handler, get('//'));
+    expect([400, 500]).toContain(bad.status);
+    expect((await call(handler, get('/'))).status).toBe(200);
+  });
+
   it('answers 500 for a job when the store is not a database', async () => {
     const path = join(tempDir(), 'runs.db');
     writeFileSync(path, 'this is not sqlite');
@@ -155,5 +165,14 @@ describe('traces route: refusals (#525)', () => {
     const post = await call(handler, { method: 'POST', url: '/', headers: {} });
     expect(post.status).toBe(405);
     expect(post.headers.Allow).toBe('GET');
+  });
+
+  it('refuses a request forwarded from another machine when the remote check counts it as remote', async () => {
+    const path = join(tempDir(), 'runs.db');
+    await seed(path);
+    const remote = (req: IncomingMessage) => isRemote(req, { hub: true });
+    const forwarded = await call(tracesHandler({ path, remote }), get('/', { 'x-forwarded-for': '203.0.113.9' }));
+
+    expect(forwarded.status).toBe(403);
   });
 });

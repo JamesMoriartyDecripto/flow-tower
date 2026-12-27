@@ -6,12 +6,16 @@ export const isObject = (v: unknown): v is Record<string, unknown> => typeof v =
 export const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 
+/** A missing or unknown severity counts as high, as gate.mjs does. */
 function severityOf(text: string | undefined): TraceFinding['severity'] {
   const t = (text ?? '').toLowerCase();
-  if (t.includes('crit') || t.includes('high')) return 'high';
   if (t.includes('med')) return 'medium';
-  return 'low';
+  if (t.includes('low')) return 'low';
+  return 'high';
 }
+
+/** A run that never recorded an end is still running for an hour after its last event, then counts as failed. */
+const STALE_MS = 3_600_000;
 
 function textOrUndefined(v: TraceText | null): TraceText | undefined {
   return v ?? undefined;
@@ -87,9 +91,11 @@ function runOf(row: TraceRunRow, events: TraceEventRow[]): { run: TraceRun; end:
   };
 }
 
-export function runEvent(row: TraceRunRow, events: TraceEventRow[]): TraceEvent {
+export function runEvent(row: TraceRunRow, events: TraceEventRow[], now: number): TraceEvent {
   const { run, end } = runOf(row, events);
-  const failed = row.outcome !== null && row.outcome !== 'finish';
+  const noEnd = row.outcome === null && row.ended === null;
+  const stale = noEnd && now - end > STALE_MS;
+  const failed = stale || (row.outcome !== null && row.outcome !== 'finish');
   return {
     id: row.id,
     phase: 0,
@@ -99,7 +105,7 @@ export function runEvent(row: TraceRunRow, events: TraceEventRow[]): TraceEvent 
     start: row.started,
     end,
     failed,
-    run,
+    run: stale ? { ...run, outcome: 'no end recorded' } : run,
   };
 }
 

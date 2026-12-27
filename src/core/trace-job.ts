@@ -115,8 +115,9 @@ function titleOf(events: TraceEventRow[]): string | undefined {
 export function buildJob(key: Key, runs: TraceRunRow[], events: TraceEventRow[]): TraceJob {
   const decided = latestDecisions(events);
   const byStart = (a: TraceEvent, b: TraceEvent) => a.start - b.start || a.id.localeCompare(b.id);
+  const now = Date.now();
   const runEvents = runs
-    .map((row) => withDecisions(runEvent(row, events.filter((e) => e.runId === row.id)), decided))
+    .map((row) => withDecisions(runEvent(row, events.filter((e) => e.runId === row.id), now), decided))
     .sort(byStart);
   const withLaterRuns = runEvents.map((ev) => withLater(ev, runEvents));
   const plain = events.filter((e) => e.runId === null).map(plainEvent);
