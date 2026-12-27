@@ -82,7 +82,7 @@ export function AnalysisCost({ job, phases, onOpen }: Props) {
   const models = modelRows(events);
   return (
     <>
-      <Card title="What drove the cost?" note={`From this machine's ledger.${unknownNote(unknown)}`}>
+      <Card title="What drove the cost?" note={`From the recorded costs.${unknownNote(unknown)}`}>
         {rows.map((r) => (
           <Bar key={r.name} name={r.name} max={longest} parts={r.parts} label={costText({ known: r.total, unknown: r.unknown })} />
         ))}

@@ -524,7 +524,7 @@ for (let step = 0; step < maxSteps; step++) {
     const what = a.path ?? a.command ?? a.pattern ?? a.dir ?? '';
     const failed = ['ERROR', 'EXIT', 'unknown tool', 'grep failed'].some((p) => result.startsWith(p));
     trace.event({ kind: 'tool', name: c.function.name, runId, started: toolStarted, ended: Date.now(), status: failed ? 'error' : 'ok', input: JSON.stringify(a), output: result, data: { target: what } });
-    emit('log', node, `${c.function.name} ${what}${result.startsWith('ERROR') ? ' ✗' : ''}`.slice(0, 120), result.startsWith('ERROR') || result.startsWith('EXIT') ? 'error' : 'ok');
+    emit('log', node, `${c.function.name} ${what}${failed ? ' ✗' : ''}`.slice(0, 120), failed ? 'error' : 'ok');
     messages.push({ role: 'tool', tool_call_id: c.id, content: result });
   }
   if (reask) messages.push({ role: 'user', content: 'Your report is not the JSON verdict the task asks for. Call finish again with only that JSON, then the Known gaps line.' });
