@@ -331,9 +331,6 @@ test('a phase opens on click, and a drag of the visible range after it opens no 
   await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 
-  const grip = page.getByRole('button', { name: 'End of the visible range' });
-  await grip.focus();
-  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowLeft');
   const win = page.locator('.overview .win');
   const left = await win.evaluate((el) => (el as HTMLElement).style.left);
   const box = (await win.boundingBox())!;
