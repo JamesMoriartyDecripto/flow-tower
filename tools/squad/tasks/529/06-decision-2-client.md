@@ -1,17 +1,17 @@
 # 529 06b: the page asks the decision model in Trace
 
-Rules: English only; edit only the files named below; TypeScript strict; no comment but the kinds the style rules keep; no lint or type suppression; plain functions; new files under 300 lines. Every new test must fail without the change.
-Read src/core/{voice-intents,voice-trace-intents}.ts, src/app/voice/decide.ts, src/app/voice/voice.ts lines 321-375, src/server/voice.ts lines 158-180 and 236-250, src/app/voice/{toolset,trace-commands}.ts, tests/voice-decide.test.ts, tests/voice-decide-route.test.ts. All you need is here and in those files: do not search further.
-Verify: `run typecheck`, `run test` on the test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Rules: English only; edit only the files named below; TypeScript strict; no comment but the kinds the style rules keep; no lint or type suppression; plain functions. Every new test must fail without the change.
+Read src/app/voice/voice.ts lines 1-60 and 321-375, src/app/voice/decide.ts, src/app/voice/actions.ts lines 1-30 and 130-152, src/core/voice-trace-intents.ts, src/core/voice-intents.ts lines 34-90, tests/voice-trace-decide.test.ts. All you need is here and in those files: do not search further.
+Verify: `run typecheck`, `run test` on tests/voice-trace-decide.test.ts, tests/voice-trace-intents.test.ts, tests/voice-decide.test.ts and tests/voice-decide-route.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
 Skills: tests
 
-Why (#529): between the fixed phrases and the voice agent there is a fast decision model, but its choices are only the tower's.
+Why (#529): decideTrace is written, in the working tree, but nothing calls it. Keep what is there and finish it. One small edit at a time; do not stop before all six points are done.
 
+1. voice-trace-intents.ts: rename the interface `TraceJob` to `JobNames`, since src/core/trace.ts has another TraceJob; fix the imports in decide.ts.
+2. decide.ts: add `jobNames(job)`, from the TraceJob of src/core/trace.ts to JobNames: each phase with its name and its number of events that have a run, and the roles as tracksOf(eventsOf(job)) from ../trace/view. decideTrace takes the real TraceJob and calls jobNames once. toTraceAction maps five more intents: open_trace, open_analysis and open_tower to `{ kind: 'space', space }`, library and mic_off to the VoiceAction kinds that toAction uses for them; its return type becomes `VoiceAction | undefined`. all_roles gets its own op `all_roles`, not search_off.
+3. actions.ts: `only_role` calls `useTrace.getState().toggleTrack(a.role, true)` and `all_roles` sets `hidden` to an empty Set; both return traceCaption().
+4. voice.ts, in handle, replace `const onScreen = …` and the condition after it: `const trace = useTrace.getState(); const job = trace.space === 'tower' ? undefined : trace.job;` and, when `decideAt !== undefined && !picking && (job || onScreen)`, `verdict = job ? await decideTrace(text, job, decideAt) : await decide(text, onScreen, decideAt)` with the types satisfied without a non-null assertion. What follows stays as it is.
+5. voice-intents.ts: the target question names the layer or node in the tower and the phase or role in a job: put the words beside `say` in SPACES. The trace `say` does not contain MISHEARD, which is about nodes. The tower's questions stay exactly as they are.
+6. Tests: in tests/voice-trace-decide.test.ts jobNames on a small real job, the five new intents, and execute() with only_role and all_roles changing `hidden` in useTrace; in tests/voice-trace-intents.test.ts the target question for trace says phase or role, and the tower's is unchanged.
 
-The core and the server are done. Edit in small calls, one file at a time, and do not stop before the tests are written.
-
-1. decide.ts: `decideTrace(text, job, threshold, signal)` with the same time limit, thresholds, last reply and logging as decide (share the request, do not copy it), and `toTraceAction(decision, job)`: the TraceVoice ops, `{ kind: 'trace'; op: 'phase'; index }` and `{ kind: 'trace'; op: 'only_role'; role }` added to TraceVoice and run by actions.ts; a phase or role that does not exist gives nothing.
-2. voice.ts handle: in Trace or Analysis with a job open, decideTrace instead of decide; the rest of the flow stays one path.
-3. Tests in tests/voice-trace-decide.test.ts: a sure go_to_phase runs without the agent; an unsure one goes to the agent; ask_agent goes to the agent; a phase or a role that does not exist does nothing; the request carries `space: 'trace'`.
-
-Files: src/app/voice/decide.ts, src/app/voice/voice.ts, src/app/voice/trace-commands.ts, src/app/voice/actions.ts, tests/voice-trace-decide.test.ts+, tests/voice-decide.test.ts (optional), src/app/voice/commands.ts (optional)
+Files: src/core/voice-trace-intents.ts, src/core/voice-intents.ts, src/app/voice/decide.ts, src/app/voice/voice.ts, src/app/voice/actions.ts, src/app/voice/trace-commands.ts, tests/voice-trace-decide.test.ts+, tests/voice-trace-intents.test.ts, src/app/voice/commands.ts (optional), tests/voice-decide.test.ts (optional)
