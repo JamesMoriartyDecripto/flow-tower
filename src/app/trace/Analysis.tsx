@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent, TraceJob } from '../../core/trace';
 import { AnalysisTime } from './AnalysisTime';
 import { AnalysisCost } from './AnalysisCost';
+import { AnalysisModels, hasModels } from './AnalysisModels';
 import { AnalysisReviews } from './AnalysisReviews';
 import { AnalysisWork } from './AnalysisWork';
 import { AnalysisAnswers, hasNode, type TowerShape } from './AnalysisAnswers';
@@ -30,6 +31,7 @@ const overviewRef = createRef<HTMLElement>();
 const timeRef = createRef<HTMLDetailsElement>();
 const reviewsRef = createRef<HTMLDetailsElement>();
 const workRef = createRef<HTMLDetailsElement>();
+const modelsRef = createRef<HTMLDetailsElement>();
 const costRef = createRef<HTMLDetailsElement>();
 
 function jumpTo(ref: RefObject<HTMLElement | null>) {
@@ -120,12 +122,14 @@ export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower,
   const hasTime = phaseTimes(phases).length > 0;
   const showWork = hasWork(phases);
   const hasCost = costOf(events).known !== undefined;
+  const showModels = hasModels(events);
   const sections: [string, RefObject<HTMLElement | null>, boolean][] = [
     ['Answers', answersRef, true],
     ['Overview', overviewRef, true],
     ['Time', timeRef, hasTime],
     ['Reviews', reviewsRef, hasReviews],
     ['Work', workRef, showWork],
+    ['Models', modelsRef, showModels],
     ['Cost', costRef, hasCost],
   ];
 
@@ -177,6 +181,11 @@ export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower,
             {showWork && (
               <Fold name="Work" hint="files, tools and checks" foldRef={workRef}>
                 <AnalysisWork phases={phases} />
+              </Fold>
+            )}
+            {showModels && (
+              <Fold name="Models" hint="cut answers, speed, context" foldRef={modelsRef}>
+                <AnalysisModels job={job} events={events} onOpen={onOpen} onPick={onPick} />
               </Fold>
             )}
             {hasCost && (

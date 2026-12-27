@@ -276,3 +276,7 @@
 .trace-charts .legend-key i {
   display: inline-block;
 }
+
+.trace-charts .context-hit {
+  cursor: pointer;
+}
