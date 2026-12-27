@@ -14,5 +14,6 @@ Why (#534, review): a job whose last run crashed, with no check, verdict, gate o
 5. causes, seriousOpen: with one: `1 serious objection was right or is still open.`; with more: `3 serious objections were right or are still open.`
 6. judge.ts: Verdict is exported; the comment of judgeAfter, which is private, goes.
 7. Tests for 1 to 5.
+8. Points 1 to 7 are already done in the working tree: keep them. Left to do: two cases of tests/voice-trace-report.test.ts expect the old words of point 5; give them the new ones.
 
-Files: src/app/trace/judge.ts, src/app/trace/causes.ts, src/app/trace/words.ts, tests/trace-judge.test.ts, tests/trace-causes.test.ts, tests/trace-words.test.ts (optional)
+Files: src/app/trace/judge.ts, src/app/trace/causes.ts, src/app/trace/words.ts, tests/trace-judge.test.ts, tests/trace-causes.test.ts, tests/voice-trace-report.test.ts, tests/trace-words.test.ts (optional)
