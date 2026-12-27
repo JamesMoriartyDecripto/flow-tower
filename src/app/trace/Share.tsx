@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { TraceJob } from '../../core/trace';
 import { MESSAGE, packJob, textHashes, tooLarge, unpackJob } from '../../core/trace-file';
 import { useDialogFocus } from '../hud/dialog';
@@ -98,7 +99,6 @@ export function Share() {
   const [problem, setProblem] = useState<string>();
   const panel = useRef<HTMLDivElement>(null);
   useDialogFocus(panel, open);
-  if (!open) return <button className="btn" onClick={() => setOpen(true)}>Share</button>;
   const close = () => setOpen(false);
 
   const save = async (full: boolean) => {
@@ -121,10 +121,14 @@ export function Share() {
     else close();
   });
 
-  return (
+  const dialog = (
     <div className="overlay" onClick={close}>
       <div className="panel share" ref={panel} role="dialog" aria-modal="true" aria-label="Share this timeline" tabIndex={-1}
-        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Escape') close();
+        }}>
         <header>
           <div className="title">Share this timeline</div>
           <button className="close" onClick={close} title="Close (Esc)">✕</button>
@@ -148,5 +152,12 @@ export function Share() {
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      <button className="btn" onClick={() => setOpen(true)}>Share</button>
+      {open && createPortal(dialog, document.body)}
+    </>
   );
 }

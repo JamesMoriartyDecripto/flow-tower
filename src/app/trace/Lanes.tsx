@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent } from '../../core/trace';
 import { clearGaps, laneRows, placed, ticks } from './barModel';
 import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
+import { uiScale } from '../hud/Tooltip';
 import { Playhead } from './Playhead';
 import { axisOf, shownEvents } from './selectors';
 import { useTrace } from './store';
@@ -10,7 +11,6 @@ import { clock, duration } from './time';
 import { TONE } from './tones';
 import { eventsOf, toneOf, toolsOf, trackOf, tracksOf, type Mark } from './view';
 
-const NAME_WIDTH = 122;
 const RIGHT_PAD = 6;
 const ROW_HEIGHT = 22;
 const STRIP_MIN_PX = 46;
@@ -56,6 +56,7 @@ export function Lanes() {
   );
   const root = useRef<HTMLDivElement>(null);
   const [boxRef, boxWidth] = useWidth();
+  const [nameRef, nameWidth] = useWidth();
   const setRoot = useCallback(
     (el: HTMLDivElement | null) => {
       root.current = el;
@@ -85,6 +86,10 @@ export function Lanes() {
   if (!job) return null;
 
   const togglePick = (id: string) => pick(picked.has(id) ? [...picked].filter((p) => p !== id) : [...picked, id], false);
+  const cancel = () => {
+    scrubbing.current = false;
+    setSweep(null);
+  };
   const scrub = (clientX: number) => {
     const box = root.current?.querySelector('.clip')?.getBoundingClientRect();
     if (!box) return;
@@ -130,14 +135,16 @@ export function Lanes() {
     bars.map((b) => b.event),
     tracksOf(eventsOf(job)),
   );
-  const clipWidth = Math.max(0, boxWidth - NAME_WIDTH - RIGHT_PAD);
+  const clipWidth = Math.max(0, boxWidth - nameWidth - RIGHT_PAD);
+  const k = uiScale();
+  const lasso = sweep && sweepBox(sweep);
   const shownTicks = ticks(time, range).filter((tick) => tick.x * clipWidth + TICK_LABEL_PX <= clipWidth);
   const labelled = clearGaps(gaps, shownTicks, clipWidth, TICK_LABEL_PX, GAP_LABEL_MIN_PX);
 
   return (
-    <div className="lanes" ref={setRoot} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}>
+    <div className="lanes" ref={setRoot} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancel}>
       <div className="lanes-ruler">
-        <span />
+        <span ref={nameRef} />
         <div className="ruler">
           {labelled.map((g) => (
             <span key={g.from} className="gap-label" style={{ left: pct(g.left), width: pct(g.width) }}>
@@ -191,8 +198,10 @@ export function Lanes() {
           </div>
         </div>
       ))}
-      <Playhead width={clipWidth} offset={NAME_WIDTH} />
-      {sweep && <div className="lasso" style={sweepBox(sweep)} />}
+      <Playhead width={clipWidth} offset={nameWidth} />
+      {lasso && (
+        <div className="lasso" style={{ left: lasso.left / k, top: lasso.top / k, width: lasso.width / k, height: lasso.height / k }} />
+      )}
     </div>
   );
 }

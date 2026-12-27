@@ -6,6 +6,11 @@ export interface Part {
   tip: string;
 }
 
+/** Whether a key opens a chart dot drawn with the button role: Enter and Space, as a button answers. */
+export function dotKey(key: string): boolean {
+  return key === 'Enter' || key === ' ';
+}
+
 /** The smallest of 1, 2 or 5 times a power of ten that is at least `value`; 1 for zero or less. */
 export function niceMax(value: number): number {
   if (value <= 0) return 1;

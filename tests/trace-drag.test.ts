@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MIN_SPAN, movedRange, panned, zoomed } from '../src/app/trace/barDrag';
 import type { Visible } from '../src/app/trace/barModel';
 import { wheelRange } from '../src/app/trace/laneHands';
+import { dotKey } from '../src/app/trace/chartParts';
 
 /** Equal ranges up to float noise: 0.2 + 0.1 is not exactly 0.3. */
 function expectRange(actual: Visible, expected: Visible) {
@@ -109,5 +110,17 @@ describe('the lanes wheel', () => {
     const range = wheelRange(wheel({ deltaY: -100, ctrlKey: true, clientX: 200 }), [0.2, 0.6], BOX, true);
     expect(range).toBeDefined();
     expect((range as Visible)[1] - (range as Visible)[0]).toBeLessThan(0.4);
+  });
+});
+
+describe('a chart dot with the button role', () => {
+  it('opens on Enter and on Space, the two keys a button answers', () => {
+    expect(dotKey('Enter')).toBe(true);
+    expect(dotKey(' ')).toBe(true);
+  });
+
+  it('ignores other keys', () => {
+    expect(dotKey('a')).toBe(false);
+    expect(dotKey('Tab')).toBe(false);
   });
 });

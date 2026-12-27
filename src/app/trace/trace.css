@@ -218,6 +218,20 @@
   height: 2px;
 }
 
+.err {
+  color: var(--live-error);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--orange);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .tower-tip {
   position: fixed;
   z-index: 6;

@@ -1,5 +1,5 @@
 import type { TraceEvent, TracePhase } from '../../core/trace';
-import { Bar, Card, Legend, TableToggle, niceMax } from './chartParts';
+import { Bar, Card, Legend, TableToggle, dotKey, niceMax } from './chartParts';
 import { phaseTimes, spendSteps } from './chartRows';
 import { TONE } from './tones';
 import { clock, duration, usd, type TimeAxis } from './time';
@@ -107,7 +107,7 @@ function SpendCard({ events, time, range, onOpen }: Omit<Props, 'phases'> & { ev
             role="button"
             aria-label={`${clock(s.event.end)} · ${s.event.run?.agent}: ${usd(s.event.run?.cost)}`}
             onClick={() => onOpen(s.event)}
-            onKeyDown={(k) => k.key === 'Enter' && onOpen(s.event)}
+            onKeyDown={(k) => dotKey(k.key) && onOpen(s.event)}
           >
             <title>{`${clock(s.event.end)} · ${s.event.run?.agent}: ${usd(s.event.run?.cost)}, total ${usd(s.total)}`}</title>
           </circle>

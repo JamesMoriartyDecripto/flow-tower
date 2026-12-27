@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceJob, TracePhase } from '../../core/trace';
-import { Bar, Card, Legend, niceMax } from './chartParts';
+import { Bar, Card, Legend, dotKey, niceMax } from './chartParts';
 import { agentHues, costLegend, modelRows, phaseCosts, runDots } from './costRows';
 import { duration, usd } from './time';
 import { eventsOf } from './view';
@@ -61,7 +61,7 @@ function Scatter({ events, hues, onOpen }: { events: TraceEvent[]; hues: Map<str
             role="button"
             aria-label={label}
             onClick={() => onOpen(d.event)}
-            onKeyDown={(k) => k.key === 'Enter' && onOpen(d.event)}
+            onKeyDown={(k) => dotKey(k.key) && onOpen(d.event)}
           >
             <title>{label}</title>
           </circle>

@@ -41,6 +41,7 @@ export function FrameEdge({ axis, label, className, size, bounds, grow, onSize, 
     const dir = ARROWS[axis][e.key];
     if (dir === undefined) return;
     e.preventDefault();
+    e.stopPropagation();
     onSize(size + grow * dir * STEP);
   };
   return (

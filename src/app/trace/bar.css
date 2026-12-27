@@ -98,6 +98,7 @@
   bottom: 0;
   border: 1px solid var(--orange);
   cursor: grab;
+  touch-action: none;
 }
 
 .overview .grip {
@@ -110,6 +111,7 @@
   border: 0;
   background: var(--orange);
   cursor: ew-resize;
+  touch-action: none;
 }
 
 .lanes {
@@ -119,7 +121,7 @@
   padding-right: 6px;
   overflow-y: auto;
   user-select: none;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 .lanes-ruler,
