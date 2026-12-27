@@ -20,7 +20,7 @@ The range, the hidden roles and the search apply everywhere: the tower, the deta
 
 Cards for the part of the job in view: time per phase, how the spend grew, whether the reviews converged, how objections ended, which files kept coming back, tools and checks, cost by phase, role and model, and the runs that were slow or expensive. Click a point to open its event.
 
-A cost that was not recorded is shown as unknown, never as zero, and an objection without a recorded outcome is never counted as fixed.
+A cost that was not recorded is shown as unknown, never as zero, and a total that misses some says "at least". An objection without a recorded outcome is never counted as fixed.
 
 ## Keys
 
@@ -42,7 +42,7 @@ The edges of the details and of the time bar can be dragged, or moved with the a
 
 | Choice | Holds |
 |---|---|
-| Save without prompts | Phases, events, times, costs, file names, objections and script notes. No prompts, no tool results |
+| Save without prompts | Phases, events, times, costs, file names, reports, objections and script notes. No prompts, no tool results, no check logs |
 | Save everything | The same, with prompts, answers and tool results still kept on this machine |
 
 Known kinds of keys and the home folder's name are taken out of both, but no filter knows every secret, and prompts hold source code. Read a file before you send it outside the team. A `.tower` file is data, not a tower: the towers you draw are `*.tower.yaml`.
@@ -60,4 +60,4 @@ An opened file is treated as untrusted: size limits before and after unpacking, 
 - **No tabs**: nothing is recorded yet, `tracing` is off, or Node is older than 22.13 (no `node:sqlite`).
 - **"This one is gone"** under Raw: the text passed its 14 days. The event stays.
 - **"Rebuilt from logs"**: the job was imported from older logs, so single calls have no time and long results are cut.
-- **A job that is still running** does not refresh by itself: choose it again in the job list.
+- **A job that is still running** does not refresh by itself: reload the page to see what was recorded since.
