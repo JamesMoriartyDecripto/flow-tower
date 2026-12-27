@@ -2,7 +2,7 @@ import type { TraceEvent, TraceJob, TraceText } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { norm, score } from './commands';
 import { str, tool, type ToolDef } from './tools';
-import { overview, type JobView } from './trace-report';
+import { overview, promptOf, type JobView } from './trace-report';
 import { runTraceAction, type TraceAction } from '../trace/keys';
 import { openedOf } from '../trace/opened';
 import { shownEvents } from '../trace/selectors';
@@ -197,7 +197,7 @@ function textRefOf(event: TraceEvent, which: Which, call: number | undefined): T
   const run = event.run;
   const step = call === undefined ? undefined : toolsOf(event)[call - 1];
   switch (which) {
-    case 'prompt': return run?.inputs.find((i) => i.name === 'prompt')?.text;
+    case 'prompt': return promptOf(run);
     case 'report': return run?.report;
     case 'output': return event.text;
     case 'tool_input': return step?.input;

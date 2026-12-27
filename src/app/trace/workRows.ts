@@ -62,7 +62,7 @@ function withoutLine(fileRef: string): string {
   return fileRef.replace(/:\d+(-\d+)?$/, '');
 }
 
-/** Per file, each phase: the runs that edited it and the objections that name it; the files most phases touched come first. */
+/** Per file, each phase: the runs that edited it and the objections that name it. Files come first by runs that edited them, then by phases that touched them, then by objections. */
 export function fileTable(phases: TracePhase[]): FileTable {
   const byFile = new Map<string, FileCell[]>();
   const cell = (file: string, i: number): FileCell => {
@@ -78,8 +78,9 @@ export function fileTable(phases: TracePhase[]): FileTable {
   });
   const touched = (cells: FileCell[]) => cells.filter((c) => c.edits + c.objections > 0).length;
   const edits = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.edits, 0);
+  const objections = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.objections, 0);
   const rows = [...byFile]
-    .sort(([, a], [, b]) => touched(b) - touched(a) || edits(b) - edits(a))
+    .sort(([, a], [, b]) => edits(b) - edits(a) || touched(b) - touched(a) || objections(b) - objections(a))
     .slice(0, FILE_ROWS)
     .map(([file, cells]) => ({ file, cells }));
   return { phases: phases.map((p) => p.name), rows, files: byFile.size };

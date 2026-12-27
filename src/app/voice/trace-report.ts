@@ -1,4 +1,4 @@
-import type { TraceEvent, TraceJob } from '../../core/trace';
+import type { TraceEvent, TraceJob, TraceRun, TraceText } from '../../core/trace';
 import { modelRows } from '../trace/costRows';
 import { phaseTimes, reviewRounds } from '../trace/chartRows';
 import { checkCounts, fileTable, topTools, workers } from '../trace/workRows';
@@ -84,6 +84,12 @@ function row(label: string, value: string): Row {
   return { label, value };
 }
 
+/** The text of a run's prompt: its input named task, else the one named prompt, else the first input. */
+export function promptOf(run: TraceRun | undefined): TraceText | undefined {
+  const inputs = run?.inputs ?? [];
+  return (inputs.find((i) => i.name === 'task') ?? inputs.find((i) => i.name === 'prompt') ?? inputs[0])?.text;
+}
+
 export function overview(view: JobView) {
   const { job } = view;
   const focused = inView(view);
@@ -94,8 +100,8 @@ export function overview(view: JobView) {
     in_view: focused.length === eventsOf(job).length ? 'the whole job' : 'a part',
     runs: focused.filter((e) => e.run).length,
     cost: costText(costOf(focused)),
-    elapsed: duration(span(focused)),
-    working: duration(busy(focused)),
+    start_to_end: duration(span(focused)),
+    a_model_working: duration(busy(focused.filter((e) => e.run))),
     objections: outcomes(focused),
     did_not_finish: focused.filter((e) => e.run && e.failed).length,
     phases: job.phases.map((phase, i) => ({
@@ -158,7 +164,7 @@ export function eventReport(view: JobView, n: number) {
       LIST_LIMIT,
     ),
     texts: {
-      prompt: run?.inputs.some((i) => i.name === 'prompt') ?? false,
+      prompt: promptOf(run) !== undefined,
       report: run?.report !== undefined,
       output,
     },
@@ -202,6 +208,19 @@ function costRows(items: { label: string; cost: Cost }[]): Row[] {
   return [...items].sort((a, b) => (b.cost.known ?? 0) - (a.cost.known ?? 0)).map(({ label, cost }) => row(label, costText(cost)));
 }
 
+/** One row per role with a run that did not finish, as "<failed> of <runs of that role>", the most failed first. */
+function didNotFinishRows(events: TraceEvent[]): Row[] {
+  const runs = events.filter((e) => e.run);
+  return tracksOf(runs)
+    .map((role) => {
+      const mine = runs.filter((e) => trackOf(e) === role);
+      return { role, failed: mine.filter((e) => e.failed).length, total: mine.length };
+    })
+    .filter((r) => r.failed > 0)
+    .sort((a, b) => b.failed - a.failed)
+    .map((r) => row(r.role, `${r.failed} of ${r.total}`));
+}
+
 function figureGroups(view: JobView, topic: Topic, focused: TraceEvent[]): Group[] {
   const phases = scopedPhases(view.job, focused);
   switch (topic) {
@@ -239,7 +258,12 @@ function figureGroups(view: JobView, topic: Topic, focused: TraceEvent[]): Group
     case 'problems': {
       const numbers = new Map(placed(view.job).map((p) => [p.event, p.number]));
       return [
-        group('events', focused.filter(isProblem).map((e) => row(clip(e.title), `event ${numbers.get(e)}`))),
+        group('did_not_finish', didNotFinishRows(focused)),
+        group('events', focused.filter(isProblem).map((e) => {
+          const number = `event ${numbers.get(e)}`;
+          const outcome = e.run?.outcome;
+          return row(`${trackOf(e)}: ${clip(e.title)}`, outcome ? `${number}, ${outcome}` : number);
+        })),
         group('remarks', remarks(phases).map((r) => row('remark', clip(r.text)))),
       ];
     }

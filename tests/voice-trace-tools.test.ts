@@ -171,6 +171,35 @@ describe('Trace voice tools', () => {
       expect(fetched).not.toHaveBeenCalled();
     });
 
+    it('reads the task input as the prompt when the run also has a role and skills', async () => {
+      const taskJob = {
+        id: 'job-5',
+        title: 'Flow Tower #529',
+        phases: [{
+          name: 'Build',
+          kind: 'work',
+          events: [{
+            ...event('t5', 'Write tools', 0),
+            run: {
+              agent: 'coder',
+              inputs: [
+                { name: 'role', text: { hash: 'h-role' } },
+                { name: 'skills', text: { hash: 'h-skills' } },
+                { name: 'task', text: { hash: 'h-task' } },
+              ],
+              steps: [],
+              files: [],
+              findings: [],
+            },
+          }],
+        }],
+      } as unknown as TraceJob;
+      const entry = { job: taskJob, from: 'a file', made: 0, texts: { 'h-task': 'Write the tools.' } };
+      useTrace.setState({ job: taskJob, opened: [entry] });
+      const reply = parse(await runTraceTool('trace_text', { event: 1, which: 'prompt' }));
+      expect(reply).toEqual({ event: 1, which: 'prompt', text: 'Write the tools.', truncated: false });
+    });
+
     it('cuts a text at 8000 characters and says so', async () => {
       const entry = { job: textJob, from: 'a file', made: 0, texts: { 'h-report': 'x'.repeat(9000) } };
       useTrace.setState({ job: textJob, opened: [entry] });

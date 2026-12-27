@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
-import { eventReport, figures, findEvents, overview, phaseReport, type JobView } from '../src/app/voice/trace-report';
+import { eventReport, figures, findEvents, overview, phaseReport, promptOf, type JobView } from '../src/app/voice/trace-report';
+import { duration } from '../src/app/trace/time';
 
 const MIN = 60_000;
 
@@ -83,6 +84,69 @@ describe('trace report costs', () => {
     expect(eventReport(view(), 3).objections.items).toEqual([
       { severity: 'high', file: 'src/tax.ts', what: 'Tax is wrong.', outcome: 'No recorded outcome' },
     ]);
+  });
+});
+
+describe('trace report overview times', () => {
+  it('counts the working time of the runs only, and the time from start to end of the job', () => {
+    const mixed: JobView = view({
+      job: { id: 'j5', source: 'squad', phases: [{ name: 'Work', kind: 'work', events: [event('w', 0, 10, { run: run() }), event('s', 10, 30, { who: 'script' })] }] } as unknown as TraceJob,
+    });
+    expect(overview(mixed).a_model_working).toBe(duration(10 * MIN));
+    expect(overview(mixed).start_to_end).toBe(duration(30 * MIN));
+  });
+});
+
+describe('trace report problems', () => {
+  const failing: JobView = view({
+    job: {
+      id: 'j6',
+      source: 'squad',
+      phases: [{
+        name: 'Work',
+        kind: 'work',
+        events: [
+          event('e1', 0, 1, { run: run({ agent: 'coder' }) }),
+          event('e2', 1, 2, { failed: true, title: 'security one', run: run({ agent: 'security', outcome: 'truncated-answer' }) }),
+          event('e3', 2, 3, { failed: true, title: 'security two', run: run({ agent: 'security' }) }),
+          event('e4', 3, 4, { failed: true, run: run({ agent: 'coder' }) }),
+          event('e5', 4, 5, { run: run({ agent: 'coder' }) }),
+        ],
+      }],
+    } as unknown as TraceJob,
+  });
+
+  it('counts the runs that did not finish per role, the most first', () => {
+    const groups = figures(failing, 'problems').groups;
+    expect(groups[0].of).toBe('did_not_finish');
+    expect(groups[0].rows).toEqual([
+      { label: 'security', value: '2 of 2' },
+      { label: 'coder', value: '1 of 3' },
+    ]);
+  });
+
+  it('labels each problem with its role and its outcome', () => {
+    const rows = figures(failing, 'problems').groups.find((g) => g.of === 'events')?.rows;
+    expect(rows).toContainEqual({ label: 'security: security one', value: 'event 2, truncated-answer' });
+    expect(rows).toContainEqual({ label: 'security: security two', value: 'event 3' });
+  });
+});
+
+describe('trace report prompt', () => {
+  it('takes the text of the input named task over the role and skills beside it', () => {
+    const taskRun = run({
+      inputs: [
+        { name: 'role', text: { hash: 'h-role' } },
+        { name: 'skills', text: { hash: 'h-skills' } },
+        { name: 'task', text: { hash: 'h-task' } },
+      ],
+    });
+    expect(promptOf(taskRun)).toEqual({ hash: 'h-task' });
+  });
+
+  it('takes the input named prompt when no input is named task', () => {
+    const promptRun = run({ inputs: [{ name: 'other', text: { hash: 'h-other' } }, { name: 'prompt', text: { hash: 'h-prompt' } }] });
+    expect(promptOf(promptRun)).toEqual({ hash: 'h-prompt' });
   });
 });
 

@@ -49,6 +49,13 @@ describe('fileTable', () => {
     expect(table.rows[0]).toEqual({ file: 'src/a.ts', cells: [{ edits: 0, objections: 2 }] });
   });
 
+  it('lists a file edited nineteen times in one phase before one edited thirteen times in four', () => {
+    const once = phase('Work', Array.from({ length: 19 }, (_, i) => runEvent(`w${i}`, { files: ['src/big.ts'] })));
+    const spread = [4, 3, 3, 3].map((n, i) => phase(`Fix ${i + 1}`, Array.from({ length: n }, (_, k) => runEvent(`f${i}${k}`, { files: ['src/spread.ts'] }))));
+    const table = fileTable([once, ...spread]);
+    expect(table.rows.slice(0, 2).map((r) => r.file)).toEqual(['src/big.ts', 'src/spread.ts']);
+  });
+
   it('lists the files touched in the most phases first, and at most sixteen', () => {
     const files = Array.from({ length: 20 }, (_, i) => `src/f${i}.ts`);
     const work = phase('Work', [runEvent('a', { files })]);
