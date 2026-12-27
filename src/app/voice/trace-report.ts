@@ -9,7 +9,7 @@ import { compare, summaryOf } from '../trace/normal';
 import { checkCounts, fileTable, topTools, workers } from '../trace/workRows';
 import { focusedEvents, scopedPhases, shownEvents } from '../trace/selectors';
 import { busy, costOf, longestPause, outcomes, span } from '../trace/stats';
-import { duration, usd } from '../trace/time';
+import { duration } from '../trace/time';
 import { eventsOf, isProblem, toolsOf, trackOf, tracksOf } from '../trace/view';
 import { costText, countOf, jobLabel, phaseLine } from '../trace/words';
 
@@ -272,7 +272,7 @@ function figureGroups(view: JobView, topic: Topic, focused: TraceEvent[]): Group
           `${countOf(n.runs, 'run', 'runs')}`,
           `${n.finished} finished`,
           `cost ${costText(n.cost)}`,
-          `lost ${usd(n.lost)}`,
+          `lost ${costText(n.lost)}`,
           `${countOf(n.raised, 'objection raised', 'objections raised')}`,
           `${n.kept} right`,
         ].join(', ')))),

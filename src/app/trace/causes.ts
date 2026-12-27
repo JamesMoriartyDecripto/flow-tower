@@ -2,6 +2,7 @@ import type { TraceEvent, TraceFinding, TraceRun } from '../../core/trace';
 import { checkFate, costOf } from './stats';
 import { countOf } from './words';
 import { usd } from './time';
+import { lastVerdicts } from './judge';
 
 export interface Point {
   text: string;
@@ -139,11 +140,8 @@ export function well(events: TraceEvent[]): Point[] {
   const sorted = [...events].sort((a, b) => a.end - b.end);
   const runs = runsOf(sorted);
   const checks = sorted.filter((e) => e.kind === 'check');
-  const lastVerdicts = new Map<string, RunEvent>();
-  for (const e of runs) {
-    if (e.run.verdict !== undefined) lastVerdicts.set(e.run.agent, e);
-  }
-  const last = [...lastVerdicts.values()];
+  const verdicts = lastVerdicts(sorted);
+  const last = verdicts.map((v) => v.event);
   const fixed = tally(runs, (f) => f.outcome === 'fixed');
   const judged = runs.some((e) => e.run.findings.some((f) => f.outcome !== undefined));
   const out: Point[] = [];
@@ -153,7 +151,7 @@ export function well(events: TraceEvent[]): Point[] {
   if (runs.length >= 2 && runs.every((e) => !e.failed)) {
     out.push({ text: `${countOf(runs.length, 'run', 'runs')} finished.`, events: runs });
   }
-  if (last.length > 0 && last.every((e) => e.run.verdict === 'approve')) {
+  if (verdicts.length > 0 && verdicts.every((v) => v.verdict === 'approve')) {
     out.push({ text: 'Every reviewer approved in the end.', events: last });
   }
   if (fixed.count > 0) {

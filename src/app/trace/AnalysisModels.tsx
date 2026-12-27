@@ -61,7 +61,7 @@ function CutCard({ rows, onPick }: { rows: CutAnswers[]; onPick: (events: TraceE
 
 function SpeedCard({ rows }: { rows: ModelSpeed[] }) {
   return (
-    <Card title="How fast was each model?" note="Usual is the middle value. Slow is the call that 9 out of 10 stay under.">
+    <Card title="How fast was each model?" note="Usual is the middle value. Slow is the call that 9 out of 10 stay under. Tokens a second leaves out very short calls.">
       <table>
         <thead>
           <tr>

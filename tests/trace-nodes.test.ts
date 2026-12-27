@@ -37,7 +37,7 @@ describe('nodeRows', () => {
       runs: 2,
       finished: 1,
       cost: { known: 0.75, unknown: 0 },
-      lost: 0.25,
+      lost: { known: 0.25, unknown: 0 },
       tools: 3,
       failedTools: 1,
       raised: 4,
@@ -67,6 +67,15 @@ describe('nodeRows', () => {
       ['node lint', { known: 0, unknown: 1 }],
       ['node docs', { known: undefined, unknown: 1 }],
     ]);
+  });
+
+  it('keeps the lost cost unknown when a failed run has no cost', () => {
+    const events = [ev('a', { node: 'docs' }, true), ev('b', { node: 'docs', cost: 2 })];
+    expect(nodeRows(events)[0].lost).toEqual({ known: undefined, unknown: 1 });
+  });
+
+  it('shows a lost cost of zero when no run of the node failed', () => {
+    expect(nodeRows([ev('a', { node: 'lint', cost: 1 })])[0].lost).toEqual({ known: 0, unknown: 0 });
   });
 
   it('orders the rows by cost, the most first', () => {
@@ -128,6 +137,21 @@ describe('proposals', () => {
       { text: 'edit: 5 of 20 tool calls failed.', look: 'the tools it can use and how its prompt names them' },
     ]);
     expect(proposals(nodeRows(under))).toEqual([]);
+  });
+
+  it('names only the runs that dropped an objection in the false alarm proposal', () => {
+    const dropping = [finding('dropped'), finding('dropped'), finding('dropped'), finding('dropped'), finding('dropped')];
+    const events = [
+      ev('a', { node: 'nit', findings: dropping }),
+      ev('b', { node: 'nit', findings: [finding('fixed')] }),
+    ];
+    expect(proposals(nodeRows(events))).toMatchObject([{ events: [events[0]] }]);
+  });
+
+  it('names only the runs with a failed tool call in the tool proposal', () => {
+    const failing = ev('a', { node: 'edit', steps: [...Array(10).fill(tool(false)), ...Array(10).fill(tool(true))] });
+    const clean = ev('b', { node: 'edit', steps: Array(5).fill(tool(false)) });
+    expect(proposals(nodeRows([failing, clean]))).toMatchObject([{ events: [failing] }]);
   });
 
   it('orders proposals by the cost lost, then by share', () => {

@@ -21,7 +21,8 @@ function lastOfKind(events: TraceEvent[], kind: string): TraceEvent | undefined 
   return events.filter((e) => e.kind === kind).at(-1);
 }
 
-function lastVerdicts(events: TraceEvent[]): Verdict[] {
+/** The last verdict of each agent among these events, with the event that gave it. */
+export function lastVerdicts(events: TraceEvent[]): Verdict[] {
   const byAgent = new Map<string, Verdict>();
   for (const e of events) {
     const run = e.run;
@@ -30,24 +31,36 @@ function lastVerdicts(events: TraceEvent[]): Verdict[] {
   return [...byAgent.values()];
 }
 
+/** How a merge or a passed gate ended, by what ended after it: a failed check, then a request for changes, else the anchor itself. */
+function judgeAfter(events: TraceEvent[], anchor: TraceEvent, merged: boolean): Judged {
+  const subject = merged ? 'Merged' : 'The gate passed';
+  const later = events.filter((e) => e.end > anchor.end);
+  const failedCheck = later.find((e) => e.kind === 'check' && e.failed);
+  if (failedCheck) {
+    return { answer: 'not yet', line: `${subject}, but a later check failed.`, events: [anchor, failedCheck] };
+  }
+  const changed = lastVerdicts(later).filter((v) => v.verdict === 'changes');
+  if (changed.length > 0) {
+    const names = changed.map((v) => v.agent).join(', ');
+    return { answer: 'not yet', line: `${subject}, but ${names} asked for changes later.`, events: [anchor, ...changed.map((v) => v.event)] };
+  }
+  const line = merged ? `Merged: ${anchor.title}.` : 'Ready to merge: every check of the gate passed. No merge is recorded.';
+  return { answer: 'yes', line, events: [anchor] };
+}
+
 /** How the job ended, by fixed rules applied in order to the events of the whole job. */
 export function judge(job: TraceJob): Judged {
   const events = eventsOf(job);
   const merge = lastOfKind(events, 'merge');
-  if (merge && !events.some((e) => e.failed && e.end > merge.end)) {
-    return { answer: 'yes', line: `Merged: ${merge.title}.`, events: [merge] };
-  }
   const gate = lastOfKind(events, 'gate');
-  const check = lastOfKind(events, 'check');
-  if (gate && !gate.failed) {
-    if (check?.failed && check.end > gate.end) {
-      return { answer: 'not yet', line: 'The gate passed, but a later check failed.', events: [gate, check] };
-    }
-    return { answer: 'yes', line: 'Ready to merge: every check of the gate passed. No merge is recorded.', events: [gate] };
-  }
+  const passed = gate && !gate.failed ? gate : undefined;
+  const anchors = [merge, passed].filter((e): e is TraceEvent => e !== undefined).sort((a, b) => a.end - b.end);
+  const anchor = anchors.at(-1);
+  if (anchor) return judgeAfter(events, anchor, anchor === merge);
   if (gate) {
     return { answer: 'not yet', line: gate.note ? `The gate said no: ${gate.note}.` : 'The gate said no.', events: [gate] };
   }
+  const check = lastOfKind(events, 'check');
   if (check?.failed) {
     return { answer: 'no', line: 'The last check of the project failed.', events: [check] };
   }

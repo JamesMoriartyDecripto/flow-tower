@@ -5,7 +5,6 @@ import { judge, openItems, type Judged } from './judge';
 import type { Comparison } from './normal';
 import { nodeRows, proposals, type NodeRow } from './nodeRows';
 import { TONE } from './tones';
-import { usd } from './time';
 import { costText } from './words';
 
 const MIN_EARLIER = 3;
@@ -199,7 +198,7 @@ export function AnalysisAnswers({ job, events, partial, comparison, tower, onPic
                   <td className="num" data-label="Runs">{r.runs}</td>
                   <td className="num" data-label="Finished">{r.finished}</td>
                   <td className="num" data-label="Cost">{costText(r.cost)}</td>
-                  <Num value={r.lost} text={usd(r.lost)} label="Lost" flag />
+                  <Num value={r.lost.known ?? 0} text={costText(r.lost)} label="Lost" flag />
                   <Num value={r.failedTools} text={String(r.failedTools)} label="Failed calls" flag />
                   {flagged && <td className="num" data-label="Objections">{r.raised}</td>}
                   {flagged && <td className="num" data-label="Right">{r.kept}</td>}

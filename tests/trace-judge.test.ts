@@ -41,9 +41,54 @@ describe('judge', () => {
     expect(judge(job([check, gate])).answer).toBe('yes');
   });
 
-  it('says no when a check fails after the merge', () => {
-    const events = [ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' }), ev('c', 3, 4, { kind: 'check', failed: true })];
-    expect(judge(job(events))).toMatchObject({ answer: 'no', line: 'The last check of the project failed.' });
+  it('says not yet when a check fails after the merge', () => {
+    const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    const check = ev('c', 3, 4, { kind: 'check', failed: true });
+    expect(judge(job([merge, check]))).toEqual({ answer: 'not yet', line: 'Merged, but a later check failed.', events: [merge, check] });
+  });
+
+  it('says not yet when a reviewer asks for changes after the merge', () => {
+    const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    const review = ev('r', 3, 4, { run: run({ agent: 'reviewer', verdict: 'changes' }) });
+    expect(judge(job([merge, review]))).toEqual({
+      answer: 'not yet',
+      line: 'Merged, but reviewer asked for changes later.',
+      events: [merge, review],
+    });
+  });
+
+  it('says yes after the merge when a reviewer approves later', () => {
+    const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    const review = ev('r', 3, 4, { run: run({ agent: 'reviewer', verdict: 'approve' }) });
+    expect(judge(job([merge, review]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge] });
+  });
+
+  it('says yes after the merge when only a model run failed later', () => {
+    const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    const failedRun = ev('r', 3, 4, { run: run({ outcome: 'step-cap' }), failed: true });
+    expect(judge(job([merge, failedRun]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge] });
+  });
+
+  it('says not yet when the gate passed and a reviewer asks for changes later', () => {
+    const gate = ev('g', 1, 2, { kind: 'gate' });
+    const review = ev('r', 3, 4, { run: run({ agent: 'security', verdict: 'changes' }) });
+    expect(judge(job([gate, review]))).toEqual({
+      answer: 'not yet',
+      line: 'The gate passed, but security asked for changes later.',
+      events: [gate, review],
+    });
+  });
+
+  it('says yes after a passed gate when a reviewer approves later', () => {
+    const gate = ev('g', 1, 2, { kind: 'gate' });
+    const review = ev('r', 3, 4, { run: run({ verdict: 'approve' }) });
+    expect(judge(job([gate, review])).answer).toBe('yes');
+  });
+
+  it('says yes after a passed gate when only a model run failed later', () => {
+    const gate = ev('g', 1, 2, { kind: 'gate' });
+    const failedRun = ev('r', 3, 4, { run: run({ outcome: 'step-cap' }), failed: true });
+    expect(judge(job([gate, failedRun])).answer).toBe('yes');
   });
 
   it('says ready to merge when the last gate passed and no merge is recorded', () => {

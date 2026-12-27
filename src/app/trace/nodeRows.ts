@@ -9,7 +9,7 @@ export interface NodeRow {
   runs: number;
   finished: number;
   cost: Cost;
-  lost: number;
+  lost: Cost;
   tools: number;
   failedTools: number;
   raised: number;
@@ -44,7 +44,7 @@ function rowOf(key: string, runs: RunEvent[]): NodeRow {
     runs: runs.length,
     finished: runs.filter((e) => !e.failed).length,
     cost: costOf(runs),
-    lost: costOf(runs.filter((e) => e.failed)).known ?? 0,
+    lost: costOf(runs.filter((e) => e.failed)),
     tools: tools.length,
     failedTools: tools.filter((s) => s.failed).length,
     raised: findings.length,
@@ -81,6 +81,8 @@ export function proposals(rows: NodeRow[]): Proposal[] {
     const stepCapped = withOutcome('step-cap');
     const silent = withOutcome('no-verdict', 'empty-answer');
     const decided = row.kept + row.dropped;
+    const raisedDropped = runsOf(row.events).filter((e) => e.run.findings.some((f) => f.outcome === 'dropped'));
+    const failedCall = runsOf(row.events).filter((e) => e.run.steps.some((s) => s.kind === 'tool' && s.failed));
     if (row.runs >= 2 && truncated.length * 5 >= row.runs) {
       add(row, truncated.length / row.runs, `${name} did not finish ${truncated.length} of ${row.runs} runs: the answer was cut at its limit.`, 'its output limit, or give it less to read', truncated);
     }
@@ -91,13 +93,13 @@ export function proposals(rows: NodeRow[]): Proposal[] {
       add(row, silent.length / row.runs, `${name} gave no verdict or an empty answer in ${silent.length} of ${row.runs} runs.`, 'its prompt or its model', silent);
     }
     if (decided >= 5 && row.dropped * 5 > decided * 3) {
-      add(row, row.dropped / decided, `${name} had ${row.dropped} of ${decided} decided objections dropped as wrong.`, 'its prompt: it raises false alarms', row.events);
+      add(row, row.dropped / decided, `${name} had ${row.dropped} of ${decided} decided objections dropped as wrong.`, 'its prompt: it raises false alarms', raisedDropped);
     }
     if (row.tools >= 20 && row.failedTools * 4 >= row.tools) {
-      add(row, row.failedTools / row.tools, `${name}: ${row.failedTools} of ${row.tools} tool calls failed.`, 'the tools it can use and how its prompt names them', row.events);
+      add(row, row.failedTools / row.tools, `${name}: ${row.failedTools} of ${row.tools} tool calls failed.`, 'the tools it can use and how its prompt names them', failedCall);
     }
   }
   return found
-    .sort((a, b) => b.proposal.row.lost - a.proposal.row.lost || b.share - a.share)
+    .sort((a, b) => (b.proposal.row.lost.known ?? 0) - (a.proposal.row.lost.known ?? 0) || b.share - a.share)
     .map((f) => f.proposal);
 }
