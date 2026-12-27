@@ -1,0 +1,315 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
+import { useTrace } from '../src/app/trace/store';
+
+const MIN = 60e3;
+
+function run(agent: string, overrides: Partial<TraceRun> = {}): TraceRun {
+  return { agent, calls: 1, rebuilt: false, inputs: [], steps: [], files: [], findings: [], ...overrides };
+}
+
+function event(id: string, start: number, end: number, overrides: Partial<TraceEvent> = {}): TraceEvent {
+  return { id, phase: 0, who: 'model', kind: 'run', title: id, start, end, failed: false, run: run('coder'), ...overrides };
+}
+
+// Two phases: a plan at 0..2 min and a review at 20..22 min, with 18 idle minutes between them.
+const job: TraceJob = {
+  id: 'job-1',
+  source: 'squad',
+  phases: [
+    { name: 'Plan', kind: 'plan', events: [event('p1', 0, MIN, { who: 'person', run: undefined }), event('a1', MIN, 2 * MIN, { run: run('architect') })] },
+    { name: 'Review', kind: 'review', events: [event('r1', 20 * MIN, 21 * MIN, { run: run('reviewer', { verdict: 'changes' }) }), event('r2', 21 * MIN, 22 * MIN, { failed: true })] },
+  ],
+};
+
+const jobJson = (j: TraceJob) => ({ ok: true, json: async () => j });
+const listJson = (jobs: unknown[]) => ({ ok: true, json: async () => ({ jobs }) });
+const summary = (job: string) => ({ source: 'squad', project: 'flow-tower', job, start: 0, end: 1, runs: 1, cost: null, failed: 0 });
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+}
+
+beforeEach(() => {
+  useTrace.setState(useTrace.getInitialState(), true);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('trace store: the list and opening a job', () => {
+  it('lists the jobs the route answers, and an empty list when the route refuses', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => listJson([summary('a')])));
+    await useTrace.getState().refresh();
+    expect(useTrace.getState().jobs).toEqual([summary('a')]);
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })));
+    await useTrace.getState().refresh();
+    expect(useTrace.getState().jobs).toEqual([]);
+  });
+
+  it('leaves the list empty when the request fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    await useTrace.getState().refresh();
+    expect(useTrace.getState().jobs).toEqual([]);
+  });
+
+  it('opens a job by its key and resets the view to the whole job', async () => {
+    const fetchMock = vi.fn(async (_url: string) => jobJson(job));
+    vi.stubGlobal('fetch', fetchMock);
+    useTrace.setState({ range: [0.5, 0.6], phase: 1, event: 'r1', hidden: new Set(['coder']), picked: new Set(['a1']), query: 'x', head: 0.3 });
+
+    await useTrace.getState().open({ source: 'squad', project: 'flow-tower', job: '#525' });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/traces/job?source=squad&project=flow-tower&job=%23525');
+    const s = useTrace.getState();
+    expect(s.job).toEqual(job);
+    expect(s.status).toBe('idle');
+    expect(s).toMatchObject({ range: [0, 1], phase: undefined, event: undefined, query: '', head: 1 });
+    expect(s.hidden.size).toBe(0);
+    expect(s.picked.size).toBe(0);
+  });
+
+  it('leaves the project and job out of the request when the run has none', async () => {
+    const fetchMock = vi.fn(async (_url: string) => jobJson(job));
+    vi.stubGlobal('fetch', fetchMock);
+    await useTrace.getState().open({ source: 'squad', project: null, job: null });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/traces/job?source=squad');
+  });
+
+  it('reports an error and keeps no job when the job does not exist', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })));
+    await useTrace.getState().open({ source: 'squad', project: null, job: 'gone' });
+    expect(useTrace.getState()).toMatchObject({ job: undefined, status: 'error' });
+  });
+
+  it('never lets a slower older answer replace a newer job', async () => {
+    const older = deferred<unknown>();
+    const newer = deferred<unknown>();
+    const older2 = { ...job, id: 'older' };
+    const newer2 = { ...job, id: 'newer' };
+    vi.stubGlobal('fetch', vi.fn()
+      .mockReturnValueOnce(older.promise)
+      .mockReturnValueOnce(newer.promise));
+
+    const first = useTrace.getState().open({ source: 'squad', project: null, job: 'a' });
+    const second = useTrace.getState().open({ source: 'squad', project: null, job: 'b' });
+    newer.resolve({ ok: true, json: async () => newer2 });
+    await second;
+    older.resolve({ ok: true, json: async () => older2 });
+    await first;
+
+    expect(useTrace.getState().job?.id).toBe('newer');
+  });
+});
+
+describe('trace store: spaces', () => {
+  it('starts on the tower space with no job', () => {
+    expect(useTrace.getState()).toMatchObject({ space: 'tower', status: 'idle' });
+    expect(useTrace.getState().job).toBeUndefined();
+  });
+
+  it('switching to the tower space loads nothing', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await useTrace.getState().goTo('tower');
+    expect(useTrace.getState().space).toBe('tower');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('opens the newest job when trace is entered with none open', async () => {
+    const fetchMock = vi.fn(async (url: string) => (url === '/api/traces' ? listJson([summary('newest'), summary('older')]) : jobJson(job)));
+    vi.stubGlobal('fetch', fetchMock);
+    await useTrace.getState().goTo('trace');
+    expect(useTrace.getState().space).toBe('trace');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/traces/job?source=squad&project=flow-tower&job=newest');
+    expect(useTrace.getState().job).toEqual(job);
+  });
+
+  it('keeps the open job when analysis is entered', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    useTrace.setState({ job });
+    await useTrace.getState().goTo('analysis');
+    expect(useTrace.getState().space).toBe('analysis');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('trace store: range', () => {
+  it('keeps a range inside the axis', () => {
+    useTrace.getState().setRange([-0.5, 2]);
+    expect(useTrace.getState().range).toEqual([0, 1]);
+  });
+
+  it('turns a reversed range the right way round', () => {
+    useTrace.getState().setRange([0.7, 0.2]);
+    expect(useTrace.getState().range).toEqual([0.2, 0.7]);
+  });
+
+  it('never makes a range narrower than 0.004 of the axis', () => {
+    useTrace.getState().setRange([0.5, 0.5]);
+    const [a, b] = useTrace.getState().range;
+    expect(b - a).toBeCloseTo(0.004);
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(b).toBeLessThanOrEqual(1);
+  });
+
+  it('keeps the minimum width at the right edge too', () => {
+    useTrace.getState().setRange([1, 1]);
+    expect(useTrace.getState().range).toEqual([0.996, 1]);
+  });
+
+  it('accepts a range that is wide enough', () => {
+    useTrace.getState().setRange([0.1, 0.4]);
+    expect(useTrace.getState().range).toEqual([0.1, 0.4]);
+  });
+});
+
+describe('trace store: phases', () => {
+  beforeEach(() => {
+    useTrace.setState({ job });
+  });
+
+  it('shows a phase from its first event to the next phase', () => {
+    useTrace.getState().showPhase(0, false);
+    const { range, phase } = useTrace.getState();
+    expect(phase).toBe(0);
+    expect(range[0]).toBe(0);
+    // Plan spans 0..2 min of work, then 18 idle minutes compressed to a gap: Review starts well past the middle.
+    expect(range[1]).toBeGreaterThan(0.1);
+    expect(range[1]).toBeLessThan(0.9);
+  });
+
+  it('extends the range over a phase instead of replacing it', () => {
+    useTrace.setState({ range: [0.5, 0.6] });
+    useTrace.getState().showPhase(0, true);
+    expect(useTrace.getState().range[0]).toBe(0);
+  });
+
+  it('ignores a phase that does not exist', () => {
+    useTrace.getState().showPhase(9, false);
+    expect(useTrace.getState()).toMatchObject({ phase: undefined, range: [0, 1] });
+  });
+});
+
+describe('trace store: events', () => {
+  beforeEach(() => {
+    useTrace.setState({ job });
+  });
+
+  it('shows the track of an event again and widens the range to contain it', () => {
+    useTrace.setState({ hidden: new Set(['reviewer', 'coder']), range: [0, 0.1] });
+    useTrace.getState().openEvent('r1');
+    const s = useTrace.getState();
+    expect(s.event).toBe('r1');
+    expect(s.hidden.has('reviewer')).toBe(false);
+    expect(s.hidden.has('coder')).toBe(true);
+    // r1 runs at 20 min, after the compressed gap: the range must reach past the Review phase's start.
+    expect(s.range[0]).toBe(0);
+    expect(s.range[1]).toBeGreaterThan(0.75);
+  });
+
+  it('keeps the range when the event is already inside it', () => {
+    useTrace.setState({ range: [0, 1] });
+    useTrace.getState().openEvent('a1');
+    expect(useTrace.getState().range).toEqual([0, 1]);
+  });
+
+  it('moves the playhead to the end of the event when one is on', () => {
+    useTrace.setState({ head: 0.05 });
+    useTrace.getState().openEvent('a1');
+    expect(useTrace.getState().head).toBeGreaterThan(0.05);
+  });
+
+  it('does nothing for an event that is not in the job', () => {
+    useTrace.getState().openEvent('nope');
+    expect(useTrace.getState().event).toBeUndefined();
+  });
+});
+
+describe('trace store: stepping the playhead', () => {
+  beforeEach(() => {
+    useTrace.setState({ job });
+  });
+
+  it('steps forward to the next event end and back to the previous one', () => {
+    const { step } = useTrace.getState();
+    useTrace.setState({ head: 0 });
+    step(1);
+    const first = useTrace.getState().head;
+    expect(first).toBeLessThan(1);
+    step(1);
+    expect(useTrace.getState().head).toBeGreaterThan(first);
+    step(-1);
+    expect(useTrace.getState().head).toBe(first);
+  });
+
+  it('does nothing before the first event end', () => {
+    useTrace.setState({ head: 0 });
+    useTrace.getState().step(-1);
+    expect(useTrace.getState().head).toBe(0);
+  });
+
+  it('does nothing after the last event end', () => {
+    useTrace.setState({ head: 1 });
+    useTrace.getState().step(1);
+    expect(useTrace.getState().head).toBe(1);
+  });
+});
+
+describe('trace store: problems, tracks, picks, search', () => {
+  beforeEach(() => {
+    useTrace.setState({ job });
+  });
+
+  it('moves to the next problem after the current event', () => {
+    useTrace.getState().nextProblem();
+    expect(useTrace.getState().event).toBe('r1');
+    useTrace.getState().nextProblem();
+    expect(useTrace.getState().event).toBe('r2');
+  });
+
+  it('keeps the event when there is no later problem', () => {
+    useTrace.setState({ event: 'r2' });
+    useTrace.getState().nextProblem();
+    expect(useTrace.getState().event).toBe('r2');
+  });
+
+  it('hides one track and shows it again on a second toggle', () => {
+    useTrace.getState().toggleTrack('coder', false);
+    expect(useTrace.getState().hidden).toEqual(new Set(['coder']));
+    useTrace.getState().toggleTrack('coder', false);
+    expect(useTrace.getState().hidden.size).toBe(0);
+  });
+
+  it('shows only one track when asked to, hiding the rest', () => {
+    useTrace.getState().toggleTrack('reviewer', true);
+    expect([...useTrace.getState().hidden].sort()).toEqual(['architect', 'coder', 'person']);
+  });
+
+  it('replaces the picked events, or adds to them', () => {
+    useTrace.getState().pick(['a1'], false);
+    useTrace.getState().pick(['r1'], true);
+    expect([...useTrace.getState().picked]).toEqual(['a1', 'r1']);
+    useTrace.getState().pick(['r2'], false);
+    expect([...useTrace.getState().picked]).toEqual(['r2']);
+  });
+
+  it('keeps the search text', () => {
+    useTrace.getState().search('lint');
+    expect(useTrace.getState().query).toBe('lint');
+  });
+});
+
+describe('trace store: reset', () => {
+  it('puts every option and view field back to its start', () => {
+    useTrace.setState({ job, compress: false, metric: 'cost', playing: true, speed: 4, range: [0.2, 0.3], query: 'x', head: 0.5 });
+    useTrace.getState().reset();
+    expect(useTrace.getState()).toMatchObject({ compress: true, metric: 'actions', playing: false, speed: 1, range: [0, 1], query: '', head: 1 });
+    expect(useTrace.getState().job).toEqual(job);
+  });
+});
