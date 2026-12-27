@@ -76,7 +76,7 @@ export function eventNumber(job: TraceJob, id: string | undefined): number | und
 
 export function viewOf(job: TraceJob): JobView {
   const s = useTrace.getState();
-  return { job, range: s.range, hidden: s.hidden, picked: s.picked, query: s.query, phase: s.phase, event: s.event, call: s.call };
+  return { job, range: s.range, hidden: s.hidden, picked: s.picked, query: s.query, phase: s.phase, event: s.event, call: s.call, listed: s.jobs };
 }
 
 /** What the Trace space shows now, for the screen line the agent reads. */

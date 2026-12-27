@@ -1,10 +1,5 @@
-import type { TraceEvent, TraceJob, TracePhase, TraceRun } from '../../core/trace';
-import { duration, usd } from './time';
-
-export interface Remark {
-  text: string;
-  events: TraceEvent[];
-}
+import type { TraceEvent, TraceJob, TraceRun } from '../../core/trace';
+import { duration } from './time';
 
 export interface Outcomes {
   fixed: number;
@@ -23,19 +18,6 @@ function withRun(events: TraceEvent[]): RunEvent[] {
 
 function reviewsOf(events: TraceEvent[]): RunEvent[] {
   return withRun(events).filter((e) => e.run.verdict !== undefined);
-}
-
-function pct(share: number): string {
-  return `${Math.round(share * 100)}%`;
-}
-
-function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const k = key(item);
-    groups.set(k, [...(groups.get(k) ?? []), item]);
-  }
-  return groups;
 }
 
 export interface Cost {
@@ -111,117 +93,6 @@ export function outcomes(events: TraceEvent[]): Outcomes {
     }
   }
   return counts;
-}
-
-/** Plain remarks from fixed rules, each with the events it is about. Shares are skipped when the total is zero. */
-export function remarks(phases: TracePhase[]): Remark[] {
-  const events = phases.flatMap((p) => p.events);
-  const runs = withRun(events);
-  if (runs.length === 0) return [];
-  const out: Remark[] = [];
-  const cost = costOf(events).known ?? 0;
-  const unknown = runs.filter((e) => e.run.cost === undefined);
-  if (unknown.length > 0) {
-    const n = unknown.length;
-    out.push({
-      text: `${n} ${n === 1 ? 'run has' : 'runs have'} an unknown cost: the total is a minimum.`,
-      events: unknown,
-    });
-  }
-  const top = phases
-    .map((phase) => ({ phase, cost: costOf(phase.events).known ?? 0 }))
-    .sort((a, b) => b.cost - a.cost)[0];
-  if (phases.length > 1 && cost > 0 && top.cost / cost >= 0.3) {
-    out.push({
-      text: `${top.phase.name} took ${pct(top.cost / cost)} of the model cost (${usd(top.cost)} of ${usd(cost)}).`,
-      events: withRun(top.phase.events),
-    });
-  }
-  const dear = [...runs].sort((a, b) => (b.run.cost ?? 0) - (a.run.cost ?? 0))[0];
-  const dearCost = dear.run.cost ?? 0;
-  if (runs.length > 4 && cost > 0 && dearCost / cost >= 0.08) {
-    out.push({
-      text: `One run cost ${usd(dearCost)}, ${pct(dearCost / cost)} of the total: ${dear.title}.`,
-      events: [dear],
-    });
-  }
-  const all = span(events);
-  const wait = all - busy(events);
-  if (all > 0 && wait / all >= 0.3) {
-    out.push({
-      text: `For ${duration(wait)} of ${duration(all)} nothing was recorded as running. The cause is not logged.`,
-      events: [],
-    });
-  }
-  const failed = runs.filter((e) => e.failed);
-  if (failed.length > 0) {
-    out.push({
-      text: `${failed.length} of ${runs.length} ${runs.length === 1 ? 'run' : 'runs'} did not finish.`,
-      events: failed,
-    });
-  }
-  const rounds = phases
-    .filter((p) => reviewsOf(p.events).length > 0)
-    .map((phase) => ({ phase, objections: objectionsIn(reviewsOf(phase.events)) }));
-  const first = rounds[0];
-  const last = rounds[rounds.length - 1];
-  if (rounds.length > 1 && (first.objections > 0 || last.objections > 0)) {
-    const stalled = last.objections >= first.objections ? ': they did not go down' : '';
-    out.push({
-      text: `Objections went from ${first.objections} in ${first.phase.name} to ${last.objections} in ${last.phase.name}${stalled}.`,
-      events: [...reviewsOf(first.phase.events), ...reviewsOf(last.phase.events)],
-    });
-  }
-  const reviews = reviewsOf(events).filter((e) => !e.failed);
-  for (const [agent, list] of groupBy(reviews, (e) => e.run.agent)) {
-    const counts = list.map((e) => e.run.findings.length);
-    const lo = Math.min(...counts);
-    const hi = Math.max(...counts);
-    if (list.length > 3 && lo > 2) {
-      out.push({
-        text: `${agent} raised ${lo === hi ? lo : `${lo} to ${hi}`} objections in each of its ${list.length} reviews, never fewer.`,
-        events: list,
-      });
-    }
-  }
-  const high = runs.filter((e) => e.run.findings.some((f) => f.severity === 'high'));
-  if (high.length > 0) {
-    const n = high.reduce((sum, e) => sum + e.run.findings.filter((f) => f.severity === 'high').length, 0);
-    out.push({
-      text: `${n} high-severity ${n === 1 ? 'objection' : 'objections'}, in ${high.length} ${high.length === 1 ? 'review' : 'reviews'}.`,
-      events: high,
-    });
-  }
-  const still = runs.filter((e) => checkFate(e.run) === 'failing');
-  if (still.length > 0) {
-    out.push({
-      text: `${still.length} ${still.length === 1 ? 'run' : 'runs'} ended with the last check failing.`,
-      events: still,
-    });
-  }
-  const scripts = events.filter((e) => e.who === 'script' && e.failed);
-  if (scripts.length > 0) {
-    out.push({
-      text: `${scripts.length} script ${scripts.length === 1 ? 'step' : 'steps'} failed: ${scripts.slice(0, 3).map((e) => e.title).join(', ')}.`,
-      events: scripts,
-    });
-  }
-  const byFile = new Map<string, RunEvent[]>();
-  for (const e of runs) {
-    for (const f of e.run.files) byFile.set(f, [...(byFile.get(f) ?? []), e]);
-  }
-  const hot = [...byFile].sort((a, b) => b[1].length - a[1].length)[0];
-  if (hot && hot[1].length > 2) {
-    out.push({
-      text: `${hot[0]} was touched by ${hot[1].length} runs, more than any other file.`,
-      events: hot[1],
-    });
-  }
-  return out;
-}
-
-function objectionsIn(runs: RunEvent[]): number {
-  return runs.reduce((sum, e) => sum + e.run.findings.length, 0);
 }
 
 function outcomeSentence(counts: Outcomes, total: number): string {
