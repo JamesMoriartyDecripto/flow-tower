@@ -5,11 +5,12 @@ import { useFrames } from './frames';
 import { useMoment } from './feedMoment';
 import { linesOf } from './feedLinesOf';
 import { errorsUpTo, feedAt, type FeedFilter, type FeedLine } from './feedModel';
-import { runningAt, type Working } from './feedNow';
+import { nowLines, runningAt } from './feedNow';
 import { clipIds, useTrace } from './store';
 import { axisOf } from './selectors';
-import { clock, usd } from './time';
+import { clock } from './time';
 import { eventsOf } from './view';
+import { countOf } from './words';
 import './feed.css';
 
 type TraceStateLike = Parameters<typeof clipIds>[0];
@@ -17,12 +18,6 @@ type FeedState = Omit<TraceStateLike, 'head' | 'from'>;
 
 function withoutHead({ head, from, ...rest }: TraceStateLike): FeedState {
   return rest;
-}
-
-function nowText(working: Working): string {
-  const step = working.now;
-  const doing = step ? (step.target ? `${step.name} ${step.target}` : step.name) : 'idle';
-  return `${working.agent}${working.model ? ` (${working.model})` : ''}: ${doing}`;
 }
 
 const FILTERS: [FeedFilter, string][] = [
@@ -40,36 +35,39 @@ function FeedBody() {
   const lines = useMemo(() => linesOf(state), [state]);
   if (!state.job || moment === undefined) return <h2>Replay</h2>;
   const job = state.job;
-  const working = runningAt(eventsOf(state.job), moment);
+  const events = eventsOf(job);
+  const started = Math.min(...events.map((e) => e.start));
+  const working = runningAt(events, moment);
   const errors = errorsUpTo(lines, moment);
   return (
     <>
-      <h2>Replay · {clock(moment)}</h2>
-      {errors > 0 && <p>{`${errors} errors so far`}</p>}
+      <header className="feed-head">
+        <h2>Replay · {clock(moment, started)}</h2>
+        {errors > 0 && <span className="feed-errors">{`${countOf(errors, 'error', 'errors')} so far`}</span>}
+      </header>
       <h3>Now</h3>
       {working.length === 0 && <p>Nobody is working at this moment.</p>}
-      {working.map((run) => {
-        const text = nowText(run);
-        return (
-          <div className="feed-now" key={run.event} title={`${text}, ${run.calls ?? 0} calls, ${usd(run.cost)} so far`}>
-            {text} · {run.calls !== undefined && `${run.calls} calls`} · {usd(run.cost)} so far
-          </div>
-        );
-      })}
+      {working.map((run) => (
+        <div className="feed-now" key={run.event}>
+          {nowLines(run).map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </div>
+      ))}
       <div className="feed-filters">
         {FILTERS.map(([value, label]) => (
           <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
             {label}
           </button>
         ))}
-        <button type="button" aria-pressed={state.stopAtErrors} onClick={() => useTrace.setState({ stopAtErrors: !state.stopAtErrors })}>
+        <button type="button" className="feed-stop" aria-pressed={state.stopAtErrors} onClick={() => useTrace.setState({ stopAtErrors: !state.stopAtErrors })}>
           Stop at errors
         </button>
       </div>
       <div className="feed">
         {feedAt(lines, moment, filter).map((line) => (
-          <button type="button" key={line.id} className={`feed-row ${line.tone}`} title={`${clock(line.at)} ${line.who} ${line.what}`} onClick={() => useTrace.getState().openCall(line.event, line.step, axisOf(job).x(line.at))}>
-            <span className="t">{clock(line.at)}</span>
+          <button type="button" key={line.id} className={`feed-row ${line.tone}`} title={`${clock(line.at, started)} ${line.who} ${line.what}`} onClick={() => useTrace.getState().openCall(line.event, line.step, axisOf(job).x(line.at))}>
+            <span className="t">{clock(line.at, started)}</span>
             <span className="k">{GLYPH[line.tone]}</span>
             <span className="msg">
               <span className="who">{line.who}</span> {line.what}

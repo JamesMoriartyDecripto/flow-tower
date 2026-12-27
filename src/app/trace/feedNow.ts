@@ -1,10 +1,13 @@
 import type { TraceEvent, TraceStep } from '../../core/trace';
+import { usd } from './time';
+import { countOf } from './words';
 
 export interface Working {
   event: string;
   agent: string;
   model?: string;
   now?: TraceStep;
+  rebuilt?: boolean;
   calls?: number;
   cost?: number;
 }
@@ -25,6 +28,25 @@ function costSoFar(steps: TraceStep[], t: number): { calls: number; cost?: numbe
   return { calls: ended.length, cost: costs.length ? costs.reduce((sum, cost) => sum + cost, 0) : undefined };
 }
 
+function doing(step: TraceStep | undefined): string {
+  if (!step) return 'starting';
+  if (step.kind === 'call') return 'waiting for the model';
+  return step.target ? `${step.name} ${step.target}` : step.name;
+}
+
+/** The two lines of a working run: agent and model; what it does, its calls and cost so far. */
+export function nowLines(working: Working): [string, string] {
+  const first = `${working.agent}${working.model ? ` (${working.model})` : ''}`;
+  const parts = [doing(working.now)];
+  if (working.rebuilt) {
+    parts.push('its calls have no times');
+  } else {
+    parts.push(countOf(working.calls ?? 0, 'call', 'calls'));
+    if (working.cost !== undefined) parts.push(`${usd(working.cost)} so far`);
+  }
+  return [first, parts.join(' · ')];
+}
+
 /** The runs working at t, by start: the step they are on, and their calls and cost so far. */
 export function runningAt(events: TraceEvent[], t: number): Working[] {
   return events
@@ -32,7 +54,7 @@ export function runningAt(events: TraceEvent[], t: number): Working[] {
     .sort((a, b) => a.event.start - b.event.start)
     .map(({ event, run }) => {
       const now = nowAt(run.steps, t);
-      const base = { event: event.id, agent: run.agent, model: run.model, now };
+      const base = { event: event.id, agent: run.agent, model: run.model, now, rebuilt: run.rebuilt };
       return run.rebuilt ? base : { ...base, ...costSoFar(run.steps, t) };
     });
 }
