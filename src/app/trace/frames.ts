@@ -18,7 +18,7 @@ const LIMIT = {
 
 export const DEFAULT_SHARES: Shares = { details: LIMIT.details.usual, time: LIMIT.time.usual };
 
-const within = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+export const within = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
 import { create } from 'zustand';
 

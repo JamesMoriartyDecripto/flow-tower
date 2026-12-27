@@ -1,18 +1,66 @@
+import { useEffect, useState } from 'react';
 import './trace.css';
 import { Analysis } from './Analysis';
 import { Details } from './Details';
+import { FrameEdge } from './FrameEdge';
 import { TimeBar } from './TimeBar';
 import { TowerTip } from './TowerTip';
-import { useFrames } from './frames';
+import { DEFAULT_SHARES, type Frame, frameBounds, frameVars, framesOf, useFrames, type Viewport, within } from './frames';
 import { useTrace } from './store';
+
+const windowSize = (): Viewport => ({ w: window.innerWidth, h: window.innerHeight });
 
 /** The Trace workspace: drawn over the HUD while the tower scene is hidden. */
 export default function TraceSpace() {
   const space = useTrace((s) => s.space);
-  const timeShrunk = useFrames((s) => s.shrunk.time);
+  const shrunk = useFrames((s) => s.shrunk);
+  const shares = useFrames((s) => s.shares);
+  const setShare = useFrames((s) => s.setShare);
+  const [view, setView] = useState(windowSize);
+  useEffect(() => {
+    const onResize = () => setView(windowSize());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const sized = framesOf(view, shares);
+  const bounds = frameBounds(view);
+  const extent: Record<Frame, number> = { details: view.w, time: view.h };
+  const resize = (frame: Frame, px: number) => {
+    const [lo, hi] = bounds[frame];
+    setShare(frame, within(px, lo, hi) / extent[frame]);
+  };
+  const inTrace = space !== 'analysis';
   return (
-    <main className={timeShrunk ? 'trace time-shrunk' : 'trace'} aria-label="Trace">
-      {space === 'analysis' ? <Analysis /> : <Details />}
+    <main
+      className={shrunk.time ? 'trace time-shrunk' : 'trace'}
+      style={frameVars(sized)}
+      aria-label="Trace"
+    >
+      {inTrace ? <Details /> : <Analysis />}
+      {inTrace && !shrunk.details && (
+        <FrameEdge
+          axis="x"
+          label="Width of the details"
+          className="details-edge"
+          size={sized.details * view.w}
+          bounds={bounds.details}
+          grow={1}
+          onSize={(px) => resize('details', px)}
+          onReset={() => setShare('details', DEFAULT_SHARES.details)}
+        />
+      )}
+      {!shrunk.time && (
+        <FrameEdge
+          axis="y"
+          label="Height of the time bar"
+          className="time-edge"
+          size={sized.time * view.h}
+          bounds={bounds.time}
+          grow={-1}
+          onSize={(px) => resize('time', px)}
+          onReset={() => setShare('time', DEFAULT_SHARES.time)}
+        />
+      )}
       <TimeBar />
       <TowerTip />
     </main>
