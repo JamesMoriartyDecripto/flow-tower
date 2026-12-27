@@ -142,14 +142,17 @@ test('reducing the card re-frames the scene', async ({ page }) => {
   await openTowerInfo(page);
   const toggle = page.locator('.towerinfo-toggle');
 
+  await expect.poll(() => offsetX(page)).not.toBe(0);
   const open = await settledOffset(page);
 
   // Only the offset's change is checked, not its size: the Layers panel and the open card balance each other.
   await toggle.click();
+  await expect.poll(async () => Math.abs((await offsetX(page)) - open)).toBeGreaterThanOrEqual(50);
   const reduced = await settledOffset(page);
   expect(Math.abs(reduced - open), 'offset moves when the card is reduced').toBeGreaterThanOrEqual(50);
 
   await toggle.click();
+  await expect.poll(async () => Math.abs((await offsetX(page)) - reduced)).toBeGreaterThanOrEqual(50);
   const back = await settledOffset(page);
   expect(Math.abs(back - open), 'offset returns when the card reopens').toBeLessThanOrEqual(20);
 });

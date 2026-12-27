@@ -86,6 +86,7 @@ Two workspaces over the recorded jobs ([trace.md](trace.md)). `useTrace` (`src/a
 |---|---|
 | `hud/PhoneTabs.tsx`, `hud/phone.css` | Phone layout (`max-width: 600px`, #436): a Layers / Info / Legend tab bar; one panel at a time as a full-width bottom sheet (`data-sheet` on `.hud`), closed by picking a layer or a node; the Inspector, live feed, Hub and Issues take the sheet's place. Wider windows never see these rules. `scene/hudFrame.ts` ignores hidden (0×0) panels and lets a full-width sheet limit the scene from below |
 | `hud/Chrome.tsx` | Top bar (validation chips `YAML n ERR/WARN`, the live `LIVE n ERR` chip, #192), Layers panel (with sub-towers list), legend, bottom controls |
+| `src/app/hud/headerScroll.ts` | The header's sideways scroll: wheel, fade on the side that hides something, the current tower's name kept in view (#535) |
 | `hud/Inspector.tsx`, `Connections.tsx`, `OpsInfo.tsx` | Node panel: overview, connections, operations / data / evals, prompt, tools, files |
 | `hud/NodeList.tsx` | Right panel while a layer is focused and no node is selected: the nodes of that layer in flow order |
 | `hud/TowerInfo.tsx` | Right panel at Tower overview (#295): the tower's card, with the facts of its library card from `projectStats` (`library.ts`) and the live usage computed the same way. Reduced to its title bar with the `towerInfo` preference; `scene/hudFrame.ts` frames the scene beside it only while it is open, and the live feed sits beside it like beside the node list |

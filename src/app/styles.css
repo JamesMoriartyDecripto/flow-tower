@@ -63,15 +63,25 @@ input { font: inherit; color: inherit; }
 .topbar { top: 14px; left: 14px; right: 14px; height: 52px; display: flex; align-items: center; gap: 18px; padding: 0 18px; }
 .logo { font: 800 17px var(--display); letter-spacing: 0.16em; color: var(--white); white-space: nowrap; }
 .logo b { color: var(--orange); text-shadow: var(--glow); }
-.crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font: 600 15px var(--ui); letter-spacing: 0.06em; text-transform: uppercase; }
+.crumbs { display: flex; align-items: center; gap: 8px; font: 600 15px var(--ui); letter-spacing: 0.06em; text-transform: uppercase; }
 .crumbs button { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.crumbs button:last-child { color: var(--white); }
+.crumbs button:not(.current) { max-width: 22ch; }
+.crumbs button.current { color: var(--white); }
 .crumbs button:hover { color: var(--orange); }
 .crumbs .sep { color: var(--orange); }
 .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-soft); padding: 5px 10px; width: 260px; }
 .search:focus-within { border-color: var(--orange); }
 .search input { background: none; border: 0; outline: 0; width: 100%; font: 500 14px var(--ui); }
 .search kbd { font: 10px var(--mono); color: var(--dim); border: 1px solid var(--line-soft); padding: 0 5px; }
+.topbar-scroll { --fade-left: 0px; --fade-right: 0px; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 18px;
+  overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent 100%); }
+.topbar-scroll::-webkit-scrollbar { display: none; }
+.topbar-scroll > * { flex: none; }
+.topbar-scroll > .crumbs { flex: 1 0 auto; }
+.topbar-scroll > .search { flex: 0 1 260px; min-width: 160px; }
+.topbar.more-left .topbar-scroll { --fade-left: 24px; }
+.topbar.more-right .topbar-scroll { --fade-right: 24px; }
 .live { display: flex; align-items: center; gap: 6px; font: 600 10px var(--display); letter-spacing: 0.2em; color: var(--dim); }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: var(--glow); animation: pulse 2s infinite; }
 .live.flash i { animation: flash .9s; }
