@@ -98,12 +98,15 @@ const phase = z.object({
   events: listOf(event, LIMIT.events).check(z.minLength(1)),
 });
 
+const TOWER_MAX = 200;
+
 const job = z.object({
   id: z.string(),
   source: z.string(),
   project: z.string().optional(),
   job: z.string().optional(),
   title: z.string().optional(),
+  tower: z.string().max(TOWER_MAX).optional(),
   phases: listOf(phase, LIMIT.events).check(z.minLength(1)),
 });
 
@@ -145,7 +148,8 @@ function shortJob(j: TraceJob): TraceJob {
 }
 
 function shapedJob(j: TraceJob, full: boolean) {
-  const parsed = job.safeParse(full ? j : shortJob(j));
+  const tower = typeof j.tower === 'string' ? j.tower.slice(0, TOWER_MAX) : j.tower;
+  const parsed = job.safeParse({ ...(full ? j : shortJob(j)), tower });
   if (!parsed.success) refuse(parsed.error);
   return parsed.data;
 }

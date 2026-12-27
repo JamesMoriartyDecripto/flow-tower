@@ -46,6 +46,11 @@ export function selectGroups<T extends ScopeJob, O extends { job: ScopeJob }>(jo
   return { own, others, imported: opened.filter((o) => belongs(scope, o.job.tower)) };
 }
 
+/** The opened files whose tower is not in the scope. */
+export function strayFiles<O extends { job: ScopeJob }>(opened: O[], scope: Scope): O[] {
+  return opened.filter((o) => !belongs(scope, o.job.tower));
+}
+
 /** The tower a timeline file belongs to: same name, in the project of the same folder name first, else the first in library order. */
 export function towerFor(
   ws: Workspace,

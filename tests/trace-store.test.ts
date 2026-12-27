@@ -41,6 +41,58 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function fileOf(tower: string | undefined, id = 'file-1') {
+  return { job: { ...job, id, tower }, from: 'me', made: 0, texts: {} };
+}
+
+describe('trace store: files that wait for their tower', () => {
+  it('opens a pending file once the scope of its tower arrives', () => {
+    useTrace.getState().hold(fileOf('Flow Tower'));
+    useTrace.getState().setScope({ names: ['Flow Tower'] });
+    expect(useTrace.getState().opened.map((o) => o.job.id)).toEqual(['file-1']);
+    expect(useTrace.getState().space).toBe('trace');
+    expect(useTrace.getState().pending).toBeUndefined();
+  });
+
+  it('drops a pending file when another scope arrives', () => {
+    useTrace.getState().hold(fileOf('Flow Tower'));
+    useTrace.getState().setScope({ names: ['Other'] });
+    expect(useTrace.getState().opened).toEqual([]);
+    expect(useTrace.getState().space).toBe('tower');
+    expect(useTrace.getState().pending).toBeUndefined();
+  });
+
+  it('marks a file opened over its own tower as not alone', () => {
+    useTrace.getState().setScope({ names: ['Flow Tower'] });
+    useTrace.getState().openFile(fileOf('Flow Tower'));
+    expect(useTrace.getState().alone).toBe(false);
+  });
+
+  it('marks a file opened with alone as alone', () => {
+    useTrace.getState().openFile(fileOf(undefined), true);
+    expect(useTrace.getState().alone).toBe(true);
+  });
+
+  it('marks a shown file whose tower is not in the scope as alone', () => {
+    useTrace.getState().setScope({ names: ['Other'] });
+    useTrace.getState().showOpened(fileOf('Flow Tower'));
+    expect(useTrace.getState().alone).toBe(true);
+  });
+
+  it('marks a shown file whose tower is in the scope as not alone', () => {
+    useTrace.getState().setScope({ names: ['Flow Tower'] });
+    useTrace.getState().showOpened(fileOf('Flow Tower'));
+    expect(useTrace.getState().alone).toBe(false);
+  });
+
+  it('clears alone when a job from the list opens', async () => {
+    useTrace.getState().openFile(fileOf(undefined), true);
+    vi.stubGlobal('fetch', vi.fn(async () => jobJson(job)));
+    await useTrace.getState().open({ source: 'squad', project: 'flow-tower', job: 'a' });
+    expect(useTrace.getState().alone).toBe(false);
+  });
+});
+
 describe('trace store: the list and opening a job', () => {
   it('lists the jobs the route answers, and an empty list when the route refuses', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => listJson([summary('a')])));

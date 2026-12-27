@@ -55,6 +55,26 @@ describe('trace file round trip', () => {
     expect(textHashes(j, false)).toEqual([report]);
   });
 
+  it('keeps the tower the job ran in', async () => {
+    const out = await unpackJob(await pack({ ...job(), tower: 'Flow Tower' }));
+    expect(out.job.tower).toBe('Flow Tower');
+  });
+
+  it('cuts a tower name at 200 characters', async () => {
+    const out = await unpackJob(await pack({ ...job(), tower: 'x'.repeat(250) }));
+    expect(out.job.tower).toBe('x'.repeat(200));
+  });
+
+  it('opens a file that has no tower', async () => {
+    const out = await unpackJob(await pack(job()));
+    expect(out.job.tower).toBeUndefined();
+  });
+
+  it('refuses a tower that is not text', async () => {
+    const bad = { ...job(), tower: 42 } as unknown as TraceJob;
+    await expect(pack(bad)).rejects.toThrow();
+  });
+
   it('redacts a secret in a text while packing', async () => {
     const secret = 'token sk-abcdefghijklmnop1234';
     const j = job([event('e1', { text: { hash: HASH, size: secret.length } })]);

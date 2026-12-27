@@ -3,7 +3,7 @@ import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { MIN_SPAN } from './barDrag';
 import { withOpened, type OpenedJob } from './opened';
-import { jobsFor, NO_SCOPE, type Scope } from './scope';
+import { belongs, jobsFor, NO_SCOPE, type Scope } from './scope';
 import { axisOf, focusedEvents, shownEvents } from './selectors';
 import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf } from './view';
 
@@ -34,6 +34,10 @@ interface TraceState extends View {
   repos: Record<string, string>;
   scope?: Scope;
   opened: OpenedJob[];
+  /** A file waiting for the scope of its tower to arrive. */
+  pending?: OpenedJob;
+  /** True when the open file is not in the scope on screen. */
+  alone: boolean;
   job?: TraceJob;
   status: 'idle' | 'loading' | 'error';
   playing: boolean;
@@ -42,7 +46,8 @@ interface TraceState extends View {
   refresh(): Promise<TraceJobSummary[]>;
   setScope(scope: Scope): void;
   open(key: JobKey): Promise<void>;
-  openFile(file: OpenedJob): void;
+  openFile(file: OpenedJob, alone?: boolean): void;
+  hold(file: OpenedJob): void;
   showOpened(entry: OpenedJob): void;
   removeOpened(job: TraceJob): void;
   goTo(space: Space): Promise<void>;
@@ -94,6 +99,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
   jobs: [],
   repos: {},
   opened: [],
+  alone: false,
   status: 'idle',
   ...DEFAULTS,
   ...viewDefaults(),
@@ -110,6 +116,12 @@ export const useTrace = create<TraceState>()((set, get) => ({
     if (current && current.repo === scope.repo && current.names.join('\n') === scope.names.join('\n')) return;
     latestOpen++;
     set({ scope, ...viewDefaults(), job: undefined, status: 'idle', playing: false });
+    const { pending } = get();
+    if (!pending) return;
+    set({ pending: undefined });
+    if (!belongs(scope, pending.job.tower)) return;
+    get().openFile(pending);
+    set({ space: 'trace' });
   },
 
   async open(key) {
@@ -117,17 +129,22 @@ export const useTrace = create<TraceState>()((set, get) => ({
     set({ status: 'loading' });
     const job = await getJson<TraceJob>(jobUrl(key));
     if (token !== latestOpen) return;
-    set({ ...viewDefaults(), job, status: job ? 'idle' : 'error', playing: false });
+    set({ ...viewDefaults(), job, status: job ? 'idle' : 'error', playing: false, alone: false });
   },
 
-  openFile(file) {
+  openFile(file, alone = false) {
     latestOpen++;
-    set({ opened: withOpened(get().opened, file), ...viewDefaults(), job: file.job, status: 'idle', playing: false });
+    set({ opened: withOpened(get().opened, file), ...viewDefaults(), job: file.job, status: 'idle', playing: false, alone });
+  },
+
+  hold(file) {
+    set({ pending: file });
   },
 
   showOpened(entry) {
     latestOpen++;
-    set({ ...viewDefaults(), job: entry.job, status: 'idle', playing: false });
+    const alone = !belongs(get().scope ?? NO_SCOPE, entry.job.tower);
+    set({ ...viewDefaults(), job: entry.job, status: 'idle', playing: false, alone });
   },
 
   removeOpened(job) {
