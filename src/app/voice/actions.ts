@@ -1,10 +1,13 @@
 import { towerPath } from '../graph';
 import { useHub } from '../hud/Hub';
+import { runTraceAction, type TraceAction } from '../trace/keys';
 import { chooseView } from '../settings';
 import { findNode, useStore } from '../store';
+import { useTrace, type Space } from '../trace/store';
 import type { VoiceAction } from './commands';
 import { runItsFile, runStep } from './referents';
 import { isTouring, startTour, tourControl, type TourDeps } from './tour';
+import type { TraceOp } from './trace-commands';
 
 /** The event the viewer listens for; the agent tool dispatches the same one (#145b). */
 export const SCROLL_EVENT = 'flow-tower:viewer-scroll';
@@ -21,6 +24,29 @@ export interface ActionDeps {
   stop(): void;
   /** The guided tour's outside effects (speech, narration, caption), wired by voice.ts (#275). */
   tour: TourDeps;
+}
+
+const SPACE_NAME: Record<Space, string> = { tower: 'Tower', trace: 'Trace', analysis: 'Analysis' };
+
+/** The keyboard action each voice op repeats; the ops that set playback or clear filters are handled apart. */
+const KEY_OF_OP: Partial<Record<TraceOp, TraceAction>> = {
+  next: 'nextEvent', previous: 'prevEvent', next_phase: 'nextPhase', previous_phase: 'prevPhase',
+  next_problem: 'nextProblem', whole: 'whole', back: 'back',
+};
+
+/** What the trace shows now, in a few words: the event or phase open, else the whole job. */
+function traceCaption(): string {
+  const { event, phase } = useTrace.getState();
+  if (event !== undefined) return 'Event open';
+  return phase !== undefined ? `Phase ${phase + 1}` : 'Whole job';
+}
+
+function runTrace(op: TraceOp): string {
+  const key = KEY_OF_OP[op];
+  if (key) runTraceAction(key);
+  else if (op === 'replay' || op === 'pause') useTrace.setState({ playing: op === 'replay' });
+  else useTrace.setState({ hidden: new Set(), picked: new Set(), query: '' });
+  return traceCaption();
 }
 
 /** Applies an action with the same store calls as the keyboard; returns what it did, for the widget. */
@@ -108,6 +134,10 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       // "dettagli" and "stop" with no tour are plain words: they go on to the agent, as they did before #275.
       if (!isTouring()) return NOT_UNDERSTOOD;
       return tourControl(a.op);
+    case 'space':
+      void useTrace.getState().goTo(a.space);
+      return SPACE_NAME[a.space];
+    case 'trace': return runTrace(a.op);
     case 'ambiguous': return `Which one? ${a.options.map((o, i) => `${i + 1}. ${o.label}`).join('  ')}`;
     case 'unknown': return NOT_UNDERSTOOD;
   }
