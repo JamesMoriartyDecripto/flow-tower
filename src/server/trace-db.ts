@@ -1,0 +1,118 @@
+/**
+ * Read-only access to the squad trace store (tools/squad/trace-store.mjs). The store is written by the squad
+ * runner; this reader only opens it, so the web view never creates, changes or locks the user's file.
+ */
+import { existsSync } from 'node:fs';
+import type { DatabaseSync } from 'node:sqlite';
+import type { TraceEventRow, TraceRunRow, TraceText } from '../core/trace.ts';
+import { importSqlite } from './history/db.ts';
+
+const TRACE_VERSION = 1;
+const JOB_LIMIT = 500;
+const BUSY_TIMEOUT_MS = 250;
+
+/** One job of one source: its runs and events summed. `failed` counts runs whose outcome is not finish. */
+export interface TraceJobSummary {
+  source: string;
+  project: string | null;
+  job: string | null;
+  start: number;
+  end: number | null;
+  runs: number;
+  cost: number | null;
+  failed: number;
+}
+
+export interface TraceJobKey {
+  source: string;
+  project?: string | null;
+  job?: string | null;
+}
+
+export interface TraceRows {
+  runs: TraceRunRow[];
+  events: TraceEventRow[];
+}
+
+export interface TraceReader {
+  jobs(): TraceJobSummary[];
+  rows(key: TraceJobKey): TraceRows;
+  text(hash: string): string | undefined;
+  close(): void;
+}
+
+type EventDbRow = Omit<TraceEventRow, 'data' | 'input' | 'output'> & {
+  data: string | null;
+  input: string | null;
+  inputSize: number | null;
+  output: string | null;
+  outputSize: number | null;
+};
+
+function textRef(hash: string | null, size: number | null): TraceText | null {
+  return hash === null || size === null ? null : { hash, size };
+}
+
+/**
+ * Opens the trace store at `path` read-only. Resolves to undefined when the file is missing, when this Node has
+ * no node:sqlite, or when the store's schema version is not the one this reader knows.
+ */
+export async function openTraces(path: string): Promise<TraceReader | undefined> {
+  if (!existsSync(path)) return undefined;
+  const sqlite = await importSqlite();
+  if (!sqlite) return undefined;
+  const db = new sqlite.DatabaseSync(path, { readOnly: true });
+  db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+  if (db.prepare('PRAGMA user_version').get()?.user_version !== TRACE_VERSION) {
+    db.close();
+    return undefined;
+  }
+  return readerOf(db);
+}
+
+function readerOf(db: DatabaseSync): TraceReader {
+  const jobsStmt = db.prepare(`
+    SELECT source, project, job, MIN(started) AS start, MAX(ended) AS "end", SUM(isRun) AS runs, SUM(cost) AS cost,
+      SUM(isRun AND outcome IS NOT NULL AND outcome <> 'finish') AS failed
+    FROM (
+      SELECT source, project, job, started, ended, 1 AS isRun, cost, outcome FROM runs
+      UNION ALL
+      SELECT source, project, job, started, ended, 0, NULL, NULL FROM events
+    )
+    GROUP BY source, project, job ORDER BY "end" DESC LIMIT ${JOB_LIMIT}`);
+  const runsStmt = db.prepare(`
+    SELECT id, source, project, job, phase, agent, model, node, commit_sha AS commitSha, parent_id AS parentId,
+      config_hash AS configHash, started, ended, outcome, mode, cost, prompt_tokens AS promptTokens,
+      cached_tokens AS cachedTokens, output_tokens AS outputTokens
+    FROM runs WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid`);
+  const eventsStmt = db.prepare(`
+    SELECT e.id, e.source, e.run_id AS runId, e.project, e.job, e.phase, e.kind, e.name, e.started, e.ended, e.status,
+      e.data, e.input, length(ti.body) AS inputSize, e.output, length(tu.body) AS outputSize
+    FROM events e LEFT JOIN texts ti ON ti.hash = e.input LEFT JOIN texts tu ON tu.hash = e.output
+    WHERE e.source IS ? AND e.project IS ? AND e.job IS ? ORDER BY e.started, e.rowid`);
+  const textStmt = db.prepare('SELECT body FROM texts WHERE hash = ?');
+
+  return {
+    jobs() {
+      return jobsStmt.all() as unknown as TraceJobSummary[];
+    },
+    rows({ source, project, job }) {
+      const bind = [source, project ?? null, job ?? null];
+      const events = (eventsStmt.all(...bind) as unknown as EventDbRow[]).map(
+        ({ data, input, inputSize, output, outputSize, ...rest }) => ({
+          ...rest,
+          data: data === null ? null : JSON.parse(data),
+          input: textRef(input, inputSize),
+          output: textRef(output, outputSize),
+        }),
+      );
+      return { runs: runsStmt.all(...bind) as unknown as TraceRunRow[], events };
+    },
+    text(hash) {
+      return (textStmt.get(hash) as { body: string } | undefined)?.body;
+    },
+    close() {
+      db.close();
+    },
+  };
+}
