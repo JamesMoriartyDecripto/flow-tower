@@ -62,6 +62,12 @@ describe('Trace voice tools', () => {
     expect(JSON.stringify(reply)).toContain('Check the tools');
   });
 
+  it('refuses trace_find with no words, and still finds with words', async () => {
+    expect(parse(await runTraceTool('trace_find', { words: '   ' })).error).toMatch(/words/);
+    expect(parse(await runTraceTool('trace_find', {})).error).toMatch(/words/);
+    expect(parse(await runTraceTool('trace_find', { words: 'tools' }))).not.toHaveProperty('error');
+  });
+
   it('refuses an unknown phase and lists the phases', async () => {
     const reply = parse(await runTraceTool('trace_phase', { phase: 'deploy' }));
     expect(String(reply.error)).toContain('Build');
@@ -206,6 +212,15 @@ describe('Trace voice tools', () => {
       const reply = parse(await runTraceTool('trace_text', { event: 1, which: 'report' }));
       expect(String(reply.text)).toHaveLength(8000);
       expect(reply.truncated).toBe(true);
+    });
+
+    it('redacts a secret in the opened text before it is read out', async () => {
+      const key = ['sk', 'abcdefghijklmnop'].join('-');
+      const entry = { job: textJob, from: 'a file', made: 0, texts: { 'h-report': `token ${key} end` } };
+      useTrace.setState({ job: textJob, opened: [entry] });
+      const reply = parse(await runTraceTool('trace_text', { event: 1, which: 'report' }));
+      expect(String(reply.text)).not.toContain(key);
+      expect(String(reply.text)).toContain('[redacted]');
     });
 
     it('says a text is gone when the server no longer has it', async () => {

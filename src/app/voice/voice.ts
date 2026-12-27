@@ -351,9 +351,9 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     if (!agent) return;
   }
   // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
-  const onScreen = tower ? s.workspace?.towers[tower] : undefined;
-  const trace = useTrace.getState();
-  const job = trace.space === 'tower' ? undefined : trace.job;
+  const inTower = workspace() === 'tower';
+  const onScreen = inTower && tower ? s.workspace?.towers[tower] : undefined;
+  const job = inTower ? undefined : useTrace.getState().job;
   let verdict: Verdict | undefined;
   if (decideAt !== undefined && !picking && (job || onScreen)) {
     useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });

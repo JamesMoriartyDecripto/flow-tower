@@ -34,10 +34,10 @@ export interface JobNames {
 /** Every phase and role a user can name in a job, keyed the way a decision answers: `none`, `phase_<n>`, or `role_<name>`. */
 export function traceTargetsOf(job: JobNames): Record<string, string> {
   const out: Record<string, string> = { none: 'No phase or role is named or described' };
+  for (const role of job.roles) out[`role_${role}`] = `Role "${role}"`;
   job.phases.forEach((phase, i) => {
     const n = i + 1;
     out[`phase_${n}`] = `Phase ${n}: ${phase.name}, ${phase.runs} runs`;
   });
-  for (const role of job.roles) out[`role_${role}`] = `Role "${role}"`;
   return Object.fromEntries(Object.entries(out).slice(0, MAX_TARGETS));
 }

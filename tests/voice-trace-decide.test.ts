@@ -119,6 +119,18 @@ describe('decision model in Trace (#529)', () => {
       expect(execute({ kind: 'trace', op: 'all_roles' }, deps)).toBe('Whole job');
       expect(useTrace.getState().hidden.size).toBe(0);
     });
+
+    it('leaves Trace for the tower on a tower action said from the library', async () => {
+      const { useStore } = await import('../src/app/store');
+      const { useTrace } = await import('../src/app/trace/store');
+      const { execute } = await import('../src/app/voice/actions');
+      useStore.setState({ library: true });
+      useTrace.setState({ space: 'trace', job });
+      const deps = { stop: () => undefined, tour: {} as TourDeps };
+      execute({ kind: 'types' }, deps);
+      expect(useTrace.getState().space).toBe('tower');
+      useStore.setState({ library: false });
+    });
   });
 
   describe('toTraceAction', () => {

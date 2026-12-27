@@ -1,4 +1,5 @@
 import type { TraceEvent, TraceJob, TraceText } from '../../core/trace';
+import { redact } from '../../core/redact';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { norm, score } from './commands';
 import { str, tool, type ToolDef } from './tools';
@@ -18,7 +19,6 @@ export const out = (value: unknown) => JSON.stringify(value);
 export const fail = (error: string) => out({ error });
 
 const JOB_MATCH = 0.5;
-const PHASE_MATCH = 0.5;
 const TEXT_LIMIT = 8000;
 const TEXT_DAYS = 14;
 
@@ -63,13 +63,8 @@ export const ACT_TOOLS: ToolDef[] = [
 export function phaseOf(job: TraceJob, ref: unknown): number | undefined {
   const n = Number(ref);
   if (Number.isInteger(n)) return n >= 1 && n <= job.phases.length ? n : undefined;
-  const words = norm(String(ref)).split(' ').filter(Boolean);
-  let best = { n: 0, score: 0 };
-  job.phases.forEach((phase, i) => {
-    const s = score(words, phase.name);
-    if (s > best.score) best = { n: i + 1, score: s };
-  });
-  return best.score >= PHASE_MATCH ? best.n : undefined;
+  const phase = bestMatch(job.phases, (p) => p.name, ref);
+  return phase ? job.phases.indexOf(phase) + 1 : undefined;
 }
 
 /** The open event's number (1-based, job order), or undefined when none is open. */
@@ -215,5 +210,6 @@ async function traceText(job: TraceJob, args: Args): Promise<string> {
   if (ref === undefined) return fail(`This event has no ${which}.`);
   const text = openedOf(s.opened, job)?.texts[ref.hash] ?? (await textOf(ref.hash));
   if (text === undefined) return fail(`The ${which} is gone: texts are kept ${TEXT_DAYS} days.`);
-  return out({ event: n, which, text: text.slice(0, TEXT_LIMIT), truncated: text.length > TEXT_LIMIT });
+  const shown = redact(text);
+  return out({ event: n, which, text: shown.slice(0, TEXT_LIMIT), truncated: shown.length > TEXT_LIMIT });
 }

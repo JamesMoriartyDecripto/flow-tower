@@ -78,6 +78,29 @@ describe('voice agent in Trace and Analysis (#529)', () => {
     expect(trace(1)).toBe(true);
   });
 
+  it('refuses a tower tool called in Trace, and a trace tool called in the tower', async () => {
+    useTrace.setState({ space: 'trace', job });
+    replies.push(sse(call('node_info', { node: 'intake.triage' })), sse(text('Done.')));
+    await converse('what is triage?');
+    const refused = requests[1].messages.find((m) => m.role === 'tool');
+    expect(JSON.parse(refused!.content!)).toEqual({ error: 'node_info is not available on this screen' });
+    useTrace.setState({ space: 'tower', job: undefined });
+    replies.push(sse(call('trace_text', { which: 'report' })), sse(text('Done.')));
+    await converse('read the report');
+    const tower = requests[3].messages.find((m) => m.role === 'tool');
+    expect(JSON.parse(tower!.content!)).toEqual({ error: 'trace_text is not available on this screen' });
+  });
+
+  it('puts the Trace prompt before the user message, not after it', async () => {
+    useTrace.setState({ space: 'trace', job });
+    await converse('what did the coder do?');
+    const messages = requests[0].messages;
+    const prompt = messages.findIndex((m) => m.content?.startsWith('The screen now shows one recorded job'));
+    expect(prompt).toBeGreaterThanOrEqual(0);
+    expect(prompt).toBeLessThan(messages.length - 1);
+    expect(messages.at(-1)).toEqual({ role: 'user', content: 'what did the coder do?' });
+  });
+
   it('does not select a node from a sentence while Trace is on screen', () => {
     useStore.getState().select(undefined);
     useStore.getState().focusLayer(0);

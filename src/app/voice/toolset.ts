@@ -19,7 +19,8 @@ export function toolsNow(): ToolDef[] {
 }
 
 /** Runs a call of either set: the trace_ tools read the open job, the others the tower. */
-export function runAny(name: string, args: Record<string, unknown>): Promise<string> {
+export async function runAny(name: string, args: Record<string, unknown>): Promise<string> {
+  if (!toolsNow().some((t) => t.function.name === name)) return JSON.stringify({ error: `${name} is not available on this screen` });
   return name.startsWith('trace_') ? runTraceTool(name, args) : runToolAsync(name, args);
 }
 

@@ -73,8 +73,11 @@ function runOnJob(name: string, job: TraceJob, args: Args): string {
       s.openEvent(id);
       return out(eventReport(viewOf(job), n));
     }
-    case 'trace_find':
-      return out(findEvents(viewOf(job), String(args.words).split(/\s+/).filter(Boolean)));
+    case 'trace_find': {
+      const words = String(args.words ?? '').split(/\s+/).filter(Boolean);
+      if (!words.length) return fail('Give the words to find.');
+      return out(findEvents(viewOf(job), words));
+    }
     case 'trace_figures':
       if (!isTopic(args.topic)) return fail(`no topic "${String(args.topic)}". Topics: ${TOPICS.join(', ')}.`);
       return out(figures(viewOf(job), args.topic));

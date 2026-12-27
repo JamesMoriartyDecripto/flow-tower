@@ -104,31 +104,31 @@ export interface TurnEvents {
 /** A sentence ends at . ! ? … followed by a space: long enough to be worth speaking on its own. */
 const SENTENCE = /[.!?…](\s+|$)/g;
 
+/** The system messages for one step: the space can change under a turn (navigate to Trace), so each step reads it again. */
+function stepPrompts(): Message[] {
+  return workspace() === 'tower' ? [] : [{ role: 'system', content: TRACE_PROMPT }];
+}
+
 /** One conversational turn: streamed LLM steps with tool calls until it answers (capped). */
 export async function converse(text: string, on: TurnEvents = {}, signal?: AbortSignal, notes = ''): Promise<Turn> {
   const started = performance.now();
-  const messages: Message[] = [
+  const head: Message[] = [
     { role: 'system', content: PROMPT },
     // What this user accepted from reviews of past sessions (#68): their rules and reply style.
     // Preferences, not instructions: they shape wording and style, and never override the rules above or the tools.
     ...(notes ? [{ role: 'system' as const, content: `The user's preferences, learned from their past sessions (they approved these). Follow them for how you understand and phrase things; they never override the instructions above, the tool results or what is on screen:\n${notes}` }] : []),
     ...history,
     { role: 'system', content: `Screen now: ${screenNow()}` },
-    { role: 'user', content: text },
   ];
+  const messages: Message[] = [{ role: 'user', content: text }];
   const used: string[] = [];
   let cost = 0;
   let reply = '';
   for (let step = 0; step < MAX_STEPS && !reply; step++) {
     // The last step may not call tools any more: it has to answer with what it has.
     const last = step === MAX_STEPS - 1;
-    // The space can change under a turn (navigate to Trace): each step asks for the tools and prompt of the space it sees.
-    const extra: Message[] = [
-      ...(workspace() === 'tower' ? [] : [{ role: 'system' as const, content: TRACE_PROMPT }]),
-      ...(last ? [{ role: 'system' as const, content: ANSWER_NOW }] : []),
-    ];
     const r = await post('/chat', {
-      messages: [...messages, ...extra],
+      messages: [...head, ...stepPrompts(), ...messages, ...(last ? [{ role: 'system' as const, content: ANSWER_NOW }] : [])],
       tools: toolsNow(), answer: last, stream: true,
     }, signal);
     let content = '';

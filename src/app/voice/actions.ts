@@ -28,6 +28,9 @@ export interface ActionDeps {
 
 const SPACE_NAME: Record<Space, string> = { tower: 'Tower', trace: 'Trace', analysis: 'Analysis' };
 
+/** The actions that work on the job or the screen themselves, so they do not leave Trace or Analysis. */
+const SPACE_KINDS = new Set<VoiceAction['kind']>(['space', 'trace', 'library', 'hub', 'mic-off', 'close-file', 'scroll', 'ambiguous', 'unknown']);
+
 /** The keyboard action each voice op repeats; the ops that set playback or clear filters are handled apart. */
 const KEY_OF_OP: Partial<Record<TraceOp, TraceAction>> = {
   next: 'nextEvent', previous: 'prevEvent', next_phase: 'nextPhase', previous_phase: 'prevPhase',
@@ -52,6 +55,7 @@ function runTrace(op: TraceOp): string {
 
 /** Applies an action with the same store calls as the keyboard; returns what it did, for the widget. */
 export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
+  if (!SPACE_KINDS.has(a.kind) && useTrace.getState().space !== 'tower') void useTrace.getState().goTo('tower');
   const s = useStore.getState();
   const ws = s.workspace!;
   const tower = ws.towers[s.stack[s.stack.length - 1]];
