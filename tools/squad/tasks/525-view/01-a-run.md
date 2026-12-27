@@ -12,4 +12,4 @@ Why (#525): the viewer needs one neutral shape for a job, whatever system record
    - plainEvent: `who` is data.who when it is person or script; else person for a decision, script otherwise. `url` only when data.url starts with https:// or http://. failed when status is error, for any kind.
 2. tests/trace-run.test.ts: small hand-written rows for a full run, a run with no end, a rebuilt run, a failed tool, `data` that is a string, a person's comment with a link, a `javascript:` link (left out).
 
-Files: src/core/trace.ts+, src/core/trace-run.ts+, src/core/trace-job.ts, tests/trace-run.test.ts+, tools/squad/run.mjs, tests/squad-trace-run.test.ts
+Files: src/core/trace.ts+, src/core/trace-run.ts+, tests/trace-run.test.ts+, tools/squad/run.mjs, tests/squad-trace-run.test.ts
