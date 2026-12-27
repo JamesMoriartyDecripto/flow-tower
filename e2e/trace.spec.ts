@@ -8,11 +8,20 @@ const PAGE = '/?tower=team-hub&quality=eco';
 const workspaces = (page: Page) => page.getByRole('navigation', { name: 'Workspaces' });
 const trace = (page: Page) => page.locator('main.trace');
 
+type FlowTowerWindow = {
+  __flowTower: {
+    store: { getState(): { workspace: unknown; stack: unknown[]; openPath(path: string[]): void } };
+  };
+};
+
 /** Puts the tower of the library id on screen, the way a person picks it. */
 async function openTower(page: Page, id: string) {
-  await page.waitForFunction(() => (window as unknown as { __flowTower?: unknown }).__flowTower !== undefined);
+  await page.waitForFunction(() => {
+    const state = (window as unknown as Partial<FlowTowerWindow>).__flowTower?.store.getState();
+    return Boolean(state?.workspace && state.stack.length > 0);
+  });
   await page.evaluate((path) => {
-    const store = (window as unknown as { __flowTower: { store: { getState(): { openPath(path: string[]): void } } } }).__flowTower.store;
+    const store = (window as unknown as FlowTowerWindow).__flowTower.store;
     store.getState().openPath([path]);
   }, id);
 }
