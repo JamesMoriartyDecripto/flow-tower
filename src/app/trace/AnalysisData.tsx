@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { TraceEvent } from '../../core/trace';
+import type { TraceEvent, TracePhase } from '../../core/trace';
 import { download } from './save';
 import { COLUMNS, dataRows, filterRows, sortRows, toCsv, type Column, type Level, type Row } from './dataRows';
 
@@ -8,6 +8,7 @@ const PAGE = 100;
 interface Props {
   name: string;
   events: TraceEvent[];
+  phases: TracePhase[];
   onOpen: (event: TraceEvent) => void;
 }
 
@@ -16,12 +17,12 @@ function fileName(name: string, level: Level): string {
 }
 
 /** Every event, or every call and tool of the runs, as a table to sort, filter and download. */
-export function AnalysisData({ name, events, onOpen }: Props) {
+export function AnalysisData({ name, events, phases, onOpen }: Props) {
   const [level, setLevel] = useState<Level>('events');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ column: Column; down: boolean } | undefined>();
   const [limit, setLimit] = useState(PAGE);
-  const all = useMemo(() => dataRows(events, level), [events, level]);
+  const all = useMemo(() => dataRows(events, level, phases), [events, level, phases]);
   const rows = useMemo(() => {
     const words = query.split(/\s+/).filter(Boolean);
     const shown = filterRows(all, words);

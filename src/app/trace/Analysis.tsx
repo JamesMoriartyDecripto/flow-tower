@@ -226,7 +226,7 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
           <p className="dim">No model runs in this range. Widen it in the time bar.</p>
         )}
         <Fold name="All the data" hint="every event, to sort, filter and download" foldRef={dataRef}>
-          <AnalysisData name={job.title ?? job.job ?? job.id} events={picked.length > 0 ? picked : events} onOpen={onOpen} />
+          <AnalysisData name={job.title ?? job.job ?? job.id} events={picked.length > 0 ? picked : events} phases={job.phases} onOpen={onOpen} />
         </Fold>
       </div>
     </section>

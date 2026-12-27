@@ -16,4 +16,4 @@ Why (#534): seen in the browser at 1600x1000: the data table and the jobs charts
 7. A fold's content starts 14px under its line and ends 24px above the next fold.
 8. Tests: the phase's name in the cell and its order; a CSV row with ISO time, 183000, 0.027 and an empty cell; the byte order mark.
 
-Files: src/app/trace/AnalysisData.tsx, src/app/trace/dataRows.ts, src/app/trace/Analysis.tsx, src/app/trace/AnalysisReads.tsx, src/app/trace/charts.css, src/app/trace/tables.css, tests/trace-data.test.ts, src/app/trace/AnalysisTrend.tsx (optional)
+Files: src/app/trace/AnalysisData.tsx, src/app/trace/dataRows.ts, src/app/trace/Analysis.tsx, src/app/trace/AnalysisReads.tsx (optional), src/app/trace/charts.css, src/app/trace/tables.css, tests/trace-data.test.ts, src/app/trace/AnalysisTrend.tsx (optional)

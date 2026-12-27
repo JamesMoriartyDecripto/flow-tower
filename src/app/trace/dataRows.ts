@@ -1,4 +1,4 @@
-import type { TraceEvent, TraceRun, TraceStep } from '../../core/trace';
+import type { TraceEvent, TracePhase, TraceRun, TraceStep } from '../../core/trace';
 import { callTime } from './words';
 import { clock, usd } from './time';
 
@@ -33,14 +33,14 @@ export interface Row {
 
 export const COLUMNS: readonly { key: Column; label: string; number: boolean }[] = [
   { key: 'time', label: 'Time', number: false },
-  { key: 'phase', label: 'Phase', number: true },
+  { key: 'phase', label: 'Phase', number: false },
   { key: 'who', label: 'Who', number: false },
   { key: 'kind', label: 'Kind', number: false },
   { key: 'name', label: 'Name', number: false },
   { key: 'model', label: 'Model', number: false },
   { key: 'target', label: 'Target', number: false },
-  { key: 'duration', label: 'Duration', number: true },
-  { key: 'cost', label: 'Cost', number: true },
+  { key: 'duration', label: 'Duration (ms)', number: true },
+  { key: 'cost', label: 'Cost (USD)', number: true },
   { key: 'inputTokens', label: 'Input tokens', number: true },
   { key: 'outputTokens', label: 'Output tokens', number: true },
   { key: 'result', label: 'Result', number: false },
@@ -59,11 +59,16 @@ function resultOf(failed: boolean, cut: boolean): string {
   return cut ? 'cut' : 'ok';
 }
 
-function eventCells(e: TraceEvent): Cells {
+function phaseCell(phases: TracePhase[], index: number): Cell {
+  const name = phases[index]?.name;
+  return name === undefined ? { text: '' } : { text: name, value: index };
+}
+
+function eventCells(e: TraceEvent, phases: TracePhase[]): Cells {
   const run: TraceRun | undefined = e.run;
   return {
     time: num(e.start, (t) => clock(t)),
-    phase: num(e.phase),
+    phase: phaseCell(phases, e.phase),
     who: text(e.who),
     kind: text(e.kind),
     name: text(e.title),
@@ -77,10 +82,10 @@ function eventCells(e: TraceEvent): Cells {
   };
 }
 
-function stepCells(e: TraceEvent, run: TraceRun, s: TraceStep): Cells {
+function stepCells(e: TraceEvent, run: TraceRun, s: TraceStep, phases: TracePhase[]): Cells {
   return {
     time: num(s.start, (t) => clock(t)),
-    phase: num(e.phase),
+    phase: phaseCell(phases, e.phase),
     who: text(e.who),
     kind: text(s.kind),
     name: text(s.name),
@@ -95,12 +100,12 @@ function stepCells(e: TraceEvent, run: TraceRun, s: TraceStep): Cells {
 }
 
 /** The rows of the data table: one per event, or one per call and tool of the model runs. */
-export function dataRows(events: TraceEvent[], level: Level): Row[] {
-  if (level === 'events') return events.map((event) => ({ event, cells: eventCells(event) }));
+export function dataRows(events: TraceEvent[], level: Level, phases: TracePhase[]): Row[] {
+  if (level === 'events') return events.map((event) => ({ event, cells: eventCells(event, phases) }));
   return events.flatMap((event) => {
     const run = event.run;
     if (run === undefined) return [];
-    return run.steps.map((s) => ({ event, cells: stepCells(event, run, s) }));
+    return run.steps.map((s) => ({ event, cells: stepCells(event, run, s, phases) }));
   });
 }
 
@@ -137,9 +142,21 @@ function quote(cell: string): string {
   return /[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 }
 
-/** The rows as CSV with a header line, quoted per RFC 4180; text that could run as a formula gets a ' in front. */
+type ColumnDef = (typeof COLUMNS)[number];
+
+function csvValue(column: ColumnDef, cell: Cell): string {
+  const { value } = cell;
+  if (value === undefined) return '';
+  if (column.key === 'time') return new Date(value).toISOString();
+  return column.number ? String(value) : guard(cell.text);
+}
+
+/**
+ * The rows as CSV with a byte order mark and a header line, quoted per RFC 4180. Numbers and times are raw
+ * values a spreadsheet can add up; text that could run as a formula gets a ' in front.
+ */
 export function toCsv(rows: Row[]): string {
   const header = COLUMNS.map((c) => quote(c.label));
-  const body = rows.map((row) => COLUMNS.map((c) => quote(guard(row.cells[c.key].text))));
-  return [header, ...body].map((line) => line.join(',')).join('\r\n');
+  const body = rows.map((row) => COLUMNS.map((c) => quote(csvValue(c, row.cells[c.key]))));
+  return '\uFEFF' + [header, ...body].map((line) => line.join(',')).join('\r\n');
 }

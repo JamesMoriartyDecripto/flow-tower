@@ -6,9 +6,33 @@
   margin: 0 0 10px;
 }
 
+.trace-charts .data-bar button,
+.trace-charts .data-bar input[type='search'] {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: var(--plate);
+  color: var(--white);
+  font: 500 14px var(--ui);
+}
+
+.trace-charts .data-bar button[aria-pressed='true'] {
+  background: var(--orange);
+  color: var(--bg);
+}
+
+.trace-charts .data-bar input[type='search'] {
+  width: 180px;
+}
+
 .trace-charts .data-scroll {
   max-height: 480px;
   overflow: auto;
+}
+
+.trace-charts .data thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
 }
 
 .trace-charts .data table {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TraceEvent, TraceRun, TraceStep } from '../src/core/trace';
+import type { TraceEvent, TracePhase, TraceRun, TraceStep } from '../src/core/trace';
 import { dataRows, filterRows, sortRows, toCsv } from '../src/app/trace/dataRows';
 
 function step(over: Partial<TraceStep> = {}): TraceStep {
@@ -13,9 +13,14 @@ function event(over: Partial<TraceEvent> = {}, run?: Partial<TraceRun>): TraceEv
   return { ...base, run: full, ...over };
 }
 
+const phases: TracePhase[] = [
+  { name: 'Plan', kind: 'plan', events: [] },
+  { name: 'Build', kind: 'work', events: [] },
+];
+
 describe('dataRows', () => {
   it('has one row per event at the events level, with the duration and the cost text', () => {
-    const rows = dataRows([event({}, { model: 'gpt', cost: 0.5 }), event({ id: 'p', kind: 'note', title: 'Said' })], 'events');
+    const rows = dataRows([event({}, { model: 'gpt', cost: 0.5 }), event({ id: 'p', kind: 'note', title: 'Said' })], 'events', phases);
     expect(rows).toHaveLength(2);
     expect(rows[0].cells.duration.text).toBe('1.0 s');
     expect(rows[0].cells.cost.text).toBe('$0.500');
@@ -25,7 +30,7 @@ describe('dataRows', () => {
 
   it('has one row per call and tool of the runs at the steps level, and none for an event without a run', () => {
     const run = event({ title: 'Review' }, { model: 'gpt', steps: [step({ cost: 0.2, inputTokens: 10, outputTokens: 3 }), step({ kind: 'tool', name: 'grep', target: 'a.ts', failed: true, end: 500, cut: true })] });
-    const rows = dataRows([run, event({ id: 'n', kind: 'note' })], 'steps');
+    const rows = dataRows([run, event({ id: 'n', kind: 'note' })], 'steps', phases);
     expect(rows).toHaveLength(2);
     expect(rows[0].cells.name.text).toBe('read');
     expect(rows[0].cells.duration.text).toBe('2.0 s');
@@ -36,12 +41,20 @@ describe('dataRows', () => {
     expect(rows[1].cells.duration.text).toBe('0.5 s');
     expect(rows[1].cells.result.text).toBe('failed');
   });
+
+  it('shows the name of the event phase, and sorts the phases by their number', () => {
+    const rows = dataRows([event({ id: 'a', phase: 1 }), event({ id: 'b', phase: 0 })], 'events', phases);
+    expect(rows[0].cells.phase.text).toBe('Build');
+    expect(rows[1].cells.phase.text).toBe('Plan');
+    expect(sortRows(rows, 'phase', false).map((r) => r.event.id)).toEqual(['b', 'a']);
+  });
 });
 
 describe('sortRows', () => {
   const rows = dataRows(
     [event({ id: 'a' }, { cost: 0.5 }), event({ id: 'b' }), event({ id: 'c' }, { cost: 0.1 })],
     'events',
+    phases,
   );
 
   it('sorts up with the unknown values last', () => {
@@ -57,6 +70,7 @@ describe('filterRows', () => {
   const rows = dataRows(
     [event({ id: 'a', title: 'Review of login' }, { model: 'gpt', outcome: 'failed' }), event({ id: 'b', title: 'Review of billing' }, { model: 'gpt' })],
     'events',
+    phases,
   );
 
   it('keeps the rows where every word appears in some column, ignoring case', () => {
@@ -67,19 +81,31 @@ describe('filterRows', () => {
 
 describe('toCsv', () => {
   it('quotes a cell with a quote, a comma and a new line, doubling the quote', () => {
-    const rows = dataRows([event({ title: 'Say "hi", then\nbye' })], 'events');
+    const rows = dataRows([event({ title: 'Say "hi", then\nbye' })], 'events', phases);
     expect(toCsv(rows)).toContain('"Say ""hi"", then\nbye"');
   });
 
   it('puts a quote in front of a cell that could run as a formula', () => {
-    const rows = dataRows([event({ title: '=1+1' })], 'events');
+    const rows = dataRows([event({ title: '=1+1' })], 'events', phases);
     expect(toCsv(rows)).toContain(",'=1+1,");
   });
 
   it('leaves a negative number as it is', () => {
-    const rows = dataRows([event({}, { inputTokens: -5 })], 'events');
+    const rows = dataRows([event({}, { inputTokens: -5 })], 'events', phases);
     const csv = toCsv(rows);
     expect(csv).toContain(',-5,');
     expect(csv).not.toContain("'-5");
+  });
+
+  it('writes the raw values: ISO time in UTC, milliseconds, a plain cost, and an empty cell when unknown', () => {
+    const rows = dataRows([event({ start: 0, end: 183000 }, { model: 'gpt', cost: 0.027 })], 'events', phases);
+    const [header, line] = toCsv(rows).slice(1).split('\r\n');
+    expect(header).toBe('Time,Phase,Who,Kind,Name,Model,Target,Duration (ms),Cost (USD),Input tokens,Output tokens,Result');
+    expect(line).toBe('1970-01-01T00:00:00.000Z,Build,model,run,Review,gpt,,183000,0.027,,,ok');
+  });
+
+  it('starts with a byte order mark so that spreadsheets read UTF-8', () => {
+    const rows = dataRows([event()], 'events', phases);
+    expect(toCsv(rows).startsWith('\uFEFFTime,')).toBe(true);
   });
 });
