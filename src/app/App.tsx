@@ -34,6 +34,7 @@ import { findNode, useStore, useTower } from './store';
 import { CAMERA_START } from './theme';
 import { spaceKey } from './trace/keys';
 import { useTrace } from './trace/store';
+import { TimeTower } from './trace/TimeTower';
 
 const TraceSpace = lazy(() => import('./trace/TraceSpace'));
 
@@ -69,6 +70,7 @@ export function App() {
       >
         <Suspense fallback={null}>
           {inTower && <TowerScene key={themeRev} />}
+          {!inTower && <TimeTower />}
           <FrameDriver />
           <Effects />
           <Snapshot />
