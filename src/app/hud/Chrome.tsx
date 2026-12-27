@@ -100,20 +100,22 @@ export function TopBar({ onIssues }: { onIssues(): void }) {
           />
           <kbd>/</kbd>
         </label>
+        <DemoChip />
+        <UpdateChip />
+        <SatChip />
+        <HubChip />
+      </div>
+      <div className="topbar-fixed">
         {/* Labelled as validation: a bare "0 ERR" next to live agent errors read as "nothing failed". */}
-        <button className="issues-btn" onClick={onIssues} title="Validation of the tower file">
-          <span className={`chip ${errors ? 'err' : ''}`}>YAML {errors} ERR</span>
-          <span className={`chip ${warnings ? 'warn' : ''}`}>YAML {warnings} WARN</span>
+        <button className={`issues-btn ${errors || warnings ? '' : 'none'}`} onClick={onIssues} title="Validation of the tower file">
+          <span className={`chip ${errors ? 'err' : 'none'}`}>YAML {errors} ERR</span>
+          <span className={`chip ${warnings ? 'warn' : 'none'}`}>YAML {warnings} WARN</span>
         </button>
         {liveErrors > 0 && (
           <button className="chip err clickable" onClick={() => useLive.getState().toggleFeed(true)}
             title="Agents failed on this tower: open the live feed">LIVE {liveErrors} ERR</button>
         )}
-        <DemoChip />
-        <UpdateChip />
         <MicButton />
-        <SatChip />
-        <HubChip />
         <LiveButton flash={flash} />
         <button className="btn gear" onClick={() => usePrefs.getState().set({ open: true })} title="Settings (,)">⚙</button>
       </div>
@@ -171,7 +173,7 @@ function LiveButton({ flash }: { flash: boolean }) {
   return (
     <button className={`live ${flash ? 'flash' : ''} ${feedOpen ? 'on' : ''}`} onClick={() => toggleFeed()}
       title="Live: file reloads + agent events. Click for the live feed.">
-      <i key={last} className={last ? 'ping' : ''} />LIVE{perMin ? ` ${perMin}/min` : ''}
+      <i key={last} className={last ? 'ping' : ''} /><span className="btn-word">LIVE</span>{perMin ? ` ${perMin}/min` : ''}
     </button>
   );
 }
