@@ -28,9 +28,12 @@ function render(job: TraceJob, focused: TraceEvent[], comparison?: Comparison): 
     createElement(AnalysisPanel, {
       job,
       focused,
+      picked: [],
       comparison,
       onOpen: () => undefined,
       onPick: () => undefined,
+      onTrace: () => undefined,
+      onClear: () => undefined,
       tower: undefined,
       onNode: () => undefined,
     }),

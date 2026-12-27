@@ -14,6 +14,7 @@ import { phaseTimes, reviewRounds } from './chartRows';
 import type { Comparison } from './normal';
 import { comparisonOf, summaryOf } from './normal';
 import { AnalysisTrend } from './AnalysisTrend';
+import { Selection } from './AnalysisSelection';
 import { AnalysisData } from './AnalysisData';
 import { trend, type Trend } from './trend';
 import { focusedEvents, scopedPhases, shownEvents } from './selectors';
@@ -31,6 +32,7 @@ import { hasWork } from './workRows';
 const WORKING = TONE.measure;
 const IDLE = 'var(--line)';
 
+const NONE = new Set<string>();
 const answersRef = createRef<HTMLElement>();
 const overviewRef = createRef<HTMLElement>();
 const timeRef = createRef<HTMLDetailsElement>();
@@ -106,10 +108,13 @@ interface TrendProps {
 interface PanelProps {
   job: TraceJob;
   focused: TraceEvent[];
+  picked: TraceEvent[];
   comparison: Comparison | undefined;
   trend?: TrendProps;
   onOpen: (event: TraceEvent) => void;
   onPick: (events: TraceEvent[]) => void;
+  onTrace: () => void;
+  onClear: () => void;
   tower: TowerShape | undefined;
   onNode: (node: string) => void;
 }
@@ -126,45 +131,47 @@ function Fold({ name, hint, foldRef, children }: { name: string; hint: string; f
   );
 }
 
-/** The analysis cards for the events in range; `focused` is what the time bar has in scope. */
-export function AnalysisPanel({ job, focused, comparison, trend, onOpen, onPick, tower, onNode }: PanelProps) {
+/** The analysis cards for the events in range; `focused` is what the time bar and the search leave in scope. */
+export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen, onPick, onTrace, onClear, tower, onNode }: PanelProps) {
   const phases = scopedPhases(job, focused);
   const events = phases.flatMap((p) => p.events);
   const runs = events.filter((e) => e.run !== undefined);
   const total = eventsOf(job).length;
+  const hasRuns = runs.length > 0;
   const hasReviews = reviewRounds(phases).length > 0;
   const hasTime = phaseTimes(phases).length > 0;
   const showWork = hasWork(phases);
   const hasCost = costOf(events).known !== undefined;
   const showModels = hasModels(events);
   const sections: [string, RefObject<HTMLElement | null>, boolean][] = [
-    ['Answers', answersRef, true],
-    ['Overview', overviewRef, true],
-    ['Time', timeRef, hasTime],
-    ['Reviews', reviewsRef, hasReviews],
-    ['Work', workRef, showWork],
-    ['Models', modelsRef, showModels],
-    ['Cost', costRef, hasCost],
-    ['Jobs', jobsRef, trend !== undefined],
+    ['Answers', answersRef, hasRuns],
+    ['Overview', overviewRef, hasRuns],
+    ['Time', timeRef, hasRuns && hasTime],
+    ['Reviews', reviewsRef, hasRuns && hasReviews],
+    ['Work', workRef, hasRuns && showWork],
+    ['Models', modelsRef, hasRuns && showModels],
+    ['Cost', costRef, hasRuns && hasCost],
+    ['Jobs', jobsRef, hasRuns && trend !== undefined],
     ['All the data', dataRef, true],
   ];
 
   return (
-    <section className="panel trace-charts" aria-label="Analysis">
+    <section className={picked.length > 0 ? 'panel trace-charts selecting' : 'panel trace-charts'} aria-label="Analysis">
       <div className="panel-scroll">
-        <nav className="jump">
-          {sections
-            .filter(([, , shown]) => shown)
-            .map(([name, ref]) => (
-              <button key={name} onClick={() => jumpTo(ref)}>
-                {name}
-              </button>
-            ))}
-          <span className="dim">{`${focused.length} of ${total} ${total === 1 ? 'event' : 'events'}`}</span>
-        </nav>
-        {runs.length === 0 ? (
-          <p className="dim">No model runs in this range.</p>
-        ) : (
+        <div className="jump-block">
+          <nav className="jump">
+            {sections
+              .filter(([, , shown]) => shown)
+              .map(([name, ref]) => (
+                <button key={name} onClick={() => jumpTo(ref)}>
+                  {name}
+                </button>
+              ))}
+            <span className="dim">{`${focused.length} of ${total} ${total === 1 ? 'event' : 'events'}`}</span>
+          </nav>
+          {picked.length > 0 && <Selection events={picked} onOpen={onOpen} onTrace={onTrace} onClear={onClear} />}
+        </div>
+        {hasRuns ? (
           <>
             <section ref={answersRef}>
               <AnalysisAnswers
@@ -214,11 +221,13 @@ export function AnalysisPanel({ job, focused, comparison, trend, onOpen, onPick,
                 <AnalysisTrend rows={trend.rows} now={trend.now} onJob={trend.onJob} />
               </Fold>
             )}
-            <Fold name="All the data" hint="every event, to sort, filter and download" foldRef={dataRef}>
-              <AnalysisData name={job.title ?? job.job ?? job.id} events={events} onOpen={onOpen} />
-            </Fold>
           </>
+        ) : (
+          <p className="dim">No model runs in this range. Widen it in the time bar.</p>
         )}
+        <Fold name="All the data" hint="every event, to sort, filter and download" foldRef={dataRef}>
+          <AnalysisData name={job.title ?? job.job ?? job.id} events={picked.length > 0 ? picked : events} onOpen={onOpen} />
+        </Fold>
       </div>
     </section>
   );
@@ -254,11 +263,15 @@ export function Analysis() {
   }, [loaded, refresh]);
   if (!job) return null;
   const now = summaryOf(job, jobs);
-  const focused = focusedEvents(shownEvents(job, range, hidden), picked, query);
+  const focused = focusedEvents(shownEvents(job, range, hidden), NONE, query);
+  const pickedEvents = eventsOf(job).filter((e) => picked.has(e.id));
   return (
     <AnalysisPanel
       job={job}
       focused={focused}
+      picked={pickedEvents}
+      onTrace={() => void goTo('trace')}
+      onClear={() => pick([], false)}
       comparison={comparisonOf(job, jobs)}
       trend={trendOf(now, jobs, (j) => void open({ source: j.source, project: j.project ?? null, job: j.job ?? null }))}
       onOpen={(e) => {

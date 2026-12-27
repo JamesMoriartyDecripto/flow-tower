@@ -14,18 +14,49 @@
   container: analysis / inline-size;
 }
 
-.trace-charts .jump {
+.trace-charts .jump-block {
   position: sticky;
   top: 0;
   z-index: 2;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.trace-charts .jump {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: nowrap;
   overflow-x: auto;
   padding: 10px 0;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line-soft);
+}
+
+.trace-charts .selection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.trace-charts .selection p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.trace-charts .selection p > * {
+  flex-shrink: 0;
+}
+
+.trace-charts .selection button {
+  height: 24px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
 }
 
 @container analysis (max-width: 699px) {
@@ -44,8 +75,14 @@
   border: 1px solid var(--line);
 }
 
-.trace-charts section {
-  scroll-margin-top: 56px;
+.trace-charts section,
+.trace-charts .fold {
+  scroll-margin-top: 60px;
+}
+
+.trace-charts.selecting section,
+.trace-charts.selecting .fold {
+  scroll-margin-top: 100px;
 }
 
 .trace-charts h1 {
