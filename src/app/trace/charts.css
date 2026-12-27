@@ -262,6 +262,24 @@
   margin: 4px 0;
 }
 
+.trace-charts .bar-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.trace-charts button.bar-name {
+  cursor: pointer;
+}
+
+.trace-charts button.bar-name:hover,
+.trace-charts button.bar-name:focus-visible {
+  text-decoration: underline;
+}
+
 .trace-charts .bar-track {
   display: flex;
   height: 10px;

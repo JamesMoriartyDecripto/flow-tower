@@ -3,11 +3,13 @@ import { Card, niceMax } from './chartParts';
 import { agentHues } from './costRows';
 import { contextLines, cutAnswers, modelSpeed, type ContextLine, type CutAnswers, type ModelSpeed } from './modelCalls';
 import { TONE } from './tones';
+import { callTime, countOf, tokens } from './words';
 import { eventsOf } from './view';
 
 const OTHER = 'var(--dim)';
 const WIDTH = 400;
 const HEIGHT = 160;
+const FOOT = 18;
 const LABEL_ROOM = 90;
 
 interface ModelsProps {
@@ -26,8 +28,8 @@ function agentOf(event: TraceEvent): string {
   return event.run?.agent ?? '';
 }
 
-function milliseconds(ms: number | undefined): string {
-  return ms === undefined ? '–' : `${Math.round(ms)} ms`;
+function durationOrDash(ms: number | undefined): string {
+  return ms === undefined ? '–' : callTime(ms);
 }
 
 function CutCard({ rows, onPick }: { rows: CutAnswers[]; onPick: (events: TraceEvent[]) => void }) {
@@ -39,7 +41,13 @@ function CutCard({ rows, onPick }: { rows: CutAnswers[]; onPick: (events: TraceE
       ) : (
         rows.map((r) => (
           <div key={r.agent} className="bar">
-            <button onClick={() => onPick(r.events)}>{r.agent}</button>
+            {r.cut > 0 ? (
+              <button className="bar-name" onClick={() => onPick(r.events)}>
+                {r.agent}
+              </button>
+            ) : (
+              <span className="bar-name">{r.agent}</span>
+            )}
             <div className="bar-track">
               <i title={`${r.agent}: ${r.cut} of ${r.known} cut`} style={{ width: `${(100 * r.cut) / r.known}%`, background: TONE.medium }} />
             </div>
@@ -72,8 +80,8 @@ function SpeedCard({ rows }: { rows: ModelSpeed[] }) {
                 {r.timed < 10 && <span className="dim"> few calls</span>}
               </td>
               <td>{r.calls}</td>
-              <td>{milliseconds(r.usual)}</td>
-              <td>{milliseconds(r.slow)}</td>
+              <td>{durationOrDash(r.usual)}</td>
+              <td>{durationOrDash(r.slow)}</td>
               <td>{r.perSecond === undefined ? '–' : String(Math.round(r.perSecond))}</td>
             </tr>
           ))}
@@ -85,8 +93,9 @@ function SpeedCard({ rows }: { rows: ModelSpeed[] }) {
 
 function ContextCard({ lines, hues, onOpen }: { lines: ContextLine[]; hues: Map<string, string>; onOpen: (event: TraceEvent) => void }) {
   const max = niceMax(Math.max(...lines.flatMap((l) => l.points)));
+  const calls = Math.max(...lines.map((l) => l.points.length));
   const plot = WIDTH - LABEL_ROOM;
-  const x = (i: number, n: number) => (i / (n - 1)) * plot;
+  const x = (i: number) => (i / (calls - 1)) * plot;
   const y = (v: number) => HEIGHT - (v / max) * HEIGHT;
   const last = (l: ContextLine) => l.points.at(-1) ?? 0;
   const top = lines.reduce((a, b) => (last(b) > last(a) ? b : a));
@@ -94,13 +103,17 @@ function ContextCard({ lines, hues, onOpen }: { lines: ContextLine[]; hues: Map<
   const ratio = (last(top) / (top.points[0] ?? 1)).toFixed(1);
   return (
     <Card title="How much did the context grow?" note="Tokens sent at each call of a run. One line for each run with 5 calls or more.">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Tokens sent at each call">
-        <text x={0} y={10}>{max}</text>
-        <text x={0} y={HEIGHT}>0</text>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT + FOOT}`} role="img" aria-label="Tokens sent at each call">
+        <line x1={0} y1={0} x2={plot} y2={0} stroke="var(--line)" />
+        <line x1={0} y1={HEIGHT} x2={plot} y2={HEIGHT} stroke="var(--line)" />
+        <text x={0} y={10} fill="var(--dim)">{tokens(max)}</text>
+        <text x={0} y={HEIGHT} fill="var(--dim)">0</text>
+        <text x={0} y={HEIGHT + FOOT - 4} fill="var(--dim)">{countOf(1, 'call', 'calls')}</text>
+        <text x={plot} y={HEIGHT + FOOT - 4} fill="var(--dim)" textAnchor="end">{countOf(calls, 'call', 'calls')}</text>
         {lines.map((line) => {
           const { event, points } = line;
           const agent = agentOf(event);
-          const path = points.map((v, i) => `${x(i, points.length)},${y(v)}`).join(' ');
+          const path = points.map((v, i) => `${x(i)},${y(v)}`).join(' ');
           const hot = event === top.event;
           return (
             <g key={event.id}>
@@ -112,16 +125,16 @@ function ContextCard({ lines, hues, onOpen }: { lines: ContextLine[]; hues: Map<
                 strokeOpacity={hot ? 1 : 0.45}
               />
               <polyline className="context-hit" points={path} fill="none" stroke="transparent" strokeWidth={10} onClick={() => onOpen(event)}>
-                <title>{`${agent}: ${last(line)} tokens at the last call`}</title>
+                <title>{`${agent}: ${tokens(last(line))} tokens at the last call`}</title>
               </polyline>
             </g>
           );
         })}
         <text x={plot + 6} y={y(last(top)) + 4} fill={hues.get(topAgent) ?? OTHER}>
-          {`${topAgent} ${last(top)}`}
+          {`${topAgent} ${tokens(last(top))}`}
         </text>
       </svg>
-      <p>{`The largest reached ${last(top)} tokens, ${ratio} times its first call.`}</p>
+      <p>{`The largest reached ${tokens(last(top))} tokens, ${ratio} times its first call.`}</p>
     </Card>
   );
 }

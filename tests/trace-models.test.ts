@@ -93,7 +93,27 @@ describe('model cards markup', () => {
     expect(html).toContain('How fast was each model?');
     expect(html).toContain('few calls');
     expect(html).toContain('How much did the context grow?');
-    expect(html).toContain('The largest reached 5000 tokens, 5.0 times its first call.');
+    expect(html).toContain('The largest reached 5k tokens, 5.0 times its first call.');
+  });
+
+  it('ends a run of 5 calls before the end of a run of 10 on the same call scale', () => {
+    const five = runEvent('five', 0, run('coder', [1, 2, 3, 4, 5].map((n, i) => call(i, i + 1, { inputTokens: n * 1000 }))));
+    const ten = runEvent('ten', 10, run('tester', Array.from({ length: 10 }, (_, i) => call(i, i + 1, { inputTokens: (i + 1) * 1000 }))));
+    const events = [five, ten];
+    const html = renderToStaticMarkup(createElement(AnalysisModels, { job: job(events), events, onOpen: noop, onPick: noop }));
+    const ends = [...html.matchAll(/<polyline[^>]*points="([^"]+)"/g)].map((m) => m[1].split(' ').at(-1)?.split(',')[0]);
+    expect(ends[2]).toBe('310');
+    expect(ends[0]).not.toBe(ends[2]);
+  });
+
+  it('shows an agent with no cut answer as plain text, not a button', () => {
+    const half = runEvent('a', 0, run('coder', [call(0, 1, { limited: true }), call(1, 2, { limited: false })]));
+    const none = runEvent('b', 0, run('tester', [call(0, 1, { limited: false })]));
+    const events = [half, none];
+    const html = renderToStaticMarkup(createElement(AnalysisModels, { job: job(events), events, onOpen: noop, onPick: noop }));
+    expect(html).toContain('<button class="bar-name">coder</button>');
+    expect(html).toContain('<span class="bar-name">tester</span>');
+    expect(html).not.toContain('>tester</button>');
   });
 
   it('renders nothing for a job with no calls', () => {

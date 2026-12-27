@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceFinding, TraceRun } from '../src/core/trace';
-import { costText, countOf, jobLabel, outcomeLine, phaseLine } from '../src/app/trace/words';
+import { callTime, costText, countOf, jobLabel, outcomeLine, phaseLine, tokens } from '../src/app/trace/words';
 
 function finding(over: Partial<TraceFinding> = {}): TraceFinding {
   return { id: 'f', severity: 'medium', what: 'x', ...over };
@@ -10,6 +10,41 @@ function runEvent(id: string, cost: number | undefined, findings: TraceFinding[]
   const run: TraceRun = { agent: 'reviewer', calls: 1, rebuilt: false, inputs: [], steps: [], files: [], findings, cost };
   return { id, phase: 0, who: 'model', kind: 'run', title: id, start: 0, end: 1, failed, run };
 }
+
+describe('tokens', () => {
+  it('keeps counts under a thousand whole', () => {
+    expect(tokens(950)).toBe('950');
+  });
+
+  it('shows thousands with k from 1000 and rounds to the nearest', () => {
+    expect(tokens(1000)).toBe('1k');
+    expect(tokens(46293)).toBe('46k');
+    expect(tokens(999499)).toBe('999k');
+  });
+
+  it('moves to M at 999 500 and shows one decimal', () => {
+    expect(tokens(999500)).toBe('1.0M');
+    expect(tokens(1200000)).toBe('1.2M');
+  });
+});
+
+describe('callTime', () => {
+  it('shows one decimal under ten seconds', () => {
+    expect(callTime(5200)).toBe('5.2 s');
+    expect(callTime(9949)).toBe('9.9 s');
+  });
+
+  it('shows whole seconds from ten seconds to just under two minutes', () => {
+    expect(callTime(9950)).toBe('10 s');
+    expect(callTime(60461)).toBe('60 s');
+    expect(callTime(119499)).toBe('119 s');
+  });
+
+  it('hands over to minutes from two minutes on', () => {
+    expect(callTime(119999)).toBe('2 min');
+    expect(callTime(120000)).toBe('2 min');
+  });
+});
 
 describe('countOf', () => {
   it('uses the singular word for one', () => {
