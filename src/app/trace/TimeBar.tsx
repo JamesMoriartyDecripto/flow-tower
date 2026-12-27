@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { TraceJob } from '../../core/trace';
 import './bar.css';
 import { BarControls } from './BarControls';
@@ -23,7 +24,9 @@ interface Drag {
 const KEY_STEP = 0.01;
 
 function Overview({ job }: { job: TraceJob }) {
-  const { compress, range, showPhase, setRange } = useTrace();
+  const { compress, range, showPhase, setRange } = useTrace(
+    useShallow((s) => ({ compress: s.compress, range: s.range, showPhase: s.showPhase, setRange: s.setRange })),
+  );
   const time = axisOf(job, compress);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -105,7 +108,7 @@ function Overview({ job }: { job: TraceJob }) {
 
 /** The time bar: the controls row, the phase overview, then the lanes. */
 export function TimeBar() {
-  const { job } = useTrace();
+  const job = useTrace((s) => s.job);
   const shrunk = useFrames((s) => s.shrunk.time);
   if (shrunk) return <FrameToggle frame="time" corner />;
   return (

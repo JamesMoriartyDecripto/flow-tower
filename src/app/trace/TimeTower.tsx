@@ -162,6 +162,11 @@ function layoutOf(job: TraceJob, metric: Metric, compress: boolean, phase: numbe
   return towerModel(job, { metric, compress, passed: passedCount(job, compress, 1), picked: new Set(), query: '', phase, event });
 }
 
+const HEX_SCALE: [number, number, number] = [1, 1, 1];
+const SCRIPT_SCALE: [number, number, number] = [0.4, 0.4, 0.4];
+const PERSON_SCALE: [number, number, number] = [1.2, 1.2, 1.2];
+const CELL_SCALE: [number, number, number] = [0.2, 0.1, 0.2];
+
 /** The job's phases as a tower of floors in the trace space: marks and cells are instanced, the frame is one batch. */
 export function TimeTower() {
   const job = useTrace((s) => s.job);
@@ -209,10 +214,10 @@ export function TimeTower() {
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       <Plates model={model} />
-      <Marks geometry={GLYPHS.hex} items={model.markers.model} scale={[1, 1, 1]} />
-      <Marks geometry={UNIT_BOX} items={model.markers.script} scale={[0.4, 0.4, 0.4]} />
-      <Marks geometry={GLYPHS.sphere} items={model.markers.person} scale={[1.2, 1.2, 1.2]} />
-      <Marks geometry={UNIT_BOX} items={model.cells} scale={[0.2, 0.1, 0.2]} />
+      <Marks geometry={GLYPHS.hex} items={model.markers.model} scale={HEX_SCALE} />
+      <Marks geometry={UNIT_BOX} items={model.markers.script} scale={SCRIPT_SCALE} />
+      <Marks geometry={GLYPHS.sphere} items={model.markers.person} scale={PERSON_SCALE} />
+      <Marks geometry={UNIT_BOX} items={model.cells} scale={CELL_SCALE} />
       <Structure model={model} />
     </>
   );

@@ -111,4 +111,13 @@ describe('shownEvents memoisation', () => {
     const range: [number, number] = [0, 1];
     expect(shownEvents(job, false, range, hidden)).toBe(shownEvents(job, false, range, hidden));
   });
+
+  it('keeps the last two results, so two callers that alternate each get their own array back', () => {
+    const hidden = new Set<string>();
+    const whole: [number, number] = [0, 1];
+    const early: [number, number] = [0, 0.3];
+    const first = shownEvents(job, false, whole, hidden);
+    shownEvents(job, false, early, hidden);
+    expect(shownEvents(job, false, whole, hidden)).toBe(first);
+  });
 });

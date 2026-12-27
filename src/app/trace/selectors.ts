@@ -2,13 +2,14 @@ import type { TraceEvent, TraceJob, TracePhase } from '../../core/trace';
 import { axis, type TimeAxis } from './time';
 import { eventsOf, trackOf } from './view';
 
-/** Wraps a function so that a call with the same arguments (by reference) returns the previous result. */
+/** Wraps a function so that a call with the same arguments (by reference) returns one of the two previous results. */
 function memo<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
-  let last: { args: A; result: R } | undefined;
+  let recent: { args: A; result: R }[] = [];
   return (...args) => {
-    if (last && last.args.every((arg, i) => Object.is(arg, args[i]))) return last.result;
+    const hit = recent.find((entry) => entry.args.every((arg, i) => Object.is(arg, args[i])));
+    if (hit) return hit.result;
     const result = fn(...args);
-    last = { args, result };
+    recent = [{ args, result }, ...recent.slice(0, 1)];
     return result;
   };
 }

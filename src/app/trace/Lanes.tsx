@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent } from '../../core/trace';
 import { clearGaps, laneRows, placed, ticks } from './barModel';
 import { idsIn, shareAt, sweepBox, wheelRange, type Sweep } from './laneHands';
+import { Playhead } from './Playhead';
 import { axisOf, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { clock, duration } from './time';
@@ -17,6 +19,7 @@ const TICK_LABEL_PX = 90;
 const GAP_LABEL_MIN_PX = 56;
 
 const pct = (share: number) => `${share * 100}%`;
+const NO_HIDDEN = new Set<string>();
 
 function tonesOf(event: TraceEvent): Mark[] {
   if (!event.run) return [];
@@ -38,7 +41,19 @@ function useWidth(): [(el: HTMLDivElement | null) => void, number] {
 
 /** The ruler and one lane per track over the visible range; the lanes scroll, the names and the ruler stay in sight. */
 export function Lanes() {
-  const { job, compress, range, hidden, event, picked, head, openEvent, toggleTrack, pick } = useTrace();
+  const { job, compress, range, hidden, event, picked, openEvent, toggleTrack, pick } = useTrace(
+    useShallow((s) => ({
+      job: s.job,
+      compress: s.compress,
+      range: s.range,
+      hidden: s.hidden,
+      event: s.event,
+      picked: s.picked,
+      openEvent: s.openEvent,
+      toggleTrack: s.toggleTrack,
+      pick: s.pick,
+    })),
+  );
   const root = useRef<HTMLDivElement>(null);
   const [boxRef, boxWidth] = useWidth();
   const setRoot = useCallback(
@@ -103,7 +118,7 @@ export function Lanes() {
   };
 
   const time = axisOf(job, compress);
-  const bars = shownEvents(job, compress, range, new Set()).flatMap((e) => {
+  const bars = shownEvents(job, compress, range, NO_HIDDEN).flatMap((e) => {
     const p = placed(time, range, e.start, e.end);
     return p ? [{ event: e, ...p }] : [];
   });
@@ -176,9 +191,7 @@ export function Lanes() {
           </div>
         </div>
       ))}
-      {head < 1 && head >= range[0] && head <= range[1] && (
-        <div className="playhead" style={{ left: NAME_WIDTH + ((head - range[0]) / (range[1] - range[0])) * clipWidth }} />
-      )}
+      <Playhead width={clipWidth} offset={NAME_WIDTH} />
       {sweep && <div className="lasso" style={sweepBox(sweep)} />}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { STATIC } from '../staticData';
 import { useTrace, type Space } from './store';
 
@@ -12,7 +13,9 @@ const REFRESH_MS = 10_000;
 
 /** Tower, Trace and Analysis tabs: shown only once a job is recorded (never in the static demo). */
 export function Spaces() {
-  const { space, jobs, opened, job, goTo, refresh } = useTrace();
+  const { space, jobs, opened, job, goTo, refresh } = useTrace(
+    useShallow((s) => ({ space: s.space, jobs: s.jobs, opened: s.opened, job: s.job, goTo: s.goTo, refresh: s.refresh })),
+  );
 
   useEffect(() => {
     if (STATIC) return;

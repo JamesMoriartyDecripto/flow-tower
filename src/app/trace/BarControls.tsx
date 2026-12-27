@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
-import { filtersText, headAfter } from './replay';
+import { filtersText } from './replay';
 import { axisOf } from './selectors';
 import { Share } from './Share';
 import { useTrace } from './store';
@@ -10,12 +10,6 @@ import { eventsOf, isProblem } from './view';
 import { jobLabel } from './words';
 
 const SPEEDS = [1, 2, 4, 0.5];
-/** Reduced motion steps one event per tick, at speed 1. */
-const STEP_MS = 1000;
-
-function reducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 function isOpen(listed: TraceJobSummary, job: TraceJob | undefined): boolean {
   return (
@@ -26,38 +20,29 @@ function isOpen(listed: TraceJobSummary, job: TraceJob | undefined): boolean {
   );
 }
 
-/** Moves the playhead while replay is on: smoothly across the range, or event by event when reduced. */
-function useReplay(playing: boolean, speed: number) {
-  useEffect(() => {
-    if (!playing) return;
-    if (reducedMotion()) {
-      const id = window.setInterval(() => {
-        const { event, step } = useTrace.getState();
-        step(1);
-        if (useTrace.getState().event === event) useTrace.setState({ playing: false });
-      }, STEP_MS / speed);
-      return () => window.clearInterval(id);
-    }
-    let last = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const { head, range } = useTrace.getState();
-      const next = headAfter(head, range, now - last, speed);
-      last = now;
-      const done = next >= range[1];
-      useTrace.setState({ head: next, playing: !done });
-      if (!done) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, speed]);
-}
-
 /** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
 export function BarControls({ job }: { job?: TraceJob }) {
-  const { jobs, opened, open, showOpened, playing, speed, range, compress, hidden, picked, query, head, step, nextProblem, search, showWhole } =
-    useTrace();
-  useReplay(playing, speed);
+  const { jobs, opened, open, showOpened, playing, speed, range, compress, hidden, picked, query, atEnd, step, nextProblem, search, showWhole } =
+    useTrace(
+      useShallow((s) => ({
+        jobs: s.jobs,
+        opened: s.opened,
+        open: s.open,
+        showOpened: s.showOpened,
+        playing: s.playing,
+        speed: s.speed,
+        range: s.range,
+        compress: s.compress,
+        hidden: s.hidden,
+        picked: s.picked,
+        query: s.query,
+        atEnd: s.head === 1,
+        step: s.step,
+        nextProblem: s.nextProblem,
+        search: s.search,
+        showWhole: s.showWhole,
+      })),
+    );
   const listed = jobs.findIndex((j) => isOpen(j, job));
   const openedAt = opened.findIndex((o) => o.job === job);
   const jobValue = listed >= 0 ? `listed:${listed}` : openedAt >= 0 ? `opened:${openedAt}` : '';
@@ -113,7 +98,7 @@ export function BarControls({ job }: { job?: TraceJob }) {
       <button className="btn" onClick={nextProblem}>
         Next problem ({problems})
       </button>
-      <button className="btn" disabled={filters.length === 0 && head === 1} onClick={showWhole}>
+      <button className="btn" disabled={filters.length === 0 && atEnd} onClick={showWhole}>
         Whole job
       </button>
       <Share />

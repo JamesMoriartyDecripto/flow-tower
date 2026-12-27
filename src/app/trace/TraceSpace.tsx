@@ -6,6 +6,7 @@ import { FrameEdge } from './FrameEdge';
 import { TimeBar } from './TimeBar';
 import { TowerTip } from './TowerTip';
 import { compact, DEFAULT_SHARES, type Frame, frameBounds, frameVars, framesOf, useFrames, type Viewport, within } from './frames';
+import { useReplay } from './useReplay';
 import { useTrace } from './store';
 
 const windowSize = (): Viewport => ({ w: window.innerWidth, h: window.innerHeight });
@@ -13,6 +14,9 @@ const windowSize = (): Viewport => ({ w: window.innerWidth, h: window.innerHeigh
 /** The Trace workspace: drawn over the HUD while the tower scene is hidden. */
 export default function TraceSpace() {
   const space = useTrace((s) => s.space);
+  const playing = useTrace((s) => s.playing);
+  const speed = useTrace((s) => s.speed);
+  useReplay(playing, speed);
   const shrunk = useFrames((s) => s.shrunk);
   const shares = useFrames((s) => s.shares);
   const setShare = useFrames((s) => s.setShare);

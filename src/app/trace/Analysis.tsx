@@ -1,4 +1,5 @@
 import { createRef, type RefObject } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent, TraceJob } from '../../core/trace';
 import { AnalysisTime } from './AnalysisTime';
 import { AnalysisCost } from './AnalysisCost';
@@ -196,7 +197,19 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
 
 /** The analysis space: reads the time bar's range from the store and draws the cards for it. */
 export function Analysis() {
-  const { job, compress, range, hidden, picked, query, pick, openEvent, goTo } = useTrace();
+  const { job, compress, range, hidden, picked, query, pick, openEvent, goTo } = useTrace(
+    useShallow((s) => ({
+      job: s.job,
+      compress: s.compress,
+      range: s.range,
+      hidden: s.hidden,
+      picked: s.picked,
+      query: s.query,
+      pick: s.pick,
+      openEvent: s.openEvent,
+      goTo: s.goTo,
+    })),
+  );
   if (!job) return null;
   const focused = focusedEvents(shownEvents(job, compress, range, hidden), picked, query);
   return (

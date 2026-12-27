@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent, TracePhase } from '../../core/trace';
 import { EventDetails } from './EventDetails';
 import { useFrames, type Frame } from './frames';
@@ -60,7 +61,23 @@ function Sheet({ children }: { children: ReactNode }) {
 
 /** The left panel of the trace space: the job's figures and phases, or one phase and its events. */
 export function Details() {
-  const { job, opened, status, phase, event, compress, range, hidden, picked, query, showPhase, openEvent, removeOpened } = useTrace();
+  const { job, opened, status, phase, event, compress, range, hidden, picked, query, showPhase, openEvent, removeOpened } = useTrace(
+    useShallow((s) => ({
+      job: s.job,
+      opened: s.opened,
+      status: s.status,
+      phase: s.phase,
+      event: s.event,
+      compress: s.compress,
+      range: s.range,
+      hidden: s.hidden,
+      picked: s.picked,
+      query: s.query,
+      showPhase: s.showPhase,
+      openEvent: s.openEvent,
+      removeOpened: s.removeOpened,
+    })),
+  );
   const shrunk = useFrames((s) => s.shrunk.details);
   const savedFile = openedOf(opened, job);
   if (shrunk) return <FrameToggle frame="details" corner />;
