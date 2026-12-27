@@ -186,6 +186,10 @@ export function LayerNav() {
   const liveEvents = useLive((s) => s.events);
   const desc = useDescendants();
   const failed = useMemo(() => (tower ? errorLayers(towerScope(liveEvents, tower.id, desc), tower.id) : new Map<string, number>()), [liveEvents, tower, desc]);
+  const focusedButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    focusedButton.current?.scrollIntoView({ block: 'nearest' });
+  }, [focusedLayer]);
   if (!tower) return null;
   // Per layer: how many nodes are running, and whether any failed (recently, or since the feed was cleared).
   const liveOf = (layerId: string) => {
@@ -209,6 +213,7 @@ export function LayerNav() {
         {tower.layers.map((l) => (
           <button
             key={l.id}
+            ref={focusedLayer === l.index ? focusedButton : undefined}
             className={`${focusedLayer === l.index ? 'on' : ''} ${hoveredLayer === l.index ? 'hot' : ''}`}
             onClick={() => focusLayer(l.index)}
             onMouseEnter={() => hoverLayer(l.index)}

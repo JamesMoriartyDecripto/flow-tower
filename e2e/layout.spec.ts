@@ -100,6 +100,38 @@ test('accessibility of the HUD (axe, WCAG 2 A/AA, canvas excluded)', async ({ pa
   expect(summary).toEqual([]);
 });
 
+async function layersFit(page: Page): Promise<{ rowsShown: boolean; gap: number }> {
+  return page.evaluate(() => {
+    const nav = document.querySelector('.layernav')!.getBoundingClientRect();
+    const legend = document.querySelector('.legend')!.getBoundingClientRect();
+    const rows = document.querySelectorAll('.layernav button');
+    return { rowsShown: rows[rows.length - 1].getBoundingClientRect().bottom <= nav.bottom + 1, gap: legend.top - nav.bottom };
+  });
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+  test(`layers panel uses the free height at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openProject(page, BIG);
+    await settle(page);
+    const fit = await layersFit(page);
+    expect(fit.rowsShown || fit.gap <= 16, JSON.stringify(fit)).toBe(true);
+
+    await page.locator('.legend-tabs button', { hasText: 'Edges' }).click();
+    await settle(page);
+    const edges = await layersFit(page);
+    expect(edges.rowsShown || edges.gap <= 16, JSON.stringify(edges)).toBe(true);
+
+    const layers = await page.locator('.layernav > .panel-scroll > button').count() - 1;
+    await pressUntil(page, 'PageDown', (s) => s.focusedLayer === layers - 1);
+    await expect.poll(() => page.evaluate(() => {
+      const nav = document.querySelector('.layernav')!.getBoundingClientRect();
+      const on = document.querySelector('.layernav button.on')!.getBoundingClientRect();
+      return on.top >= nav.top && on.bottom <= nav.bottom;
+    })).toBe(true);
+  });
+}
+
 test('phone layout 390x844: one panel at a time', async ({ page }) => {
   const width = 390;
   const height = 844;

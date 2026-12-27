@@ -99,7 +99,12 @@ input { font: inherit; color: inherit; }
 .issues-btn .warn { color: var(--warn); border-color: rgba(255, 209, 102, .4); }
 
 /* Left nav */
-.layernav { top: 80px; left: 14px; width: 240px; max-height: calc(100% - 300px); display: flex; flex-direction: column; overflow: hidden; }
+.left-column { position: absolute; top: 80px; left: 14px; bottom: 14px; width: 240px; display: flex; flex-direction: column; gap: 14px; }
+.hud > .left-column { pointer-events: none; }
+.left-column > .panel { position: relative; top: auto; left: auto; bottom: auto; max-height: none; pointer-events: auto; }
+.left-column > .layernav { flex: 0 1 auto; min-height: 120px; }
+.left-column > .legend { flex: none; max-height: 260px; margin-top: auto; }
+.layernav { display: flex; flex-direction: column; overflow: hidden; }
 .layernav .title { padding: 0 6px 10px; }
 .layernav button { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; width: 100%; padding: 6px; text-align: left; border-left: 2px solid transparent; }
 .layernav button:hover { background: color-mix(in srgb, var(--orange) 8%, transparent); }
