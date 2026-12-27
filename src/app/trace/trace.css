@@ -218,11 +218,11 @@
   height: 2px;
 }
 
-.err {
+.trace .err {
   color: var(--live-error);
 }
 
-.link {
+.trace .link {
   padding: 0;
   border: 0;
   background: none;

@@ -30,6 +30,26 @@ describe('redact', () => {
     expect(redact('/home/ada/x')).toBe('~/x');
   });
 
+  it.each([
+    ['HOME=/home/ann/x', 'HOME=~/x'],
+    ['PATH=/usr/bin:/home/ann/bin', 'PATH=/usr/bin:~/bin'],
+    ['host:/home/ann/x', 'host:~/x'],
+    ['a,/home/ann/x', 'a,~/x'],
+    ['>/home/ann/log', '>~/log'],
+    [String.raw`first\n/home/ann/x`, String.raw`first\n~/x`],
+    ['-I/home/ann/include', '-I~/include'],
+    ['-L/home/ann/lib', '-L~/lib'],
+  ])('replaces a home path that follows a separator: %s (#525)', (text, expected) => {
+    expect(redact(text)).toBe(expected);
+  });
+
+  it.each(['src/pages/home/Banner.tsx', 'https://github.com/home/x', './home/x', '../Users/list.ts'])(
+    'keeps a path that only has home or Users as a name: %s (#525)',
+    (text) => {
+      expect(redact(text)).toBe(text);
+    },
+  );
+
   it('returns a long text without spaces unchanged, in time', () => {
     const text = 'a'.repeat(300_000);
     expect(redact(text)).toBe(text);
@@ -61,6 +81,7 @@ describe('redact', () => {
 describe('redact unquoted passwords (#525)', () => {
   it.each([
     ['colon form', 'password: hunter2hunter2', 'password: [redacted]'],
+    ['_pass name', 'DB_PASS=hunter22x', 'DB_PASS=[redacted]'],
     ['equals form', 'password = hunter2hunter2', 'password = [redacted]'],
   ])('removes an unquoted value in the %s', (_, text, expected) => {
     expect(redact(text)).toBe(expected);

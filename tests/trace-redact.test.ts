@@ -39,6 +39,7 @@ const secretSamples: [string, string][] = [
   ['pypi-', `pypi-${K}${K}`],
   ['_KEY name', `STRIPE_KEY=${K}`],
   ['_PASS name', `DB_PASS=${K}`],
+  ['short _PASS value', 'DB_PASS=hunter22x'],
   ['private_key name', `private_key=${K}`],
   ['Authorization token', `Authorization: token ${K}`],
   ['PGP private key block', `-----BEGIN PGP PRIVATE KEY BLOCK-----\n${K}\n-----END PGP PRIVATE KEY BLOCK-----`],
