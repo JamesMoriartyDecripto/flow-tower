@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import type { TraceEventRow, TraceRunRow } from '../src/core/trace';
+import { plainEvent, runEvent } from '../src/core/trace-run';
+
+const run = (over: Partial<TraceRunRow> = {}): TraceRunRow => ({
+  id: 'coder-1',
+  source: 'squad',
+  project: 'flow-tower',
+  job: '525',
+  phase: 'write',
+  agent: 'coder',
+  model: 'vendor-a/model-x',
+  node: 'specialists.coder',
+  commitSha: null,
+  parentId: null,
+  configHash: null,
+  started: 1000,
+  ended: 5000,
+  outcome: 'finish',
+  mode: 'loop',
+  cost: 0.002,
+  promptTokens: 100,
+  cachedTokens: 40,
+  outputTokens: 20,
+  ...over,
+});
+
+const row = (over: Partial<TraceEventRow>): TraceEventRow => ({
+  id: 'e-1',
+  source: 'squad',
+  runId: 'coder-1',
+  project: 'flow-tower',
+  job: '525',
+  phase: 'write',
+  kind: 'call',
+  name: 'vendor-a/model-x',
+  started: 1100,
+  ended: 1900,
+  status: 'ok',
+  data: { cost: 0.002 },
+  input: null,
+  output: null,
+  ...over,
+});
+
+describe('a run row becomes one model event with its steps', () => {
+  it('a full run reports its calls, its tools as steps and its finish as the report', () => {
+    const events = [
+      row({ id: 'c', kind: 'call', started: 1100, ended: 1900 }),
+      row({ id: 't', kind: 'tool', name: 'edit_file', started: 1900, ended: 2100, data: { target: 'src/a.ts' } }),
+      row({ id: 'r', kind: 'report', name: 'coder', started: 2100, ended: 2100, output: { hash: 'h', size: 4 }, data: null }),
+    ];
+    const e = runEvent(run(), events);
+    expect(e).toMatchObject({ id: 'coder-1', kind: 'run', who: 'model', title: 'coder: write', start: 1000, end: 5000, failed: false });
+    expect(e.run).toMatchObject({ agent: 'coder', calls: 1, rebuilt: false, files: ['src/a.ts'], cost: 0.002, inputTokens: 100 });
+    expect(e.run?.steps).toMatchObject([
+      { kind: 'call', name: 'vendor-a/model-x', failed: false, untimed: false, cut: false },
+      { kind: 'tool', name: 'edit_file', tone: 'edit', target: 'src/a.ts' },
+    ]);
+    expect(e.run?.report).toEqual({ hash: 'h', size: 4 });
+  });
+
+  it('a run with no end row ends at its last event', () => {
+    const e = runEvent(run({ ended: null, outcome: null }), [row({ id: 'c', started: 1100, ended: 2600 })]);
+    expect(e).toMatchObject({ end: 2600, failed: false });
+  });
+
+  it('a run whose outcome is not finish is failed', () => {
+    expect(runEvent(run({ outcome: 'http-error' }), [])).toMatchObject({ failed: true });
+  });
+
+  it('a rebuilt run is marked rebuilt and takes its call count from the import row', () => {
+    const events = [
+      row({ id: 'i', kind: 'import', name: null, data: { calls: 7 } }),
+      row({ id: 'c', kind: 'call', data: { imported: true, cut: true } }),
+    ];
+    const e = runEvent(run(), events);
+    expect(e.run).toMatchObject({ rebuilt: true, calls: 7 });
+    expect(e.run?.steps[0]).toMatchObject({ untimed: true, cut: true });
+  });
+
+  it('a failed tool step is failed, and the run is still a model event', () => {
+    const e = runEvent(run(), [row({ id: 't', kind: 'tool', name: 'read_file', status: 'error', data: { target: 'missing.txt' } })]);
+    expect(e.run?.steps[0]).toMatchObject({ kind: 'tool', failed: true, target: 'missing.txt' });
+  });
+});
+
+describe('a plain event takes its who, link and failure from its row', () => {
+  it('a decision is a person, and a check with error status is a failed script', () => {
+    expect(plainEvent(row({ kind: 'decision', name: 'go on', data: null }))).toMatchObject({ who: 'person', title: 'go on' });
+    expect(plainEvent(row({ kind: 'check', status: 'error', data: null }))).toMatchObject({ who: 'script', failed: true });
+  });
+
+  it('data that is a string gives no fields and the kind default for who', () => {
+    expect(plainEvent(row({ kind: 'decision', data: 'just text' }))).toMatchObject({ who: 'person', step: undefined, url: undefined });
+  });
+
+  it('a person comment with an https link keeps the link', () => {
+    const e = plainEvent(row({ kind: 'comment', data: { who: 'person', note: 'see it', url: 'https://example.com/issue/9' } }));
+    expect(e).toMatchObject({ who: 'person', note: 'see it', url: 'https://example.com/issue/9' });
+  });
+
+  it('a javascript: link is left out', () => {
+    expect(plainEvent(row({ kind: 'comment', data: { url: 'javascript:alert(1)' } })).url).toBeUndefined();
+  });
+});

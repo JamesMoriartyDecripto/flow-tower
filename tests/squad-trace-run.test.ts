@@ -257,12 +257,12 @@ describe('a run records its inputs, its model calls and its tool calls', () => {
     expect(calls[0]).toMatchObject({ status: 'error', data: { error: 'HTTP 402' } });
   });
 
-  it('a reviewer run in one request records its input role, input task and one call with the verdict as output', SPAWN, async () => {
+  it('a reviewer run in one request records its input role, input task, one call with the verdict as output, then the report', SPAWN, async () => {
     const t = setup('finish', true);
     const { done } = runSeq(t, [VERDICT], 'finish', oneshotArgs(t));
     expect((await done).code).toBe(0);
     const events = eventsOf(t);
-    expect(events.map((e) => e.kind === 'input' ? `input ${e.name}` : e.kind)).toEqual(['input role', 'input task', 'call']);
+    expect(events.map((e) => e.kind === 'input' ? `input ${e.name}` : e.kind)).toEqual(['input role', 'input task', 'call', 'report']);
     expect(events[2]).toMatchObject({ status: 'ok', output: JSON.stringify({ verdict: 'approve', findings: [] }) });
   });
 });
@@ -293,6 +293,15 @@ describe('a reviewer verdict records one finding event per objection', () => {
     expect(findings).toMatchObject([
       { id: `${onlyRun(t)[0].id}.1`, name: 'src/a.ts:3', data: FINDING_A },
       { id: `${onlyRun(t)[0].id}.2`, name: 'src/b.ts:9', data: FINDING_B },
+    ]);
+  });
+
+  it('a one-request review records its report event with the text and the verdict', SPAWN, async () => {
+    const t = setup('finish', true);
+    const { done } = runSeq(t, [VERDICT], 'finish', oneshotArgs(t));
+    expect((await done).code).toBe(0);
+    expect(eventsOf(t).filter((e) => e.kind === 'report')).toMatchObject([
+      { name: 'reviewer', output: JSON.stringify({ verdict: 'approve', findings: [] }), data: { verdict: 'approve' } },
     ]);
   });
 
