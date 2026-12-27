@@ -3,7 +3,7 @@ import { axis, type TimeAxis } from './time';
 import { eventsOf, trackOf } from './view';
 
 /** Wraps a function so that a call with the same arguments (by reference) returns one of the two previous results. */
-function memo<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+export function memo<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
   let recent: { args: A; result: R }[] = [];
   return (...args) => {
     const hit = recent.find((entry) => entry.args.every((arg, i) => Object.is(arg, args[i])));

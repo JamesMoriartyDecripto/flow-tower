@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceJob } from '../../core/trace';
-import { axisOf, focusedEvents } from './selectors';
+import { axisOf, focusedEvents, memo } from './selectors';
 import { eventsOf, floorsOf, type FloorNode } from './view';
 import { TONE } from './tones';
 
@@ -15,8 +15,6 @@ const NODE_LIFT: Record<TraceEvent['who'], number> = { model: 0.14, script: 0.14
 const CELL_LIFT = (who: TraceEvent['who']): number => (who === 'person' ? 1.2 : 0.38);
 
 export interface TowerView {
-  /** How many events, in start order, have passed the playhead; all of them when there is no playhead. */
-  passed: number;
   picked: Set<string>;
   query: string;
   /** The open phase, by its index in the job: its floor and the floors below it stay, the floors above go. */
@@ -24,13 +22,14 @@ export interface TowerView {
   event?: string;
 }
 
-/** One instance of a mesh: where it stands, its colour, and the events it stands for. */
+/** One instance of a mesh: where it stands, its colour, the place it lights from, and the events it stands for. */
 export interface TowerInstance {
   id: string;
   x: number;
   y: number;
   z: number;
   colour: string;
+  litFrom: number;
   events: string[];
 }
 
@@ -47,11 +46,27 @@ function inStartOrder(job: TraceJob): TraceEvent[] {
   return [...eventsOf(job)].sort((a, b) => a.start - b.start);
 }
 
+const startsOf = memo((job: TraceJob): number[] => {
+  const time = axisOf(job);
+  return inStartOrder(job).map((e) => time.x(e.start));
+});
+
 /** How many events, in start order, the playhead has passed: all of them when there is no playhead. */
 export function passedCount(job: TraceJob, head: number): number {
-  if (head >= 1) return eventsOf(job).length;
-  const time = axisOf(job);
-  return inStartOrder(job).filter((e) => time.x(e.start) <= head).length;
+  const starts = startsOf(job);
+  let lo = 0;
+  let hi = starts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (starts[mid] <= head) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** An instance's colour once the playhead has passed `passed` events: lit when its first event is among them, dim otherwise. */
+export function colourAt(item: TowerInstance, passed: number): string {
+  return item.litFrom < passed ? item.colour : DIM;
 }
 
 /** Names of the model runs on the open phase's floor; the open event's name is always kept. */
@@ -70,14 +85,16 @@ function namesOf(nodes: FloorNode[], y: number, open: string | undefined): Tower
 
 /**
  * The job as the 3D tower draws it: one floor per phase, the first at the top; a marker per node
- * and a cell per stacked mark. An event after the playhead, or outside the pick and the search, is dimmed.
- * With a phase open, the floors above it are left out and the floors below it are dimmed.
+ * and a cell per stacked mark. An event outside the pick and the search is dimmed, and so is one
+ * the playhead has not passed (see `colourAt`). With a phase open, the floors above it are left out
+ * and the floors below it are dimmed.
  */
 export function towerModel(job: TraceJob, view: TowerView): TowerModel {
   const floors = floorsOf(job);
-  const started = new Set(inStartOrder(job).slice(0, view.passed));
+  const place = new Map(inStartOrder(job).map((e, i): [TraceEvent, number] => [e, i]));
   const focused = new Set(focusedEvents(eventsOf(job), view.picked, view.query));
-  const dimmed = (e: TraceEvent) => !focused.has(e) || !started.has(e);
+  const litFrom = (events: TraceEvent[]): number =>
+    Math.min(...events.filter((e) => focused.has(e)).map((e) => place.get(e) ?? Infinity));
   const yOf = (i: number) => ((floors.length - 1) / 2 - i) * GAP;
   const phase = view.phase;
   const names = phase === undefined ? [] : namesOf(floors[phase]?.nodes ?? [], yOf(phase), view.event);
@@ -90,13 +107,14 @@ export function towerModel(job: TraceJob, view: TowerView): TowerModel {
     model.floors.push({ index: i, title: floor.title, y, width: floor.w, depth: floor.d });
     for (const node of floor.nodes) {
       const ids = node.events.map((e) => e.id);
-      const off = below || node.events.every(dimmed);
+      const first = below ? Infinity : litFrom(node.events);
+      const off = first === Infinity;
       const open = node.events.some((e) => e.id === view.event);
       const nodeColour = off ? DIM : open ? OPEN : node.failed ? TONE.fail : WHO_COLOUR[node.who];
-      model.markers[node.who].push({ id: node.id, x: node.x, y: y + NODE_LIFT[node.who], z: node.z, colour: nodeColour, events: ids });
+      model.markers[node.who].push({ id: node.id, x: node.x, y: y + NODE_LIFT[node.who], z: node.z, colour: nodeColour, litFrom: first, events: ids });
       node.stack.forEach((mark, k) => {
         const cellColour = off ? DIM : TONE[mark];
-        model.cells.push({ id: `${node.id}:${k}`, x: node.x, y: y + CELL_LIFT(node.who) + k * STEP, z: node.z, colour: cellColour, events: ids });
+        model.cells.push({ id: `${node.id}:${k}`, x: node.x, y: y + CELL_LIFT(node.who) + k * STEP, z: node.z, colour: cellColour, litFrom: first, events: ids });
       });
     }
     for (const edge of floor.edges) {

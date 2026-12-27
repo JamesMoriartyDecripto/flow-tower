@@ -11,7 +11,7 @@ import { useHover } from './hover';
 import { useTrace } from './store';
 import type { TraceJob } from '../../core/trace';
 import { useTraceFrame } from './useTraceFrame';
-import { passedCount, towerModel, type TowerInstance, type TowerModel } from './towerModel';
+import { colourAt, passedCount, towerModel, type TowerInstance, type TowerModel } from './towerModel';
 
 const MATERIAL = new MeshStandardMaterial({ roughness: 0.6 });
 const PLATE_MATERIAL = new MeshStandardMaterial({ roughness: 0.6, transparent: true, opacity: 0.85 });
@@ -45,21 +45,24 @@ function stepBack() {
   else if (phase !== undefined) useTrace.setState({ phase: undefined });
 }
 
-function Marks({ geometry, items, scale }: { geometry: BufferGeometry; items: TowerInstance[]; scale: [number, number, number] }) {
+function Marks({ geometry, items, scale, passed }: { geometry: BufferGeometry; items: TowerInstance[]; scale: [number, number, number]; passed: number }) {
   const openEvent = useTrace((s) => s.openEvent);
+  const invalidate = useThree((s) => s.invalidate);
   const hand = useHand();
   const clearHover = () => useHover.setState({ id: undefined });
   const mesh = useMemo(() => {
     const out = new InstancedMesh(geometry, MATERIAL, items.length);
-    const cache = new Map<string, Color>();
-    items.forEach((item, i) => {
-      setInstance(out, i, [item.x, item.y, item.z], scale);
-      out.setColorAt(i, resolveColour(item.colour, cache));
-    });
+    items.forEach((item, i) => setInstance(out, i, [item.x, item.y, item.z], scale));
     commit(out);
     return out;
   }, [geometry, items, scale]);
+  const colours = useMemo(() => new Map<string, Color>(), [mesh]);
   useEffect(() => () => mesh.dispose(), [mesh]);
+  useEffect(() => {
+    items.forEach((item, i) => mesh.setColorAt(i, resolveColour(colourAt(item, passed), colours)));
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    invalidate();
+  }, [mesh, items, passed, colours, invalidate]);
   return (
     <primitive
       object={mesh}
@@ -158,7 +161,7 @@ function Structure({ model }: { model: TowerModel }) {
 
 /** The layout the camera frames: the open phase and event only, so the playhead, the pick and the search do not aim it. */
 function layoutOf(job: TraceJob, phase: number | undefined, event: string | undefined): TowerModel {
-  return towerModel(job, { passed: passedCount(job, 1), picked: new Set(), query: '', phase, event });
+  return towerModel(job, { picked: new Set(), query: '', phase, event });
 }
 
 const HEX_SCALE: [number, number, number] = [1, 1, 1];
@@ -179,8 +182,8 @@ export function TimeTower() {
   const size = useThree((s) => s.size);
   const passed = useMemo(() => (job ? passedCount(job, head) : 0), [job, head]);
   const model = useMemo(
-    () => (job ? towerModel(job, { passed, picked, query, phase, event }) : undefined),
-    [job, passed, picked, query, phase, event],
+    () => (job ? towerModel(job, { picked, query, phase, event }) : undefined),
+    [job, picked, query, phase, event],
   );
   useEffect(() => { invalidate(); }, [model, invalidate]);
   const controls = useRef<CameraControls>(null);
@@ -211,10 +214,10 @@ export function TimeTower() {
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       <Plates model={model} />
-      <Marks geometry={GLYPHS.hex} items={model.markers.model} scale={HEX_SCALE} />
-      <Marks geometry={UNIT_BOX} items={model.markers.script} scale={SCRIPT_SCALE} />
-      <Marks geometry={GLYPHS.sphere} items={model.markers.person} scale={PERSON_SCALE} />
-      <Marks geometry={UNIT_BOX} items={model.cells} scale={CELL_SCALE} />
+      <Marks geometry={GLYPHS.hex} items={model.markers.model} scale={HEX_SCALE} passed={passed} />
+      <Marks geometry={UNIT_BOX} items={model.markers.script} scale={SCRIPT_SCALE} passed={passed} />
+      <Marks geometry={GLYPHS.sphere} items={model.markers.person} scale={PERSON_SCALE} passed={passed} />
+      <Marks geometry={UNIT_BOX} items={model.cells} scale={CELL_SCALE} passed={passed} />
       <Structure model={model} />
     </>
   );

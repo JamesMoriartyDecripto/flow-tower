@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun, TraceStep } from '../src/core/trace';
-import { passedCount, towerModel, type TowerView } from '../src/app/trace/towerModel';
+import { colourAt, passedCount, towerModel, type TowerView } from '../src/app/trace/towerModel';
 
 function step(tone: TraceStep['tone']): TraceStep {
   return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone, cut: false };
@@ -28,11 +28,38 @@ const job: TraceJob = {
   ],
 };
 
-const plain: TowerView = { passed: 4, picked: new Set(), query: '' };
+const plain: TowerView = { picked: new Set(), query: '' };
+
+const twin = event('t', 'person', 0, 10, { title: 'twin' });
+const twinScript = event('s', 'script', 0, 5, { title: 'script' });
+const late = event('l', 'person', 100, 110, { title: 'late' });
+const simultaneous: TraceJob = {
+  id: 'k',
+  source: 'squad',
+  phases: [{ name: 'plan', kind: 'plan', events: [twin, twinScript, late] }],
+};
+
+const first = event('p1', 'person', 0, 5, { title: 'first' });
+const second = event('p2', 'person', 6, 8, { title: 'second' });
+const third = event('p3', 'person', 9, 12, { title: 'third' });
+const records: TraceJob = {
+  id: 'r',
+  source: 'squad',
+  phases: [{ name: 'plan', kind: 'plan', events: [first, second, third] }],
+};
 
 describe('tower model: playhead count', () => {
   it('counts every event when the playhead is at the end', () => {
     expect(passedCount(job, 1)).toBe(4);
+  });
+
+  it('counts both events that start at the same time when the playhead is on them', () => {
+    expect(passedCount(simultaneous, 0)).toBe(2);
+  });
+
+  it('counts the events started before a playhead that lies between two starts', () => {
+    expect(passedCount(simultaneous, 0.5)).toBe(2);
+    expect(passedCount(simultaneous, 0.95)).toBe(3);
   });
 
   it('gives the same count for two playheads between the same two events', () => {
@@ -110,10 +137,12 @@ describe('tower model: colours', () => {
   });
 
   it('dims an event that starts after the playhead, and keeps one before it', () => {
-    const model = towerModel(job, { ...plain, passed: passedCount(job, 0.4) });
-    expect(model.markers.script[0].colour).toBe('var(--plate)');
-    expect(model.cells.every((c) => c.colour === 'var(--plate)')).toBe(true);
-    expect(model.markers.person.find((m) => m.events.includes('a'))?.colour).toBe('var(--white)');
+    const model = towerModel(job, plain);
+    const passed = passedCount(job, 0.4);
+    expect(colourAt(model.markers.script[0], passed)).toBe('var(--plate)');
+    expect(model.cells.every((c) => colourAt(c, passed) === 'var(--plate)')).toBe(true);
+    const alpha = model.markers.person.find((m) => m.events.includes('a'));
+    expect(alpha && colourAt(alpha, passed)).toBe('var(--white)');
   });
 
   it('dims the events outside the pick, and keeps the picked ones', () => {
@@ -121,6 +150,21 @@ describe('tower model: colours', () => {
     expect(model.markers.person.find((m) => m.events.includes('a'))?.colour).toBe('var(--white)');
     expect(model.markers.person.find((m) => m.events.includes('c'))?.colour).toBe('var(--plate)');
     expect(model.markers.script[0].colour).toBe('var(--plate)');
+  });
+
+  it('keeps an event out of the pick dimmed however far the playhead has gone', () => {
+    const model = towerModel(job, { ...plain, picked: new Set(['a']) });
+    const gamma = model.markers.person.find((m) => m.events.includes('c'));
+    expect(gamma && colourAt(gamma, 4)).toBe('var(--plate)');
+    expect(gamma?.litFrom).toBe(Infinity);
+  });
+
+  it('lights a node from its first event in the pick and the search, not from its first event', () => {
+    const model = towerModel(records, { ...plain, picked: new Set(['p2', 'p3']) });
+    const node = model.markers.person[0];
+    expect(node.litFrom).toBe(1);
+    expect(colourAt(node, 1)).toBe('var(--plate)');
+    expect(colourAt(node, 2)).toBe('var(--white)');
   });
 
   it('dims the events whose names do not match the search', () => {

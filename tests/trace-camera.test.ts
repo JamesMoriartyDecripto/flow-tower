@@ -9,11 +9,11 @@ const model: TowerModel = {
     { index: 2, title: 'Review', y: -6.4, width: 14, depth: 8 },
   ],
   markers: {
-    model: [{ id: 'n1', x: 4, y: 6.54, z: -2, colour: 'var(--amber)', events: ['e1'] }],
+    model: [{ id: 'n1', x: 4, y: 6.54, z: -2, colour: 'var(--amber)', litFrom: 0, events: ['e1'] }],
     script: [],
     person: [],
   },
-  cells: [{ id: 'c1', x: -5, y: 0.38, z: 3, colour: 'var(--amber)', events: ['e2'] }],
+  cells: [{ id: 'c1', x: -5, y: 0.38, z: 3, colour: 'var(--amber)', litFrom: 0, events: ['e2'] }],
   lines: [],
   names: [],
 };
@@ -59,8 +59,8 @@ describe('framingOf', () => {
       floors: [{ index: 0, title: 'Build', y: 0, width: 10, depth: 10 }],
       markers: {
         model: [
-          { id: 'low', x: 1, y: 0, z: 1, colour: 'var(--amber)', events: [] },
-          { id: 'high', x: 1, y: 10, z: 1, colour: 'var(--amber)', events: ['e'] },
+          { id: 'low', x: 1, y: 0, z: 1, colour: 'var(--amber)', litFrom: 0, events: [] },
+          { id: 'high', x: 1, y: 10, z: 1, colour: 'var(--amber)', litFrom: 0, events: ['e'] },
         ],
         script: [],
         person: [],
