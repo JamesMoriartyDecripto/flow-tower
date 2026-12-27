@@ -6,6 +6,20 @@ import { freeRect, type FreeRect } from '../scene/hudFrame';
 
 const PANELS = '.trace-detail, .trace-time';
 
+type Probe = { matches(selector: string): boolean; querySelector(selector: string): unknown };
+
+function isProbe(n: Node | Probe): n is Probe {
+  return 'matches' in n;
+}
+
+/** Whether any node is a panel or holds one. Text nodes have neither method and never match. */
+export function touchesPanels(nodes: Iterable<Node | Probe>, selector: string): boolean {
+  for (const n of nodes) {
+    if (isProbe(n) && (n.matches(selector) || n.querySelector(selector))) return true;
+  }
+  return false;
+}
+
 function sameRect(a: FreeRect, b: FreeRect): boolean {
   return a.left === b.left && a.top === b.top && a.w === b.w && a.h === b.h;
 }
@@ -39,7 +53,12 @@ export function useTraceFrame(): FreeRect {
       }
       observePanels();
       measure();
-      hudChanges = new MutationObserver(() => { observePanels(); measure(); });
+      hudChanges = new MutationObserver((records) => {
+        const touched = records.some((r) => touchesPanels([...r.addedNodes, ...r.removedNodes], PANELS));
+        if (!touched) return;
+        observePanels();
+        measure();
+      });
       hudChanges.observe(hud, { childList: true, subtree: true });
     };
     attach();

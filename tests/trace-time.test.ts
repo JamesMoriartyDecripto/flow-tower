@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { axis, duration } from '../src/app/trace/time';
+import { axis, clock, duration } from '../src/app/trace/time';
+
+describe('clock', () => {
+  const times = [Date.UTC(2024, 2, 5, 9, 7), Date.UTC(2024, 11, 31, 23, 59), Date.UTC(2025, 6, 14, 0, 0)];
+  const dayOpts = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const;
+  const timeOpts = { hour: '2-digit', minute: '2-digit' } as const;
+
+  it('shows the day and the time when there is no previous tick', () => {
+    for (const t of times) {
+      expect(clock(t)).toBe(new Date(t).toLocaleString('en-GB', dayOpts));
+    }
+  });
+
+  it('shows only the time when the previous tick is the same day', () => {
+    for (const t of times) {
+      expect(clock(t, t - 60e3)).toBe(new Date(t).toLocaleString('en-GB', timeOpts));
+    }
+  });
+});
 
 describe('duration', () => {
   it('keeps seconds under a minute', () => {
