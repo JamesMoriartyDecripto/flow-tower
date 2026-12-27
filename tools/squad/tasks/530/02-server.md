@@ -7,7 +7,7 @@ Skills: tests
 
 Why (#530): the list of jobs has no tower, and the page does not know which project folder a tower comes from.
 
-1. trace-db.ts: TRACE_VERSION 2. The job list and the rows carry `tower`; a job's tower is the one of its runs, else of its events (MAX of the ones that are set). TraceJobSummary, TraceRunRow, TraceEventRow and TraceJob get `tower` (null in rows and summary, optional in TraceJob); buildJob sets it.
+1. trace-db.ts (its version is already 2): the job list and the rows carry `tower`; a job's tower is the one of its runs, else of its events (MAX of the ones that are set). TraceJobSummary, TraceRunRow, TraceEventRow and TraceJob get `tower` (null in rows and summary, optional in TraceJob); buildJob sets it.
 2. loader.ts: LoadResult gets `repos: Map<string, string>`, tower id to the folder name of its project. New src/server/repo-name.ts, `repoName(dir)`: the name of the folder, or of the main checkout when `.git` is a file that points into `<main>/.git/worktrees/<name>`, as tools/squad/ledger.mjs does.
 3. traces.ts: tracesHandler(path, repos) with `repos: () => Record<string, string>`; GET / answers { jobs, repos }. It stays behind the same local-only check, so a folder's name never reaches a remote viewer. plugin.ts passes the names of the loaded library.
 4. Tests: the list and the job carry the tower; rows with no tower give null; repos are in the answer; repoName on a folder, on a worktree and on a folder without git.
