@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { CameraControls } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
+import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { Color, InstancedMesh, MeshStandardMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import { BatchLine } from '../scene/BatchLine';
 import { commit, GLYPHS, setInstance, toSegments, UNIT_BOX } from '../scene/batch';
@@ -12,6 +12,8 @@ import { useTraceFrame } from './useTraceFrame';
 import { towerModel, type TowerInstance, type TowerModel } from './towerModel';
 
 const MATERIAL = new MeshStandardMaterial({ roughness: 0.6 });
+const PLATE_MATERIAL = new MeshStandardMaterial({ roughness: 0.6, transparent: true, opacity: 0.85 });
+const DRAG_LIMIT = 4;
 
 function resolveColour(value: string, cache: Map<string, Color>): Color {
   let colour = cache.get(value);
@@ -23,7 +25,27 @@ function resolveColour(value: string, cache: Map<string, Color>): Color {
   return colour;
 }
 
+function isClick(event: ThreeEvent<MouseEvent>): boolean {
+  return event.delta <= DRAG_LIMIT;
+}
+
+function useHand() {
+  const gl = useThree((s) => s.gl);
+  return {
+    onPointerOver: () => { gl.domElement.style.cursor = 'pointer'; },
+    onPointerOut: () => { gl.domElement.style.cursor = ''; },
+  };
+}
+
+function stepBack() {
+  const { event, phase } = useTrace.getState();
+  if (event) useTrace.setState({ event: undefined });
+  else if (phase !== undefined) useTrace.setState({ phase: undefined });
+}
+
 function Marks({ geometry, items, scale }: { geometry: BufferGeometry; items: TowerInstance[]; scale: [number, number, number] }) {
+  const openEvent = useTrace((s) => s.openEvent);
+  const hand = useHand();
   const mesh = useMemo(() => {
     const out = new InstancedMesh(geometry, MATERIAL, items.length);
     const cache = new Map<string, Color>();
@@ -35,7 +57,45 @@ function Marks({ geometry, items, scale }: { geometry: BufferGeometry; items: To
     return out;
   }, [geometry, items, scale]);
   useEffect(() => () => mesh.dispose(), [mesh]);
-  return <primitive object={mesh} />;
+  return (
+    <primitive
+      object={mesh}
+      {...hand}
+      onClick={(hit: ThreeEvent<MouseEvent>) => {
+        const id = hit.instanceId === undefined ? undefined : items[hit.instanceId]?.events[0];
+        if (!isClick(hit) || id === undefined) return;
+        hit.stopPropagation();
+        openEvent(id);
+      }}
+    />
+  );
+}
+
+function Plates({ model }: { model: TowerModel }) {
+  const showPhase = useTrace((s) => s.showPhase);
+  const hand = useHand();
+  const mesh = useMemo(() => {
+    const out = new InstancedMesh(UNIT_BOX, PLATE_MATERIAL, model.floors.length);
+    const colour = resolveColour('var(--plate)', new Map());
+    model.floors.forEach((f, i) => {
+      setInstance(out, i, [0, f.y - 0.03, 0], [f.width, 0.02, f.depth]);
+      out.setColorAt(i, colour);
+    });
+    commit(out);
+    return out;
+  }, [model]);
+  useEffect(() => () => mesh.dispose(), [mesh]);
+  return (
+    <primitive
+      object={mesh}
+      {...hand}
+      onClick={(hit: ThreeEvent<MouseEvent>) => {
+        if (!isClick(hit) || hit.instanceId === undefined) return;
+        hit.stopPropagation();
+        showPhase(hit.instanceId, false);
+      }}
+    />
+  );
 }
 
 function floorOutline(y: number, width: number, depth: number): Vector3[] {
@@ -107,6 +167,15 @@ export function TimeTower() {
       <CameraControls ref={controls} makeDefault minDistance={4} maxDistance={400} dollySpeed={0.6} smoothTime={0.35} />
       <ambientLight intensity={0.8} />
       <directionalLight position={[20, 40, 30]} intensity={1.2} />
+      <mesh
+        position={[0, (model.floors.at(-1)?.y ?? 0) - 1, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        onClick={(hit: ThreeEvent<MouseEvent>) => { if (isClick(hit)) stepBack(); }}
+      >
+        <planeGeometry args={[2000, 2000]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <Plates model={model} />
       <Marks geometry={GLYPHS.hex} items={model.markers.model} scale={[1, 1, 1]} />
       <Marks geometry={UNIT_BOX} items={model.markers.script} scale={[0.4, 0.4, 0.4]} />
       <Marks geometry={GLYPHS.sphere} items={model.markers.person} scale={[1.2, 1.2, 1.2]} />

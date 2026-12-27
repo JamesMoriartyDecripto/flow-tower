@@ -63,6 +63,11 @@ describe('tower model: colours', () => {
     expect(model.markers.person.find((m) => m.events.includes('a'))?.colour).toBe('var(--live-run)');
   });
 
+  it('keeps the step colours of the open event, so its cells still show what it did', () => {
+    const model = towerModel(job, { ...plain, event: 'b' });
+    expect(model.cells.map((c) => c.colour)).toEqual(['var(--amber)', 'var(--live-run)', 'var(--live-done)']);
+  });
+
   it('dims an event that starts after the playhead, and keeps one before it', () => {
     const model = towerModel(job, { ...plain, head: 0.4 });
     expect(model.markers.script[0].colour).toBe('var(--plate)');

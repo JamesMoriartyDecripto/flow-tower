@@ -59,7 +59,7 @@ export function towerModel(job: TraceJob, view: TowerView): TowerModel {
       const nodeColour = off ? DIM : open ? OPEN : node.failed ? TONE.fail : WHO_COLOUR[node.who];
       model.markers[node.who].push({ id: node.id, x: node.x, y: y + NODE_LIFT[node.who], z: node.z, colour: nodeColour, events: ids });
       node.stack.forEach((mark, k) => {
-        const cellColour = off ? DIM : open ? OPEN : TONE[mark];
+        const cellColour = off ? DIM : TONE[mark];
         model.cells.push({ id: `${node.id}:${k}`, x: node.x, y: y + CELL_LIFT(node.who) + k * STEP, z: node.z, colour: cellColour, events: ids });
       });
     }
