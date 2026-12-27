@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SHARES, frameBounds, frameVars, framesOf, useFrames } from '../src/app/trace/frames';
+import { DEFAULT_SHARES, frameBounds, frameVars, framesOf, sharesFrom, useFrames } from '../src/app/trace/frames';
 
 const win = { w: 1000, h: 800 };
 
@@ -53,5 +53,25 @@ describe('trace frames', () => {
 
   it('starts from the usual shares', () => {
     expect(framesOf(win, DEFAULT_SHARES)).toEqual(DEFAULT_SHARES);
+  });
+
+  it('reads saved shares back as they were written', () => {
+    expect(sharesFrom('{"details":0.3,"time":0.45}')).toEqual({ details: 0.3, time: 0.45 });
+  });
+
+  it('gives the usual shares for text that is not JSON', () => {
+    expect(sharesFrom('{"details":0.3,')).toEqual(DEFAULT_SHARES);
+  });
+
+  it('gives the usual shares when a field is missing', () => {
+    expect(sharesFrom('{"details":0.3}')).toEqual(DEFAULT_SHARES);
+  });
+
+  it('gives the usual shares when a share is a string, not a number', () => {
+    expect(sharesFrom('{"details":"0.3","time":0.45}')).toEqual(DEFAULT_SHARES);
+  });
+
+  it('gives the usual shares when nothing is saved', () => {
+    expect(sharesFrom(null)).toEqual(DEFAULT_SHARES);
   });
 });
