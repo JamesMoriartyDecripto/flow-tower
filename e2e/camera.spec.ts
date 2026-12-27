@@ -63,8 +63,11 @@ test('zoom is kept when moving to the next node of the same layer', async ({ pag
   await pressUntil(page, 'PageDown', (s) => s.focusedLayer === 0);
   await pressUntil(page, 'PageDown', (s) => s.focusedLayer === 1);
   await pressUntil(page, 'ArrowRight', (s) => !!s.selected);
-  await page.waitForTimeout(1500); // inspector open, panels fitted
+  const unzoomed = (await settledCamera(page)).distance;
   for (let i = 0; i < 4; i++) await page.keyboard.press('+');
+  await expect
+    .poll(async () => (await settledCamera(page)).distance, { message: 'closer after zooming in' })
+    .toBeLessThan(unzoomed * 0.6);
   const zoomed = (await settledCamera(page)).distance;
   const first = (await state(page)).selected;
   await pressUntil(page, 'ArrowRight', (s) => s.selected !== first);
@@ -83,8 +86,12 @@ test('coming back from a nested tower aims at the node that opened it', async ({
   expect(index, 'dev-squad has a node with a nested tower').toBeDefined();
   const node = layers[index].nodes.find((n) => n.tower)!;
   await pressUntil(page, 'PageDown', (s) => s.focusedLayer === index);
+  const unselected = await settledCamera(page);
   await page.evaluate((key) => (window as unknown as { __flowTower: { store: { getState(): { select(k: string): void } } } })
     .__flowTower.store.getState().select(key), node.key);
+  await expect
+    .poll(async () => (await settledCamera(page)).distance, { message: 'closer after selecting' })
+    .toBeLessThan(unselected.distance * 0.8);
   const opened = await settledCamera(page);
   await page.evaluate((id) => (window as unknown as { __flowTower: { store: { getState(): { enterTower(t: string): void } } } })
     .__flowTower.store.getState().enterTower(id), node.tower!);
