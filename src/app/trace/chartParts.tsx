@@ -13,10 +13,10 @@ export function niceMax(value: number): number {
   return [1, 2, 5, 10].map((k) => k * power).find((step) => step >= value) ?? power * 10;
 }
 
-export function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+export function Card({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
   return (
     <section className="card">
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       {note && <p>{note}</p>}
       {children}
     </section>

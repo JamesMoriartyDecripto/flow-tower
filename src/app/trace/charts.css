@@ -1,0 +1,133 @@
+.trace-charts {
+  top: 80px;
+  left: 14px;
+  right: 14px;
+  bottom: calc(var(--trace-bar) + 14px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.trace-charts .panel-scroll {
+  padding: 0 18px 18px;
+}
+
+.trace-charts .jump {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  background: var(--panel-solid);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.trace-charts .jump button {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+}
+
+.trace-charts section {
+  scroll-margin-top: 56px;
+}
+
+.trace-charts h1 {
+  margin: 20px 0 10px;
+  font: 600 14px var(--display);
+  text-transform: uppercase;
+  color: var(--orange);
+}
+
+.trace-charts .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 24px 36px;
+  align-items: start;
+}
+
+.trace-charts .card {
+  min-width: 0;
+}
+
+.trace-charts .card h2 {
+  margin: 0;
+  font: 600 16px var(--ui);
+}
+
+.trace-charts .card > p {
+  margin: 3px 0 12px;
+  color: var(--dim);
+}
+
+.trace-charts .card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font: 500 12px var(--ui);
+}
+
+.trace-charts .row {
+  display: block;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.trace-charts .row:hover {
+  background: color-mix(in srgb, var(--orange) 8%, transparent);
+}
+
+.trace-charts table {
+  border-spacing: 0;
+  font-size: 13px;
+}
+
+.trace-charts th,
+.trace-charts td {
+  padding: 3px 12px 3px 0;
+  text-align: left;
+}
+
+.trace-charts th {
+  color: var(--dim);
+}
+
+.trace-charts .scroll-x {
+  overflow-x: auto;
+}
+
+.trace-charts .legend-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0;
+}
+
+.trace-charts .bar {
+  display: grid;
+  grid-template-columns: 120px 1fr 64px;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+
+.trace-charts .bar-track {
+  display: flex;
+  height: 10px;
+  background: var(--panel-solid);
+}
+
+.trace-charts .bar-track i {
+  display: block;
+  height: 100%;
+}
+
+.trace-charts .legend-key i {
+  display: inline-block;
+}

@@ -4,7 +4,8 @@ import { AnalysisTime } from './AnalysisTime';
 import { AnalysisCost } from './AnalysisCost';
 import { AnalysisReviews } from './AnalysisReviews';
 import { AnalysisWork } from './AnalysisWork';
-import { Bar, Card, Legend, TableToggle } from './chartParts';
+import './charts.css';
+import { Bar, Card, Legend } from './chartParts';
 import { reviewRounds } from './chartRows';
 import { axisOf, focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
@@ -63,6 +64,7 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
   ];
   return (
     <Card title="In this range" note={`A model was working for ${share}% of the time from start to end.`}>
+      <Figures rows={rows} />
       <Bar
         name="Time"
         max={all || 1}
@@ -78,9 +80,6 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
           [IDLE, 'no model working'],
         ]}
       />
-      <TableToggle>
-        <Figures rows={rows} />
-      </TableToggle>
     </Card>
   );
 }
@@ -121,57 +120,71 @@ export function AnalysisPanel({ job, focused, time, range, onOpen, onPick }: Pan
           <>
             <section ref={overviewRef}>
               <h1>Overview</h1>
-              <Overview events={events} runs={runs} />
+              <div className="cards">
+                <Overview events={events} runs={runs} />
+              </div>
             </section>
             <section ref={standsRef}>
               <h1>What stands out</h1>
-              <Card title="What stands out" note="Fixed rules over the data, no model involved. Click one to select its events.">
-                {stands.length > 0 ? (
-                  stands.map((r) =>
-                    r.events.length > 0 ? (
-                      <button key={r.text} className="row" onClick={() => onPick(r.events)}>
-                        {r.text}
-                      </button>
-                    ) : (
-                      <p key={r.text}>{r.text}</p>
-                    ),
-                  )
-                ) : (
-                  <p>Nothing by these rules.</p>
-                )}
-              </Card>
+              <div className="cards">
+                <Card note="Fixed rules over the data, no model involved. Click one to select its events.">
+                  {stands.length > 0 ? (
+                    stands.map((r) =>
+                      r.events.length > 0 ? (
+                        <button key={r.text} className="row" onClick={() => onPick(r.events)}>
+                          {r.text}
+                        </button>
+                      ) : (
+                        <p key={r.text}>{r.text}</p>
+                      ),
+                    )
+                  ) : (
+                    <p>Nothing by these rules.</p>
+                  )}
+                </Card>
+              </div>
             </section>
             <section ref={timeRef}>
               <h1>Time</h1>
-              <AnalysisTime phases={phases} time={time} range={range} onOpen={onOpen} />
+              <div className="cards">
+                <AnalysisTime phases={phases} time={time} range={range} onOpen={onOpen} />
+              </div>
             </section>
             {hasReviews && (
               <section ref={reviewsRef}>
                 <h1>Reviews</h1>
-                <AnalysisReviews phases={phases} />
+                <div className="cards">
+                  <AnalysisReviews phases={phases} />
+                </div>
               </section>
             )}
             <section ref={workRef}>
               <h1>Work</h1>
-              <AnalysisWork phases={phases} />
+              <div className="cards">
+                <AnalysisWork phases={phases} />
+              </div>
             </section>
             <section ref={costRef}>
               <h1>Cost</h1>
-              <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
+              <div className="cards">
+                <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
+              </div>
             </section>
             <section ref={wrongRef}>
               <h1>What went wrong, and when?</h1>
-              <Card title="What went wrong, and when?" note="Runs that did not finish, reviews asking for changes, and high objections.">
-                {problems.length > 0 ? (
-                  problems.map((e) => (
-                    <button key={e.id} className="row" onClick={() => onOpen(e)}>
-                      {`${clock(e.start)} · ${e.run?.agent} · ${e.failed ? 'did not finish' : `verdict ${e.run?.verdict ?? 'none'}`}`}
-                    </button>
-                  ))
-                ) : (
-                  <p>No run went wrong in this range.</p>
-                )}
-              </Card>
+              <div className="cards">
+                <Card note="Runs that did not finish, reviews asking for changes, and high objections.">
+                  {problems.length > 0 ? (
+                    problems.map((e) => (
+                      <button key={e.id} className="row" onClick={() => onOpen(e)}>
+                        {`${clock(e.start)} · ${e.run?.agent} · ${e.failed ? 'did not finish' : `verdict ${e.run?.verdict ?? 'none'}`}`}
+                      </button>
+                    ))
+                  ) : (
+                    <p>No run went wrong in this range.</p>
+                  )}
+                </Card>
+              </div>
             </section>
           </>
         )}

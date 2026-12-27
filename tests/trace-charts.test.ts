@@ -108,6 +108,13 @@ describe('AnalysisPanel', () => {
     expect(html).toContain('Model runs');
   });
 
+  it('writes each section heading once', () => {
+    const html = render(jobWith(events), events);
+    expect(html.split('<h1>What stands out</h1>').length - 1).toBe(1);
+    expect(html.split('<h1>What went wrong, and when?</h1>').length - 1).toBe(1);
+    expect(html).not.toContain('<h2>What stands out</h2>');
+  });
+
   it('says so, and draws no card, when no model ran in range', () => {
     const script = event('s', 0, MIN, { who: 'script', kind: 'check' });
     const html = render(jobWith([script]), [script]);

@@ -385,56 +385,6 @@
   color: var(--dim);
 }
 
-.trace-charts {
-  top: 80px;
-  left: 14px;
-  right: 14px;
-  bottom: calc(var(--trace-bar) + 14px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.trace-charts .jump {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-
-.trace-charts .card {
-  margin-bottom: 18px;
-}
-
-.trace-charts .card h2 {
-  font: 600 15px var(--ui);
-  margin: 8px 0;
-}
-
-.trace-charts .bar {
-  display: grid;
-  grid-template-columns: 120px 1fr 64px;
-  gap: 8px;
-  align-items: center;
-  margin: 4px 0;
-}
-
-.trace-charts .bar-track {
-  display: flex;
-  height: 10px;
-  background: var(--panel-solid);
-}
-
-.trace-charts .bar-track i {
-  display: block;
-  height: 100%;
-}
-
-.trace-charts .legend-key i {
-  display: inline-block;
-}
-
 .tower-tip {
   position: fixed;
   z-index: 6;
