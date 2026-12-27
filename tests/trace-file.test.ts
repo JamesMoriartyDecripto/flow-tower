@@ -164,3 +164,41 @@ describe('trace file refusals', () => {
     await expect(unpackJob(await raw(j))).rejects.toThrow('not a valid timeline');
   });
 });
+
+describe('trace file without prompts', () => {
+  const refs = {
+    input: { hash: 'b'.repeat(64), size: 17 },
+    stepInput: { hash: 'c'.repeat(64), size: 17 },
+    stepOutput: { hash: 'd'.repeat(64), size: 17 },
+    model: { hash: 'e'.repeat(64), size: 17 },
+  };
+  const bodies = {
+    [refs.input.hash]: 'run input body',
+    [refs.stepInput.hash]: 'step input body',
+    [refs.stepOutput.hash]: 'step output body',
+    [refs.model.hash]: 'model text body',
+  };
+  const withAll = job([
+    event('e1', {
+      run: {
+        agent: 'reviewer', calls: 1, rebuilt: false, inputs: [{ name: 'prompt', text: refs.input }], files: [], findings: [],
+        steps: [{ kind: 'call', name: 'read', failed: false, start: MADE, end: MADE, tone: 'read', untimed: false, cut: false, input: refs.stepInput, output: refs.stepOutput }],
+      },
+    }),
+    event('e2', { who: 'model', kind: 'answer', text: refs.model }),
+  ]);
+
+  it('keeps no input, output or model text in a short file', async () => {
+    const out = await unpackJob(await packJob(withAll, { texts: bodies, full: false, from: 'me', made: MADE }));
+    const json = JSON.stringify(out);
+    for (const { hash } of Object.values(refs)) expect(json).not.toContain(hash);
+    for (const body of Object.values(bodies)) expect(json).not.toContain(body);
+  });
+
+  it('keeps all four references and bodies in a full file', async () => {
+    const out = await unpackJob(await packJob(withAll, { texts: bodies, full: true, from: 'me', made: MADE }));
+    const json = JSON.stringify(out);
+    for (const { hash } of Object.values(refs)) expect(json).toContain(hash);
+    for (const body of Object.values(bodies)) expect(json).toContain(body);
+  });
+});
