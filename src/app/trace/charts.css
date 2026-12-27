@@ -144,6 +144,41 @@
   color: var(--dim);
 }
 
+.trace-charts .data-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.trace-charts .data-scroll {
+  max-height: 480px;
+  overflow: auto;
+}
+
+.trace-charts .data table {
+  border-collapse: collapse;
+  font: 12px var(--ui);
+  white-space: nowrap;
+}
+
+.trace-charts .data th,
+.trace-charts .data td {
+  padding: 3px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.trace-charts .data th.num,
+.trace-charts .data td.num {
+  text-align: right;
+}
+
+.trace-charts .data tbody tr {
+  cursor: pointer;
+}
+
 .trace-charts .card ul {
   margin: 0;
   padding: 0;

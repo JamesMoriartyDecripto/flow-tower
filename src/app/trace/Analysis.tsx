@@ -13,6 +13,7 @@ import { phaseTimes, reviewRounds } from './chartRows';
 import type { Comparison } from './normal';
 import { comparisonOf, summaryOf } from './normal';
 import { AnalysisTrend } from './AnalysisTrend';
+import { AnalysisData } from './AnalysisData';
 import { trend, type Trend } from './trend';
 import { focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
@@ -37,6 +38,7 @@ const workRef = createRef<HTMLDetailsElement>();
 const modelsRef = createRef<HTMLDetailsElement>();
 const costRef = createRef<HTMLDetailsElement>();
 const jobsRef = createRef<HTMLDetailsElement>();
+const dataRef = createRef<HTMLDetailsElement>();
 
 function jumpTo(ref: RefObject<HTMLElement | null>) {
   if (ref.current instanceof HTMLDetailsElement) ref.current.open = true;
@@ -143,6 +145,7 @@ export function AnalysisPanel({ job, focused, comparison, trend, onOpen, onPick,
     ['Models', modelsRef, showModels],
     ['Cost', costRef, hasCost],
     ['Jobs', jobsRef, trend !== undefined],
+    ['All the data', dataRef, true],
   ];
 
   return (
@@ -210,6 +213,9 @@ export function AnalysisPanel({ job, focused, comparison, trend, onOpen, onPick,
                 <AnalysisTrend rows={trend.rows} now={trend.now} onJob={trend.onJob} />
               </Fold>
             )}
+            <Fold name="All the data" hint="every event, to sort, filter and download" foldRef={dataRef}>
+              <AnalysisData name={job.title ?? job.job ?? job.id} events={events} onOpen={onOpen} />
+            </Fold>
           </>
         )}
       </div>
