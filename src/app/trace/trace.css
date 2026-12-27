@@ -110,6 +110,35 @@
   color: var(--dim);
 }
 
+.raw-text button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--orange);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.raw-text .md-view {
+  padding: 0;
+  font-size: 13px;
+}
+
+.raw-text .md-view h1,
+.raw-text .md-view h2,
+.raw-text .md-view h3 {
+  margin: 10px 0 4px;
+  font: 600 14px var(--ui);
+}
+
+.raw-text .md-view pre {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: 12px var(--mono);
+}
+
 .trace-detail > .panel-scroll {
   padding-bottom: 14px;
 }

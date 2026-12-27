@@ -42,6 +42,13 @@ describe('fileTable', () => {
     ]);
   });
 
+  it('counts an objection that names a line of a file as that file', () => {
+    const build = runEvent('b', { findings: [finding('src/a.ts:321'), finding('src/a.ts:12-30')] });
+    const table = fileTable([phase('Review 1', [build], 'review')]);
+    expect(table.files).toBe(1);
+    expect(table.rows[0]).toEqual({ file: 'src/a.ts', cells: [{ edits: 0, objections: 2 }] });
+  });
+
   it('lists the files touched in the most phases first, and at most sixteen', () => {
     const files = Array.from({ length: 20 }, (_, i) => `src/f${i}.ts`);
     const work = phase('Work', [runEvent('a', { files })]);

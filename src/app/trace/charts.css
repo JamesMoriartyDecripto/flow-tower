@@ -21,7 +21,7 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 10px 0;
-  background: var(--panel-solid);
+  background: var(--bg);
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -55,6 +55,38 @@
 .trace-charts .card h2 {
   margin: 0;
   font: 600 16px var(--ui);
+}
+
+.trace-charts .figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  margin: 0 0 14px;
+}
+
+.trace-charts .figures div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.trace-charts .figures dd,
+.trace-charts .figures dt {
+  margin: 0;
+}
+
+.trace-charts .figures dd {
+  font: 600 22px var(--ui);
+}
+
+.trace-charts .figures dt {
+  font: 12px var(--ui);
+  color: var(--dim);
+}
+
+.trace-charts .card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .trace-charts .card > p {
@@ -100,6 +132,10 @@
 
 .trace-charts .scroll-x {
   overflow-x: auto;
+}
+
+.trace-charts .file-table td {
+  text-align: center;
 }
 
 .trace-charts .legend-key {

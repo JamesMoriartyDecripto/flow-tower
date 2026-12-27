@@ -58,6 +58,10 @@ function byCallsDesc<T extends Tally>(a: T, b: T): number {
   return b.calls - a.calls;
 }
 
+function withoutLine(fileRef: string): string {
+  return fileRef.replace(/:\d+(-\d+)?$/, '');
+}
+
 /** Per file, each phase: the runs that edited it and the objections that name it; the files most phases touched come first. */
 export function fileTable(phases: TracePhase[]): FileTable {
   const byFile = new Map<string, FileCell[]>();
@@ -69,7 +73,7 @@ export function fileTable(phases: TracePhase[]): FileTable {
   phases.forEach((phase, i) => {
     for (const run of runsIn(phase.events)) {
       for (const file of new Set(run.files)) cell(file, i).edits++;
-      for (const f of run.findings) if (f.file !== undefined) cell(f.file, i).objections++;
+      for (const f of run.findings) if (f.file !== undefined) cell(withoutLine(f.file), i).objections++;
     }
   });
   const touched = (cells: FileCell[]) => cells.filter((c) => c.edits + c.objections > 0).length;

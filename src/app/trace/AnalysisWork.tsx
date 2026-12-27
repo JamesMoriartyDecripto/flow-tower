@@ -18,8 +18,11 @@ function cellTitle({ edits, objections }: FileCell): string | undefined {
   return parts.length > 0 ? parts.join(', ') : undefined;
 }
 
+const TINT_STEP = 12;
+const TINT_MAX = 45;
+
 function FileCellView({ cell }: { cell: FileCell }) {
-  const tint = `color-mix(in srgb, ${TONE.edit} ${Math.min(100, cell.edits * 25)}%, transparent)`;
+  const tint = `color-mix(in srgb, ${TONE.edit} ${Math.min(TINT_MAX, cell.edits * TINT_STEP)}%, transparent)`;
   return (
     <td style={{ background: cell.edits > 0 ? tint : undefined }} title={cellTitle(cell)}>
       {cell.edits > 0 && cell.edits}
@@ -34,7 +37,7 @@ function FilesCard({ phases }: { phases: TracePhase[] }) {
   return (
     <Card title="Which files kept coming back?" note="Each column is a phase. A cell counts the runs that edited the file, and the objections that name it.">
       <div className="scroll-x">
-        <table>
+        <table className="file-table">
           <thead>
             <tr>
               <th>File</th>
