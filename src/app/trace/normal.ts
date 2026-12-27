@@ -30,8 +30,12 @@ const FIGURES: Figure[] = [
   { name: 'Start to end', value: (j) => (j.end === null ? null : j.end - j.start), text: duration },
   { name: 'Cost', value: (j) => j.cost, text: (v) => usd(v) },
   { name: 'Runs', value: (j) => j.runs, text: (v) => countOf(v, 'run', 'runs') },
-  { name: 'Runs that did not finish', value: (j) => (j.runs > 0 ? j.failed / j.runs : null), text: (v) => `${Math.round(v * 100)}%` },
+  { name: 'Runs that did not finish', value: (j) => (j.runs > 0 ? j.failed / j.runs : null), text: percent },
 ];
+
+export function percent(v: number): string {
+  return `${Math.round(v * 100)}%`;
+}
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -46,17 +50,21 @@ function judge(now: number, usual: number): { ratio: number | undefined; word: U
   return { ratio, word };
 }
 
-/** How `job` compares with the earlier jobs of its tower and source: one row per figure with enough known values. */
-export function compare(job: TraceJobSummary, jobs: TraceJobSummary[]): Comparison {
-  const earlier = jobs.filter(
+/** The jobs of `job`'s tower and source that ran and ended, in the order given. */
+export function sameTower(job: TraceJobSummary, jobs: TraceJobSummary[]): TraceJobSummary[] {
+  return jobs.filter(
     (j) =>
       j.source === job.source &&
       j.runs > 0 &&
       j.end !== null &&
-      j.start < job.start &&
       job.tower !== null &&
       belongs({ names: [job.tower] }, j.tower),
   );
+}
+
+/** How `job` compares with the earlier jobs of its tower and source: one row per figure with enough known values. */
+export function compare(job: TraceJobSummary, jobs: TraceJobSummary[]): Comparison {
+  const earlier = sameTower(job, jobs).filter((j) => j.start < job.start);
   if (earlier.length < MIN_EARLIER) return { earlier: earlier.length, rows: [] };
   const rows = FIGURES.flatMap((figure): UsualRow[] => {
     const now = figure.value(job);

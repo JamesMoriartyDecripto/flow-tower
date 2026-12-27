@@ -57,6 +57,67 @@
   font: 600 16px var(--ui);
 }
 
+.trace-charts .trend-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 24px 36px;
+  align-items: start;
+}
+
+.trace-charts .trend {
+  position: relative;
+  height: 120px;
+  margin: 12px 0 4px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.trace-charts .trend-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.trace-charts .trend-line polyline {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.trace-charts .trend-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dim);
+  transform: translate(-50%, 50%);
+}
+
+.trace-charts .trend-dot.this {
+  background: var(--orange);
+}
+
+.trace-charts .trend-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 600 12px var(--ui);
+  color: var(--orange);
+}
+
+.trace-charts .trend-dates {
+  display: flex;
+  justify-content: space-between;
+  font: 12px var(--ui);
+}
+
 .trace-charts .figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));

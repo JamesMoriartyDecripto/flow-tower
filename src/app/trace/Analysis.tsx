@@ -11,10 +11,13 @@ import './charts.css';
 import { Bar, Card, Legend } from './chartParts';
 import { phaseTimes, reviewRounds } from './chartRows';
 import type { Comparison } from './normal';
-import { comparisonOf } from './normal';
+import { comparisonOf, summaryOf } from './normal';
+import { AnalysisTrend } from './AnalysisTrend';
+import { trend, type Trend } from './trend';
 import { focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { useStore, useTower } from '../store';
+import type { TraceJobSummary } from '../../server/trace-db';
 import { jobPlace } from './words';
 import { busy, costOf, longestPause, span } from './stats';
 import { TONE } from './tones';
@@ -33,6 +36,7 @@ const reviewsRef = createRef<HTMLDetailsElement>();
 const workRef = createRef<HTMLDetailsElement>();
 const modelsRef = createRef<HTMLDetailsElement>();
 const costRef = createRef<HTMLDetailsElement>();
+const jobsRef = createRef<HTMLDetailsElement>();
 
 function jumpTo(ref: RefObject<HTMLElement | null>) {
   if (ref.current instanceof HTMLDetailsElement) ref.current.open = true;
@@ -90,10 +94,17 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
   );
 }
 
+interface TrendProps {
+  rows: Trend[];
+  now: TraceJobSummary;
+  onJob: (job: TraceJobSummary) => void;
+}
+
 interface PanelProps {
   job: TraceJob;
   focused: TraceEvent[];
   comparison: Comparison | undefined;
+  trend?: TrendProps;
   onOpen: (event: TraceEvent) => void;
   onPick: (events: TraceEvent[]) => void;
   tower: TowerShape | undefined;
@@ -113,7 +124,7 @@ function Fold({ name, hint, foldRef, children }: { name: string; hint: string; f
 }
 
 /** The analysis cards for the events in range; `focused` is what the time bar has in scope. */
-export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower, onNode }: PanelProps) {
+export function AnalysisPanel({ job, focused, comparison, trend, onOpen, onPick, tower, onNode }: PanelProps) {
   const phases = scopedPhases(job, focused);
   const events = phases.flatMap((p) => p.events);
   const runs = events.filter((e) => e.run !== undefined);
@@ -131,6 +142,7 @@ export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower,
     ['Work', workRef, showWork],
     ['Models', modelsRef, showModels],
     ['Cost', costRef, hasCost],
+    ['Jobs', jobsRef, trend !== undefined],
   ];
 
   return (
@@ -193,6 +205,11 @@ export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower,
                 <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
               </Fold>
             )}
+            {trend && (
+              <Fold name="Jobs" hint="this one among the last ones" foldRef={jobsRef}>
+                <AnalysisTrend rows={trend.rows} now={trend.now} onJob={trend.onJob} />
+              </Fold>
+            )}
           </>
         )}
       </div>
@@ -200,9 +217,14 @@ export function AnalysisPanel({ job, focused, comparison, onOpen, onPick, tower,
   );
 }
 
+function trendOf(now: TraceJobSummary | undefined, jobs: TraceJobSummary[], onJob: (job: TraceJobSummary) => void): TrendProps | undefined {
+  const rows = now && trend(now, jobs);
+  return rows && now && { rows, now, onJob };
+}
+
 /** The analysis space: reads the time bar's range from the store and draws the cards for it. */
 export function Analysis() {
-  const { job, jobs, range, hidden, picked, query, pick, openEvent, goTo, refresh } = useTrace(
+  const { job, jobs, range, hidden, picked, query, pick, openEvent, open, goTo, refresh } = useTrace(
     useShallow((s) => ({
       job: s.job,
       jobs: s.jobs,
@@ -212,6 +234,7 @@ export function Analysis() {
       query: s.query,
       pick: s.pick,
       openEvent: s.openEvent,
+      open: s.open,
       goTo: s.goTo,
       refresh: s.refresh,
     })),
@@ -223,12 +246,14 @@ export function Analysis() {
     if (!loaded) void refresh();
   }, [loaded, refresh]);
   if (!job) return null;
+  const now = summaryOf(job, jobs);
   const focused = focusedEvents(shownEvents(job, range, hidden), picked, query);
   return (
     <AnalysisPanel
       job={job}
       focused={focused}
       comparison={comparisonOf(job, jobs)}
+      trend={trendOf(now, jobs, (j) => void open({ source: j.source, project: j.project ?? null, job: j.job ?? null }))}
       onOpen={(e) => {
         openEvent(e.id);
         void goTo('trace');
