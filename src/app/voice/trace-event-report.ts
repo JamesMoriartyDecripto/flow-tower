@@ -1,6 +1,6 @@
 import type { TraceEvent, TraceFinding } from '../../core/trace';
 import { costOf, toneCounts } from '../trace/stats';
-import { duration } from '../trace/time';
+import { clock, duration } from '../trace/time';
 import { toolsOf, trackOf } from '../trace/view';
 import { costText, outcomeLine } from '../trace/words';
 import { capped, clip, placed, promptOf, toolNumberOf, type JobView } from './trace-report';
@@ -8,10 +8,6 @@ import { capped, clip, placed, promptOf, toolNumberOf, type JobView } from './tr
 const LIST_LIMIT = 12;
 const DETAIL_LIMIT = 40;
 const DETAIL_TEXT_LIMIT = 600;
-
-function clock(ms: number): string {
-  return new Date(ms).toISOString();
-}
 
 function dropEmpty<T extends Record<string, unknown>>(fields: T): T {
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as T;
@@ -30,6 +26,11 @@ function objectionOf(f: TraceFinding) {
   });
 }
 
+function callTimes(event: TraceEvent, call: { start: number; end: number }) {
+  if (event.run?.rebuilt) return {};
+  return { at: clock(call.start, event.start), took: duration(call.end - call.start) };
+}
+
 function toolCalls(event: TraceEvent) {
   const calls = toolsOf(event).map((s, i) => ({ number: i + 1, s }));
   const shown = calls.filter(({ s }, i) => i < DETAIL_LIMIT || s.failed);
@@ -39,8 +40,7 @@ function toolCalls(event: TraceEvent) {
       name: s.name,
       target: s.target ?? null,
       failed: s.failed,
-      start: clock(s.start),
-      end: clock(s.end),
+      ...callTimes(event, s),
       request: s.input !== undefined,
       answer: s.output !== undefined,
     })),
@@ -58,8 +58,7 @@ function openCallOf(view: JobView, event: TraceEvent) {
     name: step.name,
     target: step.target,
     failed: step.failed,
-    start: clock(step.start),
-    end: clock(step.end),
+    ...callTimes(event, step),
     request: step.input !== undefined,
     answer: step.output !== undefined,
   });
@@ -80,7 +79,7 @@ export function eventReport(view: JobView, n: number) {
     kind: event.kind,
     who: trackOf(event),
     started: clock(event.start),
-    ended: clock(event.end),
+    ended: clock(event.end, event.start),
     time: duration(event.end - event.start),
     cost: costText(costOf([event])),
     step: event.step,

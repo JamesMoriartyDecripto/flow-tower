@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
 import { figures, findEvents, overview, phaseReport, promptOf, type JobView } from '../src/app/voice/trace-report';
 import { eventReport } from '../src/app/voice/trace-event-report';
-import { duration } from '../src/app/trace/time';
+import { clock, duration } from '../src/app/trace/time';
 
 const MIN = 60_000;
 
@@ -249,8 +249,8 @@ describe('trace report event detail', () => {
   it('gives the clock times, the step, commit, url, tokens and model calls of the event', () => {
     const detail = eventReport(detailed, 1);
     expect(detail).toMatchObject({
-      started: new Date(0).toISOString(),
-      ended: new Date(2 * MIN).toISOString(),
+      started: clock(0),
+      ended: clock(2 * MIN, 0),
       step: 'build',
       commit: 'abc123',
       url: 'https://example.test/run',
@@ -275,11 +275,23 @@ describe('trace report event detail', () => {
     expect(detail.tokens).not.toHaveProperty('in');
   });
 
-  it('gives each tool call its number, its time, and whether its request and answer can be read', () => {
+  it('gives each tool call its number and whether its request and answer can be read, but no times when the run is rebuilt', () => {
     const detail = eventReport(detailed, 1);
     expect(detail.tools.items).toEqual([
-      { number: 1, name: 'read', target: 'a.ts', failed: false, start: new Date(1000).toISOString(), end: new Date(2000).toISOString(), request: true, answer: false },
+      { number: 1, name: 'read', target: 'a.ts', failed: false, request: true, answer: false },
     ]);
+  });
+
+  it('gives each tool call of a run that was not rebuilt its clock time and how long it took', () => {
+    const live: JobView = view({
+      job: {
+        id: 'j9',
+        source: 'squad',
+        phases: [{ name: 'Tools', kind: 'work', events: [event('x', 0, 2, { run: run({ steps: [{ kind: 'tool', name: 'read', failed: false, start: 1000, end: 61000, tone: 'read', cut: false }] }) })] }],
+      } as unknown as TraceJob,
+    });
+    const detail = eventReport(live, 1);
+    expect(detail.tools.items[0]).toMatchObject({ at: clock(1000, 0), took: duration(60_000) });
   });
 
   it('names the open call when it is a tool call of the open event', () => {

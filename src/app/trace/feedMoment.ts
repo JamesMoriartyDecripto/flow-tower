@@ -35,6 +35,7 @@ export function useMoment(): number | undefined {
       }
       if (timer === undefined) timer = setTimeout(show, Math.max(0, last + MOMENT_MS - Date.now()));
     });
+    show();
     return () => {
       unsubscribe();
       clearTimeout(timer);
