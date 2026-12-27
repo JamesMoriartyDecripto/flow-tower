@@ -1,0 +1,5 @@
+.feed-row, .feed-now { min-width: 0; width: 100%; box-sizing: border-box; overflow: hidden; }
+.feed-row { background: none; border-top: 0; border-right: 0; border-bottom: 0; color: inherit; cursor: pointer; }
+.feed-row .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-filters { display: flex; gap: 4px; margin-bottom: 6px; }
+.feed-now { font: 12px var(--mono); padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
