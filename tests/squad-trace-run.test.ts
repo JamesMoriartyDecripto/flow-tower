@@ -70,6 +70,7 @@ function setup(mode: string, tracing: boolean): Setup {
     SQUAD_MOCK_MODE: mode,
     SQUAD_MOCK_REPLY: JSON.stringify(FINISH_REPLY),
     OPENROUTER_API_KEY: 'test-key',
+    FLOW_TOWER_URL: 'http://127.0.0.1:1',
   };
   return { dir, repo, task, env, requests, commit };
 }
@@ -255,6 +256,14 @@ describe('a run records its inputs, its model calls and its tool calls', () => {
     const calls = eventsOf(t).filter((e) => e.kind === 'call');
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ status: 'error', data: { error: 'HTTP 402' } });
+  });
+
+  it('a tool name the run does not know is recorded as a tool event with status error', SPAWN, async () => {
+    const t = setup('finish', true);
+    const unknown = { role: 'assistant', content: null, tool_calls: [{ id: 'u1', type: 'function', function: { name: 'bogus', arguments: '{}' } }] };
+    const { done } = runSeq(t, [unknown, { role: 'assistant', content: null, tool_calls: FINISH_REPLY.tool_calls }], 'finish', loopArgs(t));
+    expect((await done).code).toBe(0);
+    expect(eventsOf(t).find((e) => e.kind === 'tool')).toMatchObject({ name: 'bogus', status: 'error', output: 'unknown tool bogus' });
   });
 
   it('a reviewer run in one request records its input role, input task, one call with the verdict as output, then the report', SPAWN, async () => {

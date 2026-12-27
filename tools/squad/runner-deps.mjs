@@ -140,7 +140,7 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   async function decide(path, issue, decisions) {
     const trace = await openTrace(env, { project: projectOf(path), job: issue.number });
     for (const d of decisions) {
-      trace.event({ kind: 'decision', name: d.finding, status: d.outcome, started: now(), ended: now(), data: { reason: d.reason, commit: d.commit } });
+      trace.event({ kind: 'decision', name: d.finding, status: d.outcome, started: now(), ended: now(), data: { reason: d.reason, commit: d.commit, who: 'script' } });
     }
     trace.close();
   }

@@ -19,7 +19,7 @@ function traceEnv(tracing: boolean): Record<string, string> {
   const home = join(tmp, 'home');
   mkdirSync(home, { recursive: true });
   writeFileSync(join(home, 'config.json'), JSON.stringify({ tracing }));
-  return { PATH: process.env.PATH ?? '', FLOW_TOWER_HOME: home, SQUAD_LEDGER: join(tmp, 'ledger', 'squad-costs.jsonl') };
+  return { PATH: process.env.PATH ?? '', FLOW_TOWER_HOME: home, SQUAD_LEDGER: join(tmp, 'ledger', 'squad-costs.jsonl'), FLOW_TOWER_URL: 'http://127.0.0.1:1' };
 }
 
 // The start time is now: the store prunes rows older than its keep period when it opens.

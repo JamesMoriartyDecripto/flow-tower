@@ -34,6 +34,11 @@ describe('tracing switch', () => {
     expect(tracingOn(env)).toBe(true);
   });
 
+  it('is on when a comment follows the trailing comma after "tracing": true', () => {
+    const { env } = home('{\n  "tracing": true, // note\n}');
+    expect(tracingOn(env)).toBe(true);
+  });
+
   it('writes an event that reads back with the base project, job and phase, and the squad source', async () => {
     const { env } = home('{ "tracing": true }');
     const trace = await openTrace(env, base, () => {});

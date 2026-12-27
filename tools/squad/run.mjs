@@ -359,7 +359,7 @@ async function oneshotCall(body) {
     signal: AbortSignal.timeout(ONESHOT_TIMEOUT_MS),
   }).catch((e) => { traceCall(started, 'error', { error: errorText(e) }); throw e; });
   if (!r.ok) { const f = await httpFailure(r); traceCall(started, 'error', { error: f.slice(0, 300) }); note(f); record('http-error', 0); console.log(f); exit(1); }
-  const out = await r.json();
+  const out = await r.json().catch((e) => { traceCall(started, 'error', { error: errorText(e) }); throw e; });
   traceCall(started, 'ok', callData(out), out.choices?.[0]?.message?.content);
   return { content: out.choices?.[0]?.message?.content, usage: out.usage ?? {}, finishReason: out.choices?.[0]?.finish_reason, generationId: out.id };
 }
@@ -463,10 +463,12 @@ for (let step = 0; step < maxSteps; step++) {
   let r;
   try { r = await ask(); } catch { emit('log', node, `step ${step + 1}: no answer in 3 min, retrying`, 'error'); r = await ask(); }
   if (!r.ok) { const f = await httpFailure(r); traceCall(callStart, 'error', { error: f.slice(0, 300) }); note(f); record('http-error', step); console.log(f); exit(1); }
-  const out = await r.json();
+  const out = await r.json().catch((e) => { traceCall(callStart, 'error', { error: errorText(e) }); throw e; });
   traceCall(callStart, 'ok', callData(out), out.choices?.[0]?.message?.content);
   stepsDone++;
-  cost += out.usage?.cost ?? 0;
+  // A call with no usage.cost makes the run's cost unknown, the same as a batch answer: never a false 0.
+  if (typeof out.usage?.cost === 'number') cost += out.usage.cost;
+  else costUnknown = true;
   promptTokens += out.usage?.prompt_tokens ?? 0;
   cachedTokens += out.usage?.prompt_tokens_details?.cached_tokens ?? 0;
   outputTokens += out.usage?.completion_tokens ?? 0;
@@ -520,7 +522,7 @@ for (let step = 0; step < maxSteps; step++) {
     note(`\n[${c.function.name}] ${JSON.stringify(a).slice(0, 300)}\n→ ${result.slice(0, 600)}`);
     // Every call shows on the tower, reads included: a reviewer only reads, and must not look idle.
     const what = a.path ?? a.command ?? a.pattern ?? a.dir ?? '';
-    const failed = result.startsWith('ERROR') || result.startsWith('EXIT');
+    const failed = ['ERROR', 'EXIT', 'unknown tool', 'grep failed'].some((p) => result.startsWith(p));
     trace.event({ kind: 'tool', name: c.function.name, runId, started: toolStarted, ended: Date.now(), status: failed ? 'error' : 'ok', input: JSON.stringify(a), output: result, data: { target: what } });
     emit('log', node, `${c.function.name} ${what}${result.startsWith('ERROR') ? ' ✗' : ''}`.slice(0, 120), result.startsWith('ERROR') || result.startsWith('EXIT') ? 'error' : 'ok');
     messages.push({ role: 'tool', tool_call_id: c.id, content: result });

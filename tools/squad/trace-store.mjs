@@ -12,6 +12,7 @@ const SCHEMA_VERSION = 1;
 const SQLITE_BUSY = 5;
 const BUSY_RETRY_MS = 25;
 const BUSY_LIMIT_MS = 1000;
+const BUSY_TIMEOUT_MS = 2000;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS texts (hash TEXT PRIMARY KEY, body TEXT NOT NULL, seen INTEGER NOT NULL)`,
@@ -87,7 +88,7 @@ export async function openStore(path, now = Date.now()) {
 function openPrepared(DatabaseSync, path, now) {
   const db = new DatabaseSync(path);
   try {
-    db.exec('PRAGMA busy_timeout = 250');
+    db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA synchronous = NORMAL');
     db.exec('PRAGMA secure_delete = ON');
@@ -118,7 +119,7 @@ function putText(db, text, seen) {
   if (text === undefined || text === null) return null;
   const body = redact(String(text));
   const hash = sha256(body);
-  db.prepare('INSERT INTO texts (hash, body, seen) VALUES (?, ?, ?) ON CONFLICT(hash) DO UPDATE SET seen = excluded.seen')
+  db.prepare('INSERT INTO texts (hash, body, seen) VALUES (?, ?, ?) ON CONFLICT(hash) DO UPDATE SET seen = max(seen, excluded.seen)')
     .run(hash, body, seen);
   return hash;
 }

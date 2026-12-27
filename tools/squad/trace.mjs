@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { ledgerPath, projectOf } from './ledger.mjs';
 import { openStore } from './trace-store.mjs';
+import { redact } from './redact.mjs';
 
 /** The system name every row of this recorder carries, so a trace store shared with other systems reads apart. */
 export const SOURCE = 'dev-squad';
@@ -19,8 +20,11 @@ export function configHash({ model, system, tools }) {
   return createHash('sha256').update(JSON.stringify({ model, system, tools })).digest('hex');
 }
 
-// One pass over JSONC. A string is matched first, so a `//` or a comma inside it is kept.
-const JSONC = /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g;
+// Two passes over JSONC: comments go first, so a comma followed by a comment still counts as trailing. A string is
+// matched first in each pass, so a `//`, a `/*` or a comma inside it is kept.
+const JSONC_COMMENT = /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+const JSONC_TRAILING_COMMA = /("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g;
+const keepStrings = (m, string) => string ?? '';
 
 /** runs.db beside the cost ledger, so a test that sets SQUAD_LEDGER never writes the user's database. */
 export function tracePath(env) {
@@ -31,7 +35,8 @@ export function tracePath(env) {
 export function tracingOn(env) {
   try {
     const text = readFileSync(join(userHome(env), 'config.json'), 'utf8');
-    return JSON.parse(text.replace(JSONC, (m, string) => string ?? '')).tracing === true;
+    const bare = text.replace(JSONC_COMMENT, keepStrings).replace(JSONC_TRAILING_COMMA, keepStrings);
+    return JSON.parse(bare).tracing === true;
   } catch {
     return false;
   }
@@ -106,10 +111,11 @@ function parseAdd(args) {
   return { ...parsed, phase: get('phase'), outputFile: get('output-file'), commit: get('commit') };
 }
 
-// The last OUTPUT_MAX characters of the file, or undefined when it cannot be read: the event then has no output.
+// The last OUTPUT_MAX characters of the redacted file, or undefined when it cannot be read: the event then has no output.
+// Redacted before the cut, so a secret that straddles the cut point is still matched whole.
 function tailOf(path) {
   try {
-    return readFileSync(path, 'utf8').slice(-OUTPUT_MAX);
+    return redact(readFileSync(path, 'utf8')).slice(-OUTPUT_MAX);
   } catch {
     return undefined;
   }
