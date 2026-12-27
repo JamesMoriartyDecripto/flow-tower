@@ -1,13 +1,16 @@
 import './trace.css';
+import { Analysis } from './Analysis';
 import { Details } from './Details';
 import { TimeBar } from './TimeBar';
 import { TowerTip } from './TowerTip';
+import { useTrace } from './store';
 
 /** The Trace workspace: drawn over the HUD while the tower scene is hidden. */
 export default function TraceSpace() {
+  const space = useTrace((s) => s.space);
   return (
     <main className="trace" aria-label="Trace">
-      <Details />
+      {space === 'analysis' ? <Analysis /> : <Details />}
       <TimeBar />
       <TowerTip />
     </main>

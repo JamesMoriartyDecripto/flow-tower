@@ -1,0 +1,165 @@
+import { createRef, type RefObject } from 'react';
+import type { TraceEvent, TraceJob } from '../../core/trace';
+import { Bar, Card, Legend, TableToggle } from './chartParts';
+import { focusedEvents, scopedPhases, shownEvents } from './selectors';
+import { useTrace } from './store';
+import { busy, costOf, remarks, span } from './stats';
+import { TONE } from './tones';
+import { clock, duration, usd } from './time';
+import { eventsOf, isProblem } from './view';
+
+const WORKING = TONE.measure;
+const IDLE = 'var(--line)';
+
+const overviewRef = createRef<HTMLElement>();
+const standsRef = createRef<HTMLElement>();
+const wrongRef = createRef<HTMLElement>();
+const SECTIONS: [string, RefObject<HTMLElement | null>][] = [
+  ['Overview', overviewRef],
+  ['What stands out', standsRef],
+  ['What went wrong, and when?', wrongRef],
+];
+
+function Figures({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="figures">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }) {
+  const all = span(events);
+  const working = busy(runs);
+  const idle = all - working;
+  const share = all > 0 ? Math.round((100 * working) / all) : 0;
+  const objections = runs.reduce((sum, e) => sum + (e.run?.findings.length ?? 0), 0);
+  const failed = runs.filter((e) => e.failed).length;
+  const rows: [string, string][] = [
+    ['Start to end', duration(all)],
+    ['A model working', duration(working)],
+    ['Model cost', usd(costOf(events))],
+    ['Model runs', String(runs.length)],
+    ['Objections', String(objections)],
+    ['Did not finish', String(failed)],
+  ];
+  return (
+    <Card title="In this range" note={`A model was working for ${share}% of the time from start to end.`}>
+      <Bar
+        name="Time"
+        max={all || 1}
+        parts={[
+          { value: working, color: WORKING, tip: `A model was working for ${duration(working)}` },
+          { value: idle, color: IDLE, tip: `No model working for ${duration(idle)}` },
+        ]}
+        label={`${share}%`}
+      />
+      <Legend
+        items={[
+          [WORKING, 'a model working'],
+          [IDLE, 'no model working'],
+        ]}
+      />
+      <TableToggle>
+        <Figures rows={rows} />
+      </TableToggle>
+    </Card>
+  );
+}
+
+interface PanelProps {
+  job: TraceJob;
+  focused: TraceEvent[];
+  onOpen: (event: TraceEvent) => void;
+  onPick: (events: TraceEvent[]) => void;
+}
+
+/** The analysis cards for the events in range; `focused` is what the time bar has in scope. */
+export function AnalysisPanel({ job, focused, onOpen, onPick }: PanelProps) {
+  const phases = scopedPhases(job, focused);
+  const events = phases.flatMap((p) => p.events);
+  const runs = events.filter((e) => e.run !== undefined);
+  const stands = remarks(phases);
+  const problems = runs.filter(isProblem);
+  const total = eventsOf(job).length;
+
+  return (
+    <section className="panel trace-charts" aria-label="Analysis">
+      <div className="panel-scroll">
+        <nav className="jump">
+          {SECTIONS.map(([name, ref]) => (
+            <button key={name} onClick={() => ref.current?.scrollIntoView({ block: 'start' })}>
+              {name}
+            </button>
+          ))}
+          <span className="dim">{`${focused.length} of ${total} ${total === 1 ? 'event' : 'events'}`}</span>
+        </nav>
+        {runs.length === 0 ? (
+          <p className="dim">No model runs in this range.</p>
+        ) : (
+          <>
+            <section ref={overviewRef}>
+              <h1>Overview</h1>
+              <Overview events={events} runs={runs} />
+            </section>
+            <section ref={standsRef}>
+              <h1>What stands out</h1>
+              <Card title="What stands out" note="Fixed rules over the data, no model involved. Click one to select its events.">
+                {stands.length > 0 ? (
+                  stands.map((r) =>
+                    r.events.length > 0 ? (
+                      <button key={r.text} className="row" onClick={() => onPick(r.events)}>
+                        {r.text}
+                      </button>
+                    ) : (
+                      <p key={r.text}>{r.text}</p>
+                    ),
+                  )
+                ) : (
+                  <p>Nothing by these rules.</p>
+                )}
+              </Card>
+            </section>
+            <section ref={wrongRef}>
+              <h1>What went wrong, and when?</h1>
+              <Card title="What went wrong, and when?" note="Runs that did not finish, reviews asking for changes, and high objections.">
+                {problems.length > 0 ? (
+                  problems.map((e) => (
+                    <button key={e.id} className="row" onClick={() => onOpen(e)}>
+                      {`${clock(e.start)} · ${e.run?.agent} · ${e.failed ? 'did not finish' : `verdict ${e.run?.verdict ?? 'none'}`}`}
+                    </button>
+                  ))
+                ) : (
+                  <p>No run went wrong in this range.</p>
+                )}
+              </Card>
+            </section>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** The analysis space: reads the time bar's range from the store and draws the cards for it. */
+export function Analysis() {
+  const { job, compress, range, hidden, picked, query, pick, openEvent, goTo } = useTrace();
+  if (!job) return null;
+  const focused = focusedEvents(shownEvents(job, compress, range, hidden), picked, query);
+  return (
+    <AnalysisPanel
+      job={job}
+      focused={focused}
+      onOpen={(e) => {
+        openEvent(e.id);
+        void goTo('trace');
+      }}
+      onPick={(events) => pick(events.map((e) => e.id), false)}
+    />
+  );
+}
