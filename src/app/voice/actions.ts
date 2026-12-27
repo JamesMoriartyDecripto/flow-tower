@@ -45,6 +45,7 @@ function runTrace(op: TraceOp): string {
   const key = KEY_OF_OP[op];
   if (key) runTraceAction(key);
   else if (op === 'replay' || op === 'pause') useTrace.setState({ playing: op === 'replay' });
+  else if (op === 'all_roles') useTrace.setState({ hidden: new Set() });
   else useTrace.setState({ hidden: new Set(), picked: new Set(), query: '' });
   return traceCaption();
 }
@@ -137,7 +138,16 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
     case 'space':
       void useTrace.getState().goTo(a.space);
       return SPACE_NAME[a.space];
-    case 'trace': return runTrace(a.op);
+    case 'trace':
+      if (a.op === 'phase') {
+        useTrace.getState().showPhase(a.index, false);
+        return traceCaption();
+      }
+      if (a.op === 'only_role') {
+        useTrace.getState().toggleTrack(a.role, true);
+        return traceCaption();
+      }
+      return runTrace(a.op);
     case 'ambiguous': return `Which one? ${a.options.map((o, i) => `${i + 1}. ${o.label}`).join('  ')}`;
     case 'unknown': return NOT_UNDERSTOOD;
   }

@@ -39,14 +39,16 @@ export const MISHEARD = 'The word "nodo" is often misheard as "video", "mondo", 
 /** The space a decision is about: the tower, or one recorded job in Trace and Analysis. */
 export type DecisionSpace = 'tower' | 'trace';
 
-const SPACES: Record<DecisionSpace, { say: string; intents: Record<string, string> }> = {
+const SPACES: Record<DecisionSpace, { say: string; intents: Record<string, string>; named: string }> = {
   tower: {
     say: `The state is what the microphone heard from a user of Flow Tower, an app that shows a system as a 3D tower of layers and nodes. Speech-to-text often garbles words. ${MISHEARD} The user speaks Italian or English.`,
     intents: INTENTS,
+    named: 'layer or node',
   },
   trace: {
-    say: `The state is what the microphone heard from a user of Flow Tower, an app that shows one recorded job as phases, runs and roles over a time bar. Speech-to-text often garbles words. ${MISHEARD} The user speaks Italian or English.`,
+    say: 'The state is what the microphone heard from a user of Flow Tower, an app that shows one recorded job as phases, runs and roles over a time bar. Speech-to-text often garbles words. The user speaks Italian or English.',
     intents: TRACE_INTENTS,
+    named: 'phase or role',
   },
 };
 const DESCRIPTION_CHARS = 70;
@@ -74,12 +76,12 @@ const quoted = (text: string) => text.replace(/"/g, "'").replace(/[\s\p{Cc}]+/gu
  */
 export function decisionQuestions(heard: string, targets: Record<string, string>, last?: string, space: DecisionSpace = 'tower') {
   const heardState = `Heard: "${quoted(heard)}"`;
-  const { say, intents } = SPACES[space];
+  const { say, intents, named } = SPACES[space];
   return {
     state: last ? `The app just said: "${quoted(last)}"\n${heardState}` : heardState,
     questions: {
       action: { type: 'choice', instructions: `${say} Which action does the user want?`, criteria: intents },
-      target: { type: 'choice', instructions: `${say} Which layer or node does the user name or describe?`, criteria: targets },
+      target: { type: 'choice', instructions: `${say} Which ${named} does the user name or describe?`, criteria: targets },
     },
   };
 }

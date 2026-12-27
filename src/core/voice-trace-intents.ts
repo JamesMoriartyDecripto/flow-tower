@@ -26,13 +26,13 @@ export type TraceIntent = keyof typeof TRACE_INTENTS;
 export const MAX_TARGETS = 400;
 
 /** The parts of a recorded job a decision can name: its phases in order, with their run counts, and its role names. */
-export interface TraceJob {
+export interface JobNames {
   phases: { name: string; runs: number }[];
   roles: string[];
 }
 
 /** Every phase and role a user can name in a job, keyed the way a decision answers: `none`, `phase_<n>`, or `role_<name>`. */
-export function traceTargetsOf(job: TraceJob): Record<string, string> {
+export function traceTargetsOf(job: JobNames): Record<string, string> {
   const out: Record<string, string> = { none: 'No phase or role is named or described' };
   job.phases.forEach((phase, i) => {
     const n = i + 1;

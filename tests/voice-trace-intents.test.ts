@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { readDecision } from '../src/core/voice-intents';
+import { decisionQuestions, readDecision, targetsOf } from '../src/core/voice-intents';
 import { MAX_TARGETS, traceTargetsOf } from '../src/core/voice-trace-intents';
+import { loadLibrary } from '../src/core/loader';
 
 const job = { phases: [{ name: 'Plan', runs: 3 }, { name: 'Build', runs: 5 }], roles: ['qa', 'dev'] };
+
+describe('decision target question', () => {
+  it('asks for the phase or role in trace, and for the layer or node in the tower', async () => {
+    const { workspace } = await loadLibrary(['examples/dev-squad', 'examples/db-api-playbook', 'examples/physics-notes']);
+    const tower = workspace.towers['dev-squad/dev-squad.tower.yaml'];
+    const inTrace = decisionQuestions('pausa', traceTargetsOf(job), undefined, 'trace').questions.target.instructions;
+    const inTower = decisionQuestions('pausa', targetsOf(tower)).questions.target.instructions;
+    expect(inTrace).toContain('Which phase or role does the user name or describe?');
+    expect(inTower).toContain('Which layer or node does the user name or describe?');
+  });
+});
 
 describe('traceTargetsOf', () => {
   it('lists none first, then each phase as phase_<n> with its run count, then each role by name', () => {

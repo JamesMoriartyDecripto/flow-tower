@@ -3,7 +3,7 @@ import { usePrefs } from '../settings';
 import { useStore } from '../store';
 import { useTrace } from '../trace/store';
 import { isFixed, parseCommand, type VoiceAction } from './commands';
-import { decide, rememberReply, type Verdict } from './decide';
+import { decide, decideTrace, rememberReply, type Verdict } from './decide';
 import { pickOf } from './pick';
 import { followSentence } from './follow';
 import { execute, NOT_UNDERSTOOD } from './actions';
@@ -352,10 +352,12 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   }
   // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
   const onScreen = tower ? s.workspace?.towers[tower] : undefined;
+  const trace = useTrace.getState();
+  const job = trace.space === 'tower' ? undefined : trace.job;
   let verdict: Verdict | undefined;
-  if (decideAt !== undefined && !picking && onScreen) {
+  if (decideAt !== undefined && !picking && (job || onScreen)) {
     useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
-    verdict = await decide(text, onScreen, decideAt);
+    verdict = (job ? await decideTrace(text, job, decideAt) : onScreen && (await decide(text, onScreen, decideAt))) ?? {};
     if (mine !== session) return;
     if (verdict.ignore) {
       useVoice.setState({ did: 'Not for me, I think: say it again if it was' });

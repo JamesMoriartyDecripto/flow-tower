@@ -1,9 +1,13 @@
 import type { Space } from '../trace/store';
 
 /** A step, playback or filter action on the open job, spoken in the Trace and Analysis spaces. */
-export type TraceOp = 'next' | 'previous' | 'next_phase' | 'previous_phase' | 'next_problem' | 'replay' | 'pause' | 'whole' | 'back' | 'search_off';
+export type TraceOp = 'next' | 'previous' | 'next_phase' | 'previous_phase' | 'next_problem' | 'replay' | 'pause' | 'whole' | 'back' | 'search_off' | 'all_roles';
 
-export type TraceVoice = { kind: 'space'; space: Space } | { kind: 'trace'; op: TraceOp };
+export type TraceVoice =
+  | { kind: 'space'; space: Space }
+  | { kind: 'trace'; op: TraceOp }
+  | { kind: 'trace'; op: 'phase'; index: number }
+  | { kind: 'trace'; op: 'only_role'; role: string };
 
 const trace = (op: TraceOp): TraceVoice => ({ kind: 'trace', op });
 const toSpace = (space: Space): TraceVoice => ({ kind: 'space', space });
