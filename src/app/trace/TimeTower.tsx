@@ -7,6 +7,7 @@ import { commit, GLYPHS, setInstance, toSegments, UNIT_BOX } from '../scene/batc
 import { TextBatch, type TextItem } from '../scene/TextBatch';
 import { FONTS } from '../theme';
 import { distanceFor, framingOf } from './framing';
+import { useHover } from './hover';
 import { useTrace } from './store';
 import { useTraceFrame } from './useTraceFrame';
 import { towerModel, type TowerInstance, type TowerModel } from './towerModel';
@@ -46,6 +47,7 @@ function stepBack() {
 function Marks({ geometry, items, scale }: { geometry: BufferGeometry; items: TowerInstance[]; scale: [number, number, number] }) {
   const openEvent = useTrace((s) => s.openEvent);
   const hand = useHand();
+  const clearHover = () => useHover.setState({ id: undefined });
   const mesh = useMemo(() => {
     const out = new InstancedMesh(geometry, MATERIAL, items.length);
     const cache = new Map<string, Color>();
@@ -61,6 +63,16 @@ function Marks({ geometry, items, scale }: { geometry: BufferGeometry; items: To
     <primitive
       object={mesh}
       {...hand}
+      onPointerMove={(hit: ThreeEvent<PointerEvent>) => {
+        const id = hit.instanceId === undefined ? undefined : items[hit.instanceId]?.events[0];
+        if (hit.buttons || id === undefined) clearHover();
+        else useHover.setState({ id, x: hit.clientX, y: hit.clientY });
+      }}
+      onPointerOut={() => {
+        hand.onPointerOut();
+        clearHover();
+      }}
+      onPointerDown={clearHover}
       onClick={(hit: ThreeEvent<MouseEvent>) => {
         const id = hit.instanceId === undefined ? undefined : items[hit.instanceId]?.events[0];
         if (!isClick(hit) || id === undefined) return;
