@@ -1,7 +1,9 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import type { TraceEvent, TraceJob, TraceStep } from '../src/core/trace';
+import type { TraceEvent, TraceEventRow, TraceJob, TraceRunRow, TraceStep } from '../src/core/trace';
+import { buildJob } from '../src/core/trace-job';
 import { momentOf } from '../src/app/trace/feedMoment';
 import { feedAt, feedLines, shortTarget } from '../src/app/trace/feedModel';
+import { feedEvents } from '../src/app/trace/feedLinesOf';
 import { nowLines, type Working } from '../src/app/trace/feedNow';
 import { useTrace } from '../src/app/trace/store';
 
@@ -102,5 +104,72 @@ describe('momentOf', () => {
   it('is the head while a replay runs, ahead of the chosen start', () => {
     useTrace.setState({ head: 0.2, from: 0.5, playing: true });
     expect(momentOf(useTrace.getState())).toBe(1000);
+  });
+});
+
+const T0 = Date.UTC(2026, 0, 1);
+const MIN = 60_000;
+const KEY = { source: 'squad', project: 'demo', job: '1' };
+
+function traceRun(id: string, startMin: number, endMin: number): TraceRunRow {
+  return {
+    id,
+    source: KEY.source,
+    tower: null,
+    project: KEY.project,
+    job: KEY.job,
+    phase: null,
+    agent: 'developer',
+    model: 'model-a',
+    node: null,
+    commitSha: null,
+    parentId: null,
+    configHash: null,
+    started: T0 + startMin * MIN,
+    ended: T0 + endMin * MIN,
+    outcome: 'finish',
+    mode: null,
+    cost: 0,
+    promptTokens: 0,
+    cachedTokens: 0,
+    outputTokens: 0,
+  };
+}
+
+function traceRow(id: string, runId: string, atMin: number): TraceEventRow {
+  const at = T0 + atMin * MIN;
+  return {
+    id,
+    source: KEY.source,
+    tower: null,
+    runId,
+    project: KEY.project,
+    job: KEY.job,
+    phase: null,
+    kind: 'call',
+    name: 'edit_file',
+    started: at,
+    ended: at,
+    status: null,
+    data: {},
+    input: null,
+    output: null,
+  };
+}
+
+describe('feedEvents', () => {
+  const overlapping = buildJob(KEY, [traceRun('run-a', 0, 10), traceRun('run-b', 2, 12)], [traceRow('ev-a', 'run-a', 1), traceRow('ev-b', 'run-b', 3)]);
+
+  beforeEach(() => {
+    useTrace.setState({ job: overlapping, range: [0, 1], settled: [0, 1], head: undefined, from: undefined, playing: false, pinned: undefined, event: undefined, picked: new Set(), hidden: new Set(), query: '' });
+  });
+
+  it('holds every event of the job when nothing is chosen', () => {
+    expect(feedEvents(useTrace.getState()).map((e) => e.id).sort()).toEqual(['run-a', 'run-b']);
+  });
+
+  it('holds only the pinned run when one is chosen', () => {
+    useTrace.setState({ pinned: ['run-a'] });
+    expect(feedEvents(useTrace.getState()).map((e) => e.id)).toEqual(['run-a']);
   });
 });

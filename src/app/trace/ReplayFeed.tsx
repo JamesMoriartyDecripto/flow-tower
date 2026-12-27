@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { FrameToggle } from './Details';
 import { useFrames } from './frames';
 import { useMoment } from './feedMoment';
-import { linesOf } from './feedLinesOf';
+import { feedEvents, linesOf } from './feedLinesOf';
 import { errorsUpTo, feedAt, type FeedFilter, type FeedLine } from './feedModel';
 import { nowLines, runningAt } from './feedNow';
 import { clipIds, useTrace } from './store';
@@ -33,11 +33,11 @@ function FeedBody() {
   const moment = useMoment();
   const [filter, setFilter] = useState<FeedFilter>('all');
   const lines = useMemo(() => linesOf(state), [state]);
+  const shown = useMemo(() => feedEvents(state), [state]);
   if (!state.job || moment === undefined) return <h2>Replay</h2>;
   const job = state.job;
-  const events = eventsOf(job);
-  const started = Math.min(...events.map((e) => e.start));
-  const working = runningAt(events, moment);
+  const started = Math.min(...eventsOf(job).map((e) => e.start));
+  const working = runningAt(shown, moment);
   const errors = errorsUpTo(lines, moment);
   return (
     <>
