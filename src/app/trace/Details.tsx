@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { TraceEvent, TracePhase } from '../../core/trace';
 import { EventDetails } from './EventDetails';
 import { focusedEvents, shownEvents } from './selectors';
@@ -14,8 +15,8 @@ function Figures({ events }: { events: TraceEvent[] }) {
     [duration(span(events)), 'start to end'],
     [duration(busy(runs)), 'a model working'],
     [usd(costOf(events)), 'model cost'],
-    [countOf(runs.length, 'run', 'runs'), 'model runs'],
-    [countOf(objections, 'objection', 'objections'), 'objections'],
+    [String(runs.length), 'model runs'],
+    [String(objections), 'objections'],
   ];
   return (
     <dl className="figures">
@@ -29,26 +30,34 @@ function Figures({ events }: { events: TraceEvent[] }) {
   );
 }
 
+function Sheet({ children }: { children: ReactNode }) {
+  return (
+    <section className="panel trace-detail">
+      <div className="panel-scroll">{children}</div>
+    </section>
+  );
+}
+
 /** The left panel of the trace space: the job's figures and phases, or one phase and its events. */
 export function Details() {
   const { job, status, phase, event, compress, range, hidden, picked, query, showPhase, openEvent } = useTrace();
   if (!job) {
     return status === 'error' ? (
-      <section className="panel trace-detail">
+      <Sheet>
         <p>The records of this job cannot be read.</p>
-      </section>
+      </Sheet>
     ) : null;
   }
   const all = eventsOf(job);
   const open = all.find((e) => e.id === event);
   if (open) {
     return (
-      <section className="panel trace-detail">
+      <Sheet>
         <nav className="trail">
           <button onClick={() => useTrace.setState({ event: undefined })}>Back</button>
         </nav>
         <EventDetails event={open} />
-      </section>
+      </Sheet>
     );
   }
   const keep = new Set(focusedEvents(shownEvents(job, compress, range, hidden), picked, query));
@@ -58,7 +67,7 @@ export function Details() {
   const filtered = keep.size < all.length ? <p className="dim">only {keep.size} of {countOf(all.length, 'event', 'events')}</p> : null;
   const rebuilt = all.some((e) => e.run?.rebuilt) ? <p className="dim">Rebuilt from logs: single calls have no time, long results are cut.</p> : null;
   return (
-    <section className="panel trace-detail">
+    <Sheet>
       <nav className="trail">
         <button onClick={() => useTrace.setState({ phase: undefined, event: undefined })}>Whole job</button>
         {current && (
@@ -102,6 +111,6 @@ export function Details() {
           ))}
         </>
       )}
-    </section>
+    </Sheet>
   );
 }

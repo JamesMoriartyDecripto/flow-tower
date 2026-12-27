@@ -1,9 +1,13 @@
+.trace {
+  --trace-bar: 340px;
+}
+
 .trace-time {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  max-height: 45%;
+  max-height: var(--trace-bar);
   overflow: auto;
   background: var(--panel-solid);
   border-top: 1px solid var(--line);
@@ -211,25 +215,58 @@
 }
 
 .trace-detail {
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 45%;
-  width: 280px;
-  overflow: auto;
-  padding: 8px;
-  background: var(--panel-solid);
-  border-right: 1px solid var(--line);
+  top: 80px;
+  left: 14px;
+  bottom: calc(var(--trace-bar) + 14px);
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px;
+}
+
+.trace-detail h2 {
+  font: 600 17px var(--ui);
+  margin: 8px 0;
+}
+
+.trace-detail h3 {
+  font: 600 11px var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin: 8px 0;
+}
+
+.trace-detail p {
+  margin: 4px 0;
+}
+
+.trace-detail .trail button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--orange);
+  text-decoration: underline;
 }
 
 .trace-detail .figures {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 8px;
-  font: 12px var(--mono);
+  gap: 8px;
+}
+
+.trace-detail .figures div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.trace-detail .figures dd {
+  font: 600 16px var(--ui);
 }
 
 .trace-detail .figures dt {
+  font: 11px var(--mono);
   color: var(--dim);
 }
 
@@ -237,11 +274,26 @@
   display: block;
   width: 100%;
   text-align: left;
-  padding: 2px 4px;
+  padding: 6px;
   border: 0;
   background: none;
   color: inherit;
   font: 12px var(--mono);
+}
+
+.trace-detail .row:hover {
+  background: color-mix(in srgb, var(--orange) 8%, transparent);
+}
+
+.trace-detail .row b {
+  display: block;
+  font: 600 13px var(--ui);
+  color: var(--amber);
+}
+
+.trace-detail .row span {
+  display: block;
+  color: var(--dim);
 }
 
 .tower-tip {
