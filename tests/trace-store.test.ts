@@ -25,7 +25,7 @@ const job: TraceJob = {
 
 const jobJson = (j: TraceJob) => ({ ok: true, json: async () => j });
 const listJson = (jobs: unknown[]) => ({ ok: true, json: async () => ({ jobs }) });
-const summary = (job: string) => ({ source: 'squad', project: 'flow-tower', job, start: 0, end: 1, runs: 1, cost: null, failed: 0 });
+const summary = (job: string) => ({ source: 'squad', project: 'flow-tower', tower: 'Flow Tower', job, start: 0, end: 1, runs: 1, cost: null, failed: 0 });
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -150,13 +150,42 @@ describe('trace store: spaces', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('opens the newest job when trace is entered with none open', async () => {
+  it('opens the newest job of the open tower when trace is entered with none open', async () => {
     const fetchMock = vi.fn(async (url: string) => (url === '/api/traces' ? listJson([summary('newest'), summary('older')]) : jobJson(job)));
     vi.stubGlobal('fetch', fetchMock);
+    useTrace.setState({ scope: { names: ['Flow Tower'], repo: 'flow-tower' } });
     await useTrace.getState().goTo('trace');
     expect(useTrace.getState().space).toBe('trace');
     expect(fetchMock.mock.calls[1][0]).toBe('/api/traces/job?source=squad&project=flow-tower&job=newest');
     expect(useTrace.getState().job).toEqual(job);
+  });
+
+  it('opens nothing when the only jobs belong to another project', async () => {
+    const other = { ...summary('elsewhere'), project: 'other-repo' };
+    const fetchMock = vi.fn(async (url: string) => (url === '/api/traces' ? listJson([other]) : jobJson(job)));
+    vi.stubGlobal('fetch', fetchMock);
+    useTrace.setState({ scope: { names: ['Flow Tower'], repo: 'flow-tower' } });
+    await useTrace.getState().goTo('trace');
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/traces']);
+    expect(useTrace.getState().job).toBeUndefined();
+  });
+
+  it('closes the open job and drops a slow answer when the scope changes', async () => {
+    const slow = deferred<unknown>();
+    vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(slow.promise));
+    useTrace.setState({ job, scope: { names: ['Shop'] }, range: [0.2, 0.3], hidden: new Set(['coder']) });
+    const opening = useTrace.getState().open({ source: 'squad', project: null, job: 'late' });
+    useTrace.getState().setScope({ names: ['Billing'] });
+    slow.resolve({ ok: true, json: async () => ({ ...job, id: 'late' }) });
+    await opening;
+    expect(useTrace.getState()).toMatchObject({ job: undefined, range: [0, 1], scope: { names: ['Billing'] } });
+    expect(useTrace.getState().hidden.size).toBe(0);
+  });
+
+  it('keeps the open job when the scope is set again to the same tower and project', () => {
+    useTrace.setState({ job, scope: { names: ['Shop'], repo: 'shop-repo' }, range: [0.2, 0.3] });
+    useTrace.getState().setScope({ names: ['Shop'], repo: 'shop-repo' });
+    expect(useTrace.getState()).toMatchObject({ job, range: [0.2, 0.3] });
   });
 
   it('does not replace a file opened while the job list loads', async () => {

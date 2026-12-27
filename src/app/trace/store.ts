@@ -3,6 +3,7 @@ import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
 import { MIN_SPAN } from './barDrag';
 import { withOpened, type OpenedJob } from './opened';
+import { jobsFor, type Scope } from './scope';
 import { axisOf, focusedEvents, shownEvents } from './selectors';
 import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf } from './view';
 
@@ -30,6 +31,8 @@ interface View {
 interface TraceState extends View {
   space: Space;
   jobs: TraceJobSummary[];
+  repos: Record<string, string>;
+  scope?: Scope;
   opened: OpenedJob[];
   job?: TraceJob;
   status: 'idle' | 'loading' | 'error';
@@ -37,6 +40,7 @@ interface TraceState extends View {
   speed: number;
 
   refresh(): Promise<TraceJobSummary[]>;
+  setScope(scope: Scope): void;
   open(key: JobKey): Promise<void>;
   openFile(file: OpenedJob): void;
   showOpened(entry: OpenedJob): void;
@@ -88,15 +92,24 @@ let latestOpen = 0;
 export const useTrace = create<TraceState>()((set, get) => ({
   space: 'tower',
   jobs: [],
+  repos: {},
   opened: [],
   status: 'idle',
   ...DEFAULTS,
   ...viewDefaults(),
 
   async refresh() {
-    const jobs = (await getJson<{ jobs: TraceJobSummary[] }>('/api/traces'))?.jobs ?? [];
-    set({ jobs });
+    const body = await getJson<{ jobs: TraceJobSummary[]; repos?: Record<string, string> }>('/api/traces');
+    const jobs = body?.jobs ?? [];
+    set({ jobs, repos: body?.repos ?? {} });
     return jobs;
+  },
+
+  setScope(scope) {
+    const current = get().scope;
+    if (current && current.repo === scope.repo && current.names.join('\n') === scope.names.join('\n')) return;
+    latestOpen++;
+    set({ scope, ...viewDefaults(), job: undefined, status: 'idle', playing: false });
   },
 
   async open(key) {
@@ -131,7 +144,8 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const token = latestOpen;
     const jobs = get().jobs.length ? get().jobs : await get().refresh();
     // The list is newest first. A file opened or a job opened while the list loaded wins.
-    if (jobs[0] && !get().job && token === latestOpen) await get().open(jobs[0]);
+    const newest = jobsFor(jobs, get().scope ?? { names: [] }).own[0];
+    if (newest && !get().job && token === latestOpen) await get().open(newest);
   },
 
   setRange: ([a, b]) => set({ range: clampRange(a, b) }),
