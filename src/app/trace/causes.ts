@@ -1,6 +1,6 @@
 import type { TraceEvent, TraceFinding, TraceRun } from '../../core/trace';
 import { checkFate, costOf } from './stats';
-import { countOf } from './words';
+import { countOf, outcomeWords } from './words';
 import { usd } from './time';
 import { lastVerdicts } from './judge';
 
@@ -11,15 +11,6 @@ export interface Point {
 }
 
 type RunEvent = TraceEvent & { run: TraceRun };
-
-const OUTCOME_WORDS: Record<string, string> = {
-  'truncated-answer': 'the answer was cut at its limit',
-  'step-cap': 'stopped at the step limit',
-  'no-verdict': 'gave no verdict',
-  'empty-answer': 'gave an empty answer',
-  interrupted: 'interrupted',
-  crash: 'crashed',
-};
 
 function runsOf(events: TraceEvent[]): RunEvent[] {
   return events.filter((e): e is RunEvent => e.run !== undefined);
@@ -45,7 +36,7 @@ function unfinished(runs: RunEvent[]): Point[] {
       outcomes.set(outcome, (outcomes.get(outcome) ?? 0) + 1);
     }
     const counted = outcomes.size > 1;
-    const words = [...outcomes].map(([outcome, n]) => `${counted ? `${n} ` : ''}${OUTCOME_WORDS[outcome] ?? outcome}`).join(', ');
+    const words = [...outcomes].map(([outcome, n]) => `${counted ? `${n} ` : ''}${outcomeWords(outcome)?.cause ?? outcome}`).join(', ');
     const priced = cost.known === undefined ? '' : `, ${usd(cost.known)}`;
     return {
       text: `${agent}: ${events.length} of ${countOf(all, 'run', 'runs')} did not finish (${words})${priced}.`,
@@ -97,7 +88,7 @@ function seriousOpen(runs: RunEvent[]): Point[] {
   if (open.count === 0) return [];
   return [
     {
-      text: `${countOf(open.count, 'serious objection was', 'serious objections were')} right or are still open.`,
+      text: `${countOf(open.count, 'serious objection was right or is still open', 'serious objections were right or are still open')}.`,
       events: open.events,
     },
   ];
@@ -143,7 +134,6 @@ export function well(events: TraceEvent[]): Point[] {
   const verdicts = lastVerdicts(sorted);
   const last = verdicts.map((v) => v.event);
   const fixed = tally(runs, (f) => f.outcome === 'fixed');
-  const judged = runs.some((e) => e.run.findings.some((f) => f.outcome !== undefined));
   const out: Point[] = [];
   if (checks.length > 0 && checks.every((e) => !e.failed)) {
     out.push({ text: `${countOf(checks.length, 'check passed', 'checks passed')}, none failed.`, events: checks });
@@ -157,8 +147,11 @@ export function well(events: TraceEvent[]): Point[] {
   if (fixed.count > 0) {
     out.push({ text: `${countOf(fixed.count, 'objection', 'objections')} led to a fix.`, events: fixed.events });
   }
-  const seriousRight = tally(runs, (f) => f.severity === 'high' && f.outcome === 'fixed').count > 0;
-  if (last.length > 0 && judged && !seriousRight) {
+  const findings = runs.flatMap((e) => e.run.findings);
+  const serious = findings.filter((f) => f.severity === 'high');
+  const decided = findings.some((f) => f.outcome === 'fixed' || f.outcome === 'dropped');
+  const noSeriousRight = serious.length > 0 ? serious.every((f) => f.outcome === 'dropped') : decided;
+  if (last.length > 0 && noSeriousRight) {
     out.push({ text: 'No serious objection was right.', events: [] });
   }
   return out;

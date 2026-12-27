@@ -93,6 +93,11 @@ describe('wrong', () => {
     expect(wrong(events).map((p) => p.text)).toEqual(['3 serious objections were right or are still open.']);
   });
 
+  it('says one serious objection in the singular', () => {
+    const events = [ev('r', 1, 2, { run: run({ findings: [finding({ severity: 'high', outcome: 'postponed' })] }) })];
+    expect(wrong(events).map((p) => p.text)).toEqual(['1 serious objection was right or is still open.']);
+  });
+
   it('does not count a dropped serious objection', () => {
     const events = [ev('r', 1, 2, { run: run({ findings: [finding({ severity: 'high', outcome: 'dropped' })] }) })];
     expect(wrong(events)).toEqual([]);
@@ -161,6 +166,18 @@ describe('well', () => {
 
   it('says no serious objection was right when reviews and outcomes exist and none was fixed', () => {
     const events = [ev('a', 1, 2, { run: run({ verdict: 'approve', findings: [finding({ severity: 'high', outcome: 'dropped' })] }) })];
+    expect(well(events).map((p) => p.text)).toContain('No serious objection was right.');
+  });
+
+  it('drops the no-serious-objection sentence when a serious objection is postponed', () => {
+    const events = [
+      ev('a', 1, 2, { run: run({ verdict: 'approve', findings: [finding({ severity: 'high', outcome: 'dropped' }), finding({ severity: 'high', outcome: 'postponed' })] }) }),
+    ];
+    expect(well(events).map((p) => p.text)).not.toContain('No serious objection was right.');
+  });
+
+  it('says no serious objection was right when none is serious and one was decided', () => {
+    const events = [ev('a', 1, 2, { run: run({ verdict: 'approve', findings: [finding({ outcome: 'dropped' })] }) })];
     expect(well(events).map((p) => p.text)).toContain('No serious objection was right.');
   });
 

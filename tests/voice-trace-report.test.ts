@@ -142,7 +142,7 @@ describe('trace report answers', () => {
     const report = overview(view());
     expect(report.still_open.items).toEqual(['What became of the 1 objection was not recorded.']);
     expect(report.went_well.items).toEqual(['3 runs finished.']);
-    expect(report.went_wrong.items).toEqual(['1 serious objection was right or are still open.']);
+    expect(report.went_wrong.items).toEqual(['1 serious objection was right or is still open.']);
   });
 
   it('has no improvement to propose on a small job', () => {
@@ -165,7 +165,7 @@ describe('trace report answers', () => {
 
   it('gives the problems the same went-wrong points as the overview', () => {
     const rows = figures(view(), 'problems').groups.find((g) => g.of === 'went_wrong')?.rows;
-    expect(rows).toEqual([{ label: 'point', value: '1 serious objection was right or are still open.' }]);
+    expect(rows).toEqual([{ label: 'point', value: '1 serious objection was right or is still open.' }]);
   });
 });
 

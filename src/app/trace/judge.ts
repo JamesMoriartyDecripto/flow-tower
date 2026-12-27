@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceFinding, TraceJob } from '../../core/trace';
-import { countOf } from './words';
+import { countOf, outcomeWords } from './words';
 
 export interface Judged {
   answer: 'yes' | 'not yet' | 'no' | 'not recorded';
@@ -7,7 +7,7 @@ export interface Judged {
   events: TraceEvent[];
 }
 
-interface Verdict {
+export interface Verdict {
   agent: string;
   verdict: 'approve' | 'changes';
   event: TraceEvent;
@@ -31,8 +31,8 @@ export function lastVerdicts(events: TraceEvent[]): Verdict[] {
   return [...byAgent.values()];
 }
 
-/** How a merge or a passed gate ended, by what ended after it: a failed check, then a request for changes, else the anchor itself. */
-function judgeAfter(events: TraceEvent[], anchor: TraceEvent, merged: boolean): Judged {
+function judgeAfter(events: TraceEvent[], anchor: TraceEvent, merge: TraceEvent | undefined): Judged {
+  const merged = anchor === merge;
   const subject = merged ? 'Merged' : 'The gate passed';
   const later = events.filter((e) => e.end > anchor.end);
   const failedCheck = later.find((e) => e.kind === 'check' && e.failed);
@@ -44,8 +44,9 @@ function judgeAfter(events: TraceEvent[], anchor: TraceEvent, merged: boolean): 
     const names = changed.map((v) => v.agent).join(', ');
     return { answer: 'not yet', line: `${subject}, but ${names} asked for changes later.`, events: [anchor, ...changed.map((v) => v.event)] };
   }
-  const line = merged ? `Merged: ${anchor.title}.` : 'Ready to merge: every check of the gate passed. No merge is recorded.';
-  return { answer: 'yes', line, events: [anchor] };
+  if (merged) return { answer: 'yes', line: `Merged: ${anchor.title}.`, events: [anchor] };
+  if (merge) return { answer: 'yes', line: 'Merged, and a later gate passed too.', events: [merge, anchor] };
+  return { answer: 'yes', line: 'Ready to merge: every check of the gate passed. No merge is recorded.', events: [anchor] };
 }
 
 /** How the job ended, by fixed rules applied in order to the events of the whole job. */
@@ -56,7 +57,7 @@ export function judge(job: TraceJob): Judged {
   const passed = gate && !gate.failed ? gate : undefined;
   const anchors = [merge, passed].filter((e): e is TraceEvent => e !== undefined).sort((a, b) => a.end - b.end);
   const anchor = anchors.at(-1);
-  if (anchor) return judgeAfter(events, anchor, anchor === merge);
+  if (anchor) return judgeAfter(events, anchor, merge);
   if (gate) {
     return { answer: 'not yet', line: gate.note ? `The gate said no: ${gate.note}.` : 'The gate said no.', events: [gate] };
   }
@@ -70,7 +71,7 @@ export function judge(job: TraceJob): Judged {
     return {
       answer: 'not yet',
       line: `${changed.map((v) => v.agent).join(', ')} still asked for changes at the end.`,
-      events: verdicts.map((v) => v.event),
+      events: changed.map((v) => v.event),
     };
   }
   const approved = verdicts.length > 0 && verdicts.every((v) => v.verdict === 'approve');
@@ -81,8 +82,10 @@ export function judge(job: TraceJob): Judged {
     return { answer: 'yes', line: `${parts.join(' and ')}.`, events: read };
   }
   const lastRun = events.filter((e) => e.run !== undefined).at(-1);
-  if (lastRun?.run?.outcome === 'no end recorded') {
-    return { answer: 'no', line: 'The last run did not finish.', events: [lastRun] };
+  if (lastRun && (lastRun.failed || lastRun.run?.outcome === 'no end recorded')) {
+    const clause = lastRun.run?.outcome ? outcomeWords(lastRun.run.outcome)?.clause : undefined;
+    const line = clause ? `The last run did not finish: ${clause}.` : 'The last run did not finish.';
+    return { answer: 'no', line, events: [lastRun] };
   }
   return { answer: 'not recorded', line: 'The records do not say how it ended.', events: [] };
 }

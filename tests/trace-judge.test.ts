@@ -143,6 +143,32 @@ describe('judge', () => {
     expect(judge(job(events))).toMatchObject({ answer: 'no', line: 'The last run did not finish.' });
   });
 
+  it('names the outcome of a last run that failed', () => {
+    const events = [ev('r', 1, 2, { run: run({ outcome: 'crash' }), failed: true })];
+    expect(judge(job(events))).toEqual({ answer: 'no', line: 'The last run did not finish: it crashed.', events: [events[0]] });
+  });
+
+  it('says its answer was cut at its limit for a truncated last run', () => {
+    const events = [ev('r', 1, 2, { run: run({ outcome: 'truncated-answer' }), failed: true })];
+    expect(judge(job(events)).line).toBe('The last run did not finish: its answer was cut at its limit.');
+  });
+
+  it('says a last run failed without an outcome did not finish, with no words', () => {
+    expect(judge(job([ev('r', 1, 2, { run: run(), failed: true })])).line).toBe('The last run did not finish.');
+  });
+
+  it('says merged and a later gate passed when a gate passed after the merge', () => {
+    const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    const gate = ev('g', 3, 4, { kind: 'gate' });
+    expect(judge(job([merge, gate]))).toEqual({ answer: 'yes', line: 'Merged, and a later gate passed too.', events: [merge, gate] });
+  });
+
+  it('lists only the reviewers who still ask for changes at the end', () => {
+    const asks = ev('r1', 1, 2, { run: run({ agent: 'reviewer', verdict: 'changes' }) });
+    const approves = ev('r2', 3, 4, { run: run({ agent: 'security', verdict: 'approve' }) });
+    expect(judge(job([asks, approves])).events).toEqual([asks]);
+  });
+
   it('says not recorded for an empty job', () => {
     expect(judge(job([]))).toEqual({ answer: 'not recorded', line: 'The records do not say how it ended.', events: [] });
   });
