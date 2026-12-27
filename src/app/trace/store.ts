@@ -105,7 +105,6 @@ interface Gesture {
   settle?: ReturnType<typeof setTimeout>;
 }
 
-// The moves of one gesture, waiting for the next frame and for the settle.
 let gesture: Gesture | undefined;
 
 function endGesture() {
@@ -285,8 +284,10 @@ export const useTrace = create<TraceState>()((set, get) => ({
   search: (query) => set({ query }),
 }));
 
-// Any change of the job, or of the range that a gesture did not set, ends the gesture.
+function endsGesture(state: TraceState, prev: TraceState, gesture: Gesture): boolean {
+  return state.job !== prev.job || (state.range !== prev.range && state.range !== gesture.range);
+}
+
 useTrace.subscribe((state, prev) => {
-  if (!gesture) return;
-  if (state.job !== prev.job || (state.range !== prev.range && state.range !== gesture.range)) endGesture();
+  if (gesture && endsGesture(state, prev, gesture)) endGesture();
 });

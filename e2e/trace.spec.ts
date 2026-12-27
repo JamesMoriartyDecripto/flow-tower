@@ -61,9 +61,10 @@ test('a horizontal wheel slides the lanes and keeps the event button in place', 
   await expect(button).toBeVisible();
   const handle = await button.elementHandle();
   const before = (await button.boundingBox())!;
+  const clip = (await page.locator('.clip').first().boundingBox())!;
   await page.mouse.wheel(120, 0);
   await expect
-    .poll(async () => Math.abs(Math.abs((await button.boundingBox())!.x - before.x) - 120))
+    .poll(async () => Math.abs((await button.boundingBox())!.x - before.x + 0.15 * clip.width))
     .toBeLessThanOrEqual(3);
   expect(await handle!.evaluate((el) => el.isConnected)).toBe(true);
 });
