@@ -125,6 +125,23 @@ describe('Trace voice tools', () => {
     expect(range[1]).toBe(1);
   });
 
+  it('refuses a show_phases range that ends before it starts, and moves nothing', async () => {
+    const threePhases = {
+      id: 'job-6',
+      phases: [
+        { name: 'Build', kind: 'work', events: [event('p1', 'Write', 0)] },
+        { name: 'Review', kind: 'review', events: [event('p2', 'Check', 2000)] },
+        { name: 'Ship', kind: 'work', events: [event('p3', 'Push', 4000)] },
+      ],
+    } as unknown as TraceJob;
+    useTrace.setState({ job: threePhases });
+    const reply = parse(await runTraceTool('trace_view', { do: 'show_phases', phase: 3, to_phase: 1 }));
+    expect(String(reply.error)).toContain('Build');
+    expect(String(reply.error)).toContain('Ship');
+    expect(useTrace.getState().phase).toBeUndefined();
+    expect(useTrace.getState().range).toEqual([0, 1]);
+  });
+
   it('opens the next event that is a problem', async () => {
     const reply = parse(await runTraceTool('trace_view', { do: 'next_problem' }));
     expect(useTrace.getState().event).toBe('e3');

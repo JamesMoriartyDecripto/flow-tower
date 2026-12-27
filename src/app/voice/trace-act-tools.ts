@@ -162,6 +162,7 @@ function showPhases(job: TraceJob, args: Args): void {
   const from = phaseOf(job, args.phase);
   const to = phaseOf(job, args.to_phase ?? args.phase);
   if (from === undefined || to === undefined) throw new Error('show_phases needs phases that exist: see trace_overview');
+  if (to < from) throw new Error(`show_phases needs to_phase at or after phase: ${job.phases[to - 1].name} comes before ${job.phases[from - 1].name}`);
   useTrace.getState().showPhase(from - 1, false);
   if (to > from) useTrace.getState().showPhase(to - 1, true);
 }

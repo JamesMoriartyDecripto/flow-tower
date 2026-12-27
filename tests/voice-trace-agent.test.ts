@@ -6,6 +6,7 @@ import type { TraceJob } from '../src/core/trace';
 describe('voice agent in Trace and Analysis (#529)', () => {
   let converse: typeof import('../src/app/voice/agent').converse;
   let followSentence: typeof import('../src/app/voice/follow').followSentence;
+  let runAny: typeof import('../src/app/voice/toolset').runAny;
   let useStore: typeof import('../src/app/store').useStore;
   let useTrace: typeof import('../src/app/trace/store').useTrace;
   let requests: { messages: { role: string; content?: string }[]; tools: { function: { name: string } }[] }[];
@@ -27,6 +28,7 @@ describe('voice agent in Trace and Analysis (#529)', () => {
     ({ useTrace } = await import('../src/app/trace/store'));
     ({ converse } = await import('../src/app/voice/agent'));
     ({ followSentence } = await import('../src/app/voice/follow'));
+    ({ runAny } = await import('../src/app/voice/toolset'));
     const { workspace } = await loadLibrary(['examples/dev-squad']);
     useStore.getState().setWorkspace(workspace);
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -99,6 +101,35 @@ describe('voice agent in Trace and Analysis (#529)', () => {
     expect(prompt).toBeGreaterThanOrEqual(0);
     expect(prompt).toBeLessThan(messages.length - 1);
     expect(messages.at(-1)).toEqual({ role: 'user', content: 'what did the coder do?' });
+  });
+
+  it('answers screen with the job on screen, not the tower behind it', async () => {
+    const titled = { id: 'job-8', title: 'Flow Tower #529', phases: [] } as unknown as TraceJob;
+    useTrace.setState({ space: 'trace', job: titled });
+    const reply = await runAny('screen', {});
+    expect(reply).toContain('Flow Tower #529');
+    expect(reply).not.toContain('"layers"');
+  });
+
+  it('redacts a secret in a job title before screen reads it out', async () => {
+    const key = ['sk', 'abcdefghijklmnop'].join('-');
+    const keyed = { id: 'job-9', title: `Flow Tower ${key}`, phases: [] } as unknown as TraceJob;
+    useTrace.setState({ space: 'trace', job: keyed });
+    const reply = await runAny('screen', {});
+    expect(reply).not.toContain(key);
+    expect(reply).toContain('[redacted]');
+  });
+
+  it('redacts a secret in an event title before trace_find reads it out', async () => {
+    const key = ['sk', 'abcdefghijklmnop'].join('-');
+    const keyed = {
+      id: 'job-7',
+      phases: [{ name: 'Build', kind: 'work', events: [{ id: 'k1', title: `Write tools ${key}`, who: 'coder', kind: 'step', start: 0, end: 1000, failed: false }] }],
+    } as unknown as TraceJob;
+    useTrace.setState({ space: 'trace', job: keyed });
+    const reply = await runAny('trace_find', { words: 'tools' });
+    expect(reply).not.toContain(key);
+    expect(reply).toContain('[redacted]');
   });
 
   it('does not select a node from a sentence while Trace is on screen', () => {
