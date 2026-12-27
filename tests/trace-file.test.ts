@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { packJob, unpackJob } from '../src/core/trace-file';
+import type { TraceEvent, TraceJob } from '../src/core/trace';
+
+const HASH = 'a'.repeat(64);
+const BODY = 'the body of a long text';
+const MADE = 1_700_000_000_000;
+
+function event(id: string, extra: Partial<TraceEvent> = {}): TraceEvent {
+  return { id, phase: 0, who: 'person', kind: 'note', title: 'a note', start: MADE, end: MADE, failed: false, ...extra };
+}
+
+function job(events: TraceEvent[] = [event('e1')]): TraceJob {
+  return { id: 'job-1', source: 'local', title: 'Job one', phases: [{ name: 'Plan', kind: 'plan', events }] };
+}
+
+function pack(j: TraceJob, full = true) {
+  return packJob(j, { texts: { [HASH]: BODY }, full, from: 'me', made: MADE });
+}
+
+/** A file whose JSON skips packJob's checks, to show that unpackJob checks them too. */
+async function raw(j: TraceJob): Promise<Uint8Array> {
+  const json = JSON.stringify({ made: MADE, from: 'me', full: true, job: j, texts: {} });
+  const body = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array([0x46, 0x54, 0x57, 0x52, 2, ...new Uint8Array(await new Response(body).arrayBuffer())]);
+}
+
+describe('trace file round trip', () => {
+  it('keeps the texts an event refers to when the file is full', async () => {
+    const j = job([event('e1', { text: { hash: HASH, size: BODY.length } })]);
+    const out = await unpackJob(await pack(j));
+    expect(out.made).toBe(MADE);
+    expect(out.from).toBe('me');
+    expect(out.full).toBe(true);
+    expect(out.texts).toEqual({ [HASH]: BODY });
+    expect(out.job.phases[0].events[0].text).toEqual({ hash: HASH, size: BODY.length });
+  });
+
+  it('leaves out the texts of a short file and keeps the reports', async () => {
+    const report = { hash: HASH, size: BODY.length };
+    const j = job([event('e1', { run: { agent: 'reviewer', calls: 0, rebuilt: false, inputs: [{ name: 'prompt', text: report }], steps: [], files: [], findings: [], report } })]);
+    const out = await unpackJob(await pack(j, false));
+    expect(out.full).toBe(false);
+    expect(out.texts).toEqual({ [HASH]: BODY });
+    expect(out.job.phases[0].events[0].run?.inputs).toEqual([]);
+    expect(out.job.phases[0].events[0].run?.report).toEqual(report);
+  });
+
+  it('redacts a secret in a text while packing', async () => {
+    const secret = 'token sk-abcdefghijklmnop1234';
+    const j = job([event('e1', { text: { hash: HASH, size: secret.length } })]);
+    const out = await unpackJob(await packJob(j, { texts: { [HASH]: secret }, full: true, from: 'me', made: MADE }));
+    expect(out.texts[HASH]).not.toContain('sk-abcdefghijklmnop1234');
+    expect(out.texts[HASH]).toContain('[redacted]');
+  });
+
+  it('drops a field the file does not list, in both directions', async () => {
+    const j = { ...job(), secretNote: 'do not send' } as TraceJob;
+    const out = await unpackJob(await pack(j));
+    expect(out.job).not.toHaveProperty('secretNote');
+  });
+});
+
+describe('trace file refusals', () => {
+  it('refuses a file that is not a timeline', async () => {
+    await expect(unpackJob(new Uint8Array([1, 2, 3, 4, 2, 0]))).rejects.toThrow('This is not a timeline file.');
+  });
+
+  it('refuses a file made by a newer version', async () => {
+    const bytes = await pack(job());
+    bytes[4] = 3;
+    await expect(unpackJob(bytes)).rejects.toThrow('made by a newer version');
+  });
+
+  it('refuses a file made by the old trial version 1', async () => {
+    const bytes = await pack(job());
+    bytes[4] = 1;
+    await expect(unpackJob(bytes)).rejects.toThrow('old trial version (version 1)');
+  });
+
+  it('refuses a file over 40 MB', async () => {
+    const bytes = new Uint8Array(40e6 + 1);
+    bytes.set([0x46, 0x54, 0x57, 0x52, 2]);
+    await expect(unpackJob(bytes)).rejects.toThrow('too large');
+  });
+
+  it('refuses a truncated file as damaged', async () => {
+    const bytes = await pack(job());
+    await expect(unpackJob(bytes.subarray(0, bytes.length - 10))).rejects.toThrow('damaged or incomplete');
+  });
+
+  it('refuses more than 5,000 events', async () => {
+    const events = Array.from({ length: 5001 }, (_, i) => event(`e${i}`));
+    await expect(unpackJob(await pack(job(events)))).rejects.toThrow('too large');
+  });
+
+  it('accepts 5,000 events', async () => {
+    const events = Array.from({ length: 5000 }, (_, i) => event(`e${i}`));
+    const out = await unpackJob(await pack(job(events)));
+    expect(out.job.phases[0].events).toHaveLength(5000);
+  });
+
+  it('refuses more than 50,000 parts', async () => {
+    const run = { agent: 'a', calls: 0, rebuilt: false, inputs: [], steps: [], files: Array.from({ length: 50001 }, () => 'f'), findings: [] };
+    await expect(unpackJob(await pack(job([event('e1', { run })])))).rejects.toThrow('too large');
+  });
+
+  it('refuses two events with one id', async () => {
+    await expect(unpackJob(await pack(job([event('same'), event('same')])))).rejects.toThrow('(event ids)');
+  });
+
+  it('refuses an event that ends before it starts', async () => {
+    const j = job([event('e1', { start: MADE, end: MADE - 1000 })]);
+    await expect(unpackJob(await raw(j))).rejects.toThrow('not a valid timeline');
+  });
+
+  it('refuses a time before 1998', async () => {
+    const j = job([event('e1', { start: 1, end: 1 })]);
+    await expect(unpackJob(await raw(j))).rejects.toThrow('not a valid timeline');
+  });
+
+  it('refuses a javascript: url and accepts an https one', async () => {
+    const bad = job([event('e1', { url: 'javascript:alert(1)' })]);
+    await expect(unpackJob(await raw(bad))).rejects.toThrow('not a valid timeline');
+    const good = job([event('e1', { url: 'https://example.com/x' })]);
+    const out = await unpackJob(await pack(good));
+    expect(out.job.phases[0].events[0].url).toBe('https://example.com/x');
+  });
+
+  it('refuses a hash that is not 64 hex digits', async () => {
+    const j = job([event('e1', { text: { hash: 'xyz', size: 3 } })]);
+    await expect(unpackJob(await raw(j))).rejects.toThrow('not a valid timeline');
+  });
+});

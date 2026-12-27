@@ -1,0 +1,205 @@
+import { z } from 'zod';
+import { redact } from './redact.js';
+import type { TraceEvent, TraceJob, TraceRun } from './trace.js';
+
+const MAGIC = [0x46, 0x54, 0x57, 0x52];
+const VERSION = 2;
+const LIMIT = { file: 40e6, inflated: 200e6, events: 5000, parts: 50000 };
+const FIRST_TIME = 883612800000; // 1998-01-01 UTC, in ms
+const LAST_TIME = 4102444800000; // 2100-01-01 UTC, in ms
+
+const MESSAGE = {
+  notTimeline: 'This is not a timeline file.',
+  newer: 'This file was made by a newer version. Update Flow Tower to open it.',
+  trial: 'This file was made by an old trial version (version 1) and cannot be opened.',
+  large: 'The timeline is too large to open.',
+  damaged: 'The file is damaged or incomplete.',
+  invalid: 'The file is not a valid timeline',
+};
+
+/** A problem a person can read; any other error while reading means the file is damaged. */
+class Refused extends Error {}
+
+const when = z.number().min(FIRST_TIME).max(LAST_TIME);
+const hash = z.string().regex(/^[0-9a-f]{64}$/);
+const textRef = z.object({ hash, size: z.number().min(0) });
+const web = z.url({ protocol: /^https?$/ });
+
+const finding = z.object({
+  id: z.string(),
+  severity: z.enum(['high', 'medium', 'low']),
+  file: z.string().optional(),
+  what: z.string(),
+  why: z.string().optional(),
+  fix: z.string().optional(),
+  outcome: z.enum(['fixed', 'dropped', 'postponed']).optional(),
+  reason: z.string().optional(),
+  commit: z.string().optional(),
+  laterEvent: z.string().optional(),
+});
+
+const step = z.object({
+  kind: z.enum(['call', 'tool']),
+  name: z.string(),
+  target: z.string().optional(),
+  failed: z.boolean(),
+  start: when,
+  end: when,
+  tone: z.enum(['read', 'edit', 'check']),
+  cost: z.number().optional(),
+  untimed: z.boolean(),
+  cut: z.boolean(),
+  input: textRef.optional(),
+  output: textRef.optional(),
+});
+
+const run = z.object({
+  agent: z.string(),
+  model: z.string().optional(),
+  node: z.string().optional(),
+  parentId: z.string().optional(),
+  outcome: z.string().optional(),
+  cost: z.number().optional(),
+  inputTokens: z.number().optional(),
+  cachedTokens: z.number().optional(),
+  outputTokens: z.number().optional(),
+  calls: z.number().int().min(0),
+  rebuilt: z.boolean(),
+  inputs: z.array(z.object({ name: z.string(), text: textRef })),
+  steps: z.array(step),
+  files: z.array(z.string()),
+  verdict: z.enum(['approve', 'changes']).optional(),
+  findings: z.array(finding),
+  report: textRef.optional(),
+});
+
+const event = z
+  .object({
+    id: z.string(),
+    phase: z.number(),
+    who: z.enum(['person', 'script', 'model']),
+    kind: z.string(),
+    title: z.string(),
+    start: when,
+    end: when,
+    failed: z.boolean(),
+    step: z.string().optional(),
+    commit: z.string().optional(),
+    text: textRef.optional(),
+    note: z.string().optional(),
+    url: web.optional(),
+    run: run.optional(),
+  })
+  .refine((e) => e.end >= e.start, { error: 'an event ends before it starts' });
+
+const phase = z.object({
+  name: z.string(),
+  kind: z.enum(['plan', 'work', 'review']),
+  events: z.array(event),
+});
+
+const job = z.object({
+  id: z.string(),
+  source: z.string(),
+  project: z.string().optional(),
+  job: z.string().optional(),
+  title: z.string().optional(),
+  url: web.optional(),
+  phases: z.array(phase),
+});
+
+const content = z.object({
+  made: when,
+  from: z.string().max(80),
+  full: z.boolean(),
+  job,
+  texts: z.record(hash, z.string()),
+});
+
+/** Keeps the texts that an event refers to: every object with a `hash` field is a reference. */
+function referencedHashes(value: unknown, found = new Set<string>()): Set<string> {
+  JSON.stringify(value, (_key, v: unknown) => {
+    if (typeof v === 'object' && v !== null && 'hash' in v && typeof v.hash === 'string') found.add(v.hash);
+    return v;
+  });
+  return found;
+}
+
+function shortRun(r: TraceRun): TraceRun {
+  return { ...r, inputs: [], steps: r.steps.map(({ input, output, ...s }) => s) };
+}
+
+/** Without what the model said, the prompts and what the tools read or returned: reports, times and costs stay. */
+function shortEvent(e: TraceEvent): TraceEvent {
+  const { text, run: r, ...rest } = e;
+  return { ...rest, ...(e.who !== 'model' && text && { text }), ...(r && { run: shortRun(r) }) };
+}
+
+function shortJob(j: TraceJob): TraceJob {
+  return { ...j, phases: j.phases.map((p) => ({ ...p, events: p.events.map(shortEvent) })) };
+}
+
+/** Job, and the texts it refers to, to the bytes of a file. Every text is redacted; fields the file does not list are left out. */
+export async function packJob(
+  j: TraceJob,
+  { texts, full, from, made }: { texts: Record<string, string>; full: boolean; from: string; made: number },
+): Promise<Uint8Array> {
+  const shaped = job.parse(full ? j : shortJob(j));
+  const refs = referencedHashes(shaped);
+  const kept = Object.fromEntries([...refs].filter((h) => Object.hasOwn(texts, h)).map((h) => [h, texts[h]]));
+  const redacted = JSON.parse(
+    JSON.stringify({ made, from, full, job: shaped, texts: kept }, (_key, v: unknown) => (typeof v === 'string' ? redact(v) : v)),
+  );
+  const body = new Blob([JSON.stringify(content.parse(redacted))]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array([...MAGIC, VERSION, ...new Uint8Array(await new Response(body).arrayBuffer())]);
+}
+
+/** Stops as soon as the content grows past the limit: a small file can unpack to one that fills the memory. */
+async function inflate(bytes: Uint8Array): Promise<string> {
+  const reader = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const parts: BlobPart[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > LIMIT.inflated) {
+      await reader.cancel();
+      throw new Refused(MESSAGE.large);
+    }
+    parts.push(value);
+  }
+  return new Blob(parts).text();
+}
+
+function parts(events: TraceEvent[]): number {
+  return events.reduce((n, e) => {
+    const r = e.run;
+    return n + (r ? r.steps.length + r.findings.length + r.files.length + r.inputs.length : 0);
+  }, 0);
+}
+
+/** Bytes of a file to { made, from, full, job, texts }. Throws an Error whose message can be shown. */
+export async function unpackJob(bytes: Uint8Array) {
+  if (bytes.length > LIMIT.file) throw new Refused(MESSAGE.large);
+  if (bytes.length < 5 || MAGIC.some((b, i) => bytes[i] !== b)) throw new Refused(MESSAGE.notTimeline);
+  const version = bytes[4];
+  if (version === 1) throw new Refused(MESSAGE.trial);
+  if (version > VERSION) throw new Refused(MESSAGE.newer);
+  if (version !== VERSION) throw new Refused(MESSAGE.notTimeline);
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await inflate(bytes.subarray(5)));
+  } catch (e) {
+    if (e instanceof Refused) throw e;
+    throw new Refused(MESSAGE.damaged);
+  }
+
+  const read = content.safeParse(raw);
+  if (!read.success) throw new Refused(`${MESSAGE.invalid} (${read.error.issues[0].path.join('.')}).`);
+  const events = read.data.job.phases.flatMap((p) => p.events);
+  if (events.length > LIMIT.events || parts(events) > LIMIT.parts) throw new Refused(MESSAGE.large);
+  if (new Set(events.map((e) => e.id)).size !== events.length) throw new Refused(`${MESSAGE.invalid} (event ids).`);
+  return read.data;
+}
