@@ -5,7 +5,7 @@ import { advanceReplay, stepReplay, tickOf } from '../src/app/trace/useReplay';
 import { linesOf } from '../src/app/trace/feedLinesOf';
 import { pickedWith, shareOnAxis } from '../src/app/trace/laneHands';
 import { runTraceAction } from '../src/app/trace/keys';
-import { useTrace, clipSpans } from '../src/app/trace/store';
+import { useTrace, clipIds, clipSpans } from '../src/app/trace/store';
 
 describe('shareOnAxis', () => {
   const box = { left: 100, width: 200 };
@@ -289,6 +289,36 @@ describe('replay that stops at errors', () => {
     useTrace.setState({ playing: true });
     advanceReplay(linesOf(useTrace.getState()), 1e9, 1);
     expect(useTrace.getState().event).toBe('last');
+  });
+
+  it('keeps the clip on the failed event when the replay stops at its end', () => {
+    useTrace.setState({ job: failing, range: [0, 1], settled: [0, 1], event: 'second', pinned: undefined, from: undefined, head: 0.2, playing: true, speed: 1, picked: new Set(), stopAtErrors: true, call: undefined });
+    advanceReplay(linesOf(useTrace.getState()), 1e9, 1);
+    const state = useTrace.getState();
+    expect(state.event).toBe('second');
+    expect(state.playing).toBe(false);
+    expect(clipIds(state)).toEqual(['second']);
+  });
+
+  it('stops once at an error on the last instant of the job, and the next pass ends the replay', () => {
+    useTrace.setState({ job: failing, range: [0, 1], settled: [0, 1], event: 'last', pinned: undefined, from: undefined, head: 0.9, playing: true, speed: 1, picked: new Set(), stopAtErrors: true, call: undefined });
+    advanceReplay(linesOf(useTrace.getState()), 1e9, 1);
+    expect(useTrace.getState().event).toBe('last');
+    expect(useTrace.getState().playing).toBe(false);
+    useTrace.setState({ playing: true });
+    advanceReplay(linesOf(useTrace.getState()), 1e9, 1);
+    const state = useTrace.getState();
+    expect(state.head).toBe(1);
+    expect(state.playing).toBe(false);
+  });
+
+  it('does not stop at an error before the chosen start', () => {
+    useTrace.setState({ job: failing, range: [0, 1], settled: [0, 1], event: undefined, pinned: undefined, from: 0.5, head: undefined, playing: true, speed: 1, picked: new Set(), stopAtErrors: true, call: undefined });
+    advanceReplay(linesOf(useTrace.getState()), 1000, 1);
+    const state = useTrace.getState();
+    expect(state.event).toBeUndefined();
+    expect(state.playing).toBe(true);
+    expect(state.head).toBeCloseTo(0.5333);
   });
 
   it('runs past the errors when the toggle is off', () => {

@@ -2,13 +2,17 @@ import { useEffect } from 'react';
 import { replayMs } from './clip';
 import { linesOf } from './feedLinesOf';
 import { nextError, type FeedLine } from './feedModel';
-import { headAfter } from './replay';
+import { MIN_SPAN } from './clip';
+import { headAfter, lineAt } from './replay';
 import { axisOf } from './selectors';
 import { clipIds, clipSpans, useTrace } from './store';
 import { eventsOf } from './view';
 
 /** Reduced motion steps one event per tick, at speed 1. */
 const STEP_MS = 1000;
+
+/** Float slack on the share gap: the head is clamped to 1 - MIN_SPAN, which rounds a hair above MIN_SPAN. */
+const SHARE_SLACK = 1e-9;
 
 type ReplayState = ReturnType<typeof useTrace.getState>;
 
@@ -27,8 +31,14 @@ export function advanceReplay(lines: FeedLine[], elapsedMs: number, speed: numbe
   const { job } = state;
   if (job && state.stopAtErrors) {
     const time = axisOf(job);
-    const error = nextError(lines, time.t(state.head ?? state.range[0]), time.t(next.head));
-    if (error) {
+    const line = lineAt(state.head, clipSpans(state), state.from);
+    const error = nextError(lines, time.t(line), time.t(next.head));
+    const reopened =
+      error !== undefined &&
+      state.event === error.event &&
+      state.call === error.step &&
+      time.x(error.at) - line <= MIN_SPAN + SHARE_SLACK;
+    if (error && !reopened) {
       state.openCall(error.event, error.step, time.x(error.at));
       return;
     }

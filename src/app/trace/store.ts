@@ -294,10 +294,11 @@ export const useTrace = create<TraceState>()((set, get) => ({
   },
 
   openCall(id, call, share) {
+    const pinned = clipIds(get());
     set({ playing: false });
     get().setHead(share);
     get().openEvent(id, true);
-    set({ call });
+    set({ call, pinned });
   },
 
   setHead(share) {
