@@ -100,7 +100,7 @@ describe('trace file refusals', () => {
 
   it('refuses more than 5,000 events', async () => {
     const events = Array.from({ length: 5001 }, (_, i) => event(`e${i}`));
-    await expect(unpackJob(await pack(job(events)))).rejects.toThrow('too large');
+    await expect(unpackJob(await raw(job(events)))).rejects.toThrow('too large');
   });
 
   it('accepts 5,000 events', async () => {
@@ -111,7 +111,30 @@ describe('trace file refusals', () => {
 
   it('refuses more than 50,000 parts', async () => {
     const run = { agent: 'a', calls: 0, rebuilt: false, inputs: [], steps: [], files: Array.from({ length: 50001 }, () => 'f'), findings: [] };
-    await expect(unpackJob(await pack(job([event('e1', { run })])))).rejects.toThrow('too large');
+    await expect(unpackJob(await raw(job([event('e1', { run })])))).rejects.toThrow('too large');
+  });
+
+  it('refuses a phase with no events', async () => {
+    await expect(unpackJob(await raw(job([])))).rejects.toThrow('not a valid timeline');
+  });
+
+  it('refuses a job with no phases', async () => {
+    const j = { ...job(), phases: [] };
+    await expect(unpackJob(await raw(j))).rejects.toThrow('not a valid timeline');
+  });
+
+  it('gives each event the index of the phase that holds it', async () => {
+    const j: TraceJob = { ...job(), phases: [
+      { name: 'Plan', kind: 'plan', events: [event('e1', { phase: 5 })] },
+      { name: 'Build', kind: 'work', events: [event('e2', { phase: 0 })] },
+    ] };
+    const out = await unpackJob(await pack(j));
+    expect(out.job.phases.map((p) => p.events[0].phase)).toEqual([0, 1]);
+  });
+
+  it('refuses to save a job with more than 5,000 events', async () => {
+    const events = Array.from({ length: 5001 }, (_, i) => event(`e${i}`));
+    await expect(pack(job(events))).rejects.toThrow('too large');
   });
 
   it('refuses two events with one id', async () => {

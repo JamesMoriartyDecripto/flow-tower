@@ -4,11 +4,11 @@ import type { TraceEvent, TraceJob, TraceRun } from './trace.js';
 
 const MAGIC = [0x46, 0x54, 0x57, 0x52];
 const VERSION = 2;
-const LIMIT = { file: 40e6, inflated: 200e6, events: 5000, parts: 50000 };
+const LIMIT = { file: 40e6, inflated: 100e6, events: 5000, parts: 50000 };
 const FIRST_TIME = 883612800000; // 1998-01-01 UTC, in ms
 const LAST_TIME = 4102444800000; // 2100-01-01 UTC, in ms
 
-const MESSAGE = {
+export const MESSAGE = {
   notTimeline: 'This is not a timeline file.',
   newer: 'This file was made by a newer version. Update Flow Tower to open it.',
   trial: 'This file was made by an old trial version (version 1) and cannot be opened.',
@@ -95,7 +95,7 @@ const event = z
 const phase = z.object({
   name: z.string(),
   kind: z.enum(['plan', 'work', 'review']),
-  events: z.array(event),
+  events: z.array(event).min(1),
 });
 
 const job = z.object({
@@ -105,7 +105,7 @@ const job = z.object({
   job: z.string().optional(),
   title: z.string().optional(),
   url: web.optional(),
-  phases: z.array(phase),
+  phases: z.array(phase).min(1),
 });
 
 const content = z.object({
@@ -148,6 +148,16 @@ export function textHashes(j: TraceJob, full: boolean): string[] {
   return [...referencedHashes(shapedJob(j, full))];
 }
 
+/** The file limit: true when a file of this many bytes cannot be opened. */
+export function tooLarge(size: number): boolean {
+  return size > LIMIT.file;
+}
+
+function overCounts(j: TraceJob): boolean {
+  const events = j.phases.flatMap((p) => p.events);
+  return events.length > LIMIT.events || parts(events) > LIMIT.parts;
+}
+
 /** Job, and the texts it refers to, to the bytes of a file. Every text is redacted; fields the file does not list are left out. */
 export async function packJob(
   j: TraceJob,
@@ -159,8 +169,13 @@ export async function packJob(
   const redacted = JSON.parse(
     JSON.stringify({ made, from, full, job: shaped, texts: kept }, (_key, v: unknown) => (typeof v === 'string' ? redact(v) : v)),
   );
-  const body = new Blob([JSON.stringify(content.parse(redacted))]).stream().pipeThrough(new CompressionStream('gzip'));
-  return new Uint8Array([...MAGIC, VERSION, ...new Uint8Array(await new Response(body).arrayBuffer())]);
+  const checked = content.parse(redacted);
+  const json = JSON.stringify(checked);
+  if (new Blob([json]).size > LIMIT.inflated || overCounts(checked.job)) throw new Refused(MESSAGE.large);
+  const body = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+  const bytes = new Uint8Array([...MAGIC, VERSION, ...new Uint8Array(await new Response(body).arrayBuffer())]);
+  if (tooLarge(bytes.length)) throw new Refused(MESSAGE.large);
+  return bytes;
 }
 
 /** Stops as soon as the content grows past the limit: a small file can unpack to one that fills the memory. */
@@ -188,9 +203,14 @@ function parts(events: TraceEvent[]): number {
   }, 0);
 }
 
+/** Each event names the index of the phase that holds it. */
+function withPhaseIndex(j: TraceJob): TraceJob {
+  return { ...j, phases: j.phases.map((p, index) => ({ ...p, events: p.events.map((e) => ({ ...e, phase: index })) })) };
+}
+
 /** Bytes of a file to { made, from, full, job, texts }. Throws an Error whose message can be shown. */
 export async function unpackJob(bytes: Uint8Array) {
-  if (bytes.length > LIMIT.file) throw new Refused(MESSAGE.large);
+  if (tooLarge(bytes.length)) throw new Refused(MESSAGE.large);
   if (bytes.length < 5 || MAGIC.some((b, i) => bytes[i] !== b)) throw new Refused(MESSAGE.notTimeline);
   const version = bytes[4];
   if (version === 1) throw new Refused(MESSAGE.trial);
@@ -207,8 +227,9 @@ export async function unpackJob(bytes: Uint8Array) {
 
   const read = content.safeParse(raw);
   if (!read.success) throw new Refused(`${MESSAGE.invalid} (${read.error.issues[0].path.join('.')}).`);
-  const events = read.data.job.phases.flatMap((p) => p.events);
-  if (events.length > LIMIT.events || parts(events) > LIMIT.parts) throw new Refused(MESSAGE.large);
+  const job = withPhaseIndex(read.data.job);
+  const events = job.phases.flatMap((p) => p.events);
+  if (overCounts(job)) throw new Refused(MESSAGE.large);
   if (new Set(events.map((e) => e.id)).size !== events.length) throw new Refused(`${MESSAGE.invalid} (event ids).`);
-  return read.data;
+  return { ...read.data, job };
 }

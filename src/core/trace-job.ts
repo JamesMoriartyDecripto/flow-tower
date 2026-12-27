@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceEventRow, TraceFinding, TraceJob, TracePhase, TraceRunRow } from './trace';
-import { plainEvent, runEvent } from './trace-run';
+import { isObject, plainEvent, runEvent, str } from './trace-run';
 
 const REVIEW_AGENTS = new Set(['reviewer', 'security', 'verifier', 'tester']);
 const PLAN_AGENTS = new Set(['triage', 'architect', 'researcher']);
@@ -19,11 +19,6 @@ interface Group {
   events: TraceEvent[];
 }
 
-function textField(data: unknown, key: string): string | undefined {
-  const v = typeof data === 'object' && data !== null ? Reflect.get(data, key) : undefined;
-  return typeof v === 'string' ? v : undefined;
-}
-
 function outcomeOf(status: string | null): TraceFinding['outcome'] {
   return status === 'fixed' || status === 'dropped' || status === 'postponed' ? status : undefined;
 }
@@ -38,7 +33,8 @@ function latestDecisions(events: TraceEventRow[]): Map<string, TraceEventRow> {
 
 function decide(f: TraceFinding, d: TraceEventRow | undefined): TraceFinding {
   if (!d) return f;
-  return { ...f, outcome: outcomeOf(d.status), reason: textField(d.data, 'reason'), commit: textField(d.data, 'commit') };
+  const data = isObject(d.data) ? d.data : {};
+  return { ...f, outcome: outcomeOf(d.status), reason: str(data.reason), commit: str(data.commit) };
 }
 
 function withDecisions(ev: TraceEvent, decided: Map<string, TraceEventRow>): TraceEvent {
@@ -111,7 +107,8 @@ function titleOf(events: TraceEventRow[]): string | undefined {
   const sorted = [...events].sort((a, b) => a.started - b.started);
   const issue = sorted.find((e) => e.kind === 'issue');
   const commit = sorted.find((e) => e.kind === 'commit' && e.name !== null);
-  return (issue ? textField(issue.data, 'title') : undefined) ?? commit?.name?.replace(STEP_SUFFIX, '');
+  const issueTitle = issue && isObject(issue.data) ? str(issue.data.title) : undefined;
+  return issueTitle ?? commit?.name?.replace(STEP_SUFFIX, '');
 }
 
 /** Builds the job view from its run and event rows. Rows of a run that is not in `runs` are skipped. */

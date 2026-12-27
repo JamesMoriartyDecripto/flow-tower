@@ -2,8 +2,8 @@ import type { TraceEvent, TraceEventRow, TraceFinding, TraceRun, TraceRunRow, Tr
 
 const EDIT_TOOLS = new Set(['edit_file', 'write_file', 'delete_file']);
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 
 function severityOf(text: string | undefined): TraceFinding['severity'] {
@@ -108,6 +108,23 @@ function whoOf(data: Record<string, unknown>, kind: string): TraceEvent['who'] {
   return kind === 'decision' ? 'person' : 'script';
 }
 
+function decisionTitle(status: string | null): string | undefined {
+  switch (status) {
+    case 'fixed':
+      return 'Objection fixed';
+    case 'dropped':
+      return 'Objection dropped';
+    case 'postponed':
+      return 'Objection postponed';
+    default:
+      return undefined;
+  }
+}
+
+function titleOf(e: TraceEventRow): string {
+  return (e.kind === 'decision' ? decisionTitle(e.status) : undefined) ?? e.name ?? e.kind;
+}
+
 export function plainEvent(e: TraceEventRow): TraceEvent {
   const data = isObject(e.data) ? e.data : {};
   const url = str(data.url);
@@ -116,14 +133,14 @@ export function plainEvent(e: TraceEventRow): TraceEvent {
     phase: 0,
     who: whoOf(data, e.kind),
     kind: e.kind,
-    title: e.name ?? e.kind,
+    title: titleOf(e),
     start: e.started,
     end: e.ended,
     failed: e.status === 'error',
     step: str(data.step),
     commit: str(data.commit),
     text: textOrUndefined(e.output),
-    note: str(data.note),
+    note: str(e.kind === 'decision' ? data.reason : data.note),
     url: url && /^https?:\/\//.test(url) ? url : undefined,
   };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TraceJob } from '../../core/trace';
-import { packJob, textHashes, unpackJob } from '../../core/trace-file';
+import { MESSAGE, packJob, textHashes, tooLarge, unpackJob } from '../../core/trace-file';
 import { useDialogFocus } from '../hud/dialog';
 import { openedOf } from './opened';
 import { useTrace } from './store';
@@ -35,6 +35,7 @@ function messageOf(error: unknown): string {
 
 /** Opens a .tower file in the trace space; resolves to the problem a person can read, or undefined when it opened. */
 async function readTimeline(file: File): Promise<string | undefined> {
+  if (tooLarge(file.size)) return MESSAGE.large;
   try {
     const opened = await unpackJob(new Uint8Array(await file.arrayBuffer()));
     const { space, openFile, goTo } = useTrace.getState();
@@ -107,6 +108,7 @@ export function Share() {
     try {
       const bytes = await timelineBytes(job, full, name.trim());
       download(bytes, `${(job.title ?? job.id).replace(/[^\w.-]+/g, '-')}.tower`);
+      setSaving(undefined);
       close();
     } catch (error) {
       setProblem(messageOf(error));

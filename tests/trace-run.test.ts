@@ -100,6 +100,11 @@ describe('a plain event takes its who, link and failure from its row', () => {
     expect(e).toMatchObject({ who: 'person', note: 'see it', url: 'https://example.com/issue/9' });
   });
 
+  it('a decision titles itself by its outcome and its note is the reason', () => {
+    const e = plainEvent(row({ kind: 'decision', name: 'finding-7', status: 'fixed', data: { reason: 'patched in the parser' } }));
+    expect(e).toMatchObject({ title: 'Objection fixed', note: 'patched in the parser' });
+  });
+
   it('a javascript: link is left out', () => {
     expect(plainEvent(row({ kind: 'comment', data: { url: 'javascript:alert(1)' } })).url).toBeUndefined();
   });
