@@ -34,6 +34,28 @@ describe('redact', () => {
     const text = 'a'.repeat(300_000);
     expect(redact(text)).toBe(text);
   });
+
+  it('keeps the file name of a folder called home (#525)', () => {
+    expect(redact('src/pages/home/Banner.tsx')).toBe('src/pages/home/Banner.tsx');
+    expect(redact('https://github.com/home/x')).toBe('https://github.com/home/x');
+  });
+
+  it.each([
+    '/home/ann/x',
+    'file:///home/ann/x',
+    '"/Users/ann/x"',
+    '/mnt/c/Users/ann/x',
+    '/var/home/ann/x',
+  ])('drops the user name from a home path: %s', (text) => {
+    expect(redact(text)).not.toContain('ann');
+  });
+
+  it('returns a 1 MB text without spaces in under 5 s', () => {
+    const text = 'token_key_'.repeat(100_000);
+    const started = performance.now();
+    expect(redact(text)).toBe(text);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
 });
 
 describe('redact unquoted passwords (#525)', () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { redact } from '../src/core/redact';
 // The squad runner's helper is plain .mjs with no types; the test runs it on the same samples.
@@ -25,6 +26,43 @@ const samples = [
   'max_tokens: 4096',
   'password: string',
 ];
+
+const secretSamples: [string, string][] = [
+  ['ft_ hub token', `ft_ada_${K}`],
+  ['hf_', `hf_${K}`],
+  ['gsk_', `gsk_${K}`],
+  ['xai-', `xai-${K}`],
+  ['whsec_', `whsec_${K}`],
+  ['tskey-', `tskey-${K}`],
+  ['SG.', `SG.${K}.${K}`],
+  ['GOCSPX-', `GOCSPX-${K}`],
+  ['pypi-', `pypi-${K}${K}`],
+  ['_KEY name', `STRIPE_KEY=${K}`],
+  ['_PASS name', `DB_PASS=${K}`],
+  ['private_key name', `private_key=${K}`],
+  ['Authorization token', `Authorization: token ${K}`],
+  ['PGP private key block', `-----BEGIN PGP PRIVATE KEY BLOCK-----\n${K}\n-----END PGP PRIVATE KEY BLOCK-----`],
+];
+
+describe('redact secret kinds in both redactors (#525)', () => {
+  it.each(secretSamples)('removes the %s secret', (_, text) => {
+    expect(redact(text)).not.toContain(K);
+    expect(redactRunner(text)).not.toContain(K);
+  });
+});
+
+describe('redact sources stay in step (#525)', () => {
+  const regexLines = (file: URL) =>
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => /^const [A-Z_]+ = \//.test(line));
+
+  it('has the same regex literals, line by line, in both redactors', () => {
+    const runner = regexLines(new URL('../tools/squad/redact.mjs', import.meta.url));
+    expect(runner.length).toBeGreaterThan(0);
+    expect(regexLines(new URL('../src/core/redact.ts', import.meta.url))).toEqual(runner);
+  });
+});
 
 describe('redact', () => {
   it.each([
