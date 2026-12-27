@@ -1,14 +1,10 @@
 import type { TraceJob } from '../../core/trace';
 
-/** A job read from a timeline file, kept in memory until the page closes. */
+/** A job read from a timeline file, kept in memory until the page closes, with the texts the file carries by hash. */
 export interface OpenedJob {
   job: TraceJob;
   from: string;
   made: number;
-}
-
-/** What unpacking a timeline file gives: the job and the texts the file carries, by hash. */
-export interface OpenedFile extends OpenedJob {
   texts: Record<string, string>;
 }
 

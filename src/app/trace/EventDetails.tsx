@@ -41,6 +41,7 @@ function Finding({ finding }: { finding: TraceFinding }) {
       <p>
         <b>{finding.severity}</b> {finding.what}
       </p>
+      {finding.file && <p className="dim">{finding.file}</p>}
       {finding.why && <p className="dim">Why: {finding.why}</p>}
       {finding.fix && <p className="dim">Suggested fix: {finding.fix}</p>}
       <p className="dim">{finding.outcome ? outcomeLine(finding) : 'No outcome recorded'}</p>

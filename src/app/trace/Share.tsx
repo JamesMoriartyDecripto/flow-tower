@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TraceJob } from '../../core/trace';
 import { packJob, unpackJob } from '../../core/trace-file';
 import { useDialogFocus } from '../hud/dialog';
+import { openedOf } from './opened';
 import { useTrace } from './store';
 import { textOf } from './texts';
 
@@ -15,10 +16,18 @@ function hashesIn(value: unknown): string[] {
   return [...found];
 }
 
-async function timelineBytes(job: TraceJob, full: boolean, from: string): Promise<Uint8Array> {
+/** A job opened from a file keeps the texts that file carries; any other job asks the server for the texts it refers to. */
+async function textsOf(job: TraceJob): Promise<Record<string, string>> {
+  const opened = openedOf(useTrace.getState().opened, job);
+  if (opened) return opened.texts;
   const hashes = hashesIn(job);
   const bodies = await Promise.all(hashes.map((hash) => textOf(hash)));
-  const texts = Object.fromEntries(hashes.flatMap((hash, i) => (bodies[i] === undefined ? [] : [[hash, bodies[i]]])));
+  return Object.fromEntries(hashes.flatMap((hash, i) => (bodies[i] === undefined ? [] : [[hash, bodies[i]]])));
+}
+
+/** The bytes of a .tower file for a job: the job, the texts it refers to, and who saved it. */
+export async function timelineBytes(job: TraceJob, full: boolean, from: string): Promise<Uint8Array> {
+  const texts = await textsOf(job);
   return packJob(job, { texts, full, from, made: Date.now() });
 }
 

@@ -2,7 +2,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { MarkdownView } from '../hud/MarkdownView';
 import { openedOf } from './opened';
 import { useTrace } from './store';
-import { fileTextOf, textOf } from './texts';
+import { textOf } from './texts';
 
 type Loaded = { text: string | undefined } | 'failed';
 
@@ -21,12 +21,13 @@ function indented(text: string): string {
 export function RawText({ label, hash, bytes, format }: { label: string; hash: string; bytes: number; format: 'markdown' | 'json' }) {
   const [loaded, setLoaded] = useState<Loaded>();
   const [exact, setExact] = useState(false);
-  const fromFile = useTrace((s) => openedOf(s.opened, s.job) !== undefined);
+  const ownTexts = useTrace((s) => openedOf(s.opened, s.job)?.texts);
+  const fromFile = ownTexts !== undefined;
 
   function onToggle(e: SyntheticEvent<HTMLDetailsElement>) {
     if (!e.currentTarget.open || loaded) return;
-    if (fromFile) {
-      setLoaded({ text: fileTextOf(hash) });
+    if (ownTexts) {
+      setLoaded({ text: ownTexts[hash] });
       return;
     }
     textOf(hash).then(

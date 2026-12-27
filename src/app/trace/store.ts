@@ -1,9 +1,8 @@
 import { create } from 'zustand';
 import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
-import { withOpened, type OpenedFile, type OpenedJob } from './opened';
+import { withOpened, type OpenedJob } from './opened';
 import { axisOf, focusedEvents, shownEvents } from './selectors';
-import { setTexts } from './texts';
 import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf, type Metric } from './view';
 
 export type Space = 'tower' | 'trace' | 'analysis';
@@ -40,7 +39,7 @@ interface TraceState extends View {
 
   refresh(): Promise<TraceJobSummary[]>;
   open(key: JobKey): Promise<void>;
-  openFile(file: OpenedFile): void;
+  openFile(file: OpenedJob): void;
   showOpened(entry: OpenedJob): void;
   removeOpened(job: TraceJob): void;
   goTo(space: Space): Promise<void>;
@@ -114,7 +113,6 @@ export const useTrace = create<TraceState>()((set, get) => ({
 
   openFile(file) {
     latestOpen++;
-    setTexts(file.texts);
     set({ opened: withOpened(get().opened, file), ...viewDefaults(), job: file.job, status: 'idle' });
   },
 

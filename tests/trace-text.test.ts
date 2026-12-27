@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setTexts, textOf } from '../src/app/trace/texts';
+import { textOf } from '../src/app/trace/texts';
 
 const hashOf = (n: number) => n.toString(16).padStart(64, '0');
 
@@ -38,14 +38,5 @@ describe('trace texts', () => {
     await expect(textOf(hash)).rejects.toThrow('refused (403)');
     await expect(textOf(hash)).resolves.toBe('the result');
     expect(fetch).toHaveBeenCalledTimes(2);
-  });
-
-  it('answers from the bodies a job carries before it asks the server', async () => {
-    const fetch = vi.fn(async () => reply(200, 'from the server'));
-    vi.stubGlobal('fetch', fetch);
-    const hash = hashOf(4);
-    setTexts({ [hash]: 'from the file' });
-    await expect(textOf(hash)).resolves.toBe('from the file');
-    expect(fetch).not.toHaveBeenCalled();
   });
 });
