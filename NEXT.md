@@ -2,29 +2,9 @@
 
 What is in flight and what comes next. Where code lives: [docs/architecture.md](docs/architecture.md); source of truth: **[GitHub issues](https://github.com/JamesMoriartyDecripto/flow-tower/issues)**.
 
-## Roadmap: every release on npm too — planned 2026-12-27
+## Before the next release
 
-**Goal.** A GitHub release and the npm package carry the same version, so `npx flow-tower` runs the release you read about.
-To do after #525 and **before the next release**, on its own branch. No issue is open yet.
-
-**Today.** npm holds `flow-tower@0.0.1`, a placeholder that keeps the name and prints how to install from the repository. The
-real package cannot be published as it is: `npm pack` of 0.22.0 installs, `--version` answers, and `validate` stops with
-`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, because Node does not run TypeScript files inside `node_modules`.
-
-1. **A package that runs.** Compile what the CLI and the server import to JavaScript when packing; the repository keeps
-   running its TypeScript directly. Decide what ships beside it: examples, skills and `tools/squad` are left out today, and
-   `squad init` copies from `tools/squad`.
-2. **A check on every pull request.** Pack, install the tarball in an empty folder, then run `--version`, `validate`, `emit`,
-   `squad init` and a server that opens a tower in the browser. Fail on a file that should not ship.
-3. **Publish from the release.** A workflow started by the GitHub release publishes the tag's version. It stops when the tag,
-   `package.json` and the CHANGELOG disagree, or when the version is already on npm. It uses npm trusted publishing (OIDC,
-   npm 11.5.1 and Node 22.14 or newer), so no npm token is stored. npm recommends staging: the workflow uploads, the
-   maintainer approves with 2FA, and only then is the version public.
-4. **The words.** § Releasing gains the npm step. The docs and skills may suggest `npx flow-tower` again, and
-   `tests/npm-name.test.ts`, which refuses it, changes with them. Deprecate 0.0.1.
-
-**Done when** a release appears on npm with the same number, and `npx flow-tower@<version> validate <tower>` passes on a
-machine without the repository.
+- **#11**: publish every release on npm too, with the same version. The plan is on the issue. npm holds only a placeholder (`0.0.1`) until then.
 
 ## v0.20.0 released — 2026-12-05
 
