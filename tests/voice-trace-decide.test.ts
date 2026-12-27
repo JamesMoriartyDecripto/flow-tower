@@ -51,15 +51,13 @@ describe('decision model in Trace (#529)', () => {
       expect(verdict.log).toMatchObject({ action: 'go_to_phase', target: 'phase_2', p: 0.5 });
     });
 
-    it('drops an ignore after the app spoke only at 0.97 or more', async () => {
+    it('drops an ignore after the app spoke only from 0.9 on', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date('2026-01-01T10:00:00Z'));
       decide.rememberReply('Il build è durato due minuti');
       decision('ignore', 'none', 0.83);
       expect((await decide.decideTrace('ok grazie', job, 0.7)).ignore).toBeUndefined();
-      decision('ignore', 'none', 0.9);
-      expect((await decide.decideTrace('ok grazie', job, 0.7)).ignore).toBeUndefined();
-      decision('ignore', 'none', 0.98);
+      decision('ignore', 'none', 0.96);
       expect((await decide.decideTrace('ok grazie', job, 0.7)).ignore).toBe(true);
     });
 

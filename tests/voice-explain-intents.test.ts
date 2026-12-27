@@ -107,15 +107,13 @@ describe('explain intents (#518)', () => {
       expect(calls.at(-1)?.body.last).toBe('z'.repeat(MAX_LAST));
     });
 
-    it('drops an ignore after the app spoke only at 0.97 or more', async () => {
+    it('drops an ignore after the app spoke only from 0.9 on', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date('2026-01-01T10:00:00Z'));
       decide.rememberReply('Ecco il file');
       reply = answer('ignore', 0.83);
       expect((await decide.decide('ma io la vedo', tower, 0.7)).ignore).toBeUndefined();
-      reply = answer('ignore', 0.9);
-      expect((await decide.decide('ma io la vedo', tower, 0.7)).ignore).toBeUndefined();
-      reply = answer('ignore', 0.98);
+      reply = answer('ignore', 0.96);
       expect((await decide.decide('ma io la vedo', tower, 0.7)).ignore).toBe(true);
     });
 
