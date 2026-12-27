@@ -53,11 +53,19 @@ describe('replay timing', () => {
     expect(headAfter(1, [[0.2, 0.6]], -5, 1)).toBe(0.2);
   });
 
-  it('puts the line at the range start when a pick follows a replay stopped mid-range', () => {
-    useTrace.setState({ range: [0.2, 0.6], settled: [0.2, 0.6], head: 0.4, from: 0.4, pinned: undefined, event: undefined, picked: new Set() });
-    useTrace.getState().pick(['missing'], false);
+  it('puts the line at the start of the phase when a phase is shown after a replay stopped inside the job', () => {
+    const twoPhases: TraceJob = {
+      id: 'job',
+      source: 'test',
+      phases: [
+        { name: 'plan', kind: 'work', events: [event('a', 0, 100)] },
+        { name: 'build', kind: 'work', events: [event('b', 500, 1000)] },
+      ],
+    };
+    useTrace.setState({ job: twoPhases, range: [0, 1], settled: [0, 1], head: 0.3, from: 0.3, pinned: undefined, event: undefined, picked: new Set() });
+    useTrace.getState().showPhase(1, false);
     const state = useTrace.getState();
-    expect(lineAt(state.head, clipSpans(state), state.from)).toBe(0.2);
+    expect(lineAt(state.head, clipSpans(state), state.from)).toBe(0.5);
   });
 });
 

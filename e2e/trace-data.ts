@@ -69,11 +69,11 @@ function text(n: number): TraceText {
 /** One invented job: a plan, a build with two coder runs (the second did not finish), a review with two findings, a fix. */
 export function demoJob(tower = 'Team Hub'): TraceJob {
   const runs = [
-    run('run-plan', 'architect', 0, 3, { phase: 'Plan' }),
-    run('run-build-1', 'developer', 4, 12, { phase: 'Build' }),
-    run('run-build-2', 'developer', 13, 18, { outcome: 'timeout', phase: 'Build' }),
-    run('run-review', 'reviewer', 19, 24, { phase: 'Review' }),
-    run('run-fix', 'developer', 25, 30, { phase: 'Fix' }),
+    run('run-plan', 'architect', 0, 3),
+    run('run-build-1', 'developer', 4, 12),
+    run('run-build-2', 'developer', 13, 18, { outcome: 'timeout' }),
+    run('run-review', 'reviewer', 19, 24),
+    run('run-fix', 'developer', 25, 30),
   ].map((r) => ({ ...r, tower }));
   const events = [
     row('ev-issue', 'issue', 0, { name: 'cart', data: { title: 'Cart totals' } }),

@@ -275,10 +275,14 @@ test('replaying a phase at the highest speed stops at the end of the visible ran
   await page.getByRole('combobox', { name: 'Speed' }).selectOption('4');
   await page.getByRole('button', { name: 'Replay phase', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Replay phase', exact: true })).toBeVisible();
-  const end = Number(
-    await page.getByRole('button', { name: 'End of the visible range' }).getAttribute('aria-valuenow'),
-  );
-  await expect.poll(() => head(page)).toBe(end);
+  const clip = (await page.locator('.clip').first().boundingBox())!;
+  const slider = page.getByRole('slider', { name: 'Start of the replay' });
+  await expect
+    .poll(async () => {
+      const middle = (await slider.boundingBox())!;
+      return Math.abs(middle.x + middle.width / 2 - (clip.x + clip.width));
+    })
+    .toBeLessThanOrEqual(3);
 });
 
 test('a drag of the slider on the ruler moves the start, and a replay never goes back from it', async ({ page }) => {
