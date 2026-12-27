@@ -71,6 +71,29 @@ test('a click on an event shows its cost and its raw prompt, and Escape closes i
   await expect(cost).toHaveCount(0);
 });
 
+test('the next run shows its own prompt, not the one before', async ({ page }) => {
+  await openTrace(page);
+  await page.getByRole('button', { name: /^developer, developer,/ }).first().click();
+  await page.getByText(/^prompt · \d+ bytes$/).click();
+  await expect(page.getByText('Add a cart total that rounds each line to cents before summing.')).toBeVisible();
+
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('Did not finish: timeout')).toBeVisible();
+  await page.getByText(/^prompt · \d+ bytes$/).click();
+  await expect(page.getByText('Fix the cart test that times out on an empty basket.')).toBeVisible();
+  await expect(page.getByText('Add a cart total that rounds each line to cents before summing.')).toHaveCount(0);
+});
+
+test('a reload of the workspace keeps the Trace tab open', async ({ page }) => {
+  await openTrace(page);
+  await page.evaluate(() => {
+    const s = (window as unknown as { __flowTower: { store: { getState(): { workspace: unknown; setWorkspace(w: unknown): void } } } }).__flowTower.store.getState();
+    s.setWorkspace(structuredClone(s.workspace));
+  });
+  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cart totals' })).toBeVisible();
+});
+
 test('Next problem opens the run that did not finish', async ({ page }) => {
   await openTrace(page);
   await page.getByRole('button', { name: /^Next problem/ }).click();

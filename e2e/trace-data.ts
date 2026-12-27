@@ -8,6 +8,11 @@ const T0 = Date.UTC(2026, 0, 12, 9, 0, 0);
 const MIN = 60_000;
 const HASH = (n: number) => n.toString(16).padStart(64, '0');
 const PROMPT = 'Add a cart total that rounds each line to cents before summing.';
+const SECOND_PROMPT = 'Fix the cart test that times out on an empty basket.';
+const BODIES = new Map([
+  [HASH(1), PROMPT],
+  [HASH(3), SECOND_PROMPT],
+]);
 
 function run(id: string, agent: string, startMin: number, endMin: number, extra: Partial<TraceRunRow> = {}): TraceRunRow {
   return {
@@ -108,7 +113,8 @@ export async function mockTraces(page: Page, { jobs }: { jobs: number }): Promis
   const at = (path: string) => (url: URL) => url.pathname === path;
   await page.route(at('/api/traces'), (route) => route.fulfill({ json: { jobs: list } }));
   await page.route(at('/api/traces/job'), (route) => route.fulfill({ json: job }));
-  await page.route(at('/api/traces/text'), (route) =>
-    route.fulfill({ contentType: 'text/plain; charset=utf-8', body: PROMPT }),
-  );
+  await page.route(at('/api/traces/text'), (route) => {
+    const hash = new URL(route.request().url()).searchParams.get('hash') ?? '';
+    return route.fulfill({ contentType: 'text/plain; charset=utf-8', body: BODIES.get(hash) ?? '' });
+  });
 }

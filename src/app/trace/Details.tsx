@@ -79,7 +79,7 @@ export function Details() {
         <nav className="trail">
           <button onClick={() => useTrace.setState({ event: undefined })}>Back</button>
         </nav>
-        <EventDetails event={open} />
+        <EventDetails key={open.id} event={open} />
       </Sheet>
     );
   }

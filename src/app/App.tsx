@@ -132,10 +132,10 @@ function useDefaultView() {
 
 /** Opening a project from the library (or any tower change in the stack) returns to the tower space. */
 function useTowerOnOpen() {
-  const stack = useStore((s) => s.stack);
+  const stackKey = useStore((s) => s.stack.join('/'));
   useEffect(() => {
     void useTrace.getState().goTo('tower');
-  }, [stack]);
+  }, [stackKey]);
 }
 
 const ARROWS: Record<string, Dir> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
