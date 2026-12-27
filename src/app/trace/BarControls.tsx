@@ -7,6 +7,7 @@ import { Share } from './Share';
 import { useTrace } from './store';
 import { clock } from './time';
 import { eventsOf, isProblem } from './view';
+import { jobLabel } from './words';
 
 const SPEEDS = [1, 2, 4, 0.5];
 /** Reduced motion steps one event per tick, at speed 1. */
@@ -14,10 +15,6 @@ const STEP_MS = 1000;
 
 function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function jobLabel(job: TraceJobSummary): string {
-  return [job.source, job.project, job.job].filter(Boolean).join(' / ');
 }
 
 function isOpen(listed: TraceJobSummary, job: TraceJob | undefined): boolean {
@@ -58,8 +55,12 @@ function useReplay(playing: boolean, speed: number) {
 
 /** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
 export function BarControls({ job }: { job?: TraceJob }) {
-  const { jobs, open, playing, speed, range, compress, hidden, picked, query, step, nextProblem, search } = useTrace();
+  const { jobs, opened, open, showOpened, playing, speed, range, compress, hidden, picked, query, step, nextProblem, search } =
+    useTrace();
   useReplay(playing, speed);
+  const listed = jobs.findIndex((j) => isOpen(j, job));
+  const openedAt = opened.findIndex((o) => o.job === job);
+  const jobValue = listed >= 0 ? `listed:${listed}` : openedAt >= 0 ? `opened:${openedAt}` : '';
   const problems = job ? eventsOf(job).filter(isProblem).length : 0;
   const filters = filtersText({ range, hidden, picked, query });
   const time = job && axisOf(job, compress);
@@ -67,17 +68,32 @@ export function BarControls({ job }: { job?: TraceJob }) {
     useTrace.setState({ range: [0, 1], hidden: new Set(), picked: new Set(), query: '', phase: undefined, playing: false });
   return (
     <div className="bar-controls">
-      {jobs.length > 1 && (
+      {jobs.length + opened.length > 1 && (
         <select
           aria-label="Job"
-          value={jobs.findIndex((j) => isOpen(j, job))}
-          onChange={(e) => open(jobs[Number(e.target.value)])}
+          value={jobValue}
+          onChange={(e) => {
+            const [group, index] = e.target.value.split(':');
+            if (group === 'opened') showOpened(opened[Number(index)]);
+            else open(jobs[Number(index)]);
+          }}
         >
-          {jobs.map((j, index) => (
-            <option key={index} value={index}>
-              {jobLabel(j)}
-            </option>
-          ))}
+          <optgroup label="This machine">
+            {jobs.map((j, index) => (
+              <option key={`listed:${index}`} value={`listed:${index}`}>
+                {jobLabel(j)}
+              </option>
+            ))}
+          </optgroup>
+          {opened.length > 0 && (
+            <optgroup label="Opened files">
+              {opened.map((o, index) => (
+                <option key={`opened:${index}`} value={`opened:${index}`}>
+                  {jobLabel(o.job)}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       )}
       <button className="btn" onClick={() => useTrace.setState({ playing: !playing })}>

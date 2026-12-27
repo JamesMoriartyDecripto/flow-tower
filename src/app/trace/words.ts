@@ -24,6 +24,13 @@ export function phaseLine(events: TraceEvent[]): string {
   return parts.join(' · ');
 }
 
+/** A job's name in a select: "flow-tower #525" for a numeric job, "flow-tower · name" for another. */
+export function jobLabel({ source, project, job }: { source: string; project?: string | null; job?: string | null }): string {
+  const name = project ?? source;
+  if (!job) return name;
+  return /^\d+$/.test(job) ? `${name} #${job}` : `${name} · ${job}`;
+}
+
 /** What became of one objection, with the reason when one is recorded. */
 export function outcomeLine(finding: TraceFinding): string {
   const word = OUTCOME_WORDS[finding.outcome ?? 'unknown'];

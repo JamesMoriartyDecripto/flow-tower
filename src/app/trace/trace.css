@@ -57,7 +57,7 @@
   align-items: center;
   flex: 0 0 auto;
   gap: 6px;
-  padding: 6px 8px;
+  padding: 6px 42px 6px 8px;
   font: 500 14px var(--ui);
 }
 
@@ -296,6 +296,12 @@
   width: 4px;
 }
 
+.legend-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
 .legend-key i {
   display: inline-block;
   width: 8px;
@@ -351,12 +357,18 @@
 }
 
 .trace-detail .figures dd {
+  margin: 0;
   font: 600 16px var(--ui);
 }
 
 .trace-detail .figures dt {
+  margin: 0;
   font: 11px var(--mono);
   color: var(--dim);
+}
+
+.trace-detail > .panel-scroll {
+  padding-bottom: 14px;
 }
 
 .trace-detail .row {

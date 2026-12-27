@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceFinding, TraceRun } from '../src/core/trace';
-import { countOf, outcomeLine, phaseLine } from '../src/app/trace/words';
+import { countOf, jobLabel, outcomeLine, phaseLine } from '../src/app/trace/words';
 
 function finding(over: Partial<TraceFinding> = {}): TraceFinding {
   return { id: 'f', severity: 'medium', what: 'x', ...over };
@@ -40,6 +40,20 @@ describe('phaseLine', () => {
 
   it('reads a phase with no runs as zero', () => {
     expect(phaseLine([])).toBe('0 runs · $0.000 · 0 objections');
+  });
+});
+
+describe('jobLabel', () => {
+  it('shows a numeric job with a hash', () => {
+    expect(jobLabel({ source: 'squad', project: 'flow-tower', job: '525' })).toBe('flow-tower #525');
+  });
+
+  it('shows any other job after a middle dot', () => {
+    expect(jobLabel({ source: 'squad', project: 'flow-tower', job: 'nightly' })).toBe('flow-tower · nightly');
+  });
+
+  it('names a job with no project by its source', () => {
+    expect(jobLabel({ source: 'squad', project: null, job: '7' })).toBe('squad #7');
   });
 });
 

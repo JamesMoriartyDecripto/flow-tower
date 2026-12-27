@@ -41,6 +41,7 @@ interface TraceState extends View {
   refresh(): Promise<TraceJobSummary[]>;
   open(key: JobKey): Promise<void>;
   openFile(file: OpenedFile): void;
+  showOpened(entry: OpenedJob): void;
   removeOpened(job: TraceJob): void;
   goTo(space: Space): Promise<void>;
   setRange(range: [number, number]): void;
@@ -115,6 +116,11 @@ export const useTrace = create<TraceState>()((set, get) => ({
     latestOpen++;
     setTexts(file.texts);
     set({ opened: withOpened(get().opened, file), ...viewDefaults(), job: file.job, status: 'idle' });
+  },
+
+  showOpened(entry) {
+    latestOpen++;
+    set({ ...viewDefaults(), job: entry.job, status: 'idle' });
   },
 
   removeOpened(job) {

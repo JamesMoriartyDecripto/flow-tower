@@ -49,7 +49,8 @@ export function App() {
   const error = useStore((s) => s.error);
   const selected = useStore((s) => s.selected);
   const quality = useStore((s) => s.quality);
-  const inTower = useTrace((s) => s.space) === 'tower';
+  const space = useTrace((s) => s.space);
+  const inTower = space === 'tower';
   const themeRev = usePrefs((s) => s.themeRev);
   const hints = usePrefs((s) => s.hints);
   const hubOpen = useHub((s) => s.open);
@@ -72,7 +73,7 @@ export function App() {
       >
         <Suspense fallback={null}>
           {inTower && <TowerScene key={themeRev} />}
-          {!inTower && <TimeTower />}
+          {space === 'trace' && <TimeTower />}
           <FrameDriver />
           <Effects />
           <Snapshot />
