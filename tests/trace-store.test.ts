@@ -231,33 +231,46 @@ describe('trace store: events', () => {
   });
 });
 
-describe('trace store: stepping the playhead', () => {
+describe('trace store: stepping through events', () => {
   beforeEach(() => {
     useTrace.setState({ job });
   });
 
-  it('steps forward to the next event end and back to the previous one', () => {
-    const { step } = useTrace.getState();
-    useTrace.setState({ head: 0 });
-    step(1);
-    const first = useTrace.getState().head;
-    expect(first).toBeLessThan(1);
-    step(1);
-    expect(useTrace.getState().head).toBeGreaterThan(first);
-    step(-1);
-    expect(useTrace.getState().head).toBe(first);
-  });
-
-  it('does nothing before the first event end', () => {
-    useTrace.setState({ head: 0 });
-    useTrace.getState().step(-1);
-    expect(useTrace.getState().head).toBe(0);
-  });
-
-  it('does nothing after the last event end', () => {
-    useTrace.setState({ head: 1 });
+  it('opens the first event going forward and the last going back when none is open', () => {
     useTrace.getState().step(1);
-    expect(useTrace.getState().head).toBe(1);
+    expect(useTrace.getState().event).toBe('p1');
+    useTrace.setState({ event: undefined });
+    useTrace.getState().step(-1);
+    expect(useTrace.getState().event).toBe('r2');
+  });
+
+  it('opens the next and the previous event in time order', () => {
+    useTrace.setState({ event: 'a1' });
+    useTrace.getState().step(1);
+    expect(useTrace.getState().event).toBe('r1');
+    useTrace.getState().step(-1);
+    expect(useTrace.getState().event).toBe('a1');
+  });
+
+  it('stays on the first and the last event at either end', () => {
+    useTrace.setState({ event: 'r2' });
+    useTrace.getState().step(1);
+    expect(useTrace.getState().event).toBe('r2');
+    useTrace.setState({ event: 'p1' });
+    useTrace.getState().step(-1);
+    expect(useTrace.getState().event).toBe('p1');
+  });
+
+  it('skips events on a hidden track', () => {
+    useTrace.setState({ event: 'a1', hidden: new Set(['reviewer']) });
+    useTrace.getState().step(1);
+    expect(useTrace.getState().event).toBe('r2');
+  });
+
+  it('steps only through picked events when any are picked', () => {
+    useTrace.setState({ event: 'p1', picked: new Set(['p1', 'r2']) });
+    useTrace.getState().step(1);
+    expect(useTrace.getState().event).toBe('r2');
   });
 });
 
@@ -273,10 +286,10 @@ describe('trace store: problems, tracks, picks, search', () => {
     expect(useTrace.getState().event).toBe('r2');
   });
 
-  it('keeps the event when there is no later problem', () => {
+  it('goes back to the first problem after the last one', () => {
     useTrace.setState({ event: 'r2' });
     useTrace.getState().nextProblem();
-    expect(useTrace.getState().event).toBe('r2');
+    expect(useTrace.getState().event).toBe('r1');
   });
 
   it('hides one track and shows it again on a second toggle', () => {

@@ -72,7 +72,9 @@ export function isProblem(event: TraceEvent): boolean {
   return event.failed || event.run?.verdict === 'changes' || !!event.run?.findings.some((f) => f.severity === 'high');
 }
 
-function trackOf(event: TraceEvent): string {
+export const eventsOf = (job: TraceJob): TraceEvent[] => job.phases.flatMap((p) => p.events);
+
+export function trackOf(event: TraceEvent): string {
   return event.run?.agent ?? event.who;
 }
 

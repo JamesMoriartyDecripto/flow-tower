@@ -1,5 +1,6 @@
 import type { TraceEvent, TraceJob, TracePhase } from '../../core/trace';
 import { axis, type TimeAxis } from './time';
+import { eventsOf, trackOf } from './view';
 
 /** Wraps a function so that a call with the same arguments (by reference) returns the previous result. */
 function memo<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
@@ -11,10 +12,6 @@ function memo<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R 
     return result;
   };
 }
-
-const eventsOf = (job: TraceJob): TraceEvent[] => job.phases.flatMap((p) => p.events);
-
-const trackOf = (event: TraceEvent): string => event.run?.agent ?? event.who;
 
 function matchesQuery(event: TraceEvent, needle: string): boolean {
   const names = [event.title, event.run?.agent, ...(event.run?.files ?? []), ...(event.run?.steps.map((s) => s.name) ?? [])];

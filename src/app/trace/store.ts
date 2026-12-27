@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { TraceEvent, TraceJob } from '../../core/trace';
+import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
-import { axis, type TimeAxis } from './time';
-import { isProblem, phaseSpans, tracksOf, type Metric } from './view';
+import { axisOf, focusedEvents, shownEvents } from './selectors';
+import { eventsOf, isProblem, phaseSpans, trackOf, tracksOf, type Metric } from './view';
 
 export type Space = 'tower' | 'trace' | 'analysis';
 
@@ -63,10 +63,6 @@ function clampRange(a: number, b: number): [number, number] {
   const hi = Math.min(Math.max(a, b), 1);
   return [lo, Math.max(hi, lo + MIN_SPAN)];
 }
-
-const eventsOf = (job: TraceJob): TraceEvent[] => job.phases.flatMap((p) => p.events);
-
-const axisOf = (job: TraceJob, compress: boolean): TimeAxis => axis(eventsOf(job), compress);
 
 /** A failed request, a refusal and a body that is not JSON all answer undefined: the list is then empty. */
 async function getJson<T>(url: string): Promise<T | undefined> {
@@ -134,7 +130,7 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const time = axisOf(job, compress);
     const from = time.x(event.start);
     const to = time.x(event.end);
-    const track = event.run?.agent ?? event.who;
+    const track = trackOf(event);
     const inside = from >= range[0] && to <= range[1];
     set({
       event: id,
@@ -145,19 +141,22 @@ export const useTrace = create<TraceState>()((set, get) => ({
   },
 
   step(direction) {
-    const { job, compress, head } = get();
+    const { job, compress, range, hidden, picked, query, event } = get();
     if (!job) return;
-    const time = axisOf(job, compress);
-    const ends = [...new Set(eventsOf(job).map((e) => time.x(e.end)))].sort((a, b) => a - b);
-    const next = direction > 0 ? ends.find((x) => x > head) : ends.filter((x) => x < head).at(-1);
-    if (next !== undefined) set({ head: next });
+    const focused = focusedEvents(shownEvents(job, compress, range, hidden), picked, query);
+    const at = focused.findIndex((e) => e.id === event);
+    const last = focused.length - 1;
+    const target = at < 0 ? (direction > 0 ? 0 : last) : Math.min(Math.max(at + direction, 0), last);
+    const next = focused[target];
+    if (next && next.id !== event) get().openEvent(next.id);
   },
 
   nextProblem() {
     const { job, event } = get();
     if (!job) return;
     const events = eventsOf(job);
-    const next = events.slice(events.findIndex((e) => e.id === event) + 1).find(isProblem);
+    const at = events.findIndex((e) => e.id === event);
+    const next = events.slice(at + 1).find(isProblem) ?? events.find(isProblem);
     if (next) get().openEvent(next.id);
   },
 
