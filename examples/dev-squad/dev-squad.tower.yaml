@@ -465,7 +465,7 @@ layers:
         runtime: laptop
         type: output
         label: Trace and Analysis
-        description: "#525. Two workspaces of the viewer beside Tower. They show only the jobs of the tower on screen (#530). Trace shows what one job did, phase by phase, on a time bar that replays it, and says who works, on which call and what failed (#532); Analysis its time, cost and reviews, for the part of the bar in view. Figures come from code, and a run opens the tower node that did it when that tower is on screen."
+        description: "#525. Two workspaces of the viewer beside Tower. They show only the jobs of the tower on screen (#530). Trace shows what one job did, phase by phase, on a time bar that replays it and says who works and what failed (#532); Analysis its time, cost and reviews, for the part of the bar in view. Figures come from code, and a run opens the tower node that did it when that tower is on screen."
         meta: { jobs: "Those that name the tower on screen or one it is nested in. The same tower in another project is listed apart; a tower with no job says so." }
         files: [README.md]
       - id: trace_file
