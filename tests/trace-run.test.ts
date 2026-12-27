@@ -5,6 +5,7 @@ import { plainEvent, runEvent } from '../src/core/trace-run';
 const run = (over: Partial<TraceRunRow> = {}): TraceRunRow => ({
   id: 'coder-1',
   source: 'squad',
+  tower: null,
   project: 'flow-tower',
   job: '525',
   phase: 'write',
@@ -28,6 +29,7 @@ const run = (over: Partial<TraceRunRow> = {}): TraceRunRow => ({
 const row = (over: Partial<TraceEventRow>): TraceEventRow => ({
   id: 'e-1',
   source: 'squad',
+  tower: null,
   runId: 'coder-1',
   project: 'flow-tower',
   job: '525',

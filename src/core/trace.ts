@@ -78,6 +78,7 @@ export interface TraceJob {
   project?: string;
   job?: string;
   title?: string;
+  tower?: string;
   phases: TracePhase[];
 }
 
@@ -85,6 +86,7 @@ export interface TraceJob {
 export interface TraceRunRow {
   id: string;
   source: string;
+  tower: string | null;
   project: string | null;
   job: string | null;
   phase: string | null;
@@ -108,6 +110,7 @@ export interface TraceRunRow {
 export interface TraceEventRow {
   id: string;
   source: string;
+  tower: string | null;
   runId: string | null;
   project: string | null;
   job: string | null;

@@ -156,7 +156,7 @@ describe('Trace voice tools', () => {
   });
 
   it('opens a job by its number in trace_jobs and by its issue number', async () => {
-    const summary = (job: string) => ({ source: 'local', project: 'flow-tower', job, start: 1, end: 2, runs: 1, cost: 0, failed: 0 });
+    const summary = (job: string) => ({ source: 'local', tower: null, project: 'flow-tower', job, start: 1, end: 2, runs: 1, cost: 0, failed: 0 });
     const fetched = vi.fn(async (_url: string) => new Response(JSON.stringify(job)));
     vi.stubGlobal('fetch', fetched);
     useTrace.setState({ jobs: [summary('529'), summary('530')] });

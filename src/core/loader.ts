@@ -3,6 +3,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseDocument } from 'yaml';
 import type { z } from 'zod';
+import { repoName } from '../server/repo-name.ts';
 import { TowerSchema, type TowerDef } from './schema.ts';
 import { parseEdge } from './edges.ts';
 import { isForbidden, isForbiddenSync, realOrSelf, userHome, within } from './secrets.ts';
@@ -15,6 +16,8 @@ export interface LoadResult {
   roots: Map<string, string>;
   /** Tower id -> absolute tower file: where the id came from, e.g. to tell which machine shared it (#165). */
   files: Map<string, string>;
+  /** Tower id -> the name of the project folder it comes from, for the trace view. */
+  repos: Map<string, string>;
   /** Every file the workspace depends on, for live reload. */
   watched: Set<string>;
   /**
@@ -216,6 +219,7 @@ export async function loadLibrary(entries: string[], opts: LoadOptions = {}): Pr
     workspace: { projects: [], towers: {}, loadedAt: new Date().toISOString() },
     roots: new Map(),
     files: new Map(),
+    repos: new Map(),
     watched: new Set(),
     referenced: new Set(),
     missing: new Set(),
@@ -231,6 +235,7 @@ export async function loadLibrary(entries: string[], opts: LoadOptions = {}): Pr
     result.workspace.towers[id] = tower;
     result.roots.set(id, root);
     result.files.set(id, file);
+    result.repos.set(id, repoName(project));
     for (const n of nested) {
       if (!projects.has(n.abs)) projects.set(n.abs, opts.projectOf?.(n.abs) ?? project);
       const nid = idOf(n.abs);

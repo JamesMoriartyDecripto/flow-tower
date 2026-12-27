@@ -8,6 +8,7 @@ function run(id: string, agent: string, started: number, ended: number, extra: P
   return {
     id,
     source: 'squad',
+    tower: null,
     project: 'flow-tower',
     job: '525',
     phase: null,
@@ -33,6 +34,7 @@ function row(id: string, kind: string, started: number, extra: Partial<TraceEven
   return {
     id,
     source: 'squad',
+    tower: null,
     runId: null,
     project: 'flow-tower',
     job: '525',
@@ -135,6 +137,14 @@ describe('buildJob', () => {
     ];
     expect(buildJob(KEY, [], steps).title).toBe('feat: a');
     expect(buildJob(KEY, [], steps.slice(1)).title).toBe('feat: b');
+  });
+
+  it('takes the tower of its runs, else of its events, and gives none when no row has one', () => {
+    const withRun = buildJob(KEY, [run('r1', 'developer', 1, 2, { tower: 'Sales' })], [row('e1', 'check', 3, { tower: 'Ops' })]);
+    expect(withRun.tower).toBe('Sales');
+    const eventsOnly = buildJob(KEY, [], [row('e1', 'check', 3, { tower: 'Ops' }), row('e2', 'check', 4, { tower: 'Sales' })]);
+    expect(eventsOnly.tower).toBe('Sales');
+    expect(buildJob(KEY, [run('r1', 'developer', 1, 2)], []).tower).toBeUndefined();
   });
 
   it('titles a job made only of step commits', () => {

@@ -18,6 +18,7 @@ function run(id: string, agent: string, startMin: number, endMin: number, extra:
   return {
     id,
     source: KEY.source,
+    tower: null,
     project: KEY.project,
     job: KEY.job,
     phase: null,
@@ -44,6 +45,7 @@ function row(id: string, kind: string, atMin: number, extra: Partial<TraceEventR
   return {
     id,
     source: KEY.source,
+    tower: null,
     runId: null,
     project: KEY.project,
     job: KEY.job,
@@ -101,6 +103,7 @@ export async function mockTraces(page: Page, { jobs }: { jobs: number }): Promis
   const job = demoJob();
   const summary: TraceJobSummary = {
     source: KEY.source,
+    tower: null,
     project: KEY.project,
     job: KEY.job,
     start: T0,

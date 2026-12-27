@@ -85,6 +85,11 @@ function idOf(key: Key): string {
   return parts.length > 0 ? parts.join(' ') : key.source;
 }
 
+/** The largest tower id among the rows that have one, or undefined when none has. */
+function towerOf(rows: { tower: string | null }[]): string | undefined {
+  return rows.reduce<string | undefined>((max, { tower }) => (tower !== null && (max === undefined || tower > max) ? tower : max), undefined);
+}
+
 function titleOf(events: TraceEventRow[]): string | undefined {
   const sorted = [...events].sort((a, b) => a.started - b.started);
   const issue = sorted.find((e) => e.kind === 'issue');
@@ -108,6 +113,7 @@ export function buildJob(key: Key, runs: TraceRunRow[], events: TraceEventRow[])
     project: key.project ?? undefined,
     job: key.job ?? undefined,
     title: titleOf(events),
+    tower: towerOf(runs) ?? towerOf(events),
     phases: phasesOf(groupPhases([...runEvents, ...plain].sort(byStart))),
   };
 }

@@ -23,17 +23,17 @@ afterEach(() => {
 /** Writes two jobs of source "squad" through the real store, then closes it so the file is complete. */
 async function seed(path: string): Promise<void> {
   const store = await openStore(path, T0);
-  store.startRun({ id: 'r1', source: 'squad', project: 'p', job: 7, agent: 'coder', started: T0 });
+  store.startRun({ id: 'r1', source: 'squad', tower: 'Sales', project: 'p', job: 7, agent: 'coder', started: T0 });
   store.addEvent({ id: 'e1', source: 'squad', runId: 'r1', project: 'p', job: 7, kind: 'tool', name: 'read', started: T0 + 10, ended: T0 + 20, input: 'the prompt', output: 'the answer' });
   store.endRun('r1', { ended: T0 + 30, outcome: 'finish', cost: 0.25, promptTokens: 3, cachedTokens: 0, outputTokens: 4 });
-  store.startRun({ id: 'r2', source: 'squad', project: 'p', job: 7, agent: 'reviewer', started: T0 + 40 });
+  store.startRun({ id: 'r2', source: 'squad', tower: 'Ops', project: 'p', job: 7, agent: 'reviewer', started: T0 + 40 });
   store.endRun('r2', { ended: T0 + 50, outcome: 'error', cost: 0.5 });
   store.addEvent({ id: 'e2', source: 'squad', project: 'p', job: 8, kind: 'check', name: 'lint', started: T0 + 100, ended: T0 + 200 });
   store.close();
 }
 
 describe('trace reader', () => {
-  it('lists each job with its run count, cost and failed runs, latest end first', async () => {
+  it('lists each job with its tower, run count, cost and failed runs, latest end first', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
     const reader = await openTraces(path);
@@ -41,8 +41,8 @@ describe('trace reader', () => {
     const jobs = reader.jobs();
     reader.close();
     expect(jobs).toEqual([
-      { source: 'squad', project: 'p', job: '8', start: T0 + 100, end: T0 + 200, runs: 0, cost: null, failed: 0 },
-      { source: 'squad', project: 'p', job: '7', start: T0, end: T0 + 50, runs: 2, cost: 0.75, failed: 1 },
+      { source: 'squad', tower: null, project: 'p', job: '8', start: T0 + 100, end: T0 + 200, runs: 0, cost: null, failed: 0 },
+      { source: 'squad', tower: 'Sales', project: 'p', job: '7', start: T0, end: T0 + 50, runs: 2, cost: 0.75, failed: 1 },
     ]);
   });
 

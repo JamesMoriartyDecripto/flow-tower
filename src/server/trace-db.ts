@@ -14,6 +14,7 @@ const BUSY_TIMEOUT_MS = 250;
 /** One job of one source: its runs and events summed. `failed` counts runs whose outcome is not finish. */
 export interface TraceJobSummary {
   source: string;
+  tower: string | null;
   project: string | null;
   job: string | null;
   start: number;
@@ -88,21 +89,22 @@ export async function openTraces(path: string): Promise<TraceReader | undefined>
 
 function readerOf(db: DatabaseSync): TraceReader {
   const jobsStmt = db.prepare(`
-    SELECT source, project, job, MIN(started) AS start, MAX(ended) AS "end", SUM(isRun) AS runs, SUM(cost) AS cost,
+    SELECT source, COALESCE(MAX(CASE WHEN isRun THEN tower END), MAX(tower)) AS tower, project, job,
+      MIN(started) AS start, MAX(ended) AS "end", SUM(isRun) AS runs, SUM(cost) AS cost,
       SUM(isRun AND outcome IS NOT NULL AND outcome <> 'finish') AS failed
     FROM (
-      SELECT source, project, job, started, ended, 1 AS isRun, cost, outcome FROM runs
+      SELECT source, tower, project, job, started, ended, 1 AS isRun, cost, outcome FROM runs
       UNION ALL
-      SELECT source, project, job, started, ended, 0, NULL, NULL FROM events
+      SELECT source, tower, project, job, started, ended, 0, NULL, NULL FROM events
     )
     GROUP BY source, project, job ORDER BY "end" DESC LIMIT ${JOB_LIMIT}`);
   const runsStmt = db.prepare(`
-    SELECT id, source, project, job, phase, agent, model, node, commit_sha AS commitSha, parent_id AS parentId,
+    SELECT id, source, tower, project, job, phase, agent, model, node, commit_sha AS commitSha, parent_id AS parentId,
       config_hash AS configHash, started, ended, outcome, mode, cost, prompt_tokens AS promptTokens,
       cached_tokens AS cachedTokens, output_tokens AS outputTokens
     FROM runs WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid`);
   const eventsStmt = db.prepare(`
-    SELECT e.id, e.source, e.run_id AS runId, e.project, e.job, e.phase, e.kind, e.name, e.started, e.ended, e.status,
+    SELECT e.id, e.source, e.tower, e.run_id AS runId, e.project, e.job, e.phase, e.kind, e.name, e.started, e.ended, e.status,
       e.data, e.input, length(ti.body) AS inputSize, e.output, length(tu.body) AS outputSize
     FROM events e LEFT JOIN texts ti ON ti.hash = e.input LEFT JOIN texts tu ON tu.hash = e.output
     WHERE e.source IS ? AND e.project IS ? AND e.job IS ? ORDER BY e.started, e.rowid`);

@@ -17,6 +17,7 @@ type Req = { method: string; url: string; headers: Record<string, string>; socke
 interface Sent { status: number; headers: Record<string, string>; body: string }
 
 const LOOPBACK = '127.0.0.1';
+const NO_REPOS = () => ({});
 const request = (method: string, url: string, headers: Record<string, string> = {}, remoteAddress = LOOPBACK): Req => ({
   method,
   url,
@@ -70,29 +71,50 @@ describe('traces route: the list (#525)', () => {
   it('lists the jobs of the store as JSON with no-store and nosniff', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const res = await call(tracesHandler(path), get('/'));
+    const res = await call(tracesHandler(path, NO_REPOS), get('/'));
 
     expect(res.status).toBe(200);
     expect(res.headers['Content-Type']).toBe('application/json');
     expect(res.headers['Cache-Control']).toBe('no-store');
     expect(res.headers['X-Content-Type-Options']).toBe('nosniff');
     expect(JSON.parse(res.body).jobs).toEqual([
-      { source: 'squad', project: 'p', job: '7', start: T0, end: T0 + 30, runs: 1, cost: 0.25, failed: 0 },
+      { source: 'squad', tower: null, project: 'p', job: '7', start: T0, end: T0 + 30, runs: 1, cost: 0.25, failed: 0 },
     ]);
+  });
+
+  it('gives each job the tower of its runs, and lists the tower of its rows', async () => {
+    const path = join(tempDir(), 'runs.db');
+    const store = await openStore(path, T0);
+    store.startRun({ id: 'r1', source: 'squad', tower: 'Sales', project: 'p', job: 9, agent: 'coder', started: T0 });
+    store.addEvent({ id: 'e1', source: 'squad', tower: 'Sales', project: 'p', job: 9, kind: 'tool', name: 'read', started: T0 + 1, ended: T0 + 2 });
+    store.close();
+    const res = await call(tracesHandler(path, NO_REPOS), get('/'));
+
+    expect(JSON.parse(res.body).jobs).toEqual([
+      expect.objectContaining({ project: 'p', job: '9', tower: 'Sales' }),
+    ]);
+  });
+
+  it('answers the repos of the loaded towers next to the jobs', async () => {
+    const path = join(tempDir(), 'runs.db');
+    await seed(path);
+    const res = await call(tracesHandler(path, () => ({ 'sales.tower': 'flow-tower' })), get('/'));
+
+    expect(JSON.parse(res.body)).toMatchObject({ repos: { 'sales.tower': 'flow-tower' } });
   });
 
   it('answers an empty list when the store is missing', async () => {
     const path = join(tempDir(), 'runs.db');
-    const res = await call(tracesHandler(path), get('/'));
+    const res = await call(tracesHandler(path, NO_REPOS), get('/'));
 
     expect(res.status).toBe(200);
-    expect(JSON.parse(res.body)).toEqual({ jobs: [] });
+    expect(JSON.parse(res.body)).toEqual({ jobs: [], repos: {} });
   });
 
   it('answers 500 with no detail of the error when the store is not a database', async () => {
     const path = join(tempDir(), 'runs.db');
     writeFileSync(path, 'this is not sqlite');
-    const res = await call(tracesHandler(path), get('/'));
+    const res = await call(tracesHandler(path, NO_REPOS), get('/'));
 
     expect(res.status).toBe(500);
     expect(JSON.parse(res.body)).toEqual({ error: 'the records cannot be read' });
@@ -103,7 +125,7 @@ describe('traces route: one job and its text (#525)', () => {
   it('answers the job built from its rows, with a job that has no events as 404', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler(path);
+    const handler = tracesHandler(path, NO_REPOS);
     const job = await call(handler, get('/job?source=squad&project=p&job=7'));
 
     expect(job.status).toBe(200);
@@ -117,7 +139,7 @@ describe('traces route: one job and its text (#525)', () => {
     store.startRun({ id: 'r1', source: 'squad', project: 'p', job: 8, agent: 'coder', started: T0 });
     store.endRun('r1', { ended: T0 + 5, outcome: 'finish' });
     store.close();
-    const job = await call(tracesHandler(path), get('/job?source=squad&project=p&job=8'));
+    const job = await call(tracesHandler(path, NO_REPOS), get('/job?source=squad&project=p&job=8'));
 
     expect(job.status).toBe(200);
     expect(JSON.parse(job.body)).toMatchObject({ id: 'p #8', phases: [{ name: 'Build', kind: 'work' }] });
@@ -126,7 +148,7 @@ describe('traces route: one job and its text (#525)', () => {
   it('answers a malformed URL with an error status and goes on serving the next request', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler(path);
+    const handler = tracesHandler(path, NO_REPOS);
     const bad = await call(handler, get('//'));
     expect([400, 500]).toContain(bad.status);
     expect((await call(handler, get('/'))).status).toBe(200);
@@ -135,7 +157,7 @@ describe('traces route: one job and its text (#525)', () => {
   it('answers 500 for a job when the store is not a database', async () => {
     const path = join(tempDir(), 'runs.db');
     writeFileSync(path, 'this is not sqlite');
-    const job = await call(tracesHandler(path), get('/job?source=squad&project=p&job=7'));
+    const job = await call(tracesHandler(path, NO_REPOS), get('/job?source=squad&project=p&job=7'));
 
     expect(job.status).toBe(500);
     expect(JSON.parse(job.body)).toEqual({ error: 'the records cannot be read' });
@@ -144,7 +166,7 @@ describe('traces route: one job and its text (#525)', () => {
   it('answers the stored text of a hash as text/plain, 400 for a bad hash and 404 for a hash that is gone', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler(path);
+    const handler = tracesHandler(path, NO_REPOS);
     const text = await call(handler, get(`/text?hash=${sha(ANSWER)}`));
 
     expect(text.status).toBe(200);
@@ -159,25 +181,26 @@ describe('traces route: who may read (#525)', () => {
   it('serves a request from this machine, over loopback IPv4 and IPv6', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler(path);
+    const handler = tracesHandler(path, NO_REPOS);
 
     expect((await call(handler, get('/', {}, '127.0.0.1'))).status).toBe(200);
     expect((await call(handler, get('/', {}, '::ffff:127.0.0.1'))).status).toBe(200);
   });
 
-  it('refuses a request from another machine with 403', async () => {
+  it('refuses a request from another machine with 403, so no repo name leaves it', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const res = await call(tracesHandler(path), get('/', {}, '192.168.1.20'));
+    const res = await call(tracesHandler(path, () => ({ 'sales.tower': 'flow-tower' })), get('/', {}, '192.168.1.20'));
 
     expect(res.status).toBe(403);
+    expect(res.body).not.toContain('flow-tower');
     expect(JSON.parse(res.body).error).toBe('the traces are for this machine only');
   });
 
   it('refuses a request forwarded from another machine, whatever its socket says', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const forwarded = await call(tracesHandler(path), get('/', { 'x-forwarded-for': '203.0.113.9' }));
+    const forwarded = await call(tracesHandler(path, NO_REPOS), get('/', { 'x-forwarded-for': '203.0.113.9' }));
 
     expect(forwarded.status).toBe(403);
   });
@@ -185,7 +208,7 @@ describe('traces route: who may read (#525)', () => {
   it('refuses a cross-site request with 403, and a non-GET with 405 and Allow', async () => {
     const path = join(tempDir(), 'runs.db');
     await seed(path);
-    const handler = tracesHandler(path);
+    const handler = tracesHandler(path, NO_REPOS);
     const cross = await call(handler, get('/', { origin: 'http://evil.example' }));
     expect(cross.status).toBe(403);
 
