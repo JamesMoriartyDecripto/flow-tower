@@ -7,7 +7,7 @@ function run(overrides: Partial<TraceRun> = {}): TraceRun {
 }
 
 function step(name: string): TraceStep {
-  return { kind: 'tool', name, failed: false, start: 0, end: 1, tone: 'read', untimed: false, cut: false };
+  return { kind: 'tool', name, failed: false, start: 0, end: 1, tone: 'read', cut: false };
 }
 
 const write: TraceEvent = {

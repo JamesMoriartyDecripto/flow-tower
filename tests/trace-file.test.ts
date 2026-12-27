@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packJob, textHashes, unpackJob } from '../src/core/trace-file';
-import type { TraceEvent, TraceJob } from '../src/core/trace';
+import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
 
 const HASH = 'a'.repeat(64);
 const BODY = 'the body of a long text';
@@ -151,6 +151,25 @@ describe('trace file refusals', () => {
     await expect(unpackJob(await raw(j))).rejects.toThrow('not a valid timeline');
   });
 
+  it('opens a file that still carries fields the format dropped, and leaves them out', async () => {
+    const run = {
+      agent: 'reviewer',
+      calls: 0,
+      rebuilt: false,
+      inputs: [],
+      files: [],
+      parentId: 'p1',
+      findings: [{ id: 'f1', severity: 'high', what: 'x', laterEvent: 'e2' }],
+      steps: [{ kind: 'call', name: 'read', failed: false, start: MADE, end: MADE, tone: 'read', untimed: true, cut: false }],
+    };
+    const legacy = { ...job([event('e1', { run: run as TraceRun })]), url: 'https://example.com/job' };
+    const out = await unpackJob(await raw(legacy as TraceJob));
+    expect(out.job).not.toHaveProperty('url');
+    expect(out.job.phases[0].events[0].run?.findings[0]).not.toHaveProperty('laterEvent');
+    expect(out.job.phases[0].events[0].run).not.toHaveProperty('parentId');
+    expect(out.job.phases[0].events[0].run?.steps[0]).not.toHaveProperty('untimed');
+  });
+
   it('refuses a javascript: url and accepts an https one', async () => {
     const bad = job([event('e1', { url: 'javascript:alert(1)' })]);
     await expect(unpackJob(await raw(bad))).rejects.toThrow('not a valid timeline');
@@ -182,7 +201,7 @@ describe('trace file without prompts', () => {
     event('e1', {
       run: {
         agent: 'reviewer', calls: 1, rebuilt: false, inputs: [{ name: 'prompt', text: refs.input }], files: [], findings: [],
-        steps: [{ kind: 'call', name: 'read', failed: false, start: MADE, end: MADE, tone: 'read', untimed: false, cut: false, input: refs.stepInput, output: refs.stepOutput }],
+        steps: [{ kind: 'call', name: 'read', failed: false, start: MADE, end: MADE, tone: 'read', cut: false, input: refs.stepInput, output: refs.stepOutput }],
       },
     }),
     event('e2', { who: 'model', kind: 'answer', text: refs.model }),

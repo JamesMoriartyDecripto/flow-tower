@@ -43,24 +43,6 @@ function withDecisions(ev: TraceEvent, decided: Map<string, TraceEventRow>): Tra
   return { ...ev, run: { ...run, findings: run.findings.map((f) => decide(f, decided.get(f.id))) } };
 }
 
-function sameFile(a: string, b: string): boolean {
-  const x = a.replace(/:\d+$/, '');
-  const y = b.replace(/:\d+$/, '');
-  return x === y || x.endsWith(`/${y}`) || y.endsWith(`/${x}`);
-}
-
-function laterOf(f: TraceFinding, ev: TraceEvent, sorted: TraceEvent[]): string | undefined {
-  const file = f.file;
-  if (file === undefined) return undefined;
-  return sorted.find((s) => s !== ev && s.run !== undefined && s.start >= ev.end && s.run.files.some((x) => sameFile(x, file)))?.id;
-}
-
-function withLater(ev: TraceEvent, sorted: TraceEvent[]): TraceEvent {
-  const run = ev.run;
-  if (!run) return ev;
-  return { ...ev, run: { ...run, findings: run.findings.map((f) => ({ ...f, laterEvent: laterOf(f, ev, sorted) })) } };
-}
-
 function kindOf(ev: TraceEvent, worked: boolean): PhaseKind | undefined {
   const run = ev.run;
   if (run) {
@@ -119,7 +101,6 @@ export function buildJob(key: Key, runs: TraceRunRow[], events: TraceEventRow[])
   const runEvents = runs
     .map((row) => withDecisions(runEvent(row, events.filter((e) => e.runId === row.id), now), decided))
     .sort(byStart);
-  const withLaterRuns = runEvents.map((ev) => withLater(ev, runEvents));
   const plain = events.filter((e) => e.runId === null).map(plainEvent);
   return {
     id: idOf(key),
@@ -127,6 +108,6 @@ export function buildJob(key: Key, runs: TraceRunRow[], events: TraceEventRow[])
     project: key.project ?? undefined,
     job: key.job ?? undefined,
     title: titleOf(events),
-    phases: phasesOf(groupPhases([...withLaterRuns, ...plain].sort(byStart))),
+    phases: phasesOf(groupPhases([...runEvents, ...plain].sort(byStart))),
   };
 }

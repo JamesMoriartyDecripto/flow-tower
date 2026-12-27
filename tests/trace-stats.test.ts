@@ -9,7 +9,7 @@ function finding(over: Partial<TraceFinding> = {}): TraceFinding {
 }
 
 function step(over: Partial<TraceStep> = {}): TraceStep {
-  return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone: 'read', untimed: false, cut: false, ...over };
+  return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone: 'read', cut: false, ...over };
 }
 
 function run(over: Partial<TraceRun> = {}): TraceRun {

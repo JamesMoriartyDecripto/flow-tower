@@ -71,7 +71,6 @@ describe('toneOf and isProblem', () => {
       start: 0,
       end: 1,
       tone: 'edit',
-      untimed: false,
       cut: false,
     };
     expect(toneOf(step)).toBe('fail');

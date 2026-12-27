@@ -49,10 +49,6 @@ function row(id: string, kind: string, started: number, extra: Partial<TraceEven
   };
 }
 
-function editOf(id: string, runId: string, started: number, target: string): TraceEventRow {
-  return row(id, 'tool', started, { runId, name: 'edit_file', data: { target } });
-}
-
 describe('buildJob', () => {
   it('gives zero phases when there are no rows', () => {
     const job = buildJob(KEY, [], []);
@@ -112,31 +108,6 @@ describe('buildJob', () => {
     ];
     const finding = buildJob(KEY, runs, events).phases[0].events[0].run?.findings[0];
     expect(finding).toMatchObject({ outcome: 'fixed', reason: 'done', commit: 'abc' });
-  });
-
-  it('finds the later run that edited the same file, with and without a directory', () => {
-    const runs = [
-      run('r1', 'reviewer', 1, 2),
-      run('r2', 'developer', 3, 4),
-      run('r3', 'developer', 5, 6),
-    ];
-    const events = [
-      row('f1', 'finding', 1, { runId: 'r1', name: 'run.mjs:12', data: { what: 'x' } }),
-      editOf('t1', 'r2', 3, 'tools/squad/run.mjs'),
-      editOf('t2', 'r3', 5, 'srun.mjs'),
-    ];
-    const finding = buildJob(KEY, runs, events).phases[0].events[0].run?.findings[0];
-    expect(finding?.laterEvent).toBe('r2');
-  });
-
-  it('does not match srun.mjs to run.mjs', () => {
-    const runs = [run('r1', 'reviewer', 1, 2), run('r2', 'developer', 3, 4)];
-    const events = [
-      row('f1', 'finding', 1, { runId: 'r1', name: 'run.mjs', data: { what: 'x' } }),
-      editOf('t1', 'r2', 3, 'srun.mjs'),
-    ];
-    const finding = buildJob(KEY, runs, events).phases[0].events[0].run?.findings[0];
-    expect(finding?.laterEvent).toBeUndefined();
   });
 
   it('takes the title from the issue row when there is one', () => {

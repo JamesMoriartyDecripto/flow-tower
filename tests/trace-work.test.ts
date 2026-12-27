@@ -3,7 +3,7 @@ import type { TraceEvent, TraceFinding, TracePhase, TraceRun, TraceStep } from '
 import { checkCounts, fileTable, phaseMix, topTools, workers } from '../src/app/trace/workRows';
 
 function step(over: Partial<TraceStep> = {}): TraceStep {
-  return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone: 'read', untimed: false, cut: false, ...over };
+  return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone: 'read', cut: false, ...over };
 }
 
 function run(over: Partial<TraceRun> = {}): TraceRun {

@@ -54,7 +54,7 @@ describe('a run row becomes one model event with its steps', () => {
     expect(e).toMatchObject({ id: 'coder-1', kind: 'run', who: 'model', title: 'coder: write', start: 1000, end: 5000, failed: false });
     expect(e.run).toMatchObject({ agent: 'coder', calls: 1, rebuilt: false, files: ['src/a.ts'], cost: 0.002, inputTokens: 100 });
     expect(e.run?.steps).toMatchObject([
-      { kind: 'call', name: 'vendor-a/model-x', failed: false, untimed: false, cut: false },
+      { kind: 'call', name: 'vendor-a/model-x', failed: false, cut: false },
       { kind: 'tool', name: 'edit_file', tone: 'edit', target: 'src/a.ts' },
     ]);
     expect(e.run?.report).toEqual({ hash: 'h', size: 4 });
@@ -92,7 +92,7 @@ describe('a run row becomes one model event with its steps', () => {
     ];
     const e = runEvent(run(), events, 9000);
     expect(e.run).toMatchObject({ rebuilt: true, calls: 7 });
-    expect(e.run?.steps[0]).toMatchObject({ untimed: true, cut: true });
+    expect(e.run?.steps[0]).toMatchObject({ cut: true });
   });
 
   it('a failed tool step is failed, and the run is still a model event', () => {

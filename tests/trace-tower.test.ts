@@ -3,7 +3,7 @@ import type { TraceEvent, TraceJob, TraceRun, TraceStep } from '../src/core/trac
 import { passedCount, towerModel, type TowerView } from '../src/app/trace/towerModel';
 
 function step(tone: TraceStep['tone']): TraceStep {
-  return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone, untimed: false, cut: false };
+  return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone, cut: false };
 }
 
 function run(steps: TraceStep[]): TraceRun {

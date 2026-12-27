@@ -13,7 +13,6 @@ export interface TraceStep {
   end: number;
   tone: 'read' | 'edit' | 'check';
   cost?: number;
-  untimed: boolean;
   cut: boolean;
   input?: TraceText;
   output?: TraceText;
@@ -29,14 +28,12 @@ export interface TraceFinding {
   outcome?: 'fixed' | 'dropped' | 'postponed';
   reason?: string;
   commit?: string;
-  laterEvent?: string;
 }
 
 export interface TraceRun {
   agent: string;
   model?: string;
   node?: string;
-  parentId?: string;
   outcome?: string;
   cost?: number;
   inputTokens?: number;
@@ -81,7 +78,6 @@ export interface TraceJob {
   project?: string;
   job?: string;
   title?: string;
-  url?: string;
   phases: TracePhase[];
 }
 

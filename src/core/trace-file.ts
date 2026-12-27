@@ -38,7 +38,6 @@ const finding = z.object({
   outcome: z.enum(['fixed', 'dropped', 'postponed']).optional(),
   reason: z.string().optional(),
   commit: z.string().optional(),
-  laterEvent: z.string().optional(),
 });
 
 const step = z.object({
@@ -50,7 +49,6 @@ const step = z.object({
   end: when,
   tone: z.enum(['read', 'edit', 'check']),
   cost: z.number().optional(),
-  untimed: z.boolean(),
   cut: z.boolean(),
   input: textRef.optional(),
   output: textRef.optional(),
@@ -60,7 +58,6 @@ const run = z.object({
   agent: z.string(),
   model: z.string().optional(),
   node: z.string().optional(),
-  parentId: z.string().optional(),
   outcome: z.string().optional(),
   cost: z.number().optional(),
   inputTokens: z.number().optional(),
@@ -107,7 +104,6 @@ const job = z.object({
   project: z.string().optional(),
   job: z.string().optional(),
   title: z.string().optional(),
-  url: web.optional(),
   phases: listOf(phase, LIMIT.events).check(z.minLength(1)),
 });
 
