@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { TraceJob } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db.ts';
+import { BarControls } from './BarControls';
 import { movedRange, type Side } from './barDrag';
 import type { Visible } from './barModel';
 import { Lanes } from './Lanes';
@@ -136,6 +137,7 @@ export function TimeBar() {
       )}
       {job && (
         <>
+          <BarControls job={job} />
           <Overview job={job} />
           <Lanes />
         </>
