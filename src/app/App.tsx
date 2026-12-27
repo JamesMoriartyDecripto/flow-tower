@@ -32,7 +32,7 @@ import { TowerScene } from './scene/Tower';
 import { FrameDriver } from './scene/frameBudget';
 import { findNode, useStore, useTower } from './store';
 import { CAMERA_START } from './theme';
-import { spaceKey } from './trace/keys';
+import { runTraceAction, spaceKey, traceKey } from './trace/keys';
 import { useTrace } from './trace/store';
 import { TimeTower } from './trace/TimeTower';
 
@@ -216,6 +216,13 @@ function useKeyboard() {
       }
       // The tower's keys wait for the tower space; L, V and H work everywhere.
       if (trace.space !== 'tower') {
+        const action = traceKey(e);
+        const onButton = e.key === ' ' && t.closest('button, [role="button"], a');
+        if (action && !onButton && !t.matches('input, textarea, select, [contenteditable]')) {
+          e.preventDefault();
+          runTraceAction(action);
+          return;
+        }
         const lower = e.key.toLowerCase();
         if (lower === 'l') { e.preventDefault(); s.showLibrary(true); }
         else if (lower === 'v' && !e.repeat && !STATIC) useVoice.getState().toggle();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spaceKey } from '../src/app/trace/keys';
+import { spaceKey, traceKey } from '../src/app/trace/keys';
 
 const press = (code: string, mods: { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean } = {}) => ({
   code,
@@ -7,6 +7,49 @@ const press = (code: string, mods: { shift?: boolean; ctrl?: boolean; alt?: bool
   ctrlKey: !!mods.ctrl,
   altKey: !!mods.alt,
   metaKey: !!mods.meta,
+});
+
+const key = (k: string, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean } = {}) => ({
+  key: k,
+  ctrlKey: !!mods.ctrl,
+  altKey: !!mods.alt,
+  metaKey: !!mods.meta,
+});
+
+describe('trace and analysis keys', () => {
+  it('maps each key to its action', () => {
+    expect(traceKey(key('ArrowLeft'))).toBe('prevEvent');
+    expect(traceKey(key('ArrowRight'))).toBe('nextEvent');
+    expect(traceKey(key('ArrowUp'))).toBe('prevPhase');
+    expect(traceKey(key('ArrowDown'))).toBe('nextPhase');
+    expect(traceKey(key(' '))).toBe('replay');
+    expect(traceKey(key('Home'))).toBe('whole');
+    expect(traceKey(key('n'))).toBe('nextProblem');
+    expect(traceKey(key('i'))).toBe('rangeStart');
+    expect(traceKey(key('o'))).toBe('rangeEnd');
+    expect(traceKey(key('f'))).toBe('phaseOnly');
+    expect(traceKey(key('/'))).toBe('search');
+    expect(traceKey(key('Escape'))).toBe('back');
+  });
+
+  it('reads letters in any case', () => {
+    expect(traceKey(key('N'))).toBe('nextProblem');
+    expect(traceKey(key('F'))).toBe('phaseOnly');
+  });
+
+  it('refuses every key with Ctrl, Alt or Meta, so browser shortcuts keep working', () => {
+    for (const mods of [{ ctrl: true }, { alt: true }, { meta: true }]) {
+      expect(traceKey(key('ArrowLeft', mods))).toBeUndefined();
+      expect(traceKey(key('n', mods))).toBeUndefined();
+      expect(traceKey(key(' ', mods))).toBeUndefined();
+      expect(traceKey(key('Escape', mods))).toBeUndefined();
+    }
+  });
+
+  it('refuses keys that have no trace action', () => {
+    expect(traceKey(key('q'))).toBeUndefined();
+    expect(traceKey(key('Enter'))).toBeUndefined();
+  });
 });
 
 describe('workspace keys (Shift+1 to Shift+3)', () => {

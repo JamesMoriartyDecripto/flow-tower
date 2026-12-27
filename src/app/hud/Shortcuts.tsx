@@ -43,6 +43,17 @@ export const GROUPS: [string, [string, string][]][] = [
     ['Tab', 'Move between HUD buttons · Enter / Space press them'],
     ['↑ ↓  Home End', 'Inside any panel (layers, feed, files): walk its items'],
   ]],
+  ['Trace and Analysis', [
+    ['← →', 'Previous / next event'],
+    ['↑ ↓', 'Previous / next phase (up from the first: the whole job)'],
+    ['Space', 'Replay or pause'],
+    ['Home', 'The whole job, without filters'],
+    ['N', 'Next problem'],
+    ['I  O', 'Range starts / ends at the open event'],
+    ['F', 'Only the open phase'],
+    ['/', 'Search events'],
+    ['Esc', 'Back: event → phase → filters'],
+  ]],
 ];
 
 /** Keyboard reference (press ?). */
