@@ -81,6 +81,64 @@ describe('trace and analysis keys', () => {
     expect(traceKey(key('q'))).toBeUndefined();
     expect(traceKey(key('Enter'))).toBeUndefined();
   });
+
+  it.each([
+    ['ArrowLeft', 'prevEvent'],
+    ['ArrowRight', 'nextEvent'],
+    ['ArrowUp', 'prevPhase'],
+    ['ArrowDown', 'nextPhase'],
+    [' ', 'replay'],
+    ['Home', 'whole'],
+    ['n', 'nextProblem'],
+    ['i', 'rangeStart'],
+    ['o', 'rangeEnd'],
+    ['f', 'phaseOnly'],
+    ['/', 'search'],
+    ['Escape', 'back'],
+    ['z', 'shrink'],
+  ])('gives %j the action %s', (k, action) => {
+    expect(traceKey(key(k))).toBe(action);
+  });
+});
+
+describe('playback and range actions', () => {
+  it('toggles the replay on Space', () => {
+    runTraceAction('replay');
+    expect(useTrace.getState().playing).toBe(true);
+    runTraceAction('replay');
+    expect(useTrace.getState().playing).toBe(false);
+  });
+
+  it('moves the range start to the open event and keeps the end', () => {
+    useTrace.setState({ event: 'p2', range: [0, 0.9] });
+    runTraceAction('rangeStart');
+    const [a, b] = useTrace.getState().range;
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBe(0.9);
+  });
+
+  it('moves the range end to the open event and keeps the start', () => {
+    useTrace.setState({ event: 'p1', range: [0, 0.9] });
+    runTraceAction('rangeEnd');
+    const [a, b] = useTrace.getState().range;
+    expect(a).toBe(0);
+    expect(b).toBeLessThan(0.9);
+    expect(b).toBeGreaterThan(0);
+  });
+
+  it('leaves the range alone when no event is open', () => {
+    useTrace.setState({ event: undefined, range: [0, 0.9] });
+    runTraceAction('rangeStart');
+    runTraceAction('rangeEnd');
+    expect(useTrace.getState().range).toEqual([0, 0.9]);
+  });
+
+  it('steps to the first phase on Down, then to the next', () => {
+    runTraceAction('nextPhase');
+    expect(useTrace.getState().phase).toBe(0);
+    runTraceAction('nextPhase');
+    expect(useTrace.getState().phase).toBe(1);
+  });
 });
 
 describe('trace actions on the open event and phase', () => {
@@ -131,6 +189,18 @@ describe('Esc steps back: event, then phase, then filters', () => {
     expect(useTrace.getState()).toMatchObject({ phase: undefined, range: [0, 1] });
     expect([...useTrace.getState().hidden]).toEqual(['coder']);
     runTraceAction('back');
+    expect(useTrace.getState().hidden.size).toBe(0);
+  });
+
+  it('peels back event, phase with its range, then filters, one press each', () => {
+    useTrace.setState({ event: 'p1', phase: 0, range: [0.1, 0.5], hidden: new Set(['coder']) });
+    runTraceAction('back');
+    expect(useTrace.getState()).toMatchObject({ event: undefined, phase: 0, range: [0.1, 0.5] });
+    runTraceAction('back');
+    expect(useTrace.getState()).toMatchObject({ phase: undefined, range: [0, 1] });
+    expect([...useTrace.getState().hidden]).toEqual(['coder']);
+    runTraceAction('back');
+    expect(useTrace.getState()).toMatchObject({ phase: undefined, range: [0, 1] });
     expect(useTrace.getState().hidden.size).toBe(0);
   });
 });

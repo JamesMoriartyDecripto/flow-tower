@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_SPAN, movedRange, panned, zoomed } from '../src/app/trace/barDrag';
 import type { Visible } from '../src/app/trace/barModel';
-import { wheelRange } from '../src/app/trace/laneHands';
+import { idsIn, sweepBox, wheelRange } from '../src/app/trace/laneHands';
 import { dotKey } from '../src/app/trace/chartParts';
 
 /** Equal ranges up to float noise: 0.2 + 0.1 is not exactly 0.3. */
@@ -122,5 +122,38 @@ describe('a chart dot with the button role', () => {
   it('ignores other keys', () => {
     expect(dotKey('a')).toBe(false);
     expect(dotKey('Tab')).toBe(false);
+  });
+});
+
+describe('the lane sweep box', () => {
+  it('covers the same rectangle whichever way the drag runs', () => {
+    const want = { left: 10, top: 10, width: 40, height: 30 };
+    expect(sweepBox({ x0: 10, y0: 10, x1: 50, y1: 40, add: false })).toEqual(want);
+    expect(sweepBox({ x0: 50, y0: 40, x1: 10, y1: 10, add: false })).toEqual(want);
+    expect(sweepBox({ x0: 50, y0: 10, x1: 10, y1: 40, add: false })).toEqual(want);
+    expect(sweepBox({ x0: 10, y0: 40, x1: 50, y1: 10, add: false })).toEqual(want);
+  });
+});
+
+/** A shown event button at the given client rectangle, with its id. */
+function button(id: string, left: number, top: number, right: number, bottom: number) {
+  return { dataset: { id }, getBoundingClientRect: () => ({ left, top, right, bottom }) } as unknown as HTMLElement;
+}
+
+describe('the events a sweep picks', () => {
+  it('returns the events that touch the box and not the others', () => {
+    const root = {
+      querySelectorAll: () => [
+        button('inside', 20, 20, 30, 30),
+        button('edge', 0, 20, 10, 30),
+        button('far', 60, 20, 70, 30),
+        button('below', 20, 45, 30, 55),
+      ],
+    } as unknown as Element;
+    expect(idsIn(root, { left: 10, top: 10, width: 40, height: 30 })).toEqual(['inside', 'edge']);
+  });
+
+  it('returns nothing with no lanes shown', () => {
+    expect(idsIn(null, { left: 0, top: 0, width: 100, height: 100 })).toEqual([]);
   });
 });

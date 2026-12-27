@@ -106,4 +106,20 @@ describe('laneRows', () => {
     expect(lanes[0].row.get(person2)).toBe(1);
     expect(lanes[1].n).toBe(1);
   });
+
+  it('keeps the order of the tracks it is given', () => {
+    const person = ev('p1', 'person', 0, MIN);
+    const script = ev('s1', 'script', 0, MIN);
+    const lanes = laneRows([person, script], ['script', 'person']);
+    expect(lanes.map((l) => l.track)).toEqual(['script', 'person']);
+  });
+
+  it('puts events that follow each other on one row', () => {
+    const first = ev('p1', 'person', 0, MIN);
+    const second = ev('p2', 'person', MIN, 2 * MIN);
+    const lanes = laneRows([first, second], ['person']);
+    expect(lanes[0].n).toBe(1);
+    expect(lanes[0].row.get(first)).toBe(0);
+    expect(lanes[0].row.get(second)).toBe(0);
+  });
 });
