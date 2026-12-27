@@ -19,6 +19,8 @@ export interface JobKey {
 interface View {
   /** Shares of the axis, from 0 to 1: the part of the job on screen. */
   range: [number, number];
+  /** The range the slow panels show: it follows range once a gesture settles. */
+  settled: [number, number];
   phase?: number;
   event?: string;
   hidden: Set<string>;
@@ -52,6 +54,7 @@ interface TraceState extends View {
   removeOpened(job: TraceJob): void;
   goTo(space: Space): Promise<void>;
   setRange(range: [number, number]): void;
+  moveRange(a: number, b: number): void;
   showWhole(): void;
   showPhase(index: number, extend: boolean): void;
   openEvent(id: string): void;
@@ -65,7 +68,7 @@ interface TraceState extends View {
 const DEFAULTS = { playing: false, speed: 1 };
 
 function viewDefaults(): View {
-  return { range: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: 1 };
+  return { range: [0, 1], settled: [0, 1], phase: undefined, event: undefined, hidden: new Set(), picked: new Set(), query: '', head: 1 };
 }
 
 function clampRange(a: number, b: number): [number, number] {
@@ -93,6 +96,29 @@ function jobUrl({ source, project, job }: JobKey): string {
 
 // The newest open request: an answer to an older one is dropped, so a slow load cannot replace a newer job.
 let latestOpen = 0;
+
+const SETTLE_MS = 120;
+
+interface Gesture {
+  range: [number, number];
+  frame?: number;
+  settle?: ReturnType<typeof setTimeout>;
+}
+
+// The moves of one gesture, waiting for the next frame and for the settle.
+let gesture: Gesture | undefined;
+
+function endGesture() {
+  if (!gesture) return;
+  cancelAnimationFrame(gesture.frame ?? 0);
+  clearTimeout(gesture.settle);
+  gesture = undefined;
+}
+
+/** The range the last gesture asked for while a frame waits; otherwise the range on screen. */
+export function rangeAsked(): [number, number] {
+  return gesture?.frame === undefined ? useTrace.getState().range : gesture.range;
+}
 
 export const useTrace = create<TraceState>()((set, get) => ({
   space: 'tower',
@@ -174,7 +200,25 @@ export const useTrace = create<TraceState>()((set, get) => ({
     if (newest && !get().job && token === latestOpen) await get().open(newest);
   },
 
-  setRange: ([a, b]) => set({ range: clampRange(a, b) }),
+  setRange: ([a, b]) => {
+    const range = clampRange(a, b);
+    set({ range, settled: range });
+  },
+
+  moveRange(a, b) {
+    const range = clampRange(a, b);
+    const g = (gesture ??= { range });
+    g.range = range;
+    g.frame ??= requestAnimationFrame(() => {
+      g.frame = undefined;
+      set({ range: g.range });
+    });
+    clearTimeout(g.settle);
+    g.settle = setTimeout(() => {
+      endGesture();
+      set({ range, settled: range });
+    }, SETTLE_MS);
+  },
 
   showWhole: () => set({ ...viewDefaults(), playing: false }),
 
@@ -183,7 +227,8 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const span = job && phaseSpans(job, axisOf(job))[index];
     if (!span) return;
     const [from, to] = extend ? [Math.min(range[0], span.from), Math.max(range[1], span.to)] : [span.from, span.to];
-    set({ phase: index, event: undefined, range: clampRange(from, to) });
+    const next = clampRange(from, to);
+    set({ phase: index, event: undefined, range: next, settled: next });
   },
 
   openEvent(id) {
@@ -195,11 +240,13 @@ export const useTrace = create<TraceState>()((set, get) => ({
     const to = time.x(event.end);
     const track = trackOf(event);
     const inside = from >= range[0] && to <= range[1];
+    const next = inside ? range : clampRange(Math.min(range[0], from), Math.max(range[1], to));
     set({
       event: id,
       phase: phase === event.phase ? phase : undefined,
       hidden: hidden.has(track) ? new Set([...hidden].filter((t) => t !== track)) : hidden,
-      range: inside ? range : clampRange(Math.min(range[0], from), Math.max(range[1], to)),
+      range: next,
+      settled: next,
       head: head === 1 ? head : to,
     });
   },
@@ -237,3 +284,9 @@ export const useTrace = create<TraceState>()((set, get) => ({
 
   search: (query) => set({ query }),
 }));
+
+// Any change of the job, or of the range that a gesture did not set, ends the gesture.
+useTrace.subscribe((state, prev) => {
+  if (!gesture) return;
+  if (state.job !== prev.job || (state.range !== prev.range && state.range !== gesture.range)) endGesture();
+});
