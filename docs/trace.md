@@ -18,7 +18,7 @@ Trace and Analysis show the jobs of **the tower on screen**, and of the towers i
 
 ## Trace
 
-- **The time tower.** One floor per phase, in order. A column is a model run, one slab per tool call: read or search, edit or write, check, failed. Small blocks are script steps, such as checks and commits. Hover for a name, click to open it.
+- **The time tower.** One floor per phase, in order. A column is a model run, one slab per tool call: read or search, edit or write, check, failed. Small blocks are script steps, such as checks and commits. Hover for its phase, name, agent and time; click to open it. The blocks and the phases of the time bar say the same on hover.
 - **The time bar.** One row per role, with the phases over it. Pauses are compressed and hatched. Drag the two grips to choose a range, drag a box to select events, scroll to zoom, click a role to hide it (Shift + click: only that role). Red marks are problems: runs that did not finish, reviews that asked for changes, high-severity objections.
 - **The details.** The job, one phase, or one event: duration, cost, tokens, tool calls in order, files edited, objections and what became of them, and under **Raw** the prompt, each tool call and its answer. **Show in the tower** selects the node that did the work, when the open tower has it.
 
