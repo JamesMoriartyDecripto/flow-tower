@@ -6,7 +6,15 @@ Two workspaces beside the classic tower. **Trace** shows what one recorded job d
 
 Recording is off by default. Set `"tracing": true` in `config.json` of the user folder (`~/.config/flow-tower`, or `FLOW_TOWER_HOME`). From then on each run of the [dev squad](../tools/squad/README.md#run-records-off-by-default) writes to `runs.db` in the same folder. The tabs **Tower · Trace · Analysis** appear in the top bar once a job is recorded, or once a timeline file is open (Settings › Open a timeline file).
 
-A job is all the runs of one source, project and issue. The tables are neutral, so another system can write its own rows (see the [table list](../tools/squad/README.md#run-records-off-by-default)).
+A job is all the runs of one source, project and issue. Each record names its tower: for the dev squad the `tower` of `squad.json`, or `SQUAD_TOWER` when it is set. The tables are neutral, so another system can write its own rows (see the [table list](../tools/squad/README.md#run-records-off-by-default)).
+
+## Which jobs you see
+
+Trace and Analysis show the jobs of **the tower on screen**, and of the towers it is nested in. The newest opens by itself; the others are in the list over the time bar. A job belongs to a tower when it names it.
+
+- **Other projects.** Jobs that name the same tower but ran in another project folder are listed apart, and never open by themselves.
+- **Nothing recorded.** A tower without jobs says so. It never shows the job of another one.
+- **Another tower.** Opening it closes the job.
 
 ## Trace
 
@@ -39,6 +47,8 @@ The edges of the details and of the time bar can be dragged, or moved with the a
 ## Share a job as a file
 
 **Share** saves the job as one `.tower` file, compressed, to hand to a teammate. They open it from **Share**, from Settings, or by dropping it on the page. It stays in that page's memory: nothing goes to a server.
+
+The file names its tower. When that tower is in the library, the viewer opens it and shows the job there. When it is not, or the file names none, the job opens alone and the panel says so; it closes when you go back to the tower, and **Share** keeps it in a list.
 
 | Choice | Holds |
 |---|---|

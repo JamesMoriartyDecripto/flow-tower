@@ -416,7 +416,7 @@ machine only: nothing is sent to a hub, and nothing goes in the repository.
 
 | Table | One row is |
 |---|---|
-| `runs` | one agent run: `source`, `project`, `job` (the issue), `phase` (the step), `agent` (the role), model, node, commit, `parent_id` (the run that started it), `config_hash` (same model, instructions and tools: same hash), start, end, outcome, cost, tokens |
+| `runs` | one agent run: `source`, `tower` (the tower whose jobs these are), `project`, `job` (the issue), `phase` (the step), `agent` (the role), model, node, commit, `parent_id` (the run that started it), `config_hash` (same model, instructions and tools: same hash), start, end, outcome, cost, tokens |
 | `events` | one thing that happened, with start and end: `input`, `call` (a model request), `tool`, `report`, `finding`, `check`, `commit`, `gate`, `decision` |
 | `texts` | one distinct long text (a prompt, an answer, a tool result), stored once and pointed to by the events |
 

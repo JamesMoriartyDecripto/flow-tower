@@ -69,6 +69,7 @@ Two workspaces over the recorded jobs ([trace.md](trace.md)). `useTrace` (`src/a
 | File | Open it when |
 |---|---|
 | `src/app/trace/store.ts`, `selectors.ts` | The open job, range, hidden roles, selection, search, playhead; what they leave in view |
+| `src/app/trace/scope.ts`, `openTimeline.ts`, `EmptyTrace.tsx` | Which jobs belong to the tower on screen, where a timeline file opens, and the panel of a tower without a job (#530) |
 | `src/app/trace/view.ts`, `time.ts`, `stats.ts` | Pure: roles and marks of an event, the time axis with compressed pauses, busy time, cost, remarks and the summary |
 | `src/app/trace/TimeTower.tsx`, `towerModel.ts`, `framing.ts`, `useTraceFrame.ts`, `TowerTip.tsx` | The 3D time tower: instanced meshes and batched text from a pure model, camera framing in the space the panels leave free, the hover label. The model does not know the playhead: a replay only rewrites instance colours (`colourAt`) |
 | `src/app/trace/TimeBar.tsx`, `Lanes.tsx`, `BarControls.tsx`, `barModel.ts`, `barDrag.ts`, `laneHands.ts`, `replay.ts`, `useReplay.ts`, `Playhead.tsx`, `bar.css` | The time bar: phases and range grips, one lane per role, box selection and wheel zoom, replay |

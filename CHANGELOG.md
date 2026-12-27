@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - **Trace** and **Analysis**, two workspaces beside the classic tower (#525). They appear once a job is recorded. Trace shows a job as a tower of phases over a time bar, down to each prompt, tool call and objection; Analysis shows time, cost, reviews, files, tools and problems for the part of the bar in view. All figures come from code. Shift + 1, 2, 3 switch workspace. See `docs/trace.md`.
 - A recorded job can be saved as one compressed `.tower` file, with or without prompts, and opened by a teammate from the Share dialog, Settings or a drop on the page (#525). An opened file is checked field by field and stays in that page.
 - Voice in Trace and Analysis (#529): fixed phrases move between the workspaces and along the time bar, the decision model picks a phase or a role, and the agent answers about the open job from its records ("which agent cost the most?", "what should I improve?").
+- Trace and Analysis show only the jobs of the tower on screen, with the same tower in other projects listed apart (#530). A `.tower` timeline file names its tower and opens there, or alone when the tower is not in the library.
 - `tools/squad/decide.mjs` records what became of a review objection: fixed, dropped or postponed, with the reason (#525).
 
 ### Changed
