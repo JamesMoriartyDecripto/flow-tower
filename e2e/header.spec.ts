@@ -22,6 +22,24 @@ async function openNested(page: Page): Promise<{ ws: Workspace; path: string[] }
   return { ws, path };
 }
 
+/** Opens the first project of the library, which has no parent, and returns its path. */
+async function openProject(page: Page): Promise<string[]> {
+  await page.goto('/?tower=team-hub&quality=eco');
+  await expect.poll(async () => (await state(page)).stack.length).toBeGreaterThan(0);
+  const ws = await page.evaluate<Workspace>('window.__flowTower.store.getState().workspace');
+  const path = [ws.projects[0]];
+  await page.evaluate(`window.__flowTower.store.getState().openPath(${JSON.stringify(path)})`);
+  return path;
+}
+
+/** The space between the right edge of the top bar and the right edge of the settings button. */
+async function gearGap(page: Page): Promise<number> {
+  const [bar, gear] = await Promise.all([page.locator('.topbar').boundingBox(), page.locator('button.gear').boundingBox()]);
+  expect(bar).not.toBeNull();
+  expect(gear).not.toBeNull();
+  return bar!.x + bar!.width - (gear!.x + gear!.width);
+}
+
 /** The box of an element lies inside the window's width. */
 async function expectInWindow(locator: Locator, width: number) {
   const box = await locator.boundingBox();
@@ -58,6 +76,36 @@ for (const width of WIDTHS) {
     await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
   });
 }
+
+for (const width of [1440, 1920, 2560]) {
+  test(`at ${width}px with one name the settings button sits at the right edge`, async ({ page }) => {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await openProject(page);
+    expect(await gearGap(page)).toBeLessThanOrEqual(24);
+  });
+}
+
+for (const width of [1920, 2560]) {
+  test(`at ${width}px with the nested tower the settings button sits at the right edge`, async ({ page }) => {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await openNested(page);
+    expect(await gearGap(page)).toBeLessThanOrEqual(24);
+  });
+}
+
+test('at 1920px with one name the top bar shows no overflow fades', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: HEIGHT });
+  await openProject(page);
+  const bar = page.locator('.topbar');
+  await expect(bar).not.toHaveClass(/more-left/);
+  await expect(bar).not.toHaveClass(/more-right/);
+});
+
+test('at 800px with the nested tower the top bar shows the right fade', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: HEIGHT });
+  await openNested(page);
+  await expect(page.locator('.topbar')).toHaveClass(/more-right/);
+});
 
 test('after the window narrows to 390px the current tower name is inside the window', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: HEIGHT });
