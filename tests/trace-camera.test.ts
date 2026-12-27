@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { framingOf } from '../src/app/trace/framing';
+import { distanceFor, framingOf, type Framing } from '../src/app/trace/framing';
 import type { TowerModel } from '../src/app/trace/towerModel';
 
 const model: TowerModel = {
@@ -51,5 +51,43 @@ describe('framingOf', () => {
     expect(framingOf(model, 7)).toEqual(framingOf(model));
     expect(framingOf(model, undefined, 'missing')).toEqual(framingOf(model));
     expect(framingOf(model, 0)).not.toEqual(framingOf(model));
+  });
+
+  it('frames an event with its stack: the target at half its height, and at least 4 tall', () => {
+    const stacked: TowerModel = {
+      floors: [{ title: 'Build', y: 0, width: 10, depth: 10 }],
+      markers: {
+        model: [
+          { id: 'low', x: 1, y: 0, z: 1, colour: 'var(--amber)', events: [] },
+          { id: 'high', x: 1, y: 10, z: 1, colour: 'var(--amber)', events: ['e'] },
+        ],
+        script: [],
+        person: [],
+      },
+      cells: [],
+      lines: [],
+    };
+    expect(framingOf(stacked, undefined, 'e')).toMatchObject({ target: [1, 5, 1], height: 14 });
+    expect(framingOf(model, undefined, 'e1').height).toBe(4);
+  });
+});
+
+describe('distanceFor', () => {
+  const fov = 50;
+  const tan = Math.tan((25 * Math.PI) / 180);
+
+  it('backs off for a wide floor in a low window, so its width fits the free area', () => {
+    const floor: Framing = { target: [0, 0, 0], direction: [0, 1, 0], width: 34, height: 14 };
+    const distance = distanceFor(floor, fov, { w: 200, h: 250 }, { width: 1000, height: 300 });
+    // The width is the binding side: 34 world units across 200 of the 300 px height at this distance.
+    expect(distance).toBeCloseTo((34 * 300) / (2 * tan * 200), 6);
+    expect(distance).toBeGreaterThan((14 * 300) / (2 * tan * 250));
+  });
+
+  it('backs off for a tall tower in a short window, so its height fits the free area', () => {
+    const tower: Framing = { target: [0, 0, 0], direction: [0, 1, 0], width: 34, height: 28.94 };
+    const distance = distanceFor(tower, fov, { w: 600, h: 300 }, { width: 1000, height: 800 });
+    expect(distance).toBeCloseTo((28.94 * 800) / (2 * tan * 300), 6);
+    expect(distance).toBeGreaterThan((34 * 800) / (2 * tan * 600));
   });
 });

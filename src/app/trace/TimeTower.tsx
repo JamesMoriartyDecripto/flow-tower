@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { CameraControls } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { Color, InstancedMesh, MeshStandardMaterial, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three';
 import { BatchLine } from '../scene/BatchLine';
 import { commit, GLYPHS, setInstance, toSegments, UNIT_BOX } from '../scene/batch';
-import { fitScale } from '../scene/hudFrame';
 import { TextBatch, type TextItem } from '../scene/TextBatch';
 import { FONTS } from '../theme';
-import { framingOf } from './framing';
+import { distanceFor, framingOf } from './framing';
 import { useTrace } from './store';
+import { useTraceFrame } from './useTraceFrame';
 import { towerModel, type TowerInstance, type TowerModel } from './towerModel';
 
 const MATERIAL = new MeshStandardMaterial({ roughness: 0.6 });
@@ -89,24 +89,18 @@ export function TimeTower() {
   );
   useEffect(() => { invalidate(); }, [model, invalidate]);
   const controls = useRef<CameraControls>(null);
-  // A panel of the trace space that changes size changes the free area the framing fits: measure again.
-  const [panelsNonce, setPanelsNonce] = useState(0);
-  useEffect(() => {
-    const observer = new ResizeObserver(() => setPanelsNonce((n) => n + 1));
-    document.querySelectorAll('.trace-detail, .trace-charts, .trace-time').forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
+  const free = useTraceFrame();
   useEffect(() => {
     const c = controls.current;
     if (!model || !c) return;
     const f = framingOf(model, phase, event);
-    const distance = (Math.max(f.width, f.height) / (2 * Math.tan((camera.fov / 2) * (Math.PI / 180)))) * fitScale(size.width, size.height);
+    const distance = distanceFor(f, camera.fov, free, size);
     const [dx, dy, dz] = f.direction;
     const [tx, ty, tz] = f.target;
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     c.setLookAt(tx + dx * distance, ty + dy * distance, tz + dz * distance, tx, ty, tz, smooth);
     invalidate();
-  }, [model, phase, event, size.width, size.height, panelsNonce, camera, invalidate]);
+  }, [model, phase, event, free, size, camera, invalidate]);
   if (!model) return null;
   return (
     <>
