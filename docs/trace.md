@@ -42,6 +42,19 @@ A cost that was not recorded is shown as unknown, never as zero, and a total tha
 | **Z** | Shrink both frames to icons, or restore them |
 | **/**, **Esc** | Search events, go back one level |
 
+### Replay
+
+Replay plays what is selected, and stops at its end:
+
+| Selected | The button says | What plays |
+|---|---|---|
+| Nothing | Replay | The visible range |
+| A phase; more with Shift | Replay phase | From its start to its end |
+| An event | Replay event | That event |
+| Several events, with Ctrl or a box | Replay 3 events | Each in its turn, without the time between them |
+
+The amber line says where the replay starts. Drag its handle on the ruler, or click the ruler, to start somewhere else; with the keyboard, focus the handle and use the arrows, Page Up, Page Down, Home and End. A double click puts it back. A start outside the selection plays from there to the end of the visible range. **Esc** ends the selection and lights the whole tower again.
+
 The edges of the details and of the time bar can be dragged, or moved with the arrow keys; a double click gives the usual size. Under 900 px of width or 520 px of height one frame is open at a time.
 
 ## Share a job as a file
