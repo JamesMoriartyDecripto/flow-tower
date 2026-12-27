@@ -38,9 +38,17 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   return groups;
 }
 
-/** Sum of the recorded run costs; a run with an unknown cost adds nothing, see `remarks`. */
-export function costOf(events: TraceEvent[]): number {
-  return withRun(events).reduce((sum, e) => sum + (e.run.cost ?? 0), 0);
+export interface Cost {
+  known: number | undefined;
+  unknown: number;
+}
+
+/** The sum of the recorded run costs and the count of runs without one; `known` is undefined when no run records a cost. */
+export function costOf(events: TraceEvent[]): Cost {
+  const runs = withRun(events);
+  const costs = runs.flatMap((e) => e.run.cost ?? []);
+  const total = costs.reduce((sum, c) => sum + c, 0);
+  return { known: costs.length === 0 && runs.length > 0 ? undefined : total, unknown: runs.length - costs.length };
 }
 
 /** Time covered by at least one of the events: runs in parallel count once. */
@@ -111,7 +119,7 @@ export function remarks(phases: TracePhase[]): Remark[] {
   const runs = withRun(events);
   if (runs.length === 0) return [];
   const out: Remark[] = [];
-  const cost = costOf(events);
+  const cost = costOf(events).known ?? 0;
   const unknown = runs.filter((e) => e.run.cost === undefined);
   if (unknown.length > 0) {
     const n = unknown.length;
@@ -121,7 +129,7 @@ export function remarks(phases: TracePhase[]): Remark[] {
     });
   }
   const top = phases
-    .map((phase) => ({ phase, cost: costOf(phase.events) }))
+    .map((phase) => ({ phase, cost: costOf(phase.events).known ?? 0 }))
     .sort((a, b) => b.cost - a.cost)[0];
   if (phases.length > 1 && cost > 0 && top.cost / cost >= 0.3) {
     out.push({
@@ -155,9 +163,9 @@ export function remarks(phases: TracePhase[]): Remark[] {
   const rounds = phases
     .filter((p) => reviewsOf(p.events).length > 0)
     .map((phase) => ({ phase, objections: objectionsIn(reviewsOf(phase.events)) }));
-  if (rounds.length > 1) {
-    const first = rounds[0];
-    const last = rounds[rounds.length - 1];
+  const first = rounds[0];
+  const last = rounds[rounds.length - 1];
+  if (rounds.length > 1 && (first.objections > 0 || last.objections > 0)) {
     const stalled = last.objections >= first.objections ? ': they did not go down' : '';
     out.push({
       text: `Objections went from ${first.objections} in ${first.phase.name} to ${last.objections} in ${last.phase.name}${stalled}.`,

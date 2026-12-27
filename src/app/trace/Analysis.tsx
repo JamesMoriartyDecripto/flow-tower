@@ -11,8 +11,9 @@ import { axisOf, focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { busy, costOf, remarks, span } from './stats';
 import { TONE } from './tones';
-import { clock, duration, usd, type TimeAxis } from './time';
+import { clock, duration, type TimeAxis } from './time';
 import { eventsOf, isProblem } from './view';
+import { costText } from './words';
 
 const WORKING = TONE.measure;
 const IDLE = 'var(--line)';
@@ -57,7 +58,7 @@ function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }
   const rows: [string, string][] = [
     ['Start to end', duration(all)],
     ['A model working', duration(working)],
-    ['Model cost', usd(costOf(events))],
+    ['Model cost', costText(costOf(events))],
     ['Model runs', String(runs.length)],
     ['Objections', String(objections)],
     ['Did not finish', String(failed)],

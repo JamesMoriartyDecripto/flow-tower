@@ -6,9 +6,9 @@ import { openedOf, savedLine } from './opened';
 import { focusedEvents, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { busy, costOf, span, summary } from './stats';
-import { duration, usd } from './time';
+import { duration } from './time';
 import { eventsOf } from './view';
-import { countOf, phaseLine } from './words';
+import { costText, countOf, phaseLine } from './words';
 
 function Figures({ events }: { events: TraceEvent[] }) {
   const runs = events.filter((e) => e.run !== undefined);
@@ -16,7 +16,7 @@ function Figures({ events }: { events: TraceEvent[] }) {
   const rows: [string, string][] = [
     [duration(span(events)), 'start to end'],
     [duration(busy(runs)), 'a model working'],
-    [usd(costOf(events)), 'model cost'],
+    [costText(costOf(events)), 'model cost'],
     [String(runs.length), 'model runs'],
     [String(objections), 'objections'],
   ];

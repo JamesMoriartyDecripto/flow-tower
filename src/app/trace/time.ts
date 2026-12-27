@@ -99,8 +99,10 @@ export function axis(events: Timed[], compress: boolean): TimeAxis {
 }
 
 export function duration(ms: number): string {
-  if (ms < 60e3) return `${Math.round(ms / 1e3)} s`;
-  if (ms < 36e5) return `${Math.round(ms / 6e4)} min`;
+  const seconds = Math.round(ms / 1e3);
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.round(ms / 6e4);
+  if (minutes < 60) return `${minutes} min`;
   if (ms < 1728e5) return `${(ms / 36e5).toFixed(1)} h`;
   return `${Math.round(ms / 864e5)} days`;
 }

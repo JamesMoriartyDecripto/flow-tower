@@ -44,7 +44,20 @@ describe('busy and span', () => {
 describe('costOf', () => {
   it('sums known run costs', () => {
     const events = [runEvent('a', 0, 1, { cost: 0.5 }), runEvent('b', 1, 2, { cost: 0.25 })];
-    expect(costOf(events)).toBe(0.75);
+    expect(costOf(events)).toEqual({ known: 0.75, unknown: 0 });
+  });
+
+  it('counts the runs with no cost apart from the known sum', () => {
+    const events = [runEvent('a', 0, 1, { cost: 0.5 }), runEvent('b', 1, 2)];
+    expect(costOf(events)).toEqual({ known: 0.5, unknown: 1 });
+  });
+
+  it('has no known cost when no run records one', () => {
+    expect(costOf([runEvent('a', 0, 1), runEvent('b', 1, 2)])).toEqual({ known: undefined, unknown: 2 });
+  });
+
+  it('is zero when there are no runs', () => {
+    expect(costOf([])).toEqual({ known: 0, unknown: 0 });
   });
 });
 
@@ -113,6 +126,18 @@ describe('remarks', () => {
     expect(hit?.text).toBe('One run cost $0.200, 33% of the total: r4.');
     const four = five.slice(0, 4);
     expect(remarks([phase('build', four)]).some((r) => r.text.startsWith('One run cost'))).toBe(false);
+  });
+
+  it('says nothing about objections when no phase has any', () => {
+    const events = [runEvent('a', 0, MIN, { verdict: 'approve' }), runEvent('b', MIN, 2 * MIN, { verdict: 'approve' })];
+    const texts = remarks([phase('a', [events[0]]), phase('b', [events[1]])]).map((r) => r.text);
+    expect(texts.some((t) => t.startsWith('Objections went from'))).toBe(false);
+  });
+
+  it('reports objections falling from two to none', () => {
+    const events = [runEvent('a', 0, MIN, { verdict: 'changes', findings: [finding(), finding()] }), runEvent('b', MIN, 2 * MIN, { verdict: 'approve' })];
+    const texts = remarks([phase('a', [events[0]]), phase('b', [events[1]])]).map((r) => r.text);
+    expect(texts).toContain('Objections went from 2 in a to 0 in b.');
   });
 
   it('says singular for one review that found high-severity objections', () => {

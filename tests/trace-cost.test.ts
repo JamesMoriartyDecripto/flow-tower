@@ -75,6 +75,19 @@ describe('model rows', () => {
     ]);
   });
 
+  it('counts the cached share only over runs that record both input and cached tokens', () => {
+    const rows = modelRows([
+      runEvent('1', 0, MIN, { model: 'm1', cost: 1, inputTokens: 100, cachedTokens: 40 }),
+      runEvent('2', 0, MIN, { model: 'm1', inputTokens: 100 }),
+    ]);
+    expect(rows[0].cached).toBe(0.4);
+  });
+
+  it('leaves the cached share unknown when no run records cached tokens', () => {
+    const rows = modelRows([runEvent('1', 0, MIN, { model: 'm1', inputTokens: 100 })]);
+    expect(rows[0].cached).toBeUndefined();
+  });
+
   it('reports no unknown runs for a model whose every run has a known cost', () => {
     const rows = modelRows([
       runEvent('1', 0, MIN, { model: 'm1', cost: 0.25 }),

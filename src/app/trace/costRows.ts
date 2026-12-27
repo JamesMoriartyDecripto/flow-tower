@@ -1,6 +1,6 @@
 import type { TraceEvent, TracePhase } from '../../core/trace';
 import type { Part } from './chartParts';
-import { busy } from './stats';
+import { busy, costOf } from './stats';
 import { usd } from './time';
 
 const HUES = ['var(--orange)', 'var(--live-run)', 'var(--live-done)', 'var(--amber)', 'var(--warn)'];
@@ -10,6 +10,7 @@ export interface PhaseCost {
   name: string;
   parts: Part[];
   total: number;
+  unknown: number;
 }
 
 export interface ModelRow {
@@ -61,7 +62,7 @@ export function phaseCosts(phases: TracePhase[], hues: Map<string, string>): Pha
       color: hues.get(agent) ?? OTHER,
       tip: `${phase.name}, ${agent}: ${usd(cost)}`,
     }));
-    return { name: phase.name, parts, total: sum(parts.map((p) => p.value)) };
+    return { name: phase.name, parts, total: sum(parts.map((p) => p.value)), unknown: costOf(phase.events).unknown };
   });
 }
 
@@ -75,8 +76,11 @@ export function modelRows(events: TraceEvent[]): ModelRow[] {
   }
   return [...groups].map(([model, list]) => {
     const known = list.flatMap((e) => e.run?.cost ?? []);
-    const input = sum(list.map((e) => e.run?.inputTokens ?? 0));
-    const cached = sum(list.map((e) => e.run?.cachedTokens ?? 0));
+    const tokens = list.flatMap((e) =>
+      e.run?.inputTokens !== undefined && e.run.cachedTokens !== undefined ? [{ input: e.run.inputTokens, cached: e.run.cachedTokens }] : [],
+    );
+    const input = sum(tokens.map((t) => t.input));
+    const cached = sum(tokens.map((t) => t.cached));
     return {
       model,
       runs: list.length,

@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceFinding } from '../../core/trace';
-import { costOf } from './stats';
+import { costOf, type Cost } from './stats';
 import { usd } from './time';
 
 const OUTCOME_WORDS: Record<NonNullable<TraceFinding['outcome']> | 'unknown', string> = {
@@ -14,12 +14,18 @@ export function countOf(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** A cost in words: "unknown", "$1.234", or "at least $1.234" when some runs have no cost. */
+export function costText({ known, unknown }: Cost): string {
+  if (known === undefined) return 'unknown';
+  return `${unknown > 0 ? 'at least ' : ''}${usd(known)}`;
+}
+
 /** A phase in one line: its runs, their cost, their objections, and the failed runs when there are any. */
 export function phaseLine(events: TraceEvent[]): string {
   const runs = events.filter((e) => e.run !== undefined);
   const objections = runs.reduce((sum, e) => sum + (e.run?.findings.length ?? 0), 0);
   const failed = runs.filter((e) => e.failed).length;
-  const parts = [countOf(runs.length, 'run', 'runs'), usd(costOf(events)), countOf(objections, 'objection', 'objections')];
+  const parts = [countOf(runs.length, 'run', 'runs'), costText(costOf(events)), countOf(objections, 'objection', 'objections')];
   if (failed > 0) parts.push(`${failed} failed`);
   return parts.join(' · ');
 }

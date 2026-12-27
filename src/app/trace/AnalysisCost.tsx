@@ -3,6 +3,7 @@ import { Bar, Card, Legend, niceMax } from './chartParts';
 import { agentHues, costLegend, modelRows, phaseCosts, runDots } from './costRows';
 import { duration, usd } from './time';
 import { eventsOf } from './view';
+import { costText } from './words';
 
 const W = 460;
 const H = 200;
@@ -83,7 +84,7 @@ export function AnalysisCost({ job, phases, onOpen }: Props) {
     <>
       <Card title="What drove the cost?" note={`From this machine's ledger.${unknownNote(unknown)}`}>
         {rows.map((r) => (
-          <Bar key={r.name} name={r.name} max={longest} parts={r.parts} label={usd(r.total)} />
+          <Bar key={r.name} name={r.name} max={longest} parts={r.parts} label={costText({ known: r.total, unknown: r.unknown })} />
         ))}
         <Legend items={legend} />
         <h3>By model</h3>
@@ -103,7 +104,7 @@ export function AnalysisCost({ job, phases, onOpen }: Props) {
                 <tr key={m.model}>
                   <td>{m.model}</td>
                   <td>{m.runs}</td>
-                  <td>{m.unknown > 0 && m.cost !== undefined ? `at least ${usd(m.cost)}` : usd(m.cost)}</td>
+                  <td>{costText({ known: m.cost, unknown: m.unknown })}</td>
                   <td>{duration(m.time)}</td>
                   <td>{m.cached === undefined ? 'unknown' : `${Math.round(m.cached * 100)}%`}</td>
                 </tr>

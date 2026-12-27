@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceFinding, TraceRun } from '../src/core/trace';
-import { countOf, jobLabel, outcomeLine, phaseLine } from '../src/app/trace/words';
+import { costText, countOf, jobLabel, outcomeLine, phaseLine } from '../src/app/trace/words';
 
 function finding(over: Partial<TraceFinding> = {}): TraceFinding {
   return { id: 'f', severity: 'medium', what: 'x', ...over };
@@ -40,6 +40,28 @@ describe('phaseLine', () => {
 
   it('reads a phase with no runs as zero', () => {
     expect(phaseLine([])).toBe('0 runs · $0.000 · 0 objections');
+  });
+
+  it('says the cost is unknown when no run in the phase records one', () => {
+    expect(phaseLine([runEvent('a', undefined, [])])).toBe('1 run · unknown · 0 objections');
+  });
+
+  it('says at least when some runs in the phase have no cost', () => {
+    expect(phaseLine([runEvent('a', 0.01, []), runEvent('b', undefined, [])])).toBe('2 runs · at least $0.010 · 0 objections');
+  });
+});
+
+describe('costText', () => {
+  it('prints a fully known cost as dollars', () => {
+    expect(costText({ known: 1.234, unknown: 0 })).toBe('$1.234');
+  });
+
+  it('prints unknown when no run has a cost', () => {
+    expect(costText({ known: undefined, unknown: 2 })).toBe('unknown');
+  });
+
+  it('prints at least when some runs have no cost', () => {
+    expect(costText({ known: 0.01, unknown: 1 })).toBe('at least $0.010');
   });
 });
 
