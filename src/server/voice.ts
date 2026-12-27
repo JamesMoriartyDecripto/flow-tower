@@ -159,7 +159,7 @@ export function voiceHandler(cfg: VoiceConfig) {
     },
     '/decide': {
       limit: LIMITS.decide,
-      async run(res, { heard, targets, last }) {
+      async run(res, { heard, targets, last, space }) {
         if (!decisionModel) return json(res, 503, { error: 'the decision model is off' });
         const texts = readTargets(targets);
         if (typeof heard !== 'string' || !heard || heard.length > MAX_HEARD || !texts) {
@@ -168,11 +168,13 @@ export function voiceHandler(cfg: VoiceConfig) {
         if (last !== undefined && (typeof last !== 'string' || last.length > MAX_LAST)) {
           return json(res, 400, { error: `last must be text of up to ${MAX_LAST} characters` });
         }
+        const where = space ?? 'tower';
+        if (where !== 'tower' && where !== 'trace') return json(res, 400, { error: 'space must be tower or trace' });
         const started = Date.now();
-        const r = await upstream('/decisions', { model: decisionModel, ...decisionQuestions(heard, texts, last as string | undefined), ...(provider && { provider }) });
+        const r = await upstream('/decisions', { model: decisionModel, ...decisionQuestions(heard, texts, last as string | undefined, where), ...(provider && { provider }) });
         if (!r.ok) return failed(res, r);
         const out = (await r.json()) as { answers?: unknown; usage?: { cost?: number } };
-        const decision = readDecision(out.answers);
+        const decision = readDecision(out.answers, where);
         if (!decision) return json(res, 502, { error: 'the decision model sent no readable answer' });
         json(res, 200, { ...decision, ms: Date.now() - started, cost: out.usage?.cost, model: decisionModel });
       },

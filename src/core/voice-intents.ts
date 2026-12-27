@@ -1,4 +1,7 @@
 import type { ResolvedTower } from './types.ts';
+import { TRACE_INTENTS, type TraceIntent } from './voice-trace-intents.ts';
+
+export { MAX_TARGETS } from './voice-trace-intents.ts';
 
 export const INTENTS = {
   go_to_layer: 'Move to one layer of the tower, by number, name or description',
@@ -26,7 +29,6 @@ export const INTENTS = {
 
 export type Intent = keyof typeof INTENTS;
 
-export const MAX_TARGETS = 400;
 export const MAX_HEARD = 500;
 export const MAX_LAST = 300;
 export const NO_TARGET = 'none';
@@ -34,7 +36,19 @@ export const NO_TARGET = 'none';
 /** The words speech-to-text garbles for the node, so a decision reads them as the node (#518). */
 export const MISHEARD = 'The word "nodo" is often misheard as "video", "mondo", "modo", "ruolo" or "nuovo", and "questo nodo" as "questionare": read those as the node when that makes sense.';
 
-const SAY = `The state is what the microphone heard from a user of Flow Tower, an app that shows a system as a 3D tower of layers and nodes. Speech-to-text often garbles words. ${MISHEARD} The user speaks Italian or English.`;
+/** The space a decision is about: the tower, or one recorded job in Trace and Analysis. */
+export type DecisionSpace = 'tower' | 'trace';
+
+const SPACES: Record<DecisionSpace, { say: string; intents: Record<string, string> }> = {
+  tower: {
+    say: `The state is what the microphone heard from a user of Flow Tower, an app that shows a system as a 3D tower of layers and nodes. Speech-to-text often garbles words. ${MISHEARD} The user speaks Italian or English.`,
+    intents: INTENTS,
+  },
+  trace: {
+    say: `The state is what the microphone heard from a user of Flow Tower, an app that shows one recorded job as phases, runs and roles over a time bar. Speech-to-text often garbles words. ${MISHEARD} The user speaks Italian or English.`,
+    intents: TRACE_INTENTS,
+  },
+};
 const DESCRIPTION_CHARS = 70;
 
 /** Every layer and node a user can name, keyed the way a decision answers: `none`, `layer_<n>`, or a node key. */
@@ -58,31 +72,39 @@ const quoted = (text: string) => text.replace(/"/g, "'").replace(/[\s\p{Cc}]+/gu
  * The two questions a decision model answers about one heard utterance: which action, and which target.
  * `last` is what the app said just before, so an objection to it reads as one.
  */
-export function decisionQuestions(heard: string, targets: Record<string, string>, last?: string) {
+export function decisionQuestions(heard: string, targets: Record<string, string>, last?: string, space: DecisionSpace = 'tower') {
   const heardState = `Heard: "${quoted(heard)}"`;
+  const { say, intents } = SPACES[space];
   return {
     state: last ? `The app just said: "${quoted(last)}"\n${heardState}` : heardState,
     questions: {
-      action: { type: 'choice', instructions: `${SAY} Which action does the user want?`, criteria: INTENTS },
-      target: { type: 'choice', instructions: `${SAY} Which layer or node does the user name or describe?`, criteria: targets },
+      action: { type: 'choice', instructions: `${say} Which action does the user want?`, criteria: intents },
+      target: { type: 'choice', instructions: `${say} Which layer or node does the user name or describe?`, criteria: targets },
     },
   };
 }
 
 export interface Decision {
-  action: Intent;
+  action: Intent | TraceIntent;
   target: string;
   p: number;
 }
 
 /** Reads the model's answers; undefined when one is missing, the action is unknown, or a probability is not 0 to 1. */
-export function readDecision(answers: unknown): Decision | undefined {
+export function readDecision(answers: unknown, space: DecisionSpace = 'tower'): Decision | undefined {
   const action = readAnswer(answers, 'action');
   const target = readAnswer(answers, 'target');
-  if (!action || !target || !isIntent(action.choice)) return undefined;
-  const bothNeeded = action.choice === 'go_to_layer' || action.choice === 'go_to_node';
+  if (!action || !target || !isAction(action.choice, space)) return undefined;
+  const bothNeeded = BOTH_NEEDED.has(action.choice);
   return { action: action.choice, target: target.choice, p: bothNeeded ? Math.min(action.p, target.p) : action.p };
 }
+
+function isAction(choice: string, space: DecisionSpace): choice is Intent | TraceIntent {
+  return Object.hasOwn(SPACES[space].intents, choice);
+}
+
+/** The actions that name a target, so they need the target's probability too. */
+const BOTH_NEEDED = new Set(['go_to_layer', 'go_to_node', 'go_to_phase', 'only_role']);
 
 function readAnswer(answers: unknown, key: string): { choice: string; p: number } | undefined {
   const answer = (answers as Record<string, unknown> | null | undefined)?.[key];
@@ -92,8 +114,4 @@ function readAnswer(answers: unknown, key: string): { choice: string; p: number 
   const p = probabilities?.[choice] ?? confidence;
   if (typeof p !== 'number' || !Number.isFinite(p) || p < 0 || p > 1) return undefined;
   return { choice, p };
-}
-
-function isIntent(choice: string): choice is Intent {
-  return Object.hasOwn(INTENTS, choice);
 }
