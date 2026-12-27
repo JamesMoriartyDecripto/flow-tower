@@ -3,9 +3,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { FrameToggle } from './Details';
 import { useFrames } from './frames';
 import { useMoment } from './feedMoment';
-import { errorsUpTo, feedAt, feedLines, type FeedFilter, type FeedLine } from './feedModel';
+import { linesOf } from './feedLinesOf';
+import { errorsUpTo, feedAt, type FeedFilter, type FeedLine } from './feedModel';
 import { runningAt, type Working } from './feedNow';
-import { focusedEvents, shownEvents } from './selectors';
 import { clipIds, useTrace } from './store';
 import { axisOf } from './selectors';
 import { clock, usd } from './time';
@@ -17,13 +17,6 @@ type FeedState = Omit<TraceStateLike, 'head' | 'from'>;
 
 function withoutHead({ head, from, ...rest }: TraceStateLike): FeedState {
   return rest;
-}
-
-function feedLinesOf(state: FeedState): FeedLine[] {
-  if (!state.job) return [];
-  const events = focusedEvents(shownEvents(state.job, state.settled, state.hidden), state.picked, state.query);
-  const ids = new Set(clipIds(state));
-  return feedLines(ids.size > 0 ? events.filter((event) => ids.has(event.id)) : events);
 }
 
 function nowText(working: Working): string {
@@ -44,7 +37,7 @@ function FeedBody() {
   const state = useTrace(useShallow(withoutHead));
   const moment = useMoment();
   const [filter, setFilter] = useState<FeedFilter>('all');
-  const lines = useMemo(() => feedLinesOf(state), [state]);
+  const lines = useMemo(() => linesOf(state), [state]);
   if (!state.job || moment === undefined) return <h2>Replay</h2>;
   const job = state.job;
   const working = runningAt(eventsOf(state.job), moment);
@@ -69,6 +62,9 @@ function FeedBody() {
             {label}
           </button>
         ))}
+        <button type="button" aria-pressed={state.stopAtErrors} onClick={() => useTrace.setState({ stopAtErrors: !state.stopAtErrors })}>
+          Stop at errors
+        </button>
       </div>
       <div className="feed">
         {feedAt(lines, moment, filter).map((line) => (

@@ -9,7 +9,13 @@ import { clock } from './time';
 import { eventsOf, isProblem } from './view';
 import { jobLabel } from './words';
 
-const SPEEDS = [1, 2, 4, 0.5];
+const SPEEDS: [number, string][] = [
+  [0.25, '¼×'],
+  [0.5, '½×'],
+  [1, '1×'],
+  [2, '2×'],
+  [4, '4×'],
+];
 
 /** The one row over the time bar: the job, the controls, then the visible dates and the filters on. */
 export function BarControls({ job }: { job?: TraceJob }) {
@@ -78,9 +84,9 @@ export function BarControls({ job }: { job?: TraceJob }) {
         {playing ? 'Pause' : replay}
       </button>
       <select aria-label="Speed" value={speed} onChange={(e) => useTrace.setState({ speed: Number(e.target.value) })}>
-        {SPEEDS.map((s) => (
+        {SPEEDS.map(([s, label]) => (
           <option key={s} value={s}>
-            {s}×
+            {label}
           </option>
         ))}
       </select>

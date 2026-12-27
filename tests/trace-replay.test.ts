@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob } from '../src/core/trace';
 import { filtersText, headAfter, lineAt, REPLAY_MS, replayLabel } from '../src/app/trace/replay';
-import { stepReplay, tickOf } from '../src/app/trace/useReplay';
+import { advanceReplay, stepReplay, tickOf } from '../src/app/trace/useReplay';
+import { linesOf } from '../src/app/trace/feedLinesOf';
 import { pickedWith, shareOnAxis } from '../src/app/trace/laneHands';
 import { runTraceAction } from '../src/app/trace/keys';
 import { useTrace, clipSpans } from '../src/app/trace/store';
@@ -253,6 +254,50 @@ describe('reduced-motion replay', () => {
 
   it('goes only through the picked events, then stops', () => {
     expect(reducedReplayOf(['first', 'second'])).toEqual({ visited: ['first', 'second', 'second', 'second'], playing: false });
+  });
+});
+
+describe('replay that stops at errors', () => {
+  const failing: TraceJob = {
+    id: 'job',
+    source: 'test',
+    phases: [
+      {
+        name: 'work',
+        kind: 'work',
+        events: [event('first', 0, 100), { ...event('second', 200, 300), failed: true }, { ...event('last', 900, 1000), failed: true }],
+      },
+    ],
+  };
+
+  function replayOf(stopAtErrors: boolean) {
+    useTrace.setState({ job: failing, range: [0, 1], settled: [0, 1], event: undefined, pinned: undefined, from: undefined, head: 0, playing: true, speed: 1, picked: new Set(), stopAtErrors });
+  }
+
+  it('stops at the first error and opens its event', () => {
+    replayOf(true);
+    advanceReplay(linesOf(useTrace.getState()), 1e9, 1);
+    const state = useTrace.getState();
+    expect(state.event).toBe('second');
+    expect(state.head).toBeCloseTo(0.3);
+    expect(state.playing).toBe(false);
+  });
+
+  it('goes on from the error to the next one when replay is pressed again', () => {
+    replayOf(true);
+    advanceReplay(linesOf(useTrace.getState()), 1e9, 1);
+    useTrace.setState({ playing: true });
+    advanceReplay(linesOf(useTrace.getState()), 1e9, 1);
+    expect(useTrace.getState().event).toBe('last');
+  });
+
+  it('runs past the errors when the toggle is off', () => {
+    replayOf(false);
+    advanceReplay(linesOf(useTrace.getState()), 1e9, 1);
+    const state = useTrace.getState();
+    expect(state.event).toBeUndefined();
+    expect(state.head).toBe(1);
+    expect(state.playing).toBe(false);
   });
 });
 

@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { replayMs } from './clip';
+import { linesOf } from './feedLinesOf';
+import { nextError, type FeedLine } from './feedModel';
 import { headAfter } from './replay';
+import { axisOf } from './selectors';
 import { clipIds, clipSpans, useTrace } from './store';
 import { eventsOf } from './view';
 
@@ -15,6 +18,22 @@ export function tickOf(state: ReplayState, elapsedMs: number, speed: number): { 
   const head = headAfter(state.head, spans, elapsedMs, speed, { ms: replayMs(clipIds(state).length), from: state.from });
   const end = spans.at(-1)?.[1] ?? head;
   return { head, playing: head < end };
+}
+
+/** One smooth frame: moves the head, or opens the first error it crosses when the replay stops at errors. */
+export function advanceReplay(lines: FeedLine[], elapsedMs: number, speed: number): void {
+  const state = useTrace.getState();
+  const next = tickOf(state, elapsedMs, speed);
+  const { job } = state;
+  if (job && state.stopAtErrors) {
+    const time = axisOf(job);
+    const error = nextError(lines, time.t(state.head ?? state.range[0]), time.t(next.head));
+    if (error) {
+      state.openCall(error.event, error.step, time.x(error.at));
+      return;
+    }
+  }
+  useTrace.setState({ head: next.head, playing: next.playing });
 }
 
 /** The clip's events in the order of their start. */
@@ -58,11 +77,11 @@ export function useReplay(playing: boolean, speed: number) {
     }
     let last = performance.now();
     let frame = 0;
+    const lines = linesOf(useTrace.getState());
     const tick = (now: number) => {
-      const next = tickOf(useTrace.getState(), now - last, speed);
+      advanceReplay(lines, now - last, speed);
       last = now;
-      useTrace.setState({ head: next.head, playing: next.playing });
-      if (next.playing) frame = requestAnimationFrame(tick);
+      if (useTrace.getState().playing) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);

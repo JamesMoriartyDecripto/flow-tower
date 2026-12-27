@@ -50,6 +50,8 @@ interface TraceState extends View {
   status: 'idle' | 'loading' | 'error';
   playing: boolean;
   speed: number;
+  /** When on, a replay stops at each error it reaches and opens it. */
+  stopAtErrors: boolean;
 
   refresh(): Promise<TraceJobSummary[]>;
   setScope(scope: Scope): void;
@@ -74,7 +76,7 @@ interface TraceState extends View {
   search(query: string): void;
 }
 
-const DEFAULTS = { playing: false, speed: 1 };
+const DEFAULTS = { playing: false, speed: 1, stopAtErrors: false };
 
 function viewDefaults(): View {
   return { range: [0, 1], settled: [0, 1], phase: undefined, event: undefined, call: undefined, hidden: new Set(), picked: new Set(), query: '', head: undefined, from: undefined, pinned: undefined };
