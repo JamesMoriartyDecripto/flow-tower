@@ -26,6 +26,15 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
+function seenOf(path: string, body: string): number {
+  const db = new DatabaseSync(path);
+  try {
+    return (db.prepare('SELECT seen FROM texts WHERE body = ?').get(body) as { seen: number }).seen;
+  } finally {
+    db.close();
+  }
+}
+
 function countTexts(path: string): number {
   const db = new DatabaseSync(path);
   try {
@@ -222,5 +231,19 @@ describe('trace store', () => {
     expect(store.events({ source: 'sys-a', project: 'p', job: 2 }).map((e: StoredEvent) => e.id)).toEqual(['ea']);
     expect(store.events({ source: 'sys-b', project: 'p', job: 2 }).map((e: StoredEvent) => e.id)).toEqual(['eb']);
     store.close();
+  });
+
+  it('keeps the latest time a text was seen, whatever order it is stored in', async () => {
+    const path = tempPath();
+    const first = await openStore(path, T0);
+    first.addEvent({ source: 'squad', project: 'p', job: 10, kind: 'a', started: T0, ended: T0 + 200, input: 'shared text' });
+    first.addEvent({ source: 'squad', project: 'p', job: 10, kind: 'b', started: T0, ended: T0 + 100, input: 'shared text' });
+    first.close();
+    expect(seenOf(path, 'shared text')).toBe(T0 + 200);
+
+    const second = await openStore(path, T0);
+    second.addEvent({ source: 'squad', project: 'p', job: 10, kind: 'c', started: T0, ended: T0 + 300, input: 'shared text' });
+    second.close();
+    expect(seenOf(path, 'shared text')).toBe(T0 + 300);
   });
 });

@@ -178,4 +178,44 @@ describe('steps.sh records its checks and commits (#525)', () => {
     expect(commit).toBeDefined();
     expect(commit!.started).toBeGreaterThanOrEqual(check!.ended);
   });
+
+  it('gives the fake role run row the step name as its phase', async () => {
+    const { steps } = setup('node -e process.exit(0)');
+    writeFileSync(join(tmp, 'squad', 'run.mjs'), [
+      "import { writeFileSync } from 'node:fs';",
+      "import { openTrace } from './trace.mjs';",
+      "const repo = process.argv[process.argv.indexOf('--repo') + 1];",
+      'writeFileSync(`${repo}/src/feature.ts`, `export const step = ${JSON.stringify(process.env.SQUAD_STEP)};\\n`);',
+      "const trace = await openTrace(process.env, { project: 'repo', job: '525', phase: process.env.SQUAD_STEP });",
+      "trace.startRun({ id: 'run-1', agent: 'coder', started: Date.now() });",
+      'trace.close();',
+      '',
+    ].join('\n'));
+    expect(steps().status).toBe(0);
+    const store = await openStore(tracePath(traceEnv(true)));
+    const runs = store.runs({ source: SOURCE, project: 'repo', job: '525' }) as { phase: string }[];
+    store.close();
+    expect(runs.map((r) => r.phase)).toEqual(['01-one']);
+  });
+});
+
+describe('trace.mjs add stores no line of a private key that starts before the cut (#525)', () => {
+  it('leaves none of the key lines in the stored output, and keeps the text after the key', async () => {
+    const repo = join(tmp, 'repo');
+    mkdirSync(repo);
+    const keyBody = 'MIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gunVTLw7onLRnrq0';
+    const keyLines = ['-----BEGIN RSA PRIVATE KEY-----', keyBody, keyBody, '-----END RSA PRIVATE KEY-----'];
+    const log = join(tmp, 'check.log');
+    // The key starts at 1,000 characters; the cut of the last 40,000 falls inside it.
+    writeFileSync(log, `${'b'.repeat(1000)}${keyLines.join('\n')}\n${'c'.repeat(39_900)}`);
+    const env = traceEnv(true);
+    const r = spawnSync(process.execPath, [join(squad, 'trace.mjs'), ...addArgs(repo, 'check', ['--output-file', log])], { encoding: 'utf8', env });
+    expect(r.status).toBe(0);
+    const store = await openStore(tracePath(env));
+    const rows: Row[] = store.events({ source: SOURCE, project: 'repo', job: '525' });
+    store.close();
+    expect(rows).toHaveLength(1);
+    for (const line of keyLines) expect(rows[0].output).not.toContain(line);
+    expect(rows[0].output).toContain('c'.repeat(100));
+  });
 });

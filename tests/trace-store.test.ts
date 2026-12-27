@@ -106,6 +106,16 @@ describe('trace store: the list and opening a job', () => {
     expect(useTrace.getState().playing).toBe(false);
   });
 
+  it('lets a slow open that is answered after showOpened change nothing', async () => {
+    const slow = deferred<unknown>();
+    vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(slow.promise));
+    const opening = useTrace.getState().open({ source: 'squad', project: null, job: 'late' });
+    useTrace.getState().showOpened({ job: { ...job, id: 'shown' }, from: '', made: 0, texts: {} });
+    slow.resolve({ ok: true, json: async () => ({ ...job, id: 'late' }) });
+    await opening;
+    expect(useTrace.getState().job?.id).toBe('shown');
+  });
+
   it('never lets a slower older answer replace a newer job', async () => {
     const older = deferred<unknown>();
     const newer = deferred<unknown>();

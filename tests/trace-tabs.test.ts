@@ -117,6 +117,24 @@ describe('trace actions on the open event and phase', () => {
   });
 });
 
+describe('Esc steps back: event, then phase, then filters', () => {
+  it('closes the open event first and keeps the filters', () => {
+    useTrace.setState({ event: 'a1', phase: 0, hidden: new Set(['coder']) });
+    runTraceAction('back');
+    expect(useTrace.getState()).toMatchObject({ event: undefined, phase: 0 });
+    expect([...useTrace.getState().hidden]).toEqual(['coder']);
+  });
+
+  it('then closes the phase, and clears the filters last', () => {
+    useTrace.setState({ phase: 0, range: [0, 0.5], hidden: new Set(['coder']) });
+    runTraceAction('back');
+    expect(useTrace.getState()).toMatchObject({ phase: undefined, range: [0, 1] });
+    expect([...useTrace.getState().hidden]).toEqual(['coder']);
+    runTraceAction('back');
+    expect(useTrace.getState().hidden.size).toBe(0);
+  });
+});
+
 describe('workspace keys (Shift+1 to Shift+3)', () => {
   it('opens Tower, Trace and Analysis from Shift+1, Shift+2 and Shift+3', () => {
     expect(spaceKey(press('Digit1', { shift: true }))).toBe('tower');

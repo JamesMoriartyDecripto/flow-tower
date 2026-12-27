@@ -266,6 +266,14 @@ describe('a run records its inputs, its model calls and its tool calls', () => {
     expect(eventsOf(t).find((e) => e.kind === 'tool')).toMatchObject({ name: 'bogus', status: 'error', output: 'unknown tool bogus' });
   });
 
+  it('a grep with a pattern git cannot compile records its tool event with status error', SPAWN, async () => {
+    const t = setup('finish', true);
+    const bad = { role: 'assistant', content: null, tool_calls: [{ id: 'g1', type: 'function', function: { name: 'grep', arguments: JSON.stringify({ pattern: '(' }) } }] };
+    const { done } = runSeq(t, [bad, { role: 'assistant', content: null, tool_calls: FINISH_REPLY.tool_calls }], 'finish', loopArgs(t));
+    expect((await done).code).toBe(0);
+    expect(eventsOf(t).find((e) => e.kind === 'tool')).toMatchObject({ name: 'grep', status: 'error' });
+  });
+
   it('a reviewer run in one request records its input role, input task, one call with the verdict as output, then the report', SPAWN, async () => {
     const t = setup('finish', true);
     const { done } = runSeq(t, [VERDICT], 'finish', oneshotArgs(t));
@@ -349,6 +357,13 @@ describe('a run row says what it sent and which run started it', () => {
     expect(third.config_hash).not.toBe(first.config_hash);
   });
 
+  it('a run row names the step it ran in as its phase', SPAWN, async () => {
+    const t = setup('finish', true);
+    t.env.SQUAD_STEP = '01-one';
+    expect((await runSeq(t, [FINISH_REPLY], 'finish', loopArgs(t)).done).code).toBe(0);
+    expect(onlyRun(t)).toMatchObject([{ phase: '01-one' }]);
+  });
+
   it('a run started with SQUAD_PARENT_RUN stores that id as its parent_id, and a first run stores none', SPAWN, async () => {
     const t = setup('finish', true);
     expect((await runSeq(t, [FINISH_REPLY], 'finish', loopArgs(t)).done).code).toBe(0);
@@ -357,5 +372,54 @@ describe('a run row says what it sent and which run started it', () => {
     const [first, child] = onlyRun(t) as { parent_id: string | null }[];
     expect(first.parent_id).toBeNull();
     expect(child.parent_id).toBe('lead-42');
+  });
+});
+
+// A fake model whose answer is the raw SQUAD_MOCK_BODY when set, else a finish reply with SQUAD_MOCK_USAGE as its usage.
+const FIXTURE_RAW = `
+import { appendFileSync } from 'node:fs';
+globalThis.fetch = async (url, init) => {
+  appendFileSync(process.env.SQUAD_MOCK_REQUESTS, JSON.stringify({ messages: JSON.parse(init.body).messages }) + '\\n');
+  const body = process.env.SQUAD_MOCK_BODY ?? JSON.stringify({ choices: [{ message: JSON.parse(process.env.SQUAD_MOCK_REPLY), finish_reason: 'stop' }], usage: JSON.parse(process.env.SQUAD_MOCK_USAGE) });
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } });
+};
+`;
+
+// Runs the coder loop with the raw fake model; `env` sets the answer body or its usage.
+function runRaw(t: Setup, env: Record<string, string>): Promise<Result> {
+  writeFileSync(join(t.dir, 'mock-raw.mjs'), FIXTURE_RAW);
+  const { SQUAD_PACE: _pace, FLOW_TOWER_CLI: _cli, ...host } = process.env;
+  const child = spawn('node', ['--import', pathToFileURL(join(t.dir, 'mock-raw.mjs')).href, RUN, ...loopArgs(t)], { env: { ...host, ...t.env, ...env } as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.add(child);
+  const timer = setTimeout(() => child.kill('SIGKILL'), SPAWN.timeout);
+  let stdout = '', stderr = '';
+  child.stdout?.on('data', (c: Buffer) => { stdout += c; });
+  child.stderr?.on('data', (c: Buffer) => { stderr += c; });
+  return new Promise((resolve) => {
+    child.on('close', (code) => {
+      children.delete(child);
+      clearTimeout(timer);
+      resolve({ code: code ?? -1, stdout, stderr });
+    });
+  });
+}
+
+describe('a model answer the run cannot use is still recorded', () => {
+  it('an answer that is not JSON leaves its call event with status error', SPAWN, async () => {
+    const t = setup('finish', true);
+    await runRaw(t, { SQUAD_MOCK_BODY: 'not json at all' });
+    expect(eventsOf(t).filter((e) => e.kind === 'call')).toMatchObject([{ status: 'error' }]);
+  });
+
+  it('an answer without usage.cost leaves cost NULL in the run row', SPAWN, async () => {
+    const t = setup('finish', true);
+    await runRaw(t, { SQUAD_MOCK_USAGE: JSON.stringify({ prompt_tokens: 100, completion_tokens: 20 }) });
+    expect(onlyRun(t)).toMatchObject([{ cost: null }]);
+  });
+
+  it('an answer with usage.cost 0 leaves 0 in the run row, not NULL', SPAWN, async () => {
+    const t = setup('finish', true);
+    await runRaw(t, { SQUAD_MOCK_USAGE: JSON.stringify({ cost: 0, prompt_tokens: 100, completion_tokens: 20 }) });
+    expect(onlyRun(t)).toMatchObject([{ cost: 0 }]);
   });
 });

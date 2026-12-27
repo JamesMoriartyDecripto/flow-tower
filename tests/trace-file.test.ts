@@ -98,6 +98,12 @@ describe('trace file refusals', () => {
     await expect(unpackJob(bytes.subarray(0, bytes.length - 10))).rejects.toThrow('damaged or incomplete');
   });
 
+  it('refuses a file that unpacks to more than 100 MB, though it is small packed', async () => {
+    const body = new Blob([new Uint8Array(101e6)]).stream().pipeThrough(new CompressionStream('gzip'));
+    const gz = new Uint8Array(await new Response(body).arrayBuffer());
+    await expect(unpackJob(new Uint8Array([0x46, 0x54, 0x57, 0x52, 2, ...gz]))).rejects.toThrow('too large');
+  });
+
   it('refuses more than 5,000 events', async () => {
     const events = Array.from({ length: 5001 }, (_, i) => event(`e${i}`));
     await expect(unpackJob(await raw(job(events)))).rejects.toThrow('too large');

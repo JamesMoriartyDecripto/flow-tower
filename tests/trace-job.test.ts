@@ -83,6 +83,19 @@ describe('buildJob', () => {
     expect(job.phases[0].events.map((e) => e.phase)).toEqual([0, 0]);
   });
 
+  it('counts a tester run as a review', () => {
+    const runs = [run('r1', 'developer', 1, 2), run('r2', 'tester', 3, 4)];
+    expect(buildJob(KEY, runs, []).phases.map((p) => [p.name, p.kind])).toEqual([
+      ['Build', 'work'],
+      ['Review 1', 'review'],
+    ]);
+  });
+
+  it('keeps a planning role that runs after work in the work phase', () => {
+    const runs = [run('r1', 'developer', 1, 2), run('r2', 'triage', 3, 4)];
+    expect(buildJob(KEY, runs, []).phases.map((p) => [p.name, p.kind])).toEqual([['Build', 'work']]);
+  });
+
   it('keeps triage in Plan and makes later work a Build', () => {
     const runs = [run('r1', 'triage', 1, 2), run('r2', 'developer', 3, 4)];
     const phases = buildJob(KEY, runs, []).phases;
