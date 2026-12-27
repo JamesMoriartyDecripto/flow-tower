@@ -13,6 +13,12 @@ const B = 22;
 const TOP = 12;
 const MS_PER_MINUTE = 6e4;
 
+/** The first tick starts at the axis and the last ends at the right border, so neither is cut off. */
+function tickAnchor(k: number): 'start' | 'middle' | 'end' {
+  if (k === 0) return 'start';
+  return k === 1 ? 'end' : 'middle';
+}
+
 interface Props {
   job: TraceJob;
   phases: TracePhase[];
@@ -42,7 +48,7 @@ function Scatter({ events, hues, onOpen }: { events: TraceEvent[]; hues: Map<str
           <text x={L - 6} y={Y(maxCost * k) + 4} textAnchor="end" style={{ fill: 'var(--dim)' }}>
             {usd(maxCost * k)}
           </text>
-          <text x={X(maxMinutes * k)} y={H - B + 15} textAnchor="middle" style={{ fill: 'var(--dim)' }}>
+          <text x={X(maxMinutes * k)} y={H - B + 15} textAnchor={tickAnchor(k)} style={{ fill: 'var(--dim)' }}>
             {minutesLabel(maxMinutes * k)}
           </text>
         </g>

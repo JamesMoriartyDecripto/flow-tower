@@ -1,9 +1,14 @@
 import type { TraceEvent, TraceJob, TraceRun, TraceText } from '../../core/trace';
+import type { TraceJobSummary } from '../../server/trace-db';
 import { modelRows } from '../trace/costRows';
 import { phaseTimes, reviewRounds } from '../trace/chartRows';
+import { well, wrong } from '../trace/causes';
+import { judge, openItems } from '../trace/judge';
+import { nodeRows, proposals, type Proposal } from '../trace/nodeRows';
+import { compare, summaryOf } from '../trace/normal';
 import { checkCounts, fileTable, topTools, workers } from '../trace/workRows';
 import { focusedEvents, scopedPhases, shownEvents } from '../trace/selectors';
-import { busy, costOf, longestPause, outcomes, remarks, span } from '../trace/stats';
+import { busy, costOf, longestPause, outcomes, span } from '../trace/stats';
 import { duration } from '../trace/time';
 import { eventsOf, isProblem, toolsOf, trackOf, tracksOf } from '../trace/view';
 import { costText, countOf, jobLabel, phaseLine } from '../trace/words';
@@ -17,6 +22,7 @@ export interface JobView {
   phase?: number;
   event?: string;
   call?: number;
+  listed?: TraceJobSummary[];
 }
 
 export interface Placed {
@@ -30,7 +36,7 @@ interface Row {
   value: string;
 }
 
-type Topic = 'time' | 'cost' | 'reviews' | 'files' | 'tools' | 'problems';
+type Topic = 'time' | 'cost' | 'reviews' | 'files' | 'tools' | 'problems' | 'nodes';
 
 const TEXT_LIMIT = 160;
 const GROUP_LIMIT = 20;
@@ -97,10 +103,32 @@ export function promptOf(run: TraceRun | undefined): TraceText | undefined {
   return (inputs.find((i) => i.name === 'task') ?? inputs.find((i) => i.name === 'prompt') ?? inputs[0])?.text;
 }
 
+/** The texts of points, cut and capped like the other lists of a report. */
+function pointTexts(points: { text: string }[]) {
+  const { items, more } = capped(points, GROUP_LIMIT);
+  return { items: items.map((p) => clip(p.text)), more };
+}
+
+function improvements(fixes: Proposal[]) {
+  const { items, more } = capped(fixes, GROUP_LIMIT);
+  return { items: items.map((f) => ({ text: clip(f.text), look: f.look })), more };
+}
+
+function comparedWithEarlier(view: JobView) {
+  const listed = view.listed ?? [];
+  const current = summaryOf(view.job, listed);
+  if (!current) return null;
+  const { earlier, rows } = compare(current, listed);
+  return { earlier, rows };
+}
+
 export function overview(view: JobView) {
   const { job } = view;
   const focused = inView(view);
   const filtered = view.hidden.size > 0 || view.picked.size > 0 || view.query !== '';
+  const verdict = judge(job);
+  const fixes = proposals(nodeRows(focused));
+  const open = openItems(job);
   return {
     job: jobLabel(job),
     title: job.title ?? null,
@@ -117,7 +145,12 @@ export function overview(view: JobView) {
       kind: phase.kind,
       line: phaseLine(phase.events),
     })),
-    remarks: remarks(scopedPhases(job, focused)).map((r) => clip(r.text)),
+    did_it_work: { answer: verdict.answer, line: clip(verdict.line) },
+    still_open: pointTexts(open),
+    went_well: pointTexts(well(focused)),
+    went_wrong: pointTexts(wrong(focused)),
+    to_improve: improvements(fixes),
+    compared_with_earlier_jobs: comparedWithEarlier(view),
     ...(filtered && { filters: { roles_hidden: [...view.hidden], picked: view.picked.size, search: view.query } }),
   };
 }
@@ -230,9 +263,20 @@ function figureGroups(view: JobView, topic: Topic, focused: TraceEvent[]): Group
           const outcome = e.run?.outcome;
           return row(`${trackOf(e)}: ${clip(e.title)}`, outcome ? `${number}, ${outcome}` : number);
         })),
-        group('remarks', remarks(phases).map((r) => row('remark', clip(r.text)))),
+        group('went_wrong', wrong(focused).map((p) => row('point', clip(p.text)))),
       ];
     }
+    case 'nodes':
+      return [
+        group('nodes', nodeRows(focused).map((n) => row(n.key, [
+          `${countOf(n.runs, 'run', 'runs')}`,
+          `${n.finished} finished`,
+          `cost ${costText(n.cost)}`,
+          `lost ${costText(n.lost)}`,
+          `${countOf(n.raised, 'objection raised', 'objections raised')}`,
+          `${n.kept} right`,
+        ].join(', ')))),
+      ];
   }
 }
 

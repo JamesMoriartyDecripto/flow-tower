@@ -46,6 +46,22 @@ const row = (over: Partial<TraceEventRow>): TraceEventRow => ({
 });
 
 describe('a run row becomes one model event with its steps', () => {
+  it('a call keeps its tokens and whether the model hit its output limit', () => {
+    const events = [
+      row({ id: 'a', started: 1100, ended: 1500, data: { promptTokens: 900, cachedTokens: 300, outputTokens: 50, finishReason: 'length' } }),
+      row({ id: 'b', started: 1500, ended: 1800, data: { promptTokens: 950, cachedTokens: 900, outputTokens: 20, finishReason: 'stop' } }),
+      row({ id: 'c', started: 1800, ended: 1900, data: {} }),
+      row({ id: 't', kind: 'tool', name: 'edit_file', started: 1900, ended: 2100, data: { promptTokens: 1 } }),
+    ];
+    const steps = runEvent(run(), events, 9000).run?.steps;
+    expect(steps).toEqual([
+      { kind: 'call', name: 'vendor-a/model-x', failed: false, start: 1100, end: 1500, tone: 'read', cut: false, inputTokens: 900, cachedTokens: 300, outputTokens: 50, limited: true },
+      { kind: 'call', name: 'vendor-a/model-x', failed: false, start: 1500, end: 1800, tone: 'read', cut: false, inputTokens: 950, cachedTokens: 900, outputTokens: 20, limited: false },
+      { kind: 'call', name: 'vendor-a/model-x', failed: false, start: 1800, end: 1900, tone: 'read', cut: false },
+      { kind: 'tool', name: 'edit_file', failed: false, start: 1900, end: 2100, tone: 'edit', cut: false },
+    ]);
+  });
+
   it('a full run reports its calls, its tools as steps and its finish as the report', () => {
     const events = [
       row({ id: 'c', kind: 'call', started: 1100, ended: 1900 }),

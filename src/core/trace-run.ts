@@ -21,12 +21,25 @@ function textOrUndefined(v: TraceText | null): TraceText | undefined {
   return v ?? undefined;
 }
 
+function limitedOf(finishReason: string | undefined): boolean | undefined {
+  return finishReason === undefined ? undefined : finishReason === 'length';
+}
+
 function stepOf(e: TraceEventRow): TraceStep {
   const data = isObject(e.data) ? e.data : {};
   const isCall = e.kind === 'call';
   const name = e.name ?? '';
   const tone: TraceStep['tone'] = EDIT_TOOLS.has(name) ? 'edit' : name === 'run' ? 'check' : 'read';
+  const usage = isCall
+    ? {
+        inputTokens: num(data.promptTokens),
+        cachedTokens: num(data.cachedTokens),
+        outputTokens: num(data.outputTokens),
+        limited: limitedOf(str(data.finishReason)),
+      }
+    : {};
   return {
+    ...usage,
     kind: isCall ? 'call' : 'tool',
     name,
     target: str(data.target),
@@ -125,6 +138,14 @@ function decisionTitle(status: string | null): string | undefined {
   }
 }
 
+function noteOf(e: TraceEventRow, data: Record<string, unknown>): string | undefined {
+  if (e.kind === 'decision') return str(data.reason);
+  if (e.kind === 'gate' && Array.isArray(data.reasons)) {
+    return data.reasons.filter((r): r is string => typeof r === 'string').join('; ');
+  }
+  return str(data.note);
+}
+
 function titleOf(e: TraceEventRow): string {
   return (e.kind === 'decision' ? decisionTitle(e.status) : undefined) ?? e.name ?? e.kind;
 }
@@ -144,7 +165,7 @@ export function plainEvent(e: TraceEventRow): TraceEvent {
     step: str(data.step),
     commit: str(data.commit),
     text: textOrUndefined(e.output),
-    note: str(e.kind === 'decision' ? data.reason : data.note),
+    note: noteOf(e, data),
     url: url && /^https?:\/\//.test(url) ? url : undefined,
   };
 }

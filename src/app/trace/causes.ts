@@ -1,0 +1,158 @@
+import type { TraceEvent, TraceFinding, TraceRun } from '../../core/trace';
+import { checkFate, costOf } from './stats';
+import { countOf, outcomeWords } from './words';
+import { usd } from './time';
+import { lastVerdicts } from './judge';
+
+export interface Point {
+  text: string;
+  events: TraceEvent[];
+  cost?: number;
+}
+
+type RunEvent = TraceEvent & { run: TraceRun };
+
+function runsOf(events: TraceEvent[]): RunEvent[] {
+  return events.filter((e): e is RunEvent => e.run !== undefined);
+}
+
+function tally(runs: RunEvent[], keep: (f: TraceFinding) => boolean): { count: number; events: RunEvent[] } {
+  const raisers = runs.filter((e) => e.run.findings.some(keep));
+  const count = raisers.reduce((sum, e) => sum + e.run.findings.filter(keep).length, 0);
+  return { count, events: raisers };
+}
+
+function unfinished(runs: RunEvent[]): Point[] {
+  const byAgent = new Map<string, RunEvent[]>();
+  for (const e of runs.filter((r) => r.failed)) {
+    byAgent.set(e.run.agent, [...(byAgent.get(e.run.agent) ?? []), e]);
+  }
+  return [...byAgent].map(([agent, events]) => {
+    const all = runs.filter((r) => r.run.agent === agent).length;
+    const cost = costOf(events);
+    const outcomes = new Map<string, number>();
+    for (const e of events) {
+      const outcome = e.run.outcome ?? 'no end recorded';
+      outcomes.set(outcome, (outcomes.get(outcome) ?? 0) + 1);
+    }
+    const counted = outcomes.size > 1;
+    const words = [...outcomes].map(([outcome, n]) => `${counted ? `${n} ` : ''}${outcomeWords(outcome)?.cause ?? outcome}`).join(', ');
+    const priced = cost.known === undefined ? '' : `, ${usd(cost.known)}`;
+    return {
+      text: `${agent}: ${events.length} of ${countOf(all, 'run', 'runs')} did not finish (${words})${priced}.`,
+      events,
+      cost: cost.known,
+    };
+  });
+}
+
+function checkFailures(sorted: TraceEvent[]): Point[] {
+  const checks = sorted.filter((e) => e.kind === 'check');
+  const failed = checks.filter((e) => e.failed);
+  if (failed.length === 0) return [];
+  const passedLater = checks.slice(checks.indexOf(failed[0]) + 1).some((e) => !e.failed);
+  return [
+    {
+      text: `${failed.length} of ${countOf(checks.length, 'check', 'checks')} failed${passedLater ? ', passed later' : ''}.`,
+      events: failed,
+    },
+  ];
+}
+
+function scriptFailures(sorted: TraceEvent[]): Point[] {
+  const failed = sorted.filter(
+    (e) => e.who === 'script' && e.failed && e.run === undefined && e.kind !== 'check' && e.kind !== 'gate',
+  );
+  const byKind = new Map<string, TraceEvent[]>();
+  for (const e of failed) byKind.set(e.kind, [...(byKind.get(e.kind) ?? []), e]);
+  return [...byKind].map(([kind, events]) => ({
+    text: `${kind}: ${countOf(events.length, 'script step failed', 'script steps failed')}.`,
+    events,
+  }));
+}
+
+function failingRuns(runs: RunEvent[]): Point[] {
+  const still = runs.filter((e) => checkFate(e.run) === 'failing');
+  if (still.length === 0) return [];
+  return [
+    {
+      text: `${countOf(still.length, 'run', 'runs')} ended with the last check failing.`,
+      events: still,
+      cost: costOf(still).known,
+    },
+  ];
+}
+
+function seriousOpen(runs: RunEvent[]): Point[] {
+  const open = tally(runs, (f) => f.severity === 'high' && f.outcome !== 'dropped');
+  if (open.count === 0) return [];
+  return [
+    {
+      text: `${countOf(open.count, 'serious objection was right or is still open', 'serious objections were right or are still open')}.`,
+      events: open.events,
+    },
+  ];
+}
+
+function falseAlarms(runs: RunEvent[]): Point[] {
+  const agents = [...new Set(runs.map((e) => e.run.agent))];
+  return agents.flatMap((agent) => {
+    const mine = runs.filter((e) => e.run.agent === agent);
+    const outs = mine.flatMap((e) => e.run.findings).filter((f) => f.outcome !== undefined);
+    if (outs.length < 3) return [];
+    const dropped = outs.filter((f) => f.outcome === 'dropped').length;
+    if (2 * dropped <= outs.length) return [];
+    return [
+      {
+        text: `${agent}: ${dropped} of its ${outs.length} objections were dropped as wrong.`,
+        events: mine.filter((e) => e.run.findings.some((f) => f.outcome === 'dropped')),
+      },
+    ];
+  });
+}
+
+/** What went wrong in the job, worst first: by the cost of the events, then by their count. */
+export function wrong(events: TraceEvent[]): Point[] {
+  const sorted = [...events].sort((a, b) => a.end - b.end);
+  const runs = runsOf(sorted);
+  const points = [
+    ...unfinished(runs),
+    ...checkFailures(sorted),
+    ...scriptFailures(sorted),
+    ...failingRuns(runs),
+    ...seriousOpen(runs),
+    ...falseAlarms(runs),
+  ];
+  return points.sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0) || b.events.length - a.events.length);
+}
+
+/** What went well in the job: each point holds only when its facts are recorded. */
+export function well(events: TraceEvent[]): Point[] {
+  const sorted = [...events].sort((a, b) => a.end - b.end);
+  const runs = runsOf(sorted);
+  const checks = sorted.filter((e) => e.kind === 'check');
+  const verdicts = lastVerdicts(sorted);
+  const last = verdicts.map((v) => v.event);
+  const fixed = tally(runs, (f) => f.outcome === 'fixed');
+  const out: Point[] = [];
+  if (checks.length > 0 && checks.every((e) => !e.failed)) {
+    out.push({ text: `${countOf(checks.length, 'check passed', 'checks passed')}, none failed.`, events: checks });
+  }
+  if (runs.length >= 2 && runs.every((e) => !e.failed)) {
+    out.push({ text: `${countOf(runs.length, 'run', 'runs')} finished.`, events: runs });
+  }
+  if (verdicts.length > 0 && verdicts.every((v) => v.verdict === 'approve')) {
+    out.push({ text: 'Every reviewer approved in the end.', events: last });
+  }
+  if (fixed.count > 0) {
+    out.push({ text: `${countOf(fixed.count, 'objection', 'objections')} led to a fix.`, events: fixed.events });
+  }
+  const findings = runs.flatMap((e) => e.run.findings);
+  const serious = findings.filter((f) => f.severity === 'high');
+  const decided = findings.some((f) => f.outcome === 'fixed' || f.outcome === 'dropped');
+  const noSeriousRight = serious.length > 0 ? serious.every((f) => f.outcome === 'dropped') : decided;
+  if (last.length > 0 && noSeriousRight) {
+    out.push({ text: 'No serious objection was right.', events: [] });
+  }
+  return out;
+}

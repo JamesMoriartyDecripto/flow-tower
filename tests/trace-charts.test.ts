@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/trace';
-import { AnalysisPanel } from '../src/app/trace/Analysis';
+// The store reads location when it loads, so stub it before Analysis imports it.
+vi.stubGlobal('location', { search: '' });
+const { AnalysisPanel } = await import('../src/app/trace/Analysis');
 import { niceMax } from '../src/app/trace/chartParts';
-import { phaseTimes, spendSteps } from '../src/app/trace/chartRows';
-import { axis } from '../src/app/trace/time';
+import { decisionsByAgent, objectionGrid, phaseTimes } from '../src/app/trace/chartRows';
+import type { Comparison } from '../src/app/trace/normal';
 
 const MIN = 60e3;
 
@@ -21,16 +23,19 @@ function jobWith(events: TraceEvent[]): TraceJob {
   return { id: 'job', source: 'squad', phases: [{ name: 'Work', kind: 'work', events }] };
 }
 
-function render(job: TraceJob, focused: TraceEvent[]): string {
-  const events = job.phases.flatMap((p) => p.events);
+function render(job: TraceJob, focused: TraceEvent[], comparison?: Comparison): string {
   return renderToStaticMarkup(
     createElement(AnalysisPanel, {
       job,
       focused,
-      time: axis(events),
-      range: [0, 1],
+      picked: [],
+      comparison,
       onOpen: () => undefined,
       onPick: () => undefined,
+      onTrace: () => undefined,
+      onClear: () => undefined,
+      tower: undefined,
+      onNode: () => undefined,
     }),
   );
 }
@@ -70,22 +75,30 @@ describe('phaseTimes', () => {
   });
 });
 
-describe('spendSteps', () => {
-  it('runs the cost total in order of the end of each run, skipping events with no run', () => {
-    const second = event('b', 5 * MIN, 8 * MIN, { run: run('coder', { cost: 0.5 }) });
-    const first = event('a', 0, 2 * MIN, { run: run('coder', { cost: 0.25 }) });
-    const script = event('s', 0, 9 * MIN, { who: 'script' });
-    const steps = spendSteps([second, script, first], axis([first, second]), [0, 1]);
-    expect(steps.map((s) => s.event.id)).toEqual(['a', 'b']);
-    expect(steps.map((s) => s.total)).toEqual([0.25, 0.75]);
+describe('objectionGrid and decisionsByAgent', () => {
+  const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
+
+  it('files each objection under its severity and outcome, with the runs that raised it', () => {
+    const coder = event('c', 0, MIN, {
+      run: run('coder', {
+        findings: [finding('a', { outcome: 'fixed' }), finding('b', { severity: 'low', outcome: 'postponed' }), finding('c', { severity: 'medium' })],
+      }),
+    });
+    const grid = objectionGrid([coder]);
+    expect(grid.high.fixed).toEqual({ count: 1, runs: [coder] });
+    expect(grid.high.unknown.count).toBe(0);
+    expect(grid.medium.unknown).toEqual({ count: 1, runs: [coder] });
+    expect(grid.low.postponed).toEqual({ count: 1, runs: [coder] });
+    expect(grid.low.dropped.count).toBe(0);
   });
 
-  it('places each run on the range and clamps one that ends outside it', () => {
-    const early = event('a', 0, 2 * MIN, { run: run('coder', { cost: 1 }) });
-    const late = event('b', 8 * MIN, 10 * MIN, { run: run('coder', { cost: 1 }) });
-    const time = axis([early, late]);
-    const steps = spendSteps([early, late], time, [0, 0.5]);
-    expect(steps.map((s) => s.x)).toEqual([time.x(2 * MIN) / 0.5, 1]);
+  it('gives an agent with no decided objection zero decided, and counts only fixed or dropped as decided', () => {
+    const coder = event('c', 0, MIN, { run: run('coder', { findings: [finding('a', { outcome: 'fixed' }), finding('b', { outcome: 'dropped' })] }) });
+    const reviewer = event('r', MIN, 2 * MIN, { run: run('reviewer', { findings: [finding('c', { outcome: 'postponed' })] }) });
+    expect(decisionsByAgent([coder, reviewer])).toEqual([
+      { agent: 'coder', decided: 2, fixed: 1 },
+      { agent: 'reviewer', decided: 0, fixed: 0 },
+    ]);
   });
 });
 
@@ -108,11 +121,11 @@ describe('AnalysisPanel', () => {
     expect(html).toContain('Model runs');
   });
 
-  it('writes each section heading once', () => {
+  it('writes the Answers heading once, and no separate stands-out or went-wrong section', () => {
     const html = render(jobWith(events), events);
-    expect(html.split('<h1>What stands out</h1>').length - 1).toBe(1);
-    expect(html.split('<h1>What went wrong, and when?</h1>').length - 1).toBe(1);
-    expect(html).not.toContain('<h2>What stands out</h2>');
+    expect(html.split('<h1>Answers</h1>').length - 1).toBe(1);
+    expect(html).not.toContain('<h1>What stands out</h1>');
+    expect(html).not.toContain('<h1>What went wrong, and when?</h1>');
   });
 
   it('says so, and draws no card, when no model ran in range', () => {
@@ -129,16 +142,56 @@ describe('AnalysisPanel', () => {
     expect(html).not.toContain('No run went wrong in this range.');
   });
 
-  it('offers a Time section with its phase table', () => {
+  it('offers a Time section with its phase table, and no spend chart', () => {
     const html = render(jobWith(events), events);
     expect(html).toContain('Where did the time go?');
-    expect(html).toContain('How did the spend grow?');
+    expect(html).not.toContain('How did the spend grow?');
   });
 
-  it('writes the clock time of the start and of the end of the range under the spend chart', () => {
+  it('folds each of Time, Reviews, Work and Cost into a closed details named after it', () => {
+    const priced = events.map((e) => event(e.id, e.start, e.end, { run: run(e.run?.agent ?? 'coder', { cost: 0.5 }) }));
+    const html = render(jobWith(priced), priced);
+    expect(html).toContain('<summary><span class="fold-name">Time</span><span class="dim">where the time went</span></summary>');
+    expect(html).toContain('<summary><span class="fold-name">Cost</span><span class="dim">by phase, model and run</span></summary>');
+    expect(html).not.toContain('<h1>Time</h1>');
+  });
+
+  it('anchors the first time tick at the axis and the last at the right border', () => {
+    const priced = events.map((e) => event(e.id, e.start, e.end, { run: run(e.run?.agent ?? 'coder', { cost: 0.5 }) }));
+    const html = render(jobWith(priced), priced);
+    expect(html).toMatch(/text-anchor="start"[^>]*>0 min</);
+    expect(html).toMatch(/text-anchor="end"[^>]*>10 min</);
+    expect(html).not.toMatch(/text-anchor="middle"[^>]*>(0|10) min</);
+  });
+
+  it('draws no Cost section when no run records a cost', () => {
     const html = render(jobWith(events), events);
-    const start = new Date(0).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    expect(html).toContain(`>${start}</text>`);
+    expect(html).not.toContain('fold-name">Cost</span>');
+  });
+
+  it('draws no Work or Reviews section when the range has no files, tools, checks or reviews', () => {
+    const html = render(jobWith(events), events);
+    expect(html).not.toContain('fold-name">Work</span>');
+    expect(html).not.toContain('fold-name">Reviews</span>');
+    expect(html).not.toContain('Which files kept coming back?');
+    expect(html).not.toContain('Who used which tools?');
+    expect(html).not.toContain('Did the checks pass?');
+  });
+
+  it('draws the Work section and its files card when a run edited a file', () => {
+    const edit = event('e', 0, MIN, { run: run('coder', { files: ['src/a.ts'] }) });
+    const html = render(jobWith([edit]), [edit]);
+    expect(html).toContain('fold-name">Work</span>');
+    expect(html).toContain('Which files kept coming back?');
+    expect(html).toContain('Files that runs edited, or that an objection names.');
+  });
+
+  it('says how long a model was at work, and the longest pause', () => {
+    const early = event('a', 0, 10 * MIN, { run: run('coder') });
+    const late = event('b', 30 * MIN, 40 * MIN, { run: run('coder') });
+    const html = render(jobWith([early, late]), [early, late]);
+    expect(html).toContain('20 min with a model at work. The longest pause was 20 min.');
+    expect(html).not.toContain('of the time from start to end');
   });
 
   it('shows how the review objections ended, and says which ones have no recorded outcome', () => {
@@ -159,21 +212,67 @@ describe('AnalysisPanel', () => {
       ],
     };
     const html = render(job, [events[0], review]);
-    expect(html).toContain('Did the reviews converge?');
-    expect(html).toContain('Review 1 · reviewer: asked for changes');
+    expect(html).toContain('Did the objections go down?');
+    expect(html).toContain('Objections in each review, by how serious they are.');
+    expect(html).not.toContain('converge');
+    expect(html).toContain('<td>reviewer: asked for changes</td>');
     expect(html).toContain('How did the objections end?');
     expect(html).toContain('Of 2 objections in these reviews.');
     expect(html).toContain('no outcome recorded');
   });
 
+  it('counts each objection in its severity and outcome cell, and in the agent who was right', () => {
+    const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
+    const review = event('r', MIN, 2 * MIN, {
+      phase: 1,
+      run: run('reviewer', {
+        verdict: 'changes',
+        findings: [
+          finding('f1', { outcome: 'fixed' }),
+          finding('f2', { severity: 'medium', outcome: 'dropped' }),
+          finding('f3', { severity: 'low', outcome: 'postponed' }),
+          finding('f4', {}),
+        ],
+      }),
+    });
+    const html = render(jobWith([events[0], review]), [events[0], review]);
+    expect(html).toContain('<th>postponed</th>');
+    expect(html).toContain('<th>no outcome recorded</th>');
+    expect(html).toContain('<th>Total</th>');
+    expect(html).toContain('Who was right?');
+    expect(html).toContain('1 of 2');
+    expect(html).toContain('few cases');
+  });
+
+  it('gives a click target only to a cell with an objection, and dims an empty one', () => {
+    const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
+    const review = event('r', MIN, 2 * MIN, {
+      phase: 1,
+      run: run('reviewer', { verdict: 'changes', findings: [finding('f1', { outcome: 'fixed' })] }),
+    });
+    const html = render(jobWith([review]), [review]);
+    expect(html.split('class="objection-cell"').length - 1).toBe(1);
+    expect(html).toContain('<td class="dim">0</td>');
+  });
+
   it('leaves out the Reviews section when no review ran in range', () => {
     const html = render(jobWith(events), events);
-    expect(html).not.toContain('Did the reviews converge?');
+    expect(html).not.toContain('Did the objections go down?');
     expect(html).not.toContain('How did the objections end?');
+  });
+
+  it('shows the usual cost of the job in Is this normal? when a comparison is given', () => {
+    const comparison: Comparison = {
+      earlier: 3,
+      rows: [{ name: 'Cost', now: '$4.00', usual: '$2.00', ratio: 2, word: 'more than usual' }],
+    };
+    const html = render(jobWith(events), events, comparison);
+    expect(html).toContain('<td>$2.00</td>');
+    expect(html).toContain('more than usual');
   });
 
   it('says nothing went wrong when every run finished cleanly', () => {
     const clean = event('a', 0, MIN, { run: run('coder') });
-    expect(render(jobWith([clean]), [clean])).toContain('No run went wrong in this range.');
+    expect(render(jobWith([clean]), [clean])).toContain('<h2>What went well, and what went wrong?</h2><p>Fixed rules over the data, no model involved. Click one to select its events.</p><h3>Went well</h3><p>Nothing by these rules.</p><h3>Went wrong</h3><p>Nothing by these rules.</p>');
   });
 });

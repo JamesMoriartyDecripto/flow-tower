@@ -3,6 +3,7 @@ import { useLive } from './live';
 import { useStore, type Quality } from './store';
 import { applyTheme, themeById } from './themes';
 import { qualityToSave } from './softwareGl';
+import { readScale } from './readScale';
 import type { FlowLook } from './scene/Particles';
 import type { VoicePause } from './voice/takes';
 
@@ -201,9 +202,11 @@ export function effectiveScale(scale = usePrefs.getState().uiScale) {
 
 /** Fonts and HUD scale are CSS variables: the HUD restyles without re-rendering anything. */
 function applyTypography() {
-  const { textFont, titleFont } = usePrefs.getState();
+  const { textFont, titleFont, uiScale } = usePrefs.getState();
   const root = document.documentElement.style;
-  root.setProperty('--ui-scale', effectiveScale().toFixed(3));
+  const used = effectiveScale();
+  root.setProperty('--ui-scale', used.toFixed(3));
+  root.setProperty('--read-scale', readScale(uiScale, used).toFixed(3));
   root.setProperty('--ui', FONTS[textFont]);
   root.setProperty('--display', titleFont === 'display' ? FONTS.display : FONTS[textFont]);
 }

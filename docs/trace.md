@@ -26,9 +26,27 @@ The range, the hidden roles and the search apply everywhere: the tower, the deta
 
 ## Analysis
 
-Cards for the part of the job in view: time per phase, how the spend grew, whether the reviews converged, how objections ended, which files kept coming back, tools and checks, cost by phase, role and model, and the runs that were slow or expensive. Click a point to open its event.
+The page answers first and shows the figures after. Every answer comes from fixed rules over the records.
 
-A cost that was not recorded is shown as unknown, never as zero, and a total that misses some says "at least". An objection without a recorded outcome is never counted as fixed.
+- **Did it work?** Yes, not yet, no, or not recorded, with the reason in one line and what is still open.
+- **What went well, and what went wrong?** One line per finding. **show** selects its events in the time bar; the page stays as it is, with a line at the top to open one of them, see them in Trace, or clear the selection.
+- **What to improve in the tower?** The nodes to look at, and what to look at: prompt, model or script.
+- **Is this normal?** Time, cost, runs and unfinished runs against the middle value of the earlier jobs of the same tower.
+- **How did each part of the tower do?** One row per node: model, runs, cost, money lost, failed calls, objections raised and right. A name opens the node in the tower.
+
+Then the sections, closed until you open one or use the buttons at the top:
+
+| Section | What it shows |
+|---|---|
+| Time | Time per phase, and what each agent spent on its model and on its tools |
+| Reviews | Objections in each review, how serious ones ended, how often each agent was right |
+| Work | Files that kept coming back, files read by several runs, tools, checks |
+| Models | Answers cut at the output limit, speed, how the context grew |
+| Cost | By phase, role and model; the slow or expensive runs |
+| Jobs | This job among the last ones of the tower |
+| All the data | Every event, or every call and tool, to sort, search and download as CSV with raw values |
+
+The cards follow the range, the hidden roles and the search of the time bar. The page follows the browser's zoom, and goes from three columns to one as its frame gets narrower.
 
 ## Keys
 

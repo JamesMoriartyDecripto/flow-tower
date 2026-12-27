@@ -9,7 +9,7 @@ import { eventsOf } from '../trace/view';
 
 type Args = Record<string, unknown>;
 
-const TOPICS = ['time', 'cost', 'reviews', 'files', 'tools', 'problems'] as const;
+const TOPICS = ['time', 'cost', 'reviews', 'files', 'tools', 'problems', 'nodes'] as const;
 type Topic = (typeof TOPICS)[number];
 
 function isTopic(value: unknown): value is Topic {
@@ -20,11 +20,11 @@ const PHASE_REF = str('Phase number (1 = first) or its name, as the user says it
 
 export const TRACE_TOOLS: ToolDef[] = [
   tool('trace_jobs', 'The recorded jobs, numbered from 1, newest first, with their runs and cost, and the files opened in this page. Use it to find which job to talk about.'),
-  tool('trace_overview', 'The job open in Trace: its phases, cost, time, objections and remarks, for the whole job or the part on screen. Use it to explain a job as a whole.'),
+  tool('trace_overview', 'The job open in Trace: its phases, cost, time, objections, whether it worked, what went well and wrong, what to improve, and how it compares with earlier jobs. The same answers the page shows. Use it to explain a job as a whole.'),
   tool('trace_phase', 'One phase of the open job: its events in order, with time and cost. Shows that phase on screen. Use it when the user names a phase or asks what happened in one.', { phase: PHASE_REF }, ['phase']),
   tool('trace_event', 'One event of the open job: its phase, who ran it, model, outcome, verdict, tools, files and objections. Opens it on screen. Use it for "that run" or a given event number.', { event: { type: 'integer', description: 'Event number from trace_phase or trace_find. Omit for the event open now.' } }),
   tool('trace_find', 'Find events of the open job by words in their title, who, files, tools or objections, and list them. Use it to locate a run before opening it.', { words: str('Words that must all appear.') }, ['words']),
-  tool('trace_figures', 'Numbers for the open job by topic: time (per phase, longest pause), cost (per phase, per agent, per model), reviews (rounds and outcomes), files (edits and objections), tools (calls and failures), or problems (events that failed or were objected to). Use it for "how much", "how long" or "which".', {
+  tool('trace_figures', 'Numbers for the open job by topic: time (per phase, longest pause), cost (per phase, per agent, per model), reviews (rounds and outcomes), files (edits and objections), tools (calls and failures), or problems (events that failed or were objected to), or nodes (one row per node: runs, finished, cost, lost, objections raised and right). Use it for "how much", "how long" or "which".', {
     topic: { type: 'string', enum: [...TOPICS] },
   }, ['topic']),
   ...ACT_TOOLS,

@@ -97,11 +97,16 @@ function bothSidesOpen(view: Viewport, shrunk: Open): boolean {
   return !compact(view) && !shrunk.details && !shrunk.feed;
 }
 
+/** The largest share of the window height the time bar may take: less in Analysis when the window is short. */
+function timeMaxShare(view: Viewport, analysis: boolean): number {
+  return analysis && view.h < 700 ? 0.3 : LIMIT.time.maxShare;
+}
+
 /** The shares to use in this window: each kept between its smallest size in pixels and its largest share. */
-export function framesOf(view: Viewport, shares: Shares, shrunk: Open = {}): Shares {
+export function framesOf(view: Viewport, shares: Shares, shrunk: Open = {}, analysis = false): Shares {
   const base = {
     details: within(shares.details, LIMIT.details.minPx / view.w, LIMIT.details.maxShare),
-    time: within(shares.time, LIMIT.time.minPx / view.h, LIMIT.time.maxShare),
+    time: within(shares.time, LIMIT.time.minPx / view.h, timeMaxShare(view, analysis)),
     feed: within(shares.feed, LIMIT.feed.minPx / view.w, LIMIT.feed.maxShare),
   };
   if (!bothSidesOpen(view, shrunk)) return base;
@@ -110,11 +115,11 @@ export function framesOf(view: Viewport, shares: Shares, shrunk: Open = {}): Sha
 }
 
 /** The smallest and the largest size of each frame, in pixels of this window, given the shares now in use. */
-export function frameBounds(view: Viewport, sized: Shares, shrunk: Open = {}) {
+export function frameBounds(view: Viewport, sized: Shares, shrunk: Open = {}, analysis = false) {
   const sides = bothSidesOpen(view, shrunk);
   return {
     details: [LIMIT.details.minPx, Math.min(LIMIT.details.maxShare, sides ? SIDES_MAX - sized.feed : Infinity) * view.w] as const,
-    time: [LIMIT.time.minPx, LIMIT.time.maxShare * view.h] as const,
+    time: [LIMIT.time.minPx, timeMaxShare(view, analysis) * view.h] as const,
     feed: [LIMIT.feed.minPx, Math.min(LIMIT.feed.maxShare, sides ? SIDES_MAX - sized.details : Infinity) * view.w] as const,
   };
 }

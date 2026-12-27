@@ -5,6 +5,7 @@ import { MESSAGE, packJob, textHashes, tooLarge, unpackJob } from '../../core/tr
 import { useDialogFocus } from '../hud/dialog';
 import { placeTimeline } from './openTimeline';
 import { openedOf, type OpenedJob } from './opened';
+import { download } from './save';
 import { NO_SCOPE, strayFiles } from './scope';
 import { useTrace } from './store';
 import { textsOf } from './texts';
@@ -21,15 +22,6 @@ async function textsFor(job: TraceJob, full: boolean): Promise<Record<string, st
 export async function timelineBytes(job: TraceJob, full: boolean, from: string): Promise<Uint8Array> {
   const texts = await textsFor(job, full);
   return packJob(job, { texts, full, from, made: Date.now() });
-}
-
-function download(bytes: Uint8Array, name: string) {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/octet-stream' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 40_000);
 }
 
 function messageOf(error: unknown): string {
@@ -126,7 +118,7 @@ export function Share() {
     setProblem(undefined);
     try {
       const bytes = await timelineBytes(job, full, name.trim());
-      download(bytes, `${(job.title ?? job.id).replace(/[^\w.-]+/g, '-')}.tower`);
+      download(`${(job.title ?? job.id).replace(/[^\w.-]+/g, '-')}.tower`, new Uint8Array(bytes), 'application/octet-stream');
       setSaving(undefined);
       close();
     } catch (error) {

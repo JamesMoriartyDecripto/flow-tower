@@ -133,6 +133,42 @@ describe('trace report problems', () => {
   });
 });
 
+describe('trace report answers', () => {
+  it('says whether the job worked, from the same rules as the page', () => {
+    expect(overview(view()).did_it_work).toEqual({ answer: 'not yet', line: 'reviewer still asked for changes at the end.' });
+  });
+
+  it('lists the objections still open, and the points that went well and wrong', () => {
+    const report = overview(view());
+    expect(report.still_open.items).toEqual(['What became of the 1 objection was not recorded.']);
+    expect(report.went_well.items).toEqual(['3 runs finished.']);
+    expect(report.went_wrong.items).toEqual(['1 serious objection was right or is still open.']);
+  });
+
+  it('has no improvement to propose on a small job', () => {
+    expect(overview(view()).to_improve).toEqual({ items: [], more: 0 });
+  });
+
+  it('compares with earlier jobs only when the job has a listed summary', () => {
+    expect(overview(view()).compared_with_earlier_jobs).toBeNull();
+    const tower = (job: string, start: number) => ({ source: 'squad', tower: 'Flow Tower', project: 'demo', job, start, end: start + 1, runs: 2, cost: 1, failed: 0 });
+    const listed = [tower('1', 1), tower('2', 2), tower('3', 3), tower('7', 10)];
+    expect(overview(view({ listed })).compared_with_earlier_jobs).toMatchObject({ earlier: 3 });
+  });
+
+  it('gives each node its runs, finished runs, cost, lost cost, objections raised and right', () => {
+    expect(figures(view(), 'nodes').groups[0].rows).toEqual([
+      { label: 'agent coder', value: '2 runs, 2 finished, cost at least $0.500, lost $0.000, 0 objections raised, 0 right' },
+      { label: 'agent reviewer', value: '1 run, 1 finished, cost $0.250, lost $0.000, 1 objection raised, 0 right' },
+    ]);
+  });
+
+  it('gives the problems the same went-wrong points as the overview', () => {
+    const rows = figures(view(), 'problems').groups.find((g) => g.of === 'went_wrong')?.rows;
+    expect(rows).toEqual([{ label: 'point', value: '1 serious objection was right or is still open.' }]);
+  });
+});
+
 describe('trace report prompt', () => {
   it('takes the text of the input named task over the role and skills beside it', () => {
     const taskRun = run({

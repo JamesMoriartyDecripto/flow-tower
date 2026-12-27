@@ -67,14 +67,14 @@ function text(n: number): TraceText {
 }
 
 /** One invented job: a plan, a build with two coder runs (the second did not finish), a review with two findings, a fix. */
-export function demoJob(tower = 'Team Hub'): TraceJob {
+export function demoJob(tower = 'Team Hub', node?: string): TraceJob {
   const runs = [
     run('run-plan', 'architect', 0, 3),
     run('run-build-1', 'developer', 4, 12),
     run('run-build-2', 'developer', 13, 18, { outcome: 'timeout' }),
     run('run-review', 'reviewer', 19, 24),
     run('run-fix', 'developer', 25, 30),
-  ].map((r) => ({ ...r, tower }));
+  ].map((r) => ({ ...r, tower, node: r.agent === 'developer' ? (node ?? null) : null }));
   const events = [
     row('ev-issue', 'issue', 0, { name: 'cart', data: { title: 'Cart totals' } }),
     row('ev-in-1', 'input', 4, { runId: 'run-build-1', name: 'prompt', input: text(1) }),
@@ -104,9 +104,9 @@ export function demoJob(tower = 'Team Hub'): TraceJob {
  */
 export async function mockTraces(
   page: Page,
-  { jobs, tower = 'Team Hub', repos = {} }: { jobs: number; tower?: string; repos?: Record<string, string> },
+  { jobs, tower = 'Team Hub', repos = {}, node }: { jobs: number; tower?: string; repos?: Record<string, string>; node?: string },
 ): Promise<void> {
-  const job = demoJob(tower);
+  const job = demoJob(tower, node);
   const summary: TraceJobSummary = {
     source: KEY.source,
     tower,

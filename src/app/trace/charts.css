@@ -10,19 +10,64 @@
 
 .trace-charts .panel-scroll {
   padding: 0 18px 18px;
+  zoom: var(--read-scale, 1);
+  container: analysis / inline-size;
 }
 
-.trace-charts .jump {
+.trace-charts .jump-block {
   position: sticky;
   top: 0;
   z-index: 2;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.trace-charts .jump {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
   padding: 10px 0;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line-soft);
+}
+
+.trace-charts .selection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.trace-charts .selection p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.trace-charts .selection p > * {
+  flex-shrink: 0;
+}
+
+.trace-charts .selection button {
+  height: 24px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+}
+
+@container analysis (max-width: 699px) {
+  .trace-charts .jump {
+    padding: 4px;
+  }
+}
+
+.trace-charts button,
+.trace-charts summary {
+  min-height: 24px;
 }
 
 .trace-charts .jump button {
@@ -30,8 +75,14 @@
   border: 1px solid var(--line);
 }
 
-.trace-charts section {
-  scroll-margin-top: 56px;
+.trace-charts section,
+.trace-charts .fold {
+  scroll-margin-top: 60px;
+}
+
+.trace-charts.selecting section,
+.trace-charts.selecting .fold {
+  scroll-margin-top: 100px;
 }
 
 .trace-charts h1 {
@@ -43,18 +94,118 @@
 
 .trace-charts .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px 36px;
   align-items: start;
+  justify-content: start;
+}
+
+@container analysis (min-width: 700px) {
+  .trace-charts .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container analysis (min-width: 1100px) {
+  .trace-charts .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .trace-charts .card {
   min-width: 0;
+  max-width: 760px;
 }
 
 .trace-charts .card h2 {
   margin: 0;
   font: 600 16px var(--ui);
+}
+
+.trace-charts .cards > .data,
+.trace-charts .cards > .trend-group {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.trace-charts .trend-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px 36px;
+  align-items: start;
+}
+
+@container analysis (min-width: 700px) {
+  .trace-charts .trend-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.trace-charts .trend {
+  position: relative;
+  height: 120px;
+  margin: 12px 0 4px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.trace-charts .trend-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.trace-charts .trend-line polyline {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.trace-charts .trend-dot {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, 50%);
+}
+
+.trace-charts .trend-dot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dim);
+  transform: translate(-50%, -50%);
+}
+
+.trace-charts .trend-dot.this::before {
+  width: 10px;
+  height: 10px;
+  background: var(--orange);
+}
+
+.trace-charts .trend-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 600 12px var(--ui);
+  color: var(--orange);
+}
+
+.trace-charts .trend-dates {
+  display: flex;
+  justify-content: space-between;
+  font: 12px var(--ui);
 }
 
 .trace-charts .figures {
@@ -89,6 +240,60 @@
   list-style: none;
 }
 
+.trace-charts .card li {
+  margin: 4px 0;
+}
+
+.trace-charts .card li > p,
+.trace-charts .card li > .look {
+  margin: 0;
+}
+
+.trace-charts .answer-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px 36px;
+  align-items: start;
+  justify-content: start;
+}
+
+.trace-charts .answer-stack {
+  display: grid;
+  gap: 24px;
+}
+
+@container analysis (min-width: 700px) {
+  .trace-charts .answer-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container analysis (min-width: 1100px) {
+  .trace-charts .answer-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.trace-charts .fold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 36px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.trace-charts .fold-name {
+  font: 600 14px var(--display);
+  text-transform: uppercase;
+  color: var(--orange);
+}
+
+.trace-charts .show {
+  color: var(--dim);
+}
+
 .trace-charts .card > p {
   margin: 3px 0 12px;
   color: var(--dim);
@@ -98,44 +303,55 @@
   display: block;
   width: 100%;
   height: auto;
+  max-width: 640px;
   font: 500 12px var(--ui);
+}
+
+.trace-charts .trend svg {
+  height: 100%;
+}
+
+.trace-charts .fold > .cards {
+  margin: 14px 0 24px;
+}
+
+.trace-charts .answer {
+  margin: 0 0 6px;
+  font: 600 40px var(--display);
+}
+
+@container analysis (max-width: 699px) {
+  .trace-charts .answer {
+    font-size: 28px;
+  }
 }
 
 .trace-charts .row {
   display: block;
   width: 100%;
-  padding: 6px 0;
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
   text-align: left;
+  cursor: pointer;
+}
+
+.trace-charts .row:hover .show,
+.trace-charts .row:focus-visible .show {
+  text-decoration: underline;
 }
 
 .trace-charts .row:hover {
   background: color-mix(in srgb, var(--orange) 8%, transparent);
 }
 
-.trace-charts table {
-  border-spacing: 0;
-  font-size: 13px;
-}
-
-.trace-charts th,
-.trace-charts td {
-  padding: 3px 12px 3px 0;
-  text-align: left;
-}
-
-.trace-charts th {
-  color: var(--dim);
-}
-
-.trace-charts .scroll-x {
-  overflow-x: auto;
-}
-
-.trace-charts .file-table td {
-  text-align: center;
+.trace-charts {
+  --cost-orange: #e8772e;
+  --cost-cyan: #1fa2c0;
+  --cost-green: #3f9e4d;
+  --cost-violet: #9165d8;
+  --cost-yellow: #c08e12;
 }
 
 .trace-charts .legend-key {
@@ -153,6 +369,39 @@
   margin: 4px 0;
 }
 
+.trace-charts .bar-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.trace-charts button.bar-name {
+  cursor: pointer;
+}
+
+.trace-charts button.bar-name:hover,
+.trace-charts button.bar-name:focus-visible {
+  text-decoration: underline;
+}
+
+@container analysis (max-width: 559px) {
+  .trace-charts .bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.trace-charts .bar > span {
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+.trace-charts .bar button.link {
+  text-align: left;
+}
+
 .trace-charts .bar-track {
   display: flex;
   height: 10px;
@@ -166,4 +415,8 @@
 
 .trace-charts .legend-key i {
   display: inline-block;
+}
+
+.trace-charts .context-hit {
+  cursor: pointer;
 }

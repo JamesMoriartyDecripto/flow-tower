@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceFinding, TracePhase, TraceRun, TraceStep } from '../src/core/trace';
-import { checkCounts, fileTable, phaseMix, topTools, workers } from '../src/app/trace/workRows';
+import { checkCounts, fileTable, hasWork, topTools, workers } from '../src/app/trace/workRows';
 
 function step(over: Partial<TraceStep> = {}): TraceStep {
   return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone: 'read', cut: false, ...over };
@@ -96,19 +96,14 @@ describe('topTools', () => {
   });
 });
 
-describe('phaseMix', () => {
-  it('gives each phase its tool calls by kind, and leaves out a phase with none', () => {
-    const phases = [
-      phase('Plan', [event('p')]),
-      phase('Work', [
-        runEvent('a', {
-          steps: [step({ tone: 'edit' }), step({ tone: 'check', failed: true }), step({ tone: 'check' }), step({ kind: 'call' })],
-        }),
-      ]),
-    ];
-    expect(phaseMix(phases)).toEqual([
-      { name: 'Work', counts: { read: 0, edit: 1, check: 1, fail: 1 }, total: 3 },
-    ]);
+describe('hasWork', () => {
+  it('has nothing to draw for runs with no file, tool call or check', () => {
+    expect(hasWork([phase('Plan', [event('p'), runEvent('a')])])).toBe(false);
+  });
+
+  it('has something to draw when a run edited a file, or made a tool call', () => {
+    expect(hasWork([phase('Work', [runEvent('a', { files: ['src/a.ts'] })])])).toBe(true);
+    expect(hasWork([phase('Work', [runEvent('a', { steps: [step()] })])])).toBe(true);
   });
 });
 
