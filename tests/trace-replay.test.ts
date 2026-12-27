@@ -277,10 +277,11 @@ describe('Esc after a replay', () => {
     expect(useTrace.getState().head).toBeUndefined();
   });
 
-  it('leaves the playhead alone while playing', () => {
+  it('stops the replay and puts the line at rest while playing', () => {
     useTrace.setState({ job, event: 'first', head: 0.5, playing: true });
     runTraceAction('back');
-    expect(useTrace.getState().head).toBe(0.5);
+    expect(useTrace.getState().playing).toBe(false);
+    expect(useTrace.getState().head).toBeUndefined();
   });
 });
 
