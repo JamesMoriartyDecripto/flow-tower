@@ -69,7 +69,7 @@ export function Details() {
       status: s.status,
       phase: s.phase,
       event: s.event,
-      range: s.range,
+      range: s.settled,
       hidden: s.hidden,
       picked: s.picked,
       query: s.query,

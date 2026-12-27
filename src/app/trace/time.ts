@@ -105,15 +105,14 @@ export function duration(ms: number): string {
   return `${Math.round(ms / 864e5)} days`;
 }
 
+const clockWithDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const clockTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
 /** The clock time, with the day only when it differs from `previous`, the tick before. */
 export function clock(t: number, previous?: number): string {
   const day = (v: number) => new Date(v).toDateString();
   const sameDay = previous !== undefined && day(previous) === day(t);
-  return new Date(t).toLocaleString('en-GB', {
-    ...(!sameDay && { day: 'numeric', month: 'short' }),
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return (sameDay ? clockTime : clockWithDay).format(t);
 }
 
 export function usd(cost: number | undefined): string {

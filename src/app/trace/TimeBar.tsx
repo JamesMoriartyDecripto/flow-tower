@@ -24,8 +24,8 @@ interface Drag {
 const KEY_STEP = 0.01;
 
 function Overview({ job }: { job: TraceJob }) {
-  const { range, showPhase, setRange } = useTrace(
-    useShallow((s) => ({ range: s.range, showPhase: s.showPhase, setRange: s.setRange })),
+  const { range, showPhase, setRange, moveRange } = useTrace(
+    useShallow((s) => ({ range: s.range, showPhase: s.showPhase, setRange: s.setRange, moveRange: s.moveRange })),
   );
   const time = axisOf(job);
   const box = useRef<HTMLDivElement>(null);
@@ -43,7 +43,7 @@ function Overview({ job }: { job: TraceJob }) {
     if (!d) return;
     const delta = share(e.clientX) - d.x;
     d.moved ||= Math.abs(delta) > 0.002;
-    if (d.moved) setRange(movedRange(d.range, d.side, delta));
+    if (d.moved) moveRange(...movedRange(d.range, d.side, delta));
   };
   const onUp = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;

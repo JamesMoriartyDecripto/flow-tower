@@ -75,7 +75,7 @@ export function runTraceAction(action: TraceAction): void {
       return;
     case 'back':
       if (event !== undefined) return useTrace.setState({ event: undefined });
-      if (phase !== undefined) return useTrace.setState({ phase: undefined, range: [0, 1] });
+      if (phase !== undefined) return useTrace.setState({ phase: undefined, range: [0, 1], settled: [0, 1] });
       if (hidden.size || picked.size || query) return useTrace.setState({ hidden: new Set(), picked: new Set(), query: '' });
       if (alone) void goTo('tower');
   }

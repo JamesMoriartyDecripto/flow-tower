@@ -78,6 +78,30 @@ export function clearGaps<T extends Placed>(
   });
 }
 
+/** The visible part widened by one of its own widths on each side, kept inside the axis. */
+export function drawnRange([a, b]: Visible): Visible {
+  const w = b - a;
+  return [Math.max(0, a - w), Math.min(1, b + w)];
+}
+
+/** True when `range` lies inside `drawn` and is at least a sixth of its width, so the drawn lane can keep showing it. */
+export function drawnStill(drawn: Visible, [a, b]: Visible): boolean {
+  const eps = 1e-9;
+  return a >= drawn[0] - eps && b <= drawn[1] + eps && b - a >= (drawn[1] - drawn[0]) / 6 - eps;
+}
+
+/** Width and shift of a layer drawn over `drawn`, as percentages of the lane and of the layer's own width. */
+export function layerStyle([d0, d1]: Visible, [a, b]: Visible): { width: number; x: number } {
+  return { width: ((d1 - d0) / (b - a)) * 100, x: (-(a - d0) / (d1 - d0)) * 100 };
+}
+
+/** Pixels of an event, placed as shares of `drawn`, that lie left of the `settled` range; never more than its own width. */
+export function leadPx(left: number, width: number, [d0, d1]: Visible, [s0, s1]: Visible, clipWidth: number): number {
+  const span = d1 - d0;
+  const start = d0 + left * span;
+  return (Math.min(Math.max(0, s0 - start), width * span) * clipWidth) / (s1 - s0);
+}
+
 /** The overlap rows of each track's events, in the order of `tracks`. */
 export function laneRows(events: TraceEvent[], tracks: string[]): Lane[] {
   return tracks.map((track) => ({ track, ...rowsOf(events.filter((e) => trackOf(e) === track)) }));
