@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 export interface WheelDelta {
   deltaX: number;
   deltaY: number;
+  deltaMode: number;
   ctrlKey: boolean;
 }
 
@@ -13,6 +14,9 @@ export interface Scroller {
 }
 
 const TOLERANCE_PX = 1;
+const PX_PER_LINE = 16;
+const DOM_DELTA_LINE = 1;
+const DOM_DELTA_PAGE = 2;
 
 /**
  * The sideways shift a wheel asks the header for: a mostly vertical wheel moves it by its vertical
@@ -23,7 +27,11 @@ export function wheelShift(e: WheelDelta, el: Scroller): number {
   if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return 0;
   const toStart = 0 - el.scrollLeft;
   const toEnd = el.scrollWidth - el.clientWidth - el.scrollLeft;
-  return Math.min(Math.max(e.deltaY, toStart), Math.max(toEnd, 0));
+  const deltaPx =
+    e.deltaMode === DOM_DELTA_LINE ? e.deltaY * PX_PER_LINE
+    : e.deltaMode === DOM_DELTA_PAGE ? e.deltaY * el.clientWidth
+    : e.deltaY;
+  return Math.min(Math.max(deltaPx, toStart), Math.max(toEnd, 0));
 }
 
 /** Which sides of a scroller hide content, ignoring less than a pixel of rounding. */

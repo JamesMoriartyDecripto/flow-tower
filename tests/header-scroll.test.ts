@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { edges, wheelShift } from '../src/app/hud/headerScroll';
 
-const wheel = (deltaX: number, deltaY: number, ctrlKey = false) => ({ deltaX, deltaY, ctrlKey });
+const wheel = (deltaX: number, deltaY: number, ctrlKey = false, deltaMode = 0) => ({
+  deltaX,
+  deltaY,
+  deltaMode,
+  ctrlKey,
+});
 
 describe('header wheel shift', () => {
   const mid = { scrollLeft: 100, scrollWidth: 1000, clientWidth: 400 };
@@ -22,6 +27,22 @@ describe('header wheel shift', () => {
   it('does not move at the far end when the wheel pushes further', () => {
     const atEnd = { scrollLeft: 600, scrollWidth: 1000, clientWidth: 400 };
     expect(wheelShift(wheel(0, 50), atEnd)).toBe(0);
+  });
+
+  it('turns a wheel in lines into pixels, 16 each', () => {
+    expect(wheelShift(wheel(0, 3, false, 1), mid)).toBe(48);
+    expect(wheelShift(wheel(0, -3, false, 1), mid)).toBe(-48);
+  });
+
+  it('turns a wheel in pages into the width of the scroller', () => {
+    expect(wheelShift(wheel(0, 1, false, 2), mid)).toBe(400);
+  });
+
+  it('stops a wheel in lines or pages at the ends', () => {
+    const nearEnd = { scrollLeft: 580, scrollWidth: 1000, clientWidth: 400 };
+    expect(wheelShift(wheel(0, 1, false, 2), nearEnd)).toBe(20);
+    const atStart = { scrollLeft: 0, scrollWidth: 1000, clientWidth: 400 };
+    expect(wheelShift(wheel(0, -3, false, 1), atStart)).toBe(0);
   });
 
   it('leaves Ctrl + wheel to the zoom', () => {
