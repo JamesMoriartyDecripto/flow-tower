@@ -1,7 +1,7 @@
 import type { TraceJob } from '../../core/trace';
-import { str, tool, type ToolDef } from './tools';
+import { nothingRecordedNote, str, tool, type ToolDef } from './tools';
 import { eventReport, figures, findEvents, overview, phaseReport } from './trace-report';
-import { ACT_TOOLS, eventNumber, fail, NO_JOB, out, phaseOf, runTraceActTool, viewOf } from './trace-act-tools';
+import { ACT_TOOLS, eventNumber, fail, jobsHere, NO_JOB, out, phaseOf, runTraceActTool, viewOf } from './trace-act-tools';
 import { jobLabel } from '../trace/words';
 import { useTrace } from '../trace/store';
 import { eventsOf } from '../trace/view';
@@ -34,14 +34,7 @@ const ACT_NAMES = new Set(ACT_TOOLS.map((t) => t.function.name));
 /** Runs one Trace tool call; always returns JSON text, errors included, so the model can recover. */
 export async function runTraceTool(name: string, args: Args): Promise<string> {
   if (ACT_NAMES.has(name)) return runTraceActTool(name, args);
-  if (name === 'trace_jobs') {
-    const s = useTrace.getState();
-    const jobs = s.jobs.length ? s.jobs : await s.refresh();
-    return out({
-      jobs: jobs.map((j, i) => ({ number: i + 1, label: jobLabel(j), start: j.start, runs: j.runs, cost: j.cost, failed: j.failed })),
-      opened: s.opened.map((o) => ({ id: o.job.id, title: o.job.title ?? null, from: o.from })),
-    });
-  }
+  if (name === 'trace_jobs') return traceJobs();
   const { job } = useTrace.getState();
   if (!job) return fail(NO_JOB);
   try {
@@ -49,6 +42,17 @@ export async function runTraceTool(name: string, args: Args): Promise<string> {
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
+}
+
+/** The jobs trace_open_job can open, in its numbering: own first, then other projects'; opened files of the tower. */
+async function traceJobs(): Promise<string> {
+  const { own, others, imported } = await jobsHere();
+  const listed = [...own, ...others];
+  if (listed.length === 0 && imported.length === 0) return out({ jobs: [], opened: [], note: nothingRecordedNote() });
+  return out({
+    jobs: listed.map((j, i) => ({ number: i + 1, label: jobLabel(j), project: j.project, start: j.start, runs: j.runs, cost: j.cost, failed: j.failed })),
+    opened: imported.map((o) => ({ id: o.job.id, title: o.job.title ?? null, from: o.from })),
+  });
 }
 
 function runOnJob(name: string, job: TraceJob, args: Args): string {

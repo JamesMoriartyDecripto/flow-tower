@@ -6,6 +6,7 @@ import { str, tool, type ToolDef } from './tools';
 import { overview, promptOf, type JobView } from './trace-report';
 import { runTraceAction, type TraceAction } from '../trace/keys';
 import { openedOf } from '../trace/opened';
+import { NO_SCOPE, selectGroups } from '../trace/scope';
 import { shownEvents } from '../trace/selectors';
 import { textOf } from '../trace/texts';
 import { useTrace } from '../trace/store';
@@ -114,25 +115,50 @@ function bestMatch<T>(items: T[], label: (item: T) => string, ref: unknown): T |
   return bestScore >= JOB_MATCH ? best : undefined;
 }
 
-/** A job by its issue number ("529" or "#529"), else its number from trace_jobs, else words from its label. */
+/** The issue number a reference names: "529" or "#529". */
+const issueOf = (ref: unknown) => String(ref).replace(/^#/, '');
+
+/** A job by its issue number, else its number from trace_jobs, else words from its label. */
 function jobOf(jobs: TraceJobSummary[], ref: unknown): TraceJobSummary | undefined {
-  const issue = String(ref).replace(/^#/, '');
-  const byIssue = jobs.find((j) => j.job === issue);
+  const byIssue = jobs.find((j) => j.job === issueOf(ref));
   if (byIssue) return byIssue;
   const n = Number(ref);
   if (Number.isInteger(n) && n >= 1 && n <= jobs.length) return jobs[n - 1];
   return bestMatch(jobs, jobLabel, ref);
 }
 
-async function openJob(ref: unknown): Promise<string> {
-  const s = useTrace.getState();
-  const jobs = s.jobs.length ? s.jobs : await s.refresh();
-  const found = jobOf(jobs, ref);
-  if (!found) return fail(`no job "${String(ref)}". Call trace_jobs to list the jobs.`);
-  await s.open(found);
-  const job = useTrace.getState().job;
-  if (!job) return fail(`${jobLabel(found)} could not be opened`);
+/** The jobs the Trace panel offers for the tower on screen: its own, then other projects', then its opened files. */
+export async function jobsHere() {
+  const known = useTrace.getState().jobs;
+  const jobs = known.length ? known : await useTrace.getState().refresh();
+  const { opened, scope } = useTrace.getState();
+  return selectGroups(jobs, opened, scope ?? NO_SCOPE);
+}
+
+function openedScreen(job: TraceJob): string {
   return out({ opened: jobLabel(job), ...traceScreen() });
+}
+
+async function openJob(ref: unknown): Promise<string> {
+  const { own, others, imported } = await jobsHere();
+  const s = useTrace.getState();
+  const found = jobOf([...own, ...others], ref);
+  if (found) {
+    await s.open(found);
+    const job = useTrace.getState().job;
+    if (!job) return fail(`${jobLabel(found)} could not be opened`);
+    return openedScreen(job);
+  }
+  const file = bestMatch(imported, (o) => o.job.title ?? '', ref);
+  if (file) {
+    s.showOpened(file);
+    return openedScreen(file.job);
+  }
+  const elsewhere = s.jobs.find((j) => j.tower && j.job === issueOf(ref));
+  if (elsewhere) {
+    return fail(`job ${jobLabel(elsewhere)} belongs to the tower ${elsewhere.tower}: open that tower first with open_project`);
+  }
+  return fail(`no job "${String(ref)}". Call trace_jobs to list the jobs.`);
 }
 
 function traceView(job: TraceJob, args: Args): string {

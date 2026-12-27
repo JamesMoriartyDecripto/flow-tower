@@ -2,8 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TraceJob } from '../src/core/trace';
 
 vi.stubGlobal('location', { search: '' }); // the store reads URL parameters at import
+vi.stubGlobal('window', new EventTarget());
 const { runTraceTool } = await import('../src/app/voice/trace-tools');
+const { runToolAsync } = await import('../src/app/voice/tools');
 const { useTrace } = await import('../src/app/trace/store');
+
+const scope = { names: ['Flow Tower'], repo: 'flow-tower' };
+const summary = (job: string, tower: string | null, project: string) => ({ source: 'local', tower, project, job, start: 1, end: 2, runs: 1, cost: 0, failed: 0 });
 
 const event = (id: string, title: string, start: number, failed = false) => ({
   id,
@@ -27,12 +32,12 @@ const job = {
 const parse = (text: string) => JSON.parse(text) as Record<string, unknown>;
 
 beforeEach(() => {
-  useTrace.setState({ job, jobs: [], opened: [], phase: undefined, event: undefined, range: [0, 1], hidden: new Set(), playing: false });
+  useTrace.setState({ job, jobs: [], opened: [], scope, phase: undefined, event: undefined, range: [0, 1], hidden: new Set(), playing: false });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  useTrace.setState({ job: undefined, jobs: [], opened: [], phase: undefined, event: undefined });
+  useTrace.setState({ job: undefined, jobs: [], opened: [], scope: undefined, phase: undefined, event: undefined });
 });
 
 describe('Trace voice tools', () => {
@@ -83,13 +88,54 @@ describe('Trace voice tools', () => {
   });
 
   it('lists the recorded jobs numbered from 1, newest first', async () => {
-    const summary = { source: 'local', project: 'flow-tower', job: '529', start: 2, end: 3, runs: 4, cost: 1.5, failed: 0 };
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ jobs: [summary] }))));
+    const listed = { source: 'local', tower: 'Flow Tower', project: 'flow-tower', job: '529', start: 2, end: 3, runs: 4, cost: 1.5, failed: 0 };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ jobs: [listed] }))));
     useTrace.setState({ jobs: [] });
     const reply = parse(await runTraceTool('trace_jobs', {}));
     expect(reply.jobs).toEqual([
-      { number: 1, label: 'flow-tower #529', start: 2, runs: 4, cost: 1.5, failed: 0 },
+      { number: 1, label: 'flow-tower #529', project: 'flow-tower', start: 2, runs: 4, cost: 1.5, failed: 0 },
     ]);
+  });
+
+  it('lists this tower\'s jobs here first, then its jobs in other projects, and not another tower\'s', async () => {
+    useTrace.setState({ jobs: [summary('529', 'Flow Tower', 'flow-tower'), summary('600', 'Flow Tower', 'other-repo'), summary('700', 'Other', 'flow-tower')] });
+    const reply = parse(await runTraceTool('trace_jobs', {}));
+    expect(reply.jobs).toEqual([
+      { number: 1, label: 'flow-tower #529', project: 'flow-tower', start: 1, runs: 1, cost: 0, failed: 0 },
+      { number: 2, label: 'other-repo #600', project: 'other-repo', start: 1, runs: 1, cost: 0, failed: 0 },
+    ]);
+  });
+
+  it('says nothing is recorded for the tower when it has no job and no opened file', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ jobs: [] }))));
+    useTrace.setState({ jobs: [] });
+    expect(parse(await runTraceTool('trace_jobs', {}))).toEqual({ jobs: [], opened: [], note: 'Nothing is recorded for Flow Tower.' });
+  });
+
+  it('refuses to open another tower\'s job and names that tower', async () => {
+    useTrace.setState({ jobs: [summary('529', 'Flow Tower', 'flow-tower'), summary('700', 'Other', 'flow-tower')] });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(job))));
+    const reply = parse(await runTraceTool('trace_open_job', { job: '700' }));
+    expect(reply.error).toBe('job flow-tower #700 belongs to the tower Other: open that tower first with open_project');
+  });
+
+  it('opens an imported file of this tower by its title', async () => {
+    const imported = { id: 'job-imp', title: 'Imported plan', tower: 'Flow Tower', phases: [] } as unknown as TraceJob;
+    useTrace.setState({ jobs: [], opened: [{ job: imported, from: 'a file', made: 0, texts: {} }] });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ jobs: [] }))));
+    const reply = parse(await runTraceTool('trace_open_job', { job: 'Imported plan' }));
+    expect(reply).not.toHaveProperty('error');
+    expect(useTrace.getState().job).toBe(imported);
+  });
+
+  it('answers navigate to trace with done and the note when no job is recorded', async () => {
+    const { loadLibrary } = await import('../src/core/loader');
+    const { useStore } = await import('../src/app/store');
+    vi.stubGlobal('location', { search: '' });
+    useStore.getState().setWorkspace((await loadLibrary(['examples/dev-squad'])).workspace);
+    useTrace.setState({ job: undefined, jobs: [] });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ jobs: [] }))));
+    expect(parse(await runToolAsync('navigate', { to: 'trace' }))).toEqual({ done: 'trace', note: 'Nothing is recorded for Flow Tower.' });
   });
 
   it('keeps the named roles visible and hides the others', async () => {
@@ -156,10 +202,9 @@ describe('Trace voice tools', () => {
   });
 
   it('opens a job by its number in trace_jobs and by its issue number', async () => {
-    const summary = (job: string) => ({ source: 'local', tower: null, project: 'flow-tower', job, start: 1, end: 2, runs: 1, cost: 0, failed: 0 });
     const fetched = vi.fn(async (_url: string) => new Response(JSON.stringify(job)));
     vi.stubGlobal('fetch', fetched);
-    useTrace.setState({ jobs: [summary('529'), summary('530')] });
+    useTrace.setState({ jobs: [summary('529', 'Flow Tower', 'flow-tower'), summary('530', 'Flow Tower', 'flow-tower')] });
     await runTraceTool('trace_open_job', { job: 2 });
     expect(String(fetched.mock.calls[0][0])).toContain('job=530');
     await runTraceTool('trace_open_job', { job: '529' });

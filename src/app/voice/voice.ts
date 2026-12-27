@@ -91,7 +91,7 @@ function parseNow(text: string): VoiceAction | undefined {
   const pick = options && pickOf(text);
   if (pick !== undefined && options![pick]) return options![pick].action;
   const trace = useTrace.getState();
-  const traces = trace.job !== undefined || trace.opened.length > 0;
+  const traces = trace.job !== undefined || trace.opened.length > 0 || trace.jobs.length > 0;
   return parseCommand(text, { ws, tower: ws.towers[s.stack[s.stack.length - 1]], library: s.library, space: workspace(), traces });
 }
 

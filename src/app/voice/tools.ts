@@ -7,6 +7,7 @@ import { knownSources, LIBRARY_FILTER_EVENT, matchingProjects, sourceNamed, type
 import { opsMarks } from '../ops';
 import { chooseView } from '../settings';
 import { findNode, useStore } from '../store';
+import { NO_SCOPE } from '../trace/scope';
 import { useTrace } from '../trace/store';
 import { useHub } from '../hud/Hub';
 import { useLive } from '../live';
@@ -60,6 +61,12 @@ export const TOOLS: ToolDef[] = [
   tool('open_project', 'Open a project or a sub-tower by name. Leaves Trace or Analysis.', { name: str('Project or tower name.') }, ['name']),
   tool('navigate', 'Move the view. back = like Esc: closes the open file first, else deselects the node, else leaves the layer, else goes up one tower, else opens the library. trace and analysis show what a recorded job did: go there for questions about runs, costs, reviews or what the squad did. tower leaves Trace or Analysis.', { to: { type: 'string', enum: ['library', 'overview', 'back', 'map', 'tower', 'enter_sub_tower', 'trace', 'analysis'] } }, ['to']),
 ];
+
+/** What the Trace panel says when no job is recorded for the tower on screen. */
+export function nothingRecordedNote(): string {
+  const scope = useTrace.getState().scope ?? NO_SCOPE;
+  return `Nothing is recorded for ${scope.names.at(-1)}.`;
+}
 
 type Args = Record<string, unknown>;
 const view = () => {
@@ -387,7 +394,7 @@ export async function runToolAsync(name: string, args: Args): Promise<string> {
     const { s } = view();
     if (s.library) s.showLibrary(false);
     await useTrace.getState().goTo(args.to);
-    return useTrace.getState().job ? JSON.stringify({ done: args.to }) : JSON.stringify({ error: 'No recorded job: there is no run to show.' });
+    return JSON.stringify(useTrace.getState().job ? { done: args.to } : { done: args.to, note: nothingRecordedNote() });
   }
   if (name !== 'read_file') return runTool(name, args);
   const { s, ws, tower } = view();
