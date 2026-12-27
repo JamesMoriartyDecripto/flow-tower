@@ -17,6 +17,7 @@ export const GROUPS: [string, [string, string][]][] = [
     ['S  Shift+S', 'Next / previous node with a sub-tower · Enter dives in'],
     ['Backspace', 'Up to the parent tower, back on the node you entered from'],
     ['Shift+Backspace', 'Up to the project root'],
+    ['Shift+1 – 3', 'Tower, Trace, Analysis (when a job is recorded)'],
   ]],
   ['Camera', [
     ['Shift + arrows', 'Orbit'],
@@ -41,6 +42,18 @@ export const GROUPS: [string, [string, string][]][] = [
     ['?', 'This help'],
     ['Tab', 'Move between HUD buttons · Enter / Space press them'],
     ['↑ ↓  Home End', 'Inside any panel (layers, feed, files): walk its items'],
+  ]],
+  ['Trace and Analysis', [
+    ['← →', 'Previous / next event'],
+    ['↑ ↓', 'Previous / next phase (up from the first: the whole job)'],
+    ['Space', 'Replay or pause'],
+    ['Home', 'The whole job, without filters'],
+    ['Z', 'Shrink both frames to icons, or restore them'],
+    ['N', 'Next problem'],
+    ['I  O', 'Range starts / ends at the open event'],
+    ['F', 'Only the open phase'],
+    ['/', 'Search events'],
+    ['Esc', 'Back: event → phase → filters'],
   ]],
 ];
 

@@ -1,0 +1,16 @@
+# 529 02: what the voice can know about a job
+
+Rules: English only; edit only the files named below; TypeScript strict; no comment but the kinds the style rules keep; no lint or type suppression; plain functions; new files under 300 lines. Every new test must fail without the change.
+Read src/core/trace.ts, src/app/trace/{view,selectors,stats,words,time,costRows,workRows,chartRows}.ts, e2e/trace-data.ts (a job to copy in the test). All you need is here and in those files: do not search further.
+Verify: `run typecheck`, `run test` on the test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Skills: tests
+
+Why (#529): the voice agent needs the facts of the open job as small JSON, from the same functions that draw the screen.
+
+1. New src/app/voice/trace-report.ts, pure, no store. `interface JobView { job: TraceJob; range: [number, number]; hidden: Set<string>; picked: Set<string>; query: string; phase?: number; event?: string }`. In view means focusedEvents(shownEvents(job, range, hidden), picked, query). Phases are numbered from 1 in job order; events are numbered from 1 in eventsOf(job) order. Durations go through duration(), costs through costText(costOf(...)). A text is cut at 160 characters with `…`, and the objections, tools and files listed are at most 12 with a `more` count.
+2. `overview(view)`: { job: jobLabel(job), title, in_view: 'the whole job' or 'a part', runs, cost, elapsed: span, working: busy, objections: outcomes(...), did_not_finish, phases: [{ number, name, kind, line: phaseLine(events) }] over the whole job, remarks: remarks(scopedPhases(...)).map(text), filters: { roles_hidden, picked, search } when any is set }.
+3. `phaseReport(view, n)`: name, kind, line, time, and its events as { number, who, title, time, cost, failed, objections }, at most 40 with `more`. `eventReport(view, n)`: number, phase name, title, kind, who, time, cost, model, outcome, verdict, note, tools as { name, target, failed } with counts from toneCounts, files, objections as { severity, file, what, outcome: outcomeLine(f) }, texts: which of prompt, report, output it has.
+4. `findEvents(view, words)`: events whose title, role, files, tool names, tool targets or objections hold every word, case ignored, over the whole job: { count, events: first 15 as { number, phase, who, title, failed } }. `figures(view, topic)` for topic time | cost | reviews | files | tools | problems, on what is in view: time = phaseTimes and longestPause; cost = per phase, per role and modelRows; reviews = reviewRounds and outcomes; files = fileTable rows with total edits and objections; tools = topTools, workers and checkCounts; problems = events with isProblem and the remarks. Return plain objects with names and formatted values, at most 12 rows each.
+5. tests/voice-trace-report.test.ts, on a small job made in the test: numbers of phases and events; a cost that is partly unknown says `at least`; an objection with no outcome says no outcome is recorded; a range narrows the figures and not the list of phases; findEvents by a file named only in an objection; a list longer than its limit says how many more.
+
+Files: src/app/voice/trace-report.ts+, tests/voice-trace-report.test.ts+

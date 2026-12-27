@@ -22,6 +22,9 @@ Which browser file owns what: navigation and live state (zustand stores), the th
 | `src/app/graph.ts` | Neighbours, related nodes, search, breadcrumb paths, deep links (`?tower=&layer=&node=`) |
 | `src/app/voice/commands.ts` | Voice command parser, Italian and English: matches the transcript against project, layer, node and agent names, tolerates misheard words, returns a numbered choice when ambiguous. Pure, tested in `tests/voice-commands.test.ts` |
 | `src/app/voice/decide.ts` | The decision step (#518): asks `/api/voice/decide` what a phrase the parser left open means, maps a sure answer to a parser action (`toAction`), and gives an empty verdict on any failure, so the agent takes the turn. Actions and targets come from `src/core/voice-intents.ts`, shared with the server. Tested in `tests/voice-decide*.test.ts` |
+| `src/app/voice/trace-commands.ts` | The fixed phrases of Trace and Analysis (#529), read before the tower's when a job is recorded |
+| `src/app/voice/toolset.ts`, `trace-prompt.ts` | Which tools and instructions the agent gets, by the workspace on screen, at each step of a turn; a tool not on offer is refused |
+| `src/app/voice/trace-tools.ts`, `trace-act-tools.ts`, `trace-report.ts` | The agent's tools on a recorded job: reading, moving and filtering, and the pure reports built from the functions behind the Analysis cards |
 | `src/app/voice/actions.ts` | Running a parsed action (`execute()`): the fixed phrases (#145: scroll the viewer, the Hub panel, the node-type filter) and the older ones apply the same store calls as the keyboard and return the caption text. Its own module so the parser, the agent tools and the tests share one place, and the viewer scroll event (`SCROLL_EVENT`) lives with the action that dispatches it |
 | `src/app/voice/mic.ts` | Microphone in every browser: an always-on `MediaRecorder` cut at end of speech (a silence set in Settings: 0.6, 0.9 or 1.4 s; 20 s max); in silence a second recorder overlaps the first for 0.5 s before it is dropped, so a word starting there keeps its first syllable (`takes.ts`, pure, tested in `tests/voice-takes.test.ts`); every 40 ms the voice band of the spectrum against a per-bin noise floor calibrated in the first 0.7 s as the per-bin minimum with a ×1.5 margin, so speech then is not learned as noise (`noise.ts` `updateFloor`); each clip carries its recording time; the sensitivity is read live from Settings |
 | `src/app/voice/noise.ts` | Speech or noise (#73): `isSpeech` (band power over its floor and an absolute minimum, whitened spectral flatness, per sensitivity low / normal / high) `updateFloor` (seed, calibration with a ×1.5 margin, then slow tracking) and `isHallucination` (Whisper's noise text: "Grazie.", "Thank you.", subtitle credits). Pure, tested in `tests/voice-noise.test.ts` |
@@ -58,6 +61,22 @@ Rendering is batched per layer: instanced meshes, `LineSegments2`, troika `Batch
 | `scene/Links.tsx`, `linkFocus.ts`, `Particles.tsx` | Cross-layer links and animated flow; with a layer focused (tower view) no cross-layer link is drawn; the node panel lists them (#348, #360) |
 | `scene/LiveOverlay.tsx`, `chips.ts` | Live highlights and the DOM chips projected onto nodes |
 | `scene/Environment.tsx`, `Effects.tsx` | Base rings, scanner, sparkles, bloom |
+
+## Trace and Analysis (#525)
+
+Two workspaces over the recorded jobs ([trace.md](trace.md)). `useTrace` (`src/app/trace/store.ts`) holds the open job and what is in view; the tower, the details, the bar and the cards all read the same selectors, so one range filters them all.
+
+| File | Open it when |
+|---|---|
+| `src/app/trace/store.ts`, `selectors.ts` | The open job, range, hidden roles, selection, search, playhead; what they leave in view |
+| `src/app/trace/scope.ts`, `openTimeline.ts`, `EmptyTrace.tsx` | Which jobs belong to the tower on screen, where a timeline file opens, and the panel of a tower without a job (#530) |
+| `src/app/trace/view.ts`, `time.ts`, `stats.ts` | Pure: roles and marks of an event, the time axis with compressed pauses, busy time, cost, remarks and the summary |
+| `src/app/trace/TimeTower.tsx`, `towerModel.ts`, `framing.ts`, `useTraceFrame.ts`, `TowerTip.tsx` | The 3D time tower: instanced meshes and batched text from a pure model, camera framing in the space the panels leave free, the hover label. The model does not know the playhead: a replay only rewrites instance colours (`colourAt`) |
+| `src/app/trace/TimeBar.tsx`, `Lanes.tsx`, `BarControls.tsx`, `barModel.ts`, `barDrag.ts`, `laneHands.ts`, `replay.ts`, `useReplay.ts`, `Playhead.tsx`, `bar.css` | The time bar: phases and range grips, one lane per role, box selection and wheel zoom, replay |
+| `src/app/trace/Details.tsx`, `EventDetails.tsx`, `RawEvent.tsx`, `RawText.tsx`, `texts.ts`, `words.ts` | The left panel, from the job down to a raw prompt; a text is asked for only when it is opened |
+| `src/app/trace/Analysis*.tsx`, `chartParts.tsx`, `chartRows.ts`, `costRows.ts`, `workRows.ts`, `charts.css` | The cards, and the rows behind them |
+| `src/app/trace/Share.tsx`, `opened.ts`, `share.css` | Save a job as a `.tower` file, open one from the dialog, Settings or a drop. Its texts stay with that job |
+| `src/app/trace/TraceSpace.tsx`, `frames.ts`, `FrameEdge.tsx`, `Spaces.tsx`, `keys.ts`, `trace.css` | The workspace tabs, the frames (sizes as shares of the window, kept in `localStorage`), their keys, and the one-frame layout of small windows |
 
 ## HUD (React DOM)
 

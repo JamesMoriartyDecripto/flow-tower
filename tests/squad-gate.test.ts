@@ -428,3 +428,73 @@ describe('readInRepo tracked files', () => {
     expect(readFile('src/*.tsx')).toBeNull();
   });
 });
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { SOURCE, tracePath } from '../tools/squad/trace.mjs';
+import { openStore } from '../tools/squad/trace-store.mjs';
+
+describe('gate records its answer to the trace (#525)', () => {
+  const GATE = 'tools/squad/gate.mjs';
+  // A stub gh: no CI checks, and a pull request at the head the test passes in HEAD_SHA.
+  const GH = [
+    '#!/bin/sh',
+    'if [ "$2" = checks ]; then echo "[]"; else echo "{\\"mergeable\\":\\"MERGEABLE\\",\\"isDraft\\":false,\\"headRefOid\\":\\"$HEAD_SHA\\"}"; fi',
+  ].join('\n');
+
+  // A repo on branch fix/525-gate with one commit, and two reviews that approve that commit. The only reason left is
+  // the missing CI checks, so the answer is NOT READY.
+  const setup = (tracing: boolean) => {
+    const root = mkdtempSync(join(tmpdir(), 'gate-trace-'));
+    const repo = join(root, 'repo');
+    const home = join(root, 'home');
+    const bin = join(root, 'bin');
+    mkdirSync(repo);
+    mkdirSync(home);
+    mkdirSync(bin);
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' }).trim();
+    git('init', '-q', '-b', 'fix/525-gate');
+    writeFileSync(join(repo, 'a.txt'), 'x\n');
+    git('add', 'a.txt');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init');
+    const head = git('rev-parse', 'HEAD');
+    writeFileSync(join(bin, 'gh'), GH);
+    chmodSync(join(bin, 'gh'), 0o755);
+    const verdict = `mode: oneshot\nreviewed: ${head}\n{"verdict":"approve","findings":[]}`;
+    const review = join(root, 'review.txt');
+    const security = join(root, 'security.txt');
+    writeFileSync(review, verdict);
+    writeFileSync(security, verdict);
+    if (tracing) writeFileSync(join(home, 'config.json'), '{"tracing": true}');
+    const r = spawnSync(process.execPath, [GATE, '--pr', '7', '--review', review, '--security', security, '--repo', repo], {
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: { PATH: `${bin}:${process.env.PATH ?? ''}`, HEAD_SHA: head, FLOW_TOWER_HOME: home },
+    });
+    return { r, head, home };
+  };
+
+  it('a NOT READY answer leaves one gate event with its reasons and the head commit, and exits 1', { timeout: 30_000 }, async () => {
+    const { r, head, home } = setup(true);
+    expect(r.status).toBe(1);
+    const store = await openStore(tracePath({ FLOW_TOWER_HOME: home }));
+    const events = store.events({ source: SOURCE, project: 'repo', job: '525' });
+    store.close();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: 'gate',
+      name: 'PR #7',
+      status: 'error',
+      output: r.stdout,
+      data: { commit: head, reasons: ['no CI checks reported'] },
+    });
+  });
+
+  it('with tracing off, no runs.db is written', { timeout: 30_000 }, () => {
+    const { r, home } = setup(false);
+    expect(r.status).toBe(1);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+});

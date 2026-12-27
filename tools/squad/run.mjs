@@ -5,6 +5,7 @@
 // The key is loaded from the user's key file into this process only; it is never printed.
 // Each run ends with one line in the local cost ledger (ledger.mjs, #156), finished or failed alike.
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, writeFileSync, appendFileSync, mkdirSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -22,6 +23,7 @@ import { pruneLogs } from './log-prune.mjs';
 import { ONESHOT_TIMEOUT_MS, budgetCut, emptyReport, httpFailure, loopBody, oneshotBody, oneshotSystem, withBudget } from './oneshot.mjs';
 import { STEP_DEFAULT, appendReminder, incompleteText, parseSteps } from './step-limit.mjs';
 import { toolSchema } from './tool-schema.mjs';
+import { callData, configHash, findingId, openTrace, towerName } from './trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
@@ -288,19 +290,47 @@ let cost = 0;
 let verdictAsks = 0;
 // Set when a batch answer's cost could not be read: the ledger then gets null and costUnknown, not a false 0.
 let costUnknown = false;
-let promptTokens = 0, cachedTokens = 0;
+let promptTokens = 0, cachedTokens = 0, outputTokens = 0;
 // A failed run still cost money, so every exit writes its line; steps counts the model calls that completed.
 let recorded = false, stepsDone = 0, recordedOutcome = 'crash';
+const trace = await openTrace(env, { tower: towerName(env, REPO), project: projectOf(REPO), job: issue, phase: env.SQUAD_STEP || null });
+const runId = `${role}-${Date.now()}-${randomBytes(3).toString('hex')}`;
+const commit = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(); } catch { return null; } })();
 const record = (outcome, steps) => {
   recorded = true;
   recordedOutcome = outcome;
-  appendRun(ledgerPath(env), { ts: new Date().toISOString(), project: projectOf(REPO), issue, role, model, steps, cost: costUnknown ? null : Number(cost.toFixed(6)), ...(costUnknown && { costUnknown: true }), promptTokens, cachedTokens, outcome, mode: paidMode });
+  const ended = Date.now();
+  const endedCost = costUnknown ? null : Number(cost.toFixed(6));
+  appendRun(ledgerPath(env), { ts: new Date().toISOString(), project: projectOf(REPO), issue, role, model, steps, cost: endedCost, ...(costUnknown && { costUnknown: true }), promptTokens, cachedTokens, outcome, mode: paidMode });
+  trace.endRun(runId, { ended, outcome, mode: paidMode, cost: endedCost, promptTokens, cachedTokens, outputTokens });
+  trace.close();
 };
 // An unhandled throw (two failed fetches, a bad JSON body) ends the process without any explicit record: the exit
 // handler catches those. appendFileSync is synchronous, so the write completes inside the handler.
 // The same handler closes a started role: a refused request, a cut answer, a crash or a signal all end here as error.
 // Normal exits already ended it with ok or error, so agentEnd is then a no-op.
 process.on('exit', () => { if (!recorded) record('crash', stepsDone); agentEnd('error', `${role} on ${model}: ${recordedOutcome}`); });
+const systemText = mode === 'loop' ? messages[0].content : oneshotSystem(role, REPO, config, skills);
+trace.startRun({
+  id: runId, agent: role, model, node, commit, started: Date.now(), parentId: env.SQUAD_PARENT_RUN || null,
+  configHash: configHash({ model, system: systemText, tools: mode === 'loop' ? TOOLS : undefined }),
+});
+const inputAt = Date.now();
+const traceInput = (name, input) => trace.event({ kind: 'input', name, input, runId, started: inputAt, ended: inputAt });
+// The loop's first message ends with the skills, so they are cut off it; the one-request system text is built without them.
+traceInput('role', mode === 'loop' ? messages[0].content.slice(0, messages[0].content.length - skills.length) : oneshotSystem(role, REPO, config));
+if (skills) traceInput('skills', skills);
+traceInput('task', task);
+const traceCall = (started, status, data, output) => trace.event({ kind: 'call', name: model, runId, started, ended: Date.now(), status, data, output });
+const traceFindings = (text) => {
+  const at = Date.now();
+  parseVerdict(text).findings.forEach((f, i) => trace.event({ kind: 'finding', id: findingId(runId, i + 1), name: f?.file, runId, started: at, ended: at, data: f }));
+};
+const traceReport = (text) => {
+  const at = Date.now();
+  trace.event({ kind: 'report', name: role, output: text, runId, started: at, ended: at, data: needsVerdict(role) ? { verdict: parseVerdict(text).verdict } : undefined });
+};
+const errorText = (e) => String(e?.message ?? e).slice(0, 300);
 // A default-handled SIGINT or SIGTERM kills the process without emitting 'exit', so a run stopped with Ctrl-C
 // (the usual answer to a stuck model call) left no ledger line. Listening here records it; exit() then sets the code.
 // A pending batch is deleted first: exit() skips batchOne's finally, and a batch is kept 30 days otherwise.
@@ -321,14 +351,16 @@ process.on('SIGTERM', () => { onInterrupt(143); });
 // One request with no tools, shared by --oneshot and by a batch that fell back. No retry on the 10 min cap:
 // one long answer, the failure is the answer.
 async function oneshotCall(body) {
+  const started = Date.now();
   const r = await fetch(chatUrl(), {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower dev-squad' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(ONESHOT_TIMEOUT_MS),
-  });
-  if (!r.ok) { const f = await httpFailure(r); note(f); record('http-error', 0); console.log(f); exit(1); }
-  const out = await r.json();
+  }).catch((e) => { traceCall(started, 'error', { error: errorText(e) }); throw e; });
+  if (!r.ok) { const f = await httpFailure(r); traceCall(started, 'error', { error: f.slice(0, 300) }); note(f); record('http-error', 0); console.log(f); exit(1); }
+  const out = await r.json().catch((e) => { traceCall(started, 'error', { error: errorText(e) }); throw e; });
+  traceCall(started, 'ok', callData(out), out.choices?.[0]?.message?.content);
   return { content: out.choices?.[0]?.message?.content, usage: out.usage ?? {}, finishReason: out.choices?.[0]?.finish_reason, generationId: out.id };
 }
 // One session per run: OpenRouter keeps it on the provider that holds its prompt cache (cached input: DeepSeek 0.1x, Z.ai ~0.2x).
@@ -344,8 +376,11 @@ if (mode !== 'loop') {
     // The batch is slower but about half the price; BATCH_NOTE says where the inputs stay meanwhile.
     console.log(BATCH_NOTE);
     const progress = (line) => { console.log(line); emit('log', node, line.slice(0, 120)); };
+    const batchStarted = Date.now();
     const res = await batchOne({ key: env.OPENROUTER_API_KEY, body, log: progress, onCreated: (id) => { pendingBatch = id; } });
     pendingBatch = undefined;
+    if (res.ok) traceCall(batchStarted, 'ok', callData({ usage: res.usage, choices: [{ finish_reason: res.finishReason }] }), res.content);
+    else traceCall(batchStarted, 'error', { error: String(res.error).slice(0, 300) });
     if (res.noBatch) {
       // Not every model has a batch endpoint: the review still runs, at full price, and the ledger says so.
       console.log(`${model} has no batch endpoint: falling back to --oneshot (full price)`);
@@ -368,6 +403,7 @@ if (mode !== 'loop') {
     else cost += callCost;
     promptTokens += a.usage.prompt_tokens ?? 0;
     cachedTokens += a.usage.prompt_tokens_details?.cached_tokens ?? 0;
+    outputTokens += a.usage.completion_tokens ?? 0;
   };
   await account(answer);
   // Reasoning can use the whole output budget and leave the content empty: one retry with twice the budget.
@@ -400,9 +436,11 @@ if (mode !== 'loop') {
   // A reviewer or security answer with no JSON verdict is a failed run here, not a gate surprise later (#322).
   if (needsVerdict(role) && !hasVerdict(content)) { note('no JSON verdict'); record('no-verdict', 1); console.log(`no JSON verdict · ${model} · ${shown}`); exit(1); }
   note(`\n[finish] ${content}\n\ncost ${shown}`);
+  if (needsVerdict(role)) traceFindings(content);
+  traceReport(content);
   record('finish', 1);
   agentEnd('ok', `${role} on ${model} done (${shown}, ${paidMode})`);
-  console.log(`${content}\n\n--- ${model} · 1 step · ${shown} · cache ${cached}% of ${promptTokens} prompt tokens${paidMode === 'batch' ? ' (batch)' : ''} · log ${log}`);
+  console.log(`${content}\n\n--- ${model} · 1 step · ${shown} · cache ${cached}% of ${promptTokens} prompt tokens${paidMode === 'batch' ? ' (batch)' : ''}${trace.on ? ` · run ${runId}` : ''} · log ${log}`);
   exit(0);
 }
 // The last assistant text of the loop: printed, labelled INCOMPLETE, if the cap is reached. Never read as a verdict.
@@ -411,20 +449,29 @@ for (let step = 0; step < maxSteps; step++) {
   // The reminder is for the last two calls only; appendReminder keeps the tool results paired and the roles alternating.
   appendReminder(messages, maxSteps - step);
   // A call stuck for minutes (GLM once sat 7 min on one) is retried once, then the run stops.
-  const ask = () => fetch(chatUrl(), {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower dev-squad' },
-    body: JSON.stringify(loopBody({ model, messages, tools: TOOLS, session })),
-    signal: AbortSignal.timeout(180_000),
-  });
+  // Each attempt is its own call event, so a retried request shows both.
+  let callStart;
+  const ask = () => {
+    callStart = Date.now();
+    return fetch(chatUrl(), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower dev-squad' },
+      body: JSON.stringify(loopBody({ model, messages, tools: TOOLS, session })),
+      signal: AbortSignal.timeout(180_000),
+    }).catch((e) => { traceCall(callStart, 'error', { error: errorText(e) }); throw e; });
+  };
   let r;
   try { r = await ask(); } catch { emit('log', node, `step ${step + 1}: no answer in 3 min, retrying`, 'error'); r = await ask(); }
-  if (!r.ok) { const f = await httpFailure(r); note(f); record('http-error', step); console.log(f); exit(1); }
-  const out = await r.json();
+  if (!r.ok) { const f = await httpFailure(r); traceCall(callStart, 'error', { error: f.slice(0, 300) }); note(f); record('http-error', step); console.log(f); exit(1); }
+  const out = await r.json().catch((e) => { traceCall(callStart, 'error', { error: errorText(e) }); throw e; });
+  traceCall(callStart, 'ok', callData(out), out.choices?.[0]?.message?.content);
   stepsDone++;
-  cost += out.usage?.cost ?? 0;
+  // A call with no usage.cost makes the run's cost unknown, the same as a batch answer: never a false 0.
+  if (typeof out.usage?.cost === 'number') cost += out.usage.cost;
+  else costUnknown = true;
   promptTokens += out.usage?.prompt_tokens ?? 0;
   cachedTokens += out.usage?.prompt_tokens_details?.cached_tokens ?? 0;
+  outputTokens += out.usage?.completion_tokens ?? 0;
   const cached = promptTokens ? Math.round((100 * cachedTokens) / promptTokens) : 0;
   const msg = out.choices?.[0]?.message ?? {};
   messages.push({ role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls?.length && { tool_calls: msg.tool_calls }) });
@@ -461,18 +508,23 @@ for (let step = 0; step < maxSteps; step++) {
         continue;
       }
       note(`\n[finish] ${a.report}\n\ncost $${cost.toFixed(4)}`);
+      if (needsVerdict(role)) traceFindings(a.report);
+      traceReport(a.report);
       record('finish', step + 1);
       agentEnd('ok', `${role} on ${model} done ($${cost.toFixed(3)}, cache ${cached}%)`);
-      console.log(`${a.report}\n\n--- ${model} · ${step + 1} steps · $${cost.toFixed(4)} · cache ${cached}% of ${promptTokens} prompt tokens · log ${log}`);
+      console.log(`${a.report}\n\n--- ${model} · ${step + 1} steps · $${cost.toFixed(4)} · cache ${cached}% of ${promptTokens} prompt tokens${trace.on ? ` · run ${runId}` : ''} · log ${log}`);
       exit(0);
     }
+    const toolStarted = Date.now();
     let result;
     // Own keys only: a model's "constructor" or "toString" would otherwise reach Object.prototype and run an inherited function.
     try { result = String(Object.hasOwn(tools, c.function.name) ? tools[c.function.name](a) : `unknown tool ${c.function.name}`); } catch (e) { result = `ERROR: ${e.message}`; }
     note(`\n[${c.function.name}] ${JSON.stringify(a).slice(0, 300)}\n→ ${result.slice(0, 600)}`);
     // Every call shows on the tower, reads included: a reviewer only reads, and must not look idle.
     const what = a.path ?? a.command ?? a.pattern ?? a.dir ?? '';
-    emit('log', node, `${c.function.name} ${what}${result.startsWith('ERROR') ? ' ✗' : ''}`.slice(0, 120), result.startsWith('ERROR') || result.startsWith('EXIT') ? 'error' : 'ok');
+    const failed = ['ERROR', 'EXIT', 'unknown tool', 'grep failed'].some((p) => result.startsWith(p));
+    trace.event({ kind: 'tool', name: c.function.name, runId, started: toolStarted, ended: Date.now(), status: failed ? 'error' : 'ok', input: JSON.stringify(a), output: result, data: { target: what } });
+    emit('log', node, `${c.function.name} ${what}${failed ? ' ✗' : ''}`.slice(0, 120), failed ? 'error' : 'ok');
     messages.push({ role: 'tool', tool_call_id: c.id, content: result });
   }
   if (reask) messages.push({ role: 'user', content: 'Your report is not the JSON verdict the task asks for. Call finish again with only that JSON, then the Known gaps line.' });

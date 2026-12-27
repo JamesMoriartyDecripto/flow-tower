@@ -1,5 +1,7 @@
 import type { NodeType } from '../../core/schema';
 import type { ResolvedTower, Workspace } from '../../core/types';
+import type { Space } from '../trace/store';
+import { parseTrace, type TraceVoice } from './trace-commands';
 
 /**
  * Voice commands, Italian and English, without an LLM: the transcript is matched against the
@@ -38,10 +40,12 @@ export type VoiceAction =
   // `lang` is set on start only: the language of the phrase that matched, so the narration is written in it.
   | { kind: 'tour'; op: 'start' | 'details' | 'stop'; said: string; lang?: 'it' | 'en'; layer?: number | 'here'; overview?: true }
   | { kind: 'ambiguous'; options: { label: string; action: VoiceAction }[] }
+  | TraceVoice
   | { kind: 'unknown' };
 
-/** `tower`: the one on screen (or behind the library); `library`: the library is open, so names mean projects first. */
-export interface VoiceContext { ws: Workspace; tower?: ResolvedTower; library?: boolean }
+/** `tower`: the one on screen (or behind the library); `library`: the library is open, so names mean projects first.
+ * `space` is the workspace on screen; `traces`: a job is recorded or open, so Trace and Analysis phrases apply. */
+export interface VoiceContext { ws: Workspace; tower?: ResolvedTower; library?: boolean; space?: Space; traces?: boolean }
 
 /**
  * Kinds whose phrase regex is anchored to the whole utterance (`^…$`) belong here, and only those.
@@ -49,7 +53,7 @@ export interface VoiceContext { ws: Workspace; tower?: ResolvedTower; library?: 
  * keyword anywhere (`overview`, `view`, `mic-off`) would also fire on real questions like "what does
  * the overview show?", so they keep today's routing to the agent, as do the fuzzy name matches.
  */
-export const FIXED_KINDS = new Set<VoiceAction['kind']>(['close-file', 'close', 'back', 'enter', 'its-file', 'step', 'scroll', 'hub', 'types', 'tour']);
+export const FIXED_KINDS = new Set<VoiceAction['kind']>(['close-file', 'close', 'back', 'enter', 'its-file', 'step', 'scroll', 'hub', 'types', 'tour', 'space', 'trace']);
 
 /** The parser matched a whole fixed phrase: a command, so it must not be sent to the agent. */
 export const isFixed = (action: VoiceAction): boolean => FIXED_KINDS.has(action.kind);
@@ -180,7 +184,24 @@ function layerNumber(words: string[], t: ResolvedTower): number | undefined {
   }
 }
 
-export function parseCommand(transcript: string, { ws, tower, library }: VoiceContext): VoiceAction {
+/** Tower phrases that still mean something in Trace and Analysis: library, hub, mic-off, and an explicit project. */
+const TRACE_SPACE_KEEPS = /^(apri|open) (il |the )?(progetto|project)\b/;
+
+export function parseCommand(transcript: string, ctx: VoiceContext): VoiceAction {
+  const text = norm(transcript);
+  const { space } = ctx;
+  if (ctx.traces) {
+    const trace = parseTrace(text, space ?? 'tower');
+    if (trace) return trace;
+  }
+  const action = parseTower(transcript, ctx);
+  if (space !== 'trace' && space !== 'analysis') return action;
+  const kept = action.kind === 'library' || action.kind === 'hub' || action.kind === 'mic-off'
+    || (action.kind === 'tower' && TRACE_SPACE_KEEPS.test(text));
+  return kept ? action : { kind: 'unknown' };
+}
+
+function parseTower(transcript: string, { ws, tower, library }: VoiceContext): VoiceAction {
   const text = norm(transcript);
   const all = text.split(' ').filter(Boolean);
   const words = all.filter((w) => !STOP.has(w) && !VERBS.has(w));

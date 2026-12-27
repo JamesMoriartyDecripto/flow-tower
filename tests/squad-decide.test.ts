@@ -1,0 +1,130 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openStore } from '../tools/squad/trace-store.mjs';
+import { SOURCE, tracePath } from '../tools/squad/trace.mjs';
+
+const decide = fileURLToPath(new URL('../tools/squad/decide.mjs', import.meta.url));
+const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
+
+type Row = { kind: string; name: string; status: string | null; data: { reason?: string; commit?: string | null } | null };
+
+let tmp: string;
+let repo: string;
+let env: NodeJS.ProcessEnv;
+
+beforeEach(() => {
+  tmp = mkdtempSync(join(tmpdir(), 'squad-decide-'));
+  repo = join(tmp, 'repo');
+  mkdirSync(repo);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'config', 'user.name', 't');
+  git(repo, 'config', 'user.email', 't@t');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
+  const home = join(tmp, 'home');
+  mkdirSync(home);
+  writeFileSync(join(home, 'config.json'), '{"tracing": true}');
+  env = { PATH: process.env.PATH ?? '', FLOW_TOWER_HOME: home, SQUAD_LEDGER: join(tmp, 'ledger', 'squad-costs.jsonl') };
+});
+
+afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
+
+// Two findings written the way run.mjs writes them: id `<run>.<n>`, name the file, data the parsed finding.
+async function seed(texts: { severity: string; what: string }[]) {
+  const store = await openStore(tracePath(env));
+  const now = Date.now();
+  texts.forEach((f, i) => store.addEvent({
+    id: `run7.${i + 1}`, source: SOURCE, kind: 'finding', name: 'src/a.ts', status: null, project: 'repo', job: '525',
+    started: now, ended: now, data: { severity: f.severity, what: f.what },
+  }));
+  store.close();
+}
+
+async function rows(): Promise<Row[]> {
+  const store = await openStore(tracePath(env));
+  const out: Row[] = store.events({ source: SOURCE, project: 'repo', job: '525' });
+  store.close();
+  return out;
+}
+
+const run = (...args: string[]) => spawnSync(process.execPath, [decide, ...args], { encoding: 'utf8', env, cwd: repo });
+
+describe('decide.mjs lists and records objections (#525)', () => {
+  it('lists the two findings with no outcome, then only the one left after a fix', async () => {
+    await seed([{ severity: 'high', what: 'the cache is never cleared' }, { severity: 'low', what: 'a typo in the name' }]);
+    const before = run('--issue', '525');
+    expect(before.status).toBe(0);
+    expect(before.stdout).toContain('run7.1');
+    expect(before.stdout).toContain('run7.2');
+    expect(before.stdout).toContain('2 of 2 objections have no outcome');
+
+    const fixed = run('--finding', 'run7.1', '--outcome', 'fixed', '--reason', 'cleared on save', '--commit', 'HEAD', '--issue', '525');
+    expect(fixed.status).toBe(0);
+    expect(fixed.stdout).toBe('run7.1: fixed\n');
+    const sha = git(repo, 'rev-parse', 'HEAD');
+    const decision = (await rows()).find((r) => r.kind === 'decision');
+    expect(decision).toMatchObject({ name: 'run7.1', status: 'fixed', data: { reason: 'cleared on save', commit: sha } });
+
+    const after = run('--issue', '525');
+    expect(after.stdout).not.toContain('run7.1');
+    expect(after.stdout).toContain('run7.2');
+    expect(after.stdout).toContain('1 of 2 objections have no outcome');
+  });
+
+  it('says no objections when the issue has none', () => {
+    const r = run('--issue', '525');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('no objections recorded for #525\n');
+  });
+
+  it('refuses a fix with no commit, a blank reason, an unknown outcome and an unknown finding, and writes nothing', async () => {
+    await seed([{ severity: 'high', what: 'x' }]);
+    const cases = [
+      ['--finding', 'run7.1', '--outcome', 'fixed', '--reason', 'done', '--issue', '525'],
+      ['--finding', 'run7.1', '--outcome', 'dropped', '--reason', '   ', '--issue', '525'],
+      ['--finding', 'run7.1', '--outcome', 'maybe', '--reason', 'why', '--issue', '525'],
+      ['--finding', 'run9.9', '--outcome', 'dropped', '--reason', 'why', '--issue', '525'],
+    ];
+    for (const args of cases) {
+      const r = run(...args);
+      expect(r.status).toBe(2);
+      expect(r.stderr.trim().split('\n')).toHaveLength(1);
+    }
+    expect((await rows()).filter((r) => r.kind === 'decision')).toEqual([]);
+  });
+
+  it('exits 1 and says how to turn tracing on when the switch is off', () => {
+    writeFileSync(join(env.FLOW_TOWER_HOME as string, 'config.json'), '{"tracing": false}');
+    const r = run('--issue', '525');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('"tracing": true');
+  });
+
+  it('prints a finding whose text has a newline and an escape on one line', async () => {
+    await seed([{ severity: 'medium', what: 'first line\nsecond\x1b[31m line' }]);
+    const r = run('--issue', '525');
+    const line = r.stdout.split('\n').find((l) => l.startsWith('run7.1'));
+    expect(line).toBeDefined();
+    expect(line).not.toMatch(/\p{Cc}/u);
+    expect(line).toContain('first line second');
+    expect(existsSync(tracePath(env))).toBe(true);
+  });
+
+  it('prints a finding with no severity and an escape in its file as one line, with - for the missing severity', async () => {
+    const store = await openStore(tracePath(env));
+    const now = Date.now();
+    store.addEvent({
+      id: 'run7.1', source: SOURCE, kind: 'finding', name: 'src\u001b[2J/a.ts', status: null, project: 'repo', job: '525',
+      started: now, ended: now, data: { what: 'cleared' },
+    });
+    store.close();
+    const r = run('--issue', '525');
+    const lines = r.stdout.trimEnd().split('\n');
+    expect(lines[0]).toBe('run7.1  -  src [2J/a.ts  cleared');
+    expect(lines).toHaveLength(2);
+    expect(lines.join('')).not.toMatch(/\p{Cc}/u);
+  });
+});

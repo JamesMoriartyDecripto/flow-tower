@@ -2,6 +2,10 @@
 
 What is in flight and what comes next. Where code lives: [docs/architecture.md](docs/architecture.md); source of truth: **[GitHub issues](https://github.com/JamesMoriartyDecripto/flow-tower/issues)**.
 
+## Before the next release
+
+- **#11**: publish every release on npm too, with the same version. The plan is on the issue. npm holds only a placeholder (`0.0.1`) until then.
+
 ## v0.20.0 released — 2026-12-05
 
 - **[v0.20.0](https://github.com/JamesMoriartyDecripto/flow-tower/releases/tag/v0.20.0)** is published, with the tag on `606b8ca`. CI and Pages are green. [Release report](examples/release-auditor/reports/v0.20.0.md).

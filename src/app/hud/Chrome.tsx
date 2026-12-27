@@ -16,6 +16,7 @@ import { HubChip } from './Hub';
 import { SatChip } from './Sharing';
 import { VERSION_EVENT } from './Updates';
 import { usePdfMenu } from './PdfMenu';
+import { Spaces } from '../trace/Spaces';
 
 /** Logo, breadcrumb through nested towers, search, validation badge and live-reload indicator. */
 export function TopBar({ onIssues }: { onIssues(): void }) {
@@ -64,6 +65,7 @@ export function TopBar({ onIssues }: { onIssues(): void }) {
   return (
     <header className="panel topbar">
       <div className="logo">FLOW<b>//</b>TOWER</div>
+      <Spaces />
       {(workspace?.projects.length ?? 0) > 1 && (
         <button className="btn" onClick={() => showLibrary(true)} title="Project library (L)">▦ Library {workspace!.projects.length}</button>
       )}

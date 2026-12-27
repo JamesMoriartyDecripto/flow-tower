@@ -49,6 +49,7 @@ function fakeDeps(answers: Record<string, string[]>, review: any = REVIEW) {
       return quality === 1 ? { ok: true, review, security: { findings: [] } } : { ok: true, review: { findings: [] }, security: { findings: [] } };
     },
     push: async () => { calls.push('push'); },
+    decide: async () => {},
     gate: async () => ({ ready: true, text: 'READY: #91' }),
     spent: async () => 0,
     now: () => 0,

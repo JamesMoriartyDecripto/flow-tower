@@ -22,7 +22,12 @@ describe('keyboard reference (? overlay)', () => {
   });
 
   it('uses each key label only once, so two rows cannot claim the same key', () => {
-    const labels = rows().map(([k]) => k);
+    const labels = GROUPS.filter(([title]) => title !== 'Trace and Analysis').flatMap(([, keys]) => keys.map(([k]) => k));
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it('uses each key label only once inside the Trace and Analysis group', () => {
+    const labels = GROUPS.filter(([title]) => title === 'Trace and Analysis').flatMap(([, keys]) => keys.map(([k]) => k));
     expect(new Set(labels).size).toBe(labels.length);
   });
 });

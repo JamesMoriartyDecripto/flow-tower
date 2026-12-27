@@ -1,0 +1,39 @@
+.share {
+  position: relative;
+  width: min(460px, calc(94 * var(--vw)));
+  padding: 18px;
+}
+
+.share header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.share .close {
+  font: 18px var(--mono);
+  color: var(--dim);
+}
+
+.share .close:hover {
+  color: var(--orange);
+}
+
+.share label {
+  display: grid;
+  gap: 6px;
+}
+
+.share input[type='text'] {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: var(--plate);
+  color: var(--white);
+  font: 500 14px var(--ui);
+}
+
+.share-problem {
+  color: var(--live-error);
+  font: 12px var(--mono);
+}

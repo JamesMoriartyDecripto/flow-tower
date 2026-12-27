@@ -435,6 +435,53 @@ layers:
         label: Live tower
         description: "ev.sh posts agent.start and agent.end for each run, plus a log event per model step and per tool call, to a running flow-tower viewer, on the tower and source of SQUAD_TOWER and SQUAD_SOURCE (squad.json tower, source): the role's node lights up. Best effort: offline it is skipped. Test runs point FLOW_TOWER_URL at a closed port, so they never light it (#462)."
         files: [README.md]
+      - id: tracing
+        runtime: laptop
+        type: decision
+        label: Tracing on?
+        description: "'tracing' in the user folder's config.json, off by default. Off: nothing is written and the squad runs as today. A Node without node:sqlite counts as off, with one line saying so."
+        decision: { output: binary, candidates: ["on", "off"], fail: closed }
+        files: [README.md]
+      - id: runs_db
+        runtime: laptop
+        type: memory
+        label: Run records
+        description: "What every run did, in runs.db beside the cost ledger: its inputs, calls, tools, report and objections, plus each check, step commit, gate answer and decision, with start and end, and the name of the tower it belongs to (SQUAD_TOWER, else squad.json tower; #530). Owner-only, never sent to a hub, never in history.db. Known kinds of secrets are removed first; a failed write never fails the run."
+        meta: { tables: "runs, events, texts; neutral words (source, tower, job, phase, agent, parent run, configuration hash)", retention: "Texts 14 days after their last use, rows 395 days" }
+        files: [README.md]
+      - id: decide
+        runtime: laptop
+        type: tool
+        label: Record an outcome
+        description: "One command lists the objections of an issue that have no outcome and records one: fixed (with the commit), dropped or postponed, always with a reason. Nothing recorded means unknown, never fixed; the merge gate does not check it."
+        files: [README.md]
+      - id: trace_route
+        runtime: laptop
+        type: process
+        label: Records route
+        description: "#525. The viewer's server lists the recorded jobs with their tower and the project folder of each tower in the library (#530), gives one job without its texts, and one text when a person opens it. Read-only, this machine only: a remote viewer and another site are refused. With no records the list is empty, and the viewer shows no new tab."
+        files: [README.md]
+      - id: trace_view
+        runtime: laptop
+        type: output
+        label: Trace and Analysis
+        description: "#525. Two workspaces of the viewer beside Tower. They show only the jobs of the tower on screen (#530). Trace shows what one job did, phase by phase, on a time bar; Analysis its time, cost and reviews, for the part of the bar in view. Figures come from code, and a run opens the tower node that did it when that tower is on screen."
+        meta: { jobs: "Those that name the tower on screen or one it is nested in. The same tower in another project is listed apart; a tower with no job says so." }
+        files: [README.md]
+      - id: trace_file
+        runtime: laptop
+        type: output
+        label: Timeline file
+        description: "#525. One job saved as one .tower file to hand to a teammate, with or without prompts and tool results. It names its tower: opening it goes to that tower when the library has it, else the job opens alone and says so (#530). Every field is checked, its texts stay apart from this machine's, and nothing is stored on the server."
+        files: [README.md]
+    edges:
+      - { from: tracing, to: runs_db, label: "on" }
+      - "runs_db -> trace_route [data]: rows, texts on request"
+      - "trace_route -> trace_view [data]: one job"
+      - "trace_view -> trace_file [data]: saved by hand"
+      - "trace_file -> trace_view [data]: opened from a teammate"
+      - "runs_db -> decide [data]: objections without an outcome"
+      - "decide -> runs_db [data]: outcome and reason"
 
   # 8 ───────────────────────────────────────────────────────────────
   - id: models
@@ -573,6 +620,11 @@ links:
   - "quality.triage_findings -> orchestration.tasks [return]: fix steps"
   - "runner.run -> observe.ledger [data]: cost"
   - "runner.run -> observe.live [data]: events"
+  - "runner.run -> observe.tracing [data]: full input, tool calls, times"
+  - "runner.steps -> observe.tracing [data]: checks, step commit"
+  - "runner.gate_script -> observe.tracing [data]: gate answer"
+  - "quality.triage_findings -> observe.decide [data]: fixed, dropped or postponed, and why"
+  - "autopilot.judge -> observe.tracing [data]: keep or drop, and why"
   - "runner.run -> models.openrouter [call]: chat completions"
   - "setup.key -> runner.run [data]: key"
   - "setup.config -> runner.run [data]: models, commands"

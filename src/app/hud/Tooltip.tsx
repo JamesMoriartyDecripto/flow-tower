@@ -6,7 +6,7 @@ const DELAY_MS = 350;
 const LONG_TEXT = 280;
 
 /** The tip is zoomed with the HUD (--ui-scale): its left/top/arrow are in zoomed pixels. */
-const uiScale = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+export const uiScale = () => Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
 
 type Placed = Placement & { capped: boolean };
 

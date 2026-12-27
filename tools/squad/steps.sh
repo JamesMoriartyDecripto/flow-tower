@@ -70,6 +70,7 @@ for f in "$dir"/*.md; do
     exit 1
   fi
   # A coder run that fails (no key, HTTP error, step cap) must stop the chain: a green check on unchanged code is not a done step.
+  export SQUAD_STEP=$step
   "$NODE" "$H/run.mjs" --model "$CODER" --role coder --node specialists.coder --task "$f" --steps 70 --issue "$issue" --repo "$R" --write "$stepWrite" > "$OUT/coder-$step.out" 2>&1; rc=$?
   tail -c 700 "$OUT/coder-$step.out"
   if [ "$rc" -ne 0 ] || grep -q "^step cap reached" "$OUT/coder-$step.out"; then echo "RED after step $step: coder run failed (exit $rc)"; exit 1; fi
@@ -92,7 +93,11 @@ for f in "$dir"/*.md; do
     echo "RED after step $step: the coder changed nothing"; exit 1
   fi
   # The check is the project's own (config.mjs check), so a repo with another check command runs the same script.
-  if ! ("$NODE" "$H/config.mjs" check "$R" > "$OUT/check-$step.log" 2>&1); then
+  # The check's start time comes from node, the only clock that is portable here (date +%N is missing on macOS).
+  checkStarted=$("$NODE" -e 'console.log(Date.now())' 2>/dev/null)
+  if ("$NODE" "$H/config.mjs" check "$R" > "$OUT/check-$step.log" 2>&1); then checkStatus=ok; else checkStatus=error; fi
+  "$NODE" "$H/trace.mjs" add --repo "$R" --job "$issue" --kind check --name "project check" --status "$checkStatus" --started "$checkStarted" --phase "$step" --output-file "$OUT/check-$step.log" >/dev/null 2>&1 || true
+  if [ "$checkStatus" = error ]; then
     echo "RED after step $step: see $OUT/check-$step.log"; grep -E "error TS|FAIL|✗|×" "$OUT/check-$step.log" | head -8; exit 1
   fi
   # The files check comes after the check: a step whose listed files are missing from its changes is RED even when its own tests pass (#176).
@@ -144,8 +149,10 @@ for f in "$dir"/*.md; do
     env -u OPENROUTER_API_KEY git commit -s -q -m "$title, step $step (#$issue)
 
 Coder: $CODER.${trailerPara}" -- "${stagedPaths[@]}" && git log --oneline -1 || exit 1
+    "$NODE" "$H/trace.mjs" add --repo "$R" --job "$issue" --kind commit --name "$title, step $step (#$issue)" --status ok --phase "$step" --commit "$(git rev-parse HEAD)" >/dev/null 2>&1 || true
   ) || { echo "RED after step $step: commit failed"; exit 1; }
 done
+unset SQUAD_STEP
 "$NODE" "$H/cost.mjs" "$issue" --repo "$R"
 # Only a red run keeps its folder: after ALL GREEN nothing reads the logs, so the folder goes.
 rm -rf -- "$OUT"

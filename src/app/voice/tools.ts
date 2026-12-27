@@ -7,6 +7,8 @@ import { knownSources, LIBRARY_FILTER_EVENT, matchingProjects, sourceNamed, type
 import { opsMarks } from '../ops';
 import { chooseView } from '../settings';
 import { findNode, useStore } from '../store';
+import { NO_SCOPE } from '../trace/scope';
+import { useTrace } from '../trace/store';
 import { useHub } from '../hud/Hub';
 import { useLive } from '../live';
 import { SCROLL_EVENT } from './actions';
@@ -26,8 +28,8 @@ export interface ToolDef {
   function: { name: string; description: string; parameters: object };
 }
 
-const str = (description: string) => ({ type: 'string', description });
-const tool = (name: string, description: string, properties: Record<string, object> = {}, required: string[] = []): ToolDef =>
+export const str = (description: string) => ({ type: 'string', description });
+export const tool = (name: string, description: string, properties: Record<string, object> = {}, required: string[] = []): ToolDef =>
   ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } } });
 
 const NODE = str('Node name as the user says it ("triage", "fresh verifier"), its label, agent name or key "layer.node". Searches the tower on screen, then the library. Omit for the selected node.');
@@ -56,9 +58,15 @@ export const TOOLS: ToolDef[] = [
     tag: str('Show only projects carrying this tag.'),
     source: str("Show only projects from one source: a machine name, or 'this hub', 'this machine', 'this server' or 'local' for the hub's own."),
   }),
-  tool('open_project', 'Open a project or a sub-tower by name.', { name: str('Project or tower name.') }, ['name']),
-  tool('navigate', 'Move the view. back = like Esc: closes the open file first, else deselects the node, else leaves the layer, else goes up one tower, else opens the library.', { to: { type: 'string', enum: ['library', 'overview', 'back', 'map', 'tower', 'enter_sub_tower'] } }, ['to']),
+  tool('open_project', 'Open a project or a sub-tower by name. Leaves Trace or Analysis.', { name: str('Project or tower name.') }, ['name']),
+  tool('navigate', 'Move the view. back = like Esc: closes the open file first, else deselects the node, else leaves the layer, else goes up one tower, else opens the library. trace and analysis show what a recorded job did: go there for questions about runs, costs, reviews or what the squad did. tower leaves Trace or Analysis.', { to: { type: 'string', enum: ['library', 'overview', 'back', 'map', 'tower', 'enter_sub_tower', 'trace', 'analysis'] } }, ['to']),
 ];
+
+/** What the Trace panel says when no job is recorded for the tower on screen. */
+export function nothingRecordedNote(): string {
+  const scope = useTrace.getState().scope ?? NO_SCOPE;
+  return `Nothing is recorded for ${scope.names.at(-1) ?? 'this tower'}.`;
+}
 
 type Args = Record<string, unknown>;
 const view = () => {
@@ -115,6 +123,11 @@ function show(t: ResolvedTower, key: string) {
   if (s.library) s.showLibrary(false);
   if (t.id !== tower?.id) { const path = towerPath(ws, t.id); if (path) s.openPath(path, key); } else s.select(key);
   useStore.getState().focusLayer(t.layers.findIndex((l) => l.nodes.some((n) => n.key === key)));
+}
+
+/** Back to the tower: Trace and Analysis are left when one of them is on screen. */
+function leaveTrace() {
+  if (useTrace.getState().space !== 'tower') void useTrace.getState().goTo('tower');
 }
 
 /** Runs one tool call; always returns JSON text, errors included, so the model can recover. */
@@ -312,6 +325,7 @@ export function runTool(name: string, args: Args): string {
       const best = Object.values(ws.towers).map((t) => ({ t, s: score(words, t.name) })).sort((a, b) => b.s - a.s)[0];
       const path = best && best.s >= 0.5 ? towerPath(ws, best.t.id) : undefined;
       if (!path) return out({ error: `No project "${args.name}".`, projects: ws.projects.map((id) => ws.towers[id].name) });
+      leaveTrace();
       s.openPath(path);
       return out({ opened: best.t.name });
     }
@@ -348,7 +362,7 @@ export function runTool(name: string, args: Args): string {
       switch (args.to) {
         case 'library': s.showLibrary(true); break;
         case 'overview': s.showLibrary(false); s.select(undefined); s.resetView(); break;
-        case 'map': case 'tower': chooseView(args.to); break;
+        case 'map': case 'tower': leaveTrace(); chooseView(args.to); break;
         case 'enter_sub_tower': {
           const n = findNode(tower, s.selected);
           if (!n?.tower) return out({ error: 'The selected node has no sub-tower.' });
@@ -376,6 +390,12 @@ const MAX_FILE_CHARS = 8000;
 
 /** read_file needs the network (/api/file, same guards as the viewer); every other tool is synchronous. */
 export async function runToolAsync(name: string, args: Args): Promise<string> {
+  if (name === 'navigate' && (args.to === 'trace' || args.to === 'analysis')) {
+    const { s } = view();
+    if (s.library) s.showLibrary(false);
+    await useTrace.getState().goTo(args.to);
+    return JSON.stringify(useTrace.getState().job ? { done: args.to } : { done: args.to, note: nothingRecordedNote() });
+  }
   if (name !== 'read_file') return runTool(name, args);
   const { s, ws, tower } = view();
   let target = s.file && args.index === undefined && args.node === undefined ? { tower: s.file.tower, path: s.file.files[s.file.index] } : undefined;

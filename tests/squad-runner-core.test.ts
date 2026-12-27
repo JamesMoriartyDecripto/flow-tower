@@ -41,6 +41,7 @@ function fakeDeps(over: Record<string, any> = {}, answers: Record<string, string
     steps: async () => { calls.push('steps'); return { ok: true, tail: '' }; },
     quality: async () => { calls.push('quality'); return qs.shift() ?? { ok: true, review: { findings: [] }, security: { findings: [] } }; },
     push: async () => { calls.push('push'); },
+    decide: async () => {},
     gate: async () => { calls.push('gate'); return { ready: true, text: 'READY: #91' }; },
     spent: async () => 0,
     now: () => 0,
@@ -544,5 +545,79 @@ describe('parseTriage reads the answer block', () => {
 
   it('keeps the valid block when a non-object fence follows it', () => {
     expect(parseTriage(`${fence(full)}\n\`\`\`json\n["full"]\n\`\`\``)?.route).toBe('full');
+  });
+});
+
+describe('decisions on the review findings (#525)', () => {
+  const RUNS = { reviewer: 'reviewer-1-abc', security: 'security-2-def' };
+  const REVIEW = { findings: [{ file: 'src/b.ts:1', what: 'noise', why: 'x', fix: 'y' }, { file: 'src/a.ts:3', what: 'bug', why: 'x', fix: 'y' }] };
+  const REVIEW_ONE = { findings: [REVIEW.findings[1]] };
+  const CLEAN = { ok: true, review: { findings: [] }, security: { findings: [] } };
+  const STEPS_GREEN = async () => ({ ok: true, tail: '', commit: 'abc123' });
+
+  function recorder() {
+    const decided: { finding: string; outcome: string; reason: string; commit: string | null }[] = [];
+    const decide = async (_path: string, _issue: unknown, list: typeof decided) => { decided.push(...list); };
+    return { decided, decide };
+  }
+
+  it('records a drop at once and a fix with the commit after its green step', async () => {
+    const { decided, decide } = recorder();
+    const judge = fence({ R1: { decision: 'drop', reason: 'harmless here' }, R2: { decision: 'keep', reason: 'real' } });
+    const { deps } = fakeDeps({ decide, steps: STEPS_GREEN },
+      { triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [judge], verifier: ['PASS'] },
+      [{ ok: true, review: REVIEW, security: { findings: [] }, runs: RUNS }, { ...CLEAN, runs: RUNS }]);
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(decided).toEqual([
+      { finding: 'reviewer-1-abc.1', outcome: 'dropped', reason: 'harmless here', commit: null },
+      { finding: 'reviewer-1-abc.2', outcome: 'fixed', reason: 'real', commit: 'abc123' },
+    ]);
+  });
+
+  it('leaves a kept finding postponed when it is still open after the last fix round', async () => {
+    const { decided, decide } = recorder();
+    const keep = fence({ R1: { decision: 'keep', reason: 'real' } });
+    const { deps } = fakeDeps({ decide, steps: STEPS_GREEN },
+      { triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [keep, keep], verifier: ['PASS'] },
+      [{ ok: true, review: REVIEW_ONE, security: { findings: [] }, runs: RUNS }, { ok: true, review: REVIEW_ONE, security: { findings: [] }, runs: RUNS }]);
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(decided).toEqual([
+      { finding: 'reviewer-1-abc.1', outcome: 'fixed', reason: 'real', commit: 'abc123' },
+      { finding: 'reviewer-1-abc.1', outcome: 'postponed', reason: 'real', commit: null },
+    ]);
+  });
+
+  it('records no fixed outcome when the fix step goes red', async () => {
+    const { decided, decide } = recorder();
+    let stepRuns = 0;
+    const steps = async () => (++stepRuns === 1 ? { ok: true, tail: '', commit: 'abc123' } : { ok: false, tail: 'boom', commit: null });
+    const keep = fence({ R1: { decision: 'keep', reason: 'real' } });
+    const { deps, calls } = fakeDeps({ decide, steps },
+      { triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [keep], verifier: ['PASS'] },
+      [{ ok: true, review: REVIEW_ONE, security: { findings: [] }, runs: RUNS }]);
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(calls.some((c) => c.startsWith('fail:a step went red'))).toBe(true);
+    expect(decided).toEqual([]);
+  });
+
+  it('records a fixed outcome only for a kept finding inside the repository', async () => {
+    const { decided, decide } = recorder();
+    const review = { findings: [{ file: 'src/a.ts:3', what: 'bug', why: 'x', fix: 'y' }, { file: '../outside.ts:1', what: 'bug', why: 'x', fix: 'y' }] };
+    const keep = fence({ R1: { decision: 'keep', reason: 'real' }, R2: { decision: 'keep', reason: 'real' } });
+    const { deps } = fakeDeps({ decide, steps: STEPS_GREEN },
+      { triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [keep], verifier: ['PASS'] },
+      [{ ok: true, review, security: { findings: [] }, runs: RUNS }, { ...CLEAN, runs: RUNS }]);
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(decided).toEqual([{ finding: 'reviewer-1-abc.1', outcome: 'fixed', reason: 'real', commit: 'abc123' }]);
+  });
+
+  it('records nothing for a finding whose role run named no id', async () => {
+    const { decided, decide } = recorder();
+    const judge = fence({ R1: { decision: 'drop', reason: 'harmless here' }, R2: { decision: 'drop', reason: 'harmless' } });
+    const { deps } = fakeDeps({ decide },
+      { triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [judge], verifier: ['PASS'] },
+      [{ ok: true, review: REVIEW, security: { findings: [] }, runs: { reviewer: null, security: null } }]);
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(decided).toEqual([]);
   });
 });

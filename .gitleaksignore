@@ -11,3 +11,5 @@
 4ca15c60ae4261d9501966bedcacde9d02cde22a:tests/devops-studio-ci.test.ts:curl-auth-header:60
 c09c42ddbabafec462d9c8aa6fecb0db92df7d34:tools/squad/tasks/476/23-run-kinds.md:curl-auth-user:9
 6add5eb37ced89171958200c3d782612af594aa1:tools/squad/tasks/476/19-third-review.md:curl-auth-header:15
+# One line of the public sample RSA key of the jwt.io docs, twice, in the test that no line of a cut key is recorded (#525).
+fbdedd96fefebc97fb07dc81ec647627c5f23041:tests/squad-trace-steps.test.ts:generic-api-key:206

@@ -46,6 +46,7 @@ export const ConfigSchema = z.strictObject({
   token: z.string().optional(),
   role: z.enum(ROLES).optional(),
   paused: z.boolean().optional().describe('Stop relaying to the hub; events stay local.'),
+  tracing: z.boolean().optional().describe('Record what each dev squad run did in runs.db, on this machine only.'),
   cadence: z.record(z.string(), z.enum(CADENCES)).optional().describe('Per sender id: always-on, on-demand or scheduled.'),
   budgets: z.strictObject({
     global: z.number().optional(),

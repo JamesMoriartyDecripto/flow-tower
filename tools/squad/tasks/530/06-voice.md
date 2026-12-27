@@ -1,0 +1,17 @@
+# 530 06: the voice sees the same jobs
+
+Rules: English only; edit only the files named below; TypeScript strict in src and tests; no comment but the kinds the style rules keep; no lint or type suppression; plain functions; new files under 300 lines. Every new test must fail without the change. Every file under Files without (optional) must change: do not finish before all points are done.
+Read src/app/voice/trace-tools.ts lines 1-55, src/app/voice/trace-act-tools.ts lines 1-20 and 115-137, src/app/trace/scope.ts, src/app/trace/store.ts lines 15-60 (scope, jobs, opened, showOpened), src/app/voice/tools.ts lines 383-394, src/app/voice/voice.ts lines 82-97, tests/voice-trace-tools.test.ts lines 1-40 and 74-95 and 155-170. Everything is in those files.
+Verify: `run typecheck`, `run test` on every tests/voice-trace-*.test.ts and tests/trace-*.test.ts; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Skills: tests
+
+Why (#530): trace_jobs lists every job on the machine and trace_open_job opens any of them. The scope of the open tower is `useTrace.getState().scope` (undefined: use NO_SCOPE); selectGroups in scope.ts gives own, others and imported. The line added to trace-prompt.ts is already there: keep it.
+
+1. trace-act-tools.ts: new exported `jobsHere()`, async: takes the jobs of the store, or refresh() when there are none, reads the scope AFTER that, and returns selectGroups(jobs, opened, scope).
+2. trace-tools.ts, trace_jobs: lists `[...own, ...others]` in that order, each with `number` (its place in this list, from 1), the fields it has now, and `project`; `opened` lists `imported` only. With all three empty the answer is `{ jobs: [], opened: [], note }`, and note is `Nothing is recorded for <last name of the scope>.`
+3. trace-act-tools.ts, openJob: looks in the same `[...own, ...others]`, so the numbers agree. When nothing matches there, bestMatch on the titles of `imported` opens that file with showOpened. When nothing matches at all but a job of another tower in the store's `jobs` has that issue number, the error is `job <label> belongs to the tower <tower>: open that tower first with open_project`. Else the error it has now.
+4. tools.ts, navigate to trace or analysis: with no job after goTo the answer is `{ done: <space>, note }` with the same note as point 2, not an error, since the screen has moved to the empty panel.
+5. voice.ts, line 94: `traces` is also true when `trace.jobs.length > 0`. Today "open the timeline" is not understood until a job was opened once.
+6. Tests in tests/voice-trace-tools.test.ts, with a scope of one tower in the state and jobs of three kinds (this tower here, this tower in another project, another tower): the list has the first two in order with their project; the third cannot be opened and the error names its tower; an imported file of this tower opens by its title; nothing recorded gives the note; runToolAsync navigate with no job answers done with the note. The jobs in the tests that exist need the tower of the scope. In tests/voice-trace-decide.test.ts or tests/voice-trace-agent.test.ts, whichever drives `hear`: with a job recorded and none open, "apri la timeline" goes to Trace.
+
+Files: src/app/voice/trace-prompt.ts, src/app/voice/trace-tools.ts, src/app/voice/trace-act-tools.ts, src/app/voice/tools.ts, src/app/voice/voice.ts, tests/voice-trace-tools.test.ts, tests/voice-trace-agent.test.ts (optional), tests/voice-trace-decide.test.ts (optional), tests/voice-trace-commands.test.ts (optional)

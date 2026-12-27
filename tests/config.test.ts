@@ -102,6 +102,18 @@ describe('loadConfig', () => {
     const r = spawnSync('git', ['check-ignore', '-q', 'flow-tower.local.json'], { cwd: process.cwd() });
     expect(r.status).toBe(0);
   });
+
+  it('accepts "tracing": true and refuses a string', () => {
+    const { home, checkout, write } = dirs();
+    write(home, 'config.json', '{ "tracing": true }');
+    const ok = loadConfig({ home, checkout });
+    expect(ok.warnings).toEqual([]);
+    expect(ok.config.tracing).toBe(true);
+
+    const bad = dirs();
+    bad.write(bad.home, 'config.json', '{ "tracing": "yes" }');
+    expect(loadConfig({ home: bad.home, checkout: bad.checkout }).warnings[0]).toMatch(/config\.json/);
+  });
 });
 
 describe('effective', () => {

@@ -7,7 +7,9 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { issueOf, projectOf } from './ledger.mjs';
 import { realRelIfAllowed, relPosix } from './guard.mjs';
+import { openTrace, towerName } from './trace.mjs';
 
 // A run's output is a header line, the model's answer and a footer starting with "--- ". The JSON is cut out between
 // the first '{' and the last '}', so a ```json fence or a prefix line does not break the parse.
@@ -202,7 +204,8 @@ function verdictOf(role, file, readFile) {
 }
 
 // Returns the exit code: 0 ready, 1 not ready, 2 bad usage.
-function main() {
+async function main() {
+  const started = Date.now();
   if (argv.includes('--help')) { stdout.write(`${USAGE}\n`); return 0; }
   const n = arg('pr');
   const review = arg('review');
@@ -241,7 +244,19 @@ function main() {
   for (const v of verdicts.filter((x) => x.trimmed > 0)) {
     lines.push(`Note: ${v.role} pass saw a trimmed pack (cut ${v.trimmed} KB): rerun with a larger --max-kb or review the cut part`);
   }
-  stdout.write(`${lines.join('\n')}\n`);
+  const text = `${lines.join('\n')}\n`;
+  stdout.write(text);
+  const trace = await openTrace(process.env, { tower: towerName(process.env, repo), project: projectOf(repo), job: issueOf(undefined, run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repo).trim()) });
+  trace.event({
+    kind: 'gate',
+    name: `PR #${n}`,
+    status: reasons.length === 0 ? 'ok' : 'error',
+    started,
+    ended: Date.now(),
+    output: text,
+    data: { commit: head, reasons },
+  });
+  trace.close();
   return reasons.length === 0 ? 0 : 1;
 }
 
@@ -250,5 +265,5 @@ const isMain = (() => {
   try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
 })();
 if (isMain) {
-  try { process.exitCode = main(); } catch (e) { stderr.write(`${e.message}\n`); process.exitCode = 1; }
+  try { process.exitCode = await main(); } catch (e) { stderr.write(`${e.message}\n`); process.exitCode = 1; }
 }

@@ -42,10 +42,12 @@ export function freeRect(width: number, height: number): FreeRect {
   // The live feed docks on the right; with the inspector open it moves next to it, low on the screen:
   // then it only limits the area from below.
   const feedBelow = !!(feed && inspector);
-  const left = (nav?.right ?? 0) + MARGIN;
+  // The trace space's detail panel sits on the left, its time bar below.
+  const detail = side(box('.trace-detail'));
+  const left = Math.max(nav?.right ?? 0, detail?.right ?? 0) + MARGIN;
   const right = Math.min(width, inspector?.left ?? width, feed && !feedBelow ? feed.left : width) - MARGIN;
   const top = (box('.topbar')?.bottom ?? 0) + MARGIN;
-  const bottom = Math.min(height, box('.controls')?.top ?? height, feedBelow ? feed.top : height, ...sheetTops) - MARGIN;
+  const bottom = Math.min(height, box('.controls')?.top ?? height, box('.trace-time')?.top ?? height, feedBelow ? feed.top : height, ...sheetTops) - MARGIN;
   // Never let panels squeeze the scene into a sliver (tiny windows): fall back to the full canvas.
   if (right - left < width * 0.3 || bottom - top < height * 0.3) return { left: 0, top: 0, right: width, bottom: height, w: width, h: height };
   return { left, top, right, bottom, w: right - left, h: bottom - top };

@@ -1,5 +1,6 @@
 import type { ResolvedTower } from '../../core/types';
 import { useStore } from '../store';
+import { workspace } from './toolset';
 
 /** What a sentence names on the tower: a node (by key) or a layer (by index). */
 export type Mention = { node: string } | { layer: number };
@@ -51,6 +52,7 @@ export function mentioned(sentence: string, tower: ResolvedTower, focusedLayer?:
  * which already chose.
  */
 export function followSentence(sentence: string, tools: string[]) {
+  if (workspace() !== 'tower') return;
   if (!tools.some((t) => t === 'list_layers' || t === 'layer_nodes') || tools.includes('select_node')) return;
   const s = useStore.getState();
   const tower = s.workspace?.towers[s.stack.at(-1) ?? ''] as ResolvedTower | undefined;

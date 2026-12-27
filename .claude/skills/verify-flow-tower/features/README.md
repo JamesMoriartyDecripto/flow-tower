@@ -32,4 +32,5 @@ Each feature file has an H1, one paragraph on what the user sees, and four H2 se
 - [Open a tower from the library](./library-open.md) covers the library, the project card and the tower on screen.
 - [Move through layers and views](./layer-navigation.md) covers the layer keys and the tower and map views.
 - [Live events](./live-events.md) covers the events endpoint, the lit node and the live feed.
+- [Trace and Analysis](./trace-analysis.md) covers the recorded jobs: the time tower, the analysis and the `.tower` file.
 - [Validate a tower from the CLI](./validate-cli.md) covers `flow-tower validate` on a good and a broken tower.
