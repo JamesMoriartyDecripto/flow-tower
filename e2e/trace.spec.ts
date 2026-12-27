@@ -1,57 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { mockTraces } from './trace-data.ts';
+import { PAGE, expectNothingWiderThanWindow, openTower, openTrace, trace, workspaces } from './trace-helpers.ts';
 
 /** The Trace (#525) workspaces, driven by roles and labels. Each test records one invented job. */
-
-const PAGE = '/?tower=team-hub&quality=eco';
-const workspaces = (page: Page) => page.getByRole('navigation', { name: 'Workspaces' });
-const trace = (page: Page) => page.locator('main.trace');
-
-type FlowTowerWindow = {
-  __flowTower: {
-    store: { getState(): { workspace: unknown; stack: unknown[]; openPath(path: string[]): void } };
-  };
-};
-
-/** Puts the tower of the library id on screen, the way a person picks it. */
-async function openTower(page: Page, id: string) {
-  await page.waitForFunction(() => {
-    const state = (window as unknown as Partial<FlowTowerWindow>).__flowTower?.store.getState();
-    return Boolean(state?.workspace && state.stack.length > 0);
-  });
-  await page.evaluate((path) => {
-    const store = (window as unknown as FlowTowerWindow).__flowTower.store;
-    store.getState().openPath([path]);
-  }, id);
-}
-
-/** Opens the page on the Trace workspace, with one invented job recorded. */
-async function openTrace(page: Page) {
-  await mockTraces(page, { jobs: 1 });
-  await page.goto(PAGE);
-  await workspaces(page).getByRole('button', { name: 'Trace', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Time bar' })).toBeVisible();
-}
-
-async function expectNothingWiderThanWindow(page: Page, width: number) {
-  const rightmost = await trace(page)
-    .locator('*')
-    .evaluateAll((els) => {
-      const main = document.querySelector('main.trace');
-      return Math.max(
-        ...els
-          .filter((el) => {
-            for (let p = el.parentElement; p && p !== main; p = p.parentElement) {
-              if (getComputedStyle(p).overflowX !== 'visible') return false;
-            }
-            return true;
-          })
-          .map((el) => el.getBoundingClientRect().right),
-      );
-    });
-  expect(rightmost, 'right edge of the widest element in the trace').toBeLessThanOrEqual(width);
-}
 
 async function startReplay(page: Page) {
   await page.getByRole('button', { name: 'Replay', exact: true }).click();
@@ -223,18 +175,6 @@ test('opening another tower with a job open shows the empty panel in Trace', asy
   await expect(page.getByRole('region', { name: 'Time bar' })).toHaveCount(0);
 });
 
-test('Analysis shows the cost card, and narrowing the range changes the count of events', async ({ page }) => {
-  await openTrace(page);
-  await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
-
-  const count = page.getByText(/^\d+ of \d+ events?$/);
-  const before = await count.textContent();
-  await page.getByRole('button', { name: 'End of the visible range' }).focus();
-  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowLeft');
-  await expect(count).not.toHaveText(before ?? '');
-});
-
 test('Save without prompts downloads a .tower file that opens without prompts', async ({ page }) => {
   await openTrace(page);
   await page.getByRole('button', { name: 'Share', exact: true }).click();
@@ -300,63 +240,6 @@ test('on a phone-sized window nothing in the trace is wider than the window', as
   await expect(page.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
   await expectNothingWiderThanWindow(page, 390);
 });
-
-/** Opens the Analysis tab of the trace on screen. */
-async function openAnalysis(page: Page) {
-  await openTrace(page);
-  await workspaces(page).getByRole('button', { name: 'Analysis', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Analysis' })).toBeVisible();
-}
-
-test('Analysis asks the four questions in order, before the charts, and Did it work? has an answer', async ({ page }) => {
-  await openAnalysis(page);
-  const titles = [
-    'Did it work?',
-    'What went well, and what went wrong?',
-    'What to improve in the tower?',
-    'Is this normal?',
-  ];
-  const tops = await Promise.all(
-    [...titles, 'Overview'].map(async (title) => (await page.getByRole('heading', { name: title, exact: true }).boundingBox())!.y),
-  );
-  expect(tops).toEqual([...tops].sort((a, b) => a - b));
-  await expect(page.locator('p.answer')).toHaveText(/^(Yes|Not yet|No|Not recorded)$/);
-});
-
-test('a click on a point of what went wrong selects its events in the time bar', async ({ page }) => {
-  await openAnalysis(page);
-  await page.locator('h3:text-is("Went wrong") + ul button.row').first().click();
-  await expect(page.getByRole('region', { name: 'Time bar' })).toContainText(/picked events/);
-});
-
-test('the sections of Analysis are closed at first, and the Cost jump button opens Cost', async ({ page }) => {
-  await openAnalysis(page);
-  const cost = page.locator('details').filter({ has: page.locator('summary', { hasText: /^Cost$/ }) });
-  await expect(page.locator('details').first()).not.toHaveAttribute('open');
-  await expect(cost).not.toHaveAttribute('open');
-
-  await page.getByRole('button', { name: 'Cost', exact: true }).click();
-  await expect(cost).toHaveAttribute('open', '');
-  await expect(cost.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
-});
-
-test.describe('the analysis fits the window', () => {
-  for (const [width, height] of [
-    [1366, 768],
-    [800, 600],
-  ] as const) {
-    test(`nothing is wider than ${width}x${height} on Analysis`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await openAnalysis(page);
-      await expectNothingWiderThanWindow(page, width);
-    });
-  }
-});
-
-/** The value of the "Start of the replay" slider, as a number. */
-async function head(page: Page): Promise<number> {
-  return Number(await page.getByRole('slider', { name: 'Start of the replay' }).getAttribute('aria-valuenow'));
-}
 
 test('hovering an event shows the tooltip with the name of its phase first', async ({ page }) => {
   await openTrace(page);
@@ -453,6 +336,11 @@ test('replaying a phase at the highest speed stops at the end of the visible ran
     })
     .toBeLessThanOrEqual(3);
 });
+
+/** The value of the "Start of the replay" slider, as a number. */
+async function head(page: Page): Promise<number> {
+  return Number(await page.getByRole('slider', { name: 'Start of the replay' }).getAttribute('aria-valuenow'));
+}
 
 test('a drag of the slider on the ruler moves the start, and a replay never goes back from it', async ({ page }) => {
   await openTrace(page);
