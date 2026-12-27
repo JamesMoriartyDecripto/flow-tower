@@ -44,7 +44,19 @@
   top: 0;
   bottom: 0;
   border: 1px solid var(--orange);
-  pointer-events: none;
+  cursor: grab;
+}
+
+.overview .grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  padding: 0;
+  border: 0;
+  background: var(--orange);
+  cursor: ew-resize;
 }
 
 .trace-dates {
