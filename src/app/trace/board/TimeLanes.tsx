@@ -106,12 +106,12 @@ export function LaneChecks({
     <>
       {checks.map((check) => {
         const run = lastRunBefore(runs, check);
-        const i = run ? laneOf(run) : -1;
+        const i = run ? laneOf(run) : 0;
         const p = placed(time, [0, 1], check.start, check.end);
         if (i < 0 || !p) return null;
         const failed = check.failed === true;
         return (
-          <Mark key={check.start} tip={`Automatic check: ${failed ? 'failed' : 'passed'} · ${duration(check.end - check.start)}`}>
+          <Mark key={check.id} tip={`Automatic check: ${failed ? 'failed' : 'passed'} · ${duration(check.end - check.start)}`}>
             <rect
               x={at(p.left)}
               y={tops[i]}

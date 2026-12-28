@@ -59,6 +59,18 @@ describe('time chart', () => {
   });
 });
 
+describe('time chart automatic checks', () => {
+  const check = (id: string, failed: boolean): TraceEvent =>
+    ({ id, kind: 'check', start: 0, end: 10e3, title: 'lint', who: 'script', failed }) as TraceEvent;
+
+  it('draws two checks that start together, before any run, and names a failed one in the key', () => {
+    const events = [check('c1', false), check('c2', true), run('coder', MIN, 2 * MIN, {}, 0.5)];
+    const html = renderToStaticMarkup(h(TimeChart, { phases: [phase('build', events)], hues, onPick: () => {} }));
+    expect(html.match(/data-tip="Automatic check: (passed|failed)/g)).toEqual(['data-tip="Automatic check: passed', 'data-tip="Automatic check: failed']);
+    expect(html).toContain('failed check');
+  });
+});
+
 describe('time chart layout', () => {
   const lane = (n: number): Lane => ({ track: 'coder', row: new Map(), n });
 

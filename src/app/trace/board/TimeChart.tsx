@@ -40,6 +40,7 @@ export function TimeChart({
   const legend: [string, string][] = [
     ...lanes.map((lane): [string, string] => [hues.get(lane.track) ?? OTHER, lane.track]),
     ...(checks.length > 0 ? [['color-mix(in srgb, var(--dim) 45%, transparent)', 'automatic checks'] as [string, string]] : []),
+    ...(checks.some((e) => e.failed) ? [['var(--error)', 'failed check'] as [string, string]] : []),
     ...(pauses.length > 0 ? [['var(--line-soft)', 'nothing running'] as [string, string]] : []),
     ...(runs.some((e) => e.failed) ? [['var(--error)', 'did not finish'] as [string, string]] : []),
   ];
