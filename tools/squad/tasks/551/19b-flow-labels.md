@@ -9,6 +9,7 @@ The labels of the middle and of the last column are spread together, so a small 
 
 1. FlowChart.tsx: spread() runs once for each column, that is for each `x` of the labels. Export it with a doc comment and test it with two columns that have a small label at the same height: neither moves.
 2. MoneyFlow.tsx: null when `moneyItems` gives no item. A test in tests/trace-board-flows.test.ts: `moneyItems` gives no item when every run costs 0.
+3. All of this is already in the working tree with its tests: check it and keep it. Change nothing that is right.
 
 Skills: tests
 Files: src/app/trace/board/FlowChart.tsx, src/app/trace/board/MoneyFlow.tsx, tests/trace-board-flow.test.ts, tests/trace-board-flows.test.ts
