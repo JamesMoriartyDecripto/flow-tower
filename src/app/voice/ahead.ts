@@ -1,7 +1,7 @@
 import type { Verdict } from './decide';
 import { applyAliases, notesForAgent } from './journal';
 import { isHallucination, stripNoise } from './noise';
-import { askDecision, routeOf, type PendingOptions } from './route';
+import { askDecision, parseNow, routeOf, type PendingOptions } from './route';
 import { screenNow } from './toolset';
 import { openTurn } from './turn';
 
@@ -25,7 +25,9 @@ export function prepareAhead(
   const stripped = stripNoise(heard);
   if (isHallucination(stripped)) return undefined;
   const text = applyAliases(stripped);
-  if (routeOf(text, { agent, options }) !== 'agent') return undefined;
+  const route = routeOf(text, { agent, options });
+  const action = parseNow(text, options);
+  if (route === 'pick' || (route === 'parser' && action !== undefined && action.kind !== 'unknown')) return undefined;
   const abort = new AbortController();
   const verdict = decideAt !== undefined ? askDecision(text, decideAt, abort.signal) : undefined;
   const opening = agent ? openTurn(text, notesForAgent(), abort.signal) : undefined;

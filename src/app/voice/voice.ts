@@ -343,11 +343,10 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   if (ahead && ahead !== prepared) ahead.abort.abort();
   const route = routeOf(text, { agent, options });
   if (route !== 'agent') {
-    prepared?.abort.abort();
     const did = useVoice.getState().run(text);
     if (did !== NOT_UNDERSTOOD || !agent) record({ ...context, route: route === 'pick' ? 'pick' : 'parser', did, outcome: did === NOT_UNDERSTOOD ? 'not_understood' : 'done' });
-    if (did !== NOT_UNDERSTOOD) return armIdle();
-    if (!agent) return;
+    if (did !== NOT_UNDERSTOOD) { prepared?.abort.abort(); return armIdle(); }
+    if (!agent) { prepared?.abort.abort(); return; }
   }
   // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
   let verdict: Verdict | undefined;

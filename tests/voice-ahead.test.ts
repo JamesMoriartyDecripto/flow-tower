@@ -134,6 +134,33 @@ describe('an early copy prepares the decision and the first chat step (#553)', (
     expect(page.chats).toBe(2);
   });
 
+  it('a phrase the parser does not know is prepared too, and answered once', async () => {
+    await listen();
+    page.heard = { early: 'voglio vedere la parte dei controlli', clip: 'voglio vedere la parte dei controlli' };
+    early();
+    await vi.waitFor(() => expect(page.calls).toEqual(['decide', 'chat']));
+    clip();
+    await vi.waitFor(() => expect(useVoice.getState().did).toBe('Ecco.'));
+    expect(page.calls).toEqual(['decide', 'chat', 'clip']);
+    expect(page.decides).toBe(1);
+    expect(page.chats).toBe(1);
+  });
+
+  it('a phrase the parser knows, with an early copy, prepares nothing and runs once after the clip', async () => {
+    await listen();
+    page.heard = { early: 'vai al livello 2', clip: 'vai al livello 2' };
+    early();
+    await vi.waitFor(() => expect(page.uploads).toBe(1));
+    await settle();
+    expect(page.calls).toEqual([]);
+    clip();
+    await vi.waitFor(() => expect(useVoice.getState().heard).toBe('vai al livello 2'));
+    await settle();
+    expect(page.calls).toEqual(['clip']);
+    expect(page.decides).toBe(0);
+    expect(page.chats).toBe(0);
+  });
+
   it('a known command prepares nothing', async () => {
     await listen();
     page.heard = { early: 'chiudi il file', clip: 'chiudi il file' };
