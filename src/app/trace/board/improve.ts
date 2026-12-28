@@ -75,14 +75,19 @@ function lateImprovement(phases: TracePhase[]): Improvement[] {
   const unrecorded = objections.some((o) => o.finding.outcome === undefined);
   if (objections.length === 0 || kept || unrecorded) return [];
   const many = later.length > 1;
-  const cost = later.reduce((sum, r) => sum + (r.cost.known ?? 0), 0);
+  const whose = many ? 'their' : 'its';
+  const costs = later.flatMap((r) => r.cost.known ?? []);
+  const cost = costs.reduce((sum, c) => sum + c, 0);
   const lost = later.reduce((sum, r) => sum + r.lost, 0);
-  const answers = later.reduce((sum, r) => sum + r.runs.length + r.lost, 0);
-  const lostNote = lost > 0 ? ` ${lost} of ${many ? 'their' : 'its'} ${answers} answers ${lost === 1 ? 'was' : 'were'} lost.` : '';
+  const answers = later.reduce((sum, r) => sum + r.runs.filter((e) => !e.failed).length + r.lost, 0);
+  const lostNote = lost > 0 ? ` ${lost} of ${whose} ${answers} answers ${lost === 1 ? 'was' : 'were'} lost.` : '';
+  const fixedNote = `of ${whose} objections was fixed.`;
+  const partial = costs.length < later.length || later.some((r) => r.cost.unknown > 0);
+  const why = costs.length === 0 ? `None ${fixedNote}` : `${many ? 'They' : 'It'} cost ${partial ? 'at least ' : ''}${usd(cost)} and none ${fixedNote}`;
   return [
     {
       text: `Check whether ${lateRoundNames(later.length)}.`,
-      why: `${many ? 'They' : 'It'} cost ${usd(cost)} and none of ${many ? 'their' : 'its'} objections was fixed.${lostNote}`,
+      why: `${why}${lostNote}`,
       events: later.flatMap((r) => r.runs),
     },
   ];
