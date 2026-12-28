@@ -10,14 +10,16 @@ const CUT_AT = 2.6;
 function Drawing({ tile, onJob }: { tile: Tile; onJob: (job: TraceJobSummary) => void }) {
   if (tile.bars && tile.usual !== undefined) {
     const usual = tile.usual;
-    const top = Math.max(usual * CUT_AT, ...tile.bars.map((b) => b.value));
+    const cutAt = usual * CUT_AT;
+    const top = Math.max(cutAt, ...tile.bars.map((b) => b.value));
+    if (top === 0) return null;
     const h = (value: number) => (value / top) * BAR_H;
     const width = tile.bars.length * 8;
     return (
       <svg width={width} height={BAR_H} className="tile-drawing" role="img" aria-label={`${tile.name} against the usual`}>
         {tile.bars.map((b, i) => {
-          const cut = b.value > usual * CUT_AT;
-          const barH = Math.min(h(b.value), h(usual * CUT_AT));
+          const cut = usual > 0 && b.value > cutAt;
+          const barH = cut ? h(cutAt) : h(b.value);
           return (
             <Mark key={i} tip={`${b.job.job}: ${b.text}`} onPick={() => onJob(b.job)}>
               <rect x={i * 8} y={BAR_H - barH} width={6} height={barH} fill={b.now ? 'var(--white)' : 'var(--dim)'} opacity={b.now ? 1 : 0.45} />

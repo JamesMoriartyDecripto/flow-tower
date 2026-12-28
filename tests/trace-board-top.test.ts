@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { TraceEvent, TraceJob, TracePhase, TraceRun } from '../src/core/trace';
 import type { TraceJobSummary } from '../src/server/trace-db';
 import { Head } from '../src/app/trace/board/Head';
+import { Tiles } from '../src/app/trace/board/Tiles';
 import { tiles, type Tile } from '../src/app/trace/board/tiles';
 import { trend } from '../src/app/trace/trend';
 import { compare } from '../src/app/trace/normal';
@@ -116,6 +117,28 @@ function head(over: Partial<Parameters<typeof Head>[0]>) {
     }),
   );
 }
+
+describe('trace board top: the drawing of a tile with a usual of 0', () => {
+  function drawing(cost: number) {
+    const now = summary({ job: 'now', start: 10e6, cost });
+    const earlier = [1, 2, 3].map((n) => summary({ job: `j${n}`, start: n * 1e6, cost: 0 }));
+    const jobs = [...earlier, now];
+    const list = tiles([event({ run: run({ cost }) })], trend(now, jobs), compare(now, jobs));
+    return renderToStaticMarkup(createElement(Tiles, { tiles: [tile(list, 'Cost')], onJob: noop }));
+  }
+
+  it('draws no NaN and no bar when every job cost 0', () => {
+    const html = drawing(0);
+    expect(html).not.toContain('NaN');
+    expect(html).not.toContain('<rect');
+  });
+
+  it('draws the job that cost something at full height when the usual is 0', () => {
+    const html = drawing(0.5);
+    expect(html).not.toContain('NaN');
+    expect(html).toMatch(/<rect[^>]*height="46"/);
+  });
+});
 
 describe('trace board top: the head', () => {
   it('says nothing needs a change when there is no improvement', () => {
