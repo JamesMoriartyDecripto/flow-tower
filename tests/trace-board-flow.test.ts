@@ -100,6 +100,31 @@ describe('placeLabels', () => {
   });
 });
 
+describe('middle labels', () => {
+  const longName = 'Did not finish the long migration review';
+  const bigOrders = [['coder'], [longName, 'build'], ['api']];
+  const valueLine = (width: number, value: number) => {
+    const big: FlowItem<string>[] = [
+      { path: ['coder', longName, 'api'], value, color: 'red', strong: true, sources: ['a'] },
+      { path: ['coder', 'build', 'api'], value: 40, color: 'red', strong: true, sources: ['b'] },
+    ];
+    const left = width < 560 ? 70 : 90;
+    const right = width < 560 ? 90 : 120;
+    const graph = layoutFlow(big, bigOrders, { width, height: 400, left, right });
+    const placed = placeLabels(graph.nodes as never[], 3, { left, right, width }, (v) => `$${v}`);
+    return placed.find((p) => p.key.endsWith(longName))!.lines[1].text;
+  };
+
+  it('keeps the value of a big middle node whole when it fits', () => {
+    expect(valueLine(740, 60)).toBe('$60');
+  });
+
+  it('writes a middle value whole or not at all, never cut', () => {
+    const text = valueLine(330, 123456789);
+    expect(['', '$123456789']).toContain(text);
+  });
+});
+
 describe('FlowChart markup', () => {
   it('draws one button per node with its value in the name', () => {
     const html = renderToStaticMarkup(

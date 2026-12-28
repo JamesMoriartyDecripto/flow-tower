@@ -33,13 +33,14 @@ export function placeLabels<T>(
       ? edges.left - 6 + sideRoom
       : node.stage === stages - 1
         ? edges.right - 6 + sideRoom
-        : (next?.x0 ?? edges.width - edges.right) - node.x1! - 24;
+        : (next?.x0 ?? edges.width - edges.right) - node.x1! - 8;
     const value = text(node.value ?? 0);
     const fitted = (s: string) => fitText(s, room);
+    const whole = (s: string) => (fitted(s) === s ? s : '');
     const lines = big
       ? [
           { y: mid - 2, text: fitted(node.name) },
-          { y: mid + 12, text: fitted(value) },
+          { y: mid + 12, text: whole(value) },
         ]
       : [{ y: mid + 4, text: oneLine(node.name, value, room) }];
     return { key: node.id, x, anchor: first ? 'end' : 'start', big, lines };

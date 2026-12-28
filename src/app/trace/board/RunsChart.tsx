@@ -44,7 +44,7 @@ export function RunsChart({
     all.length > SHOWN ? `The ${SHOWN} dearest of ${all.length} runs, with the time each one took.` : 'Every run, with the time it took.';
   const agents = new Map(rows.map((r): [string, string] => [r.agent, r.color]));
   const legend: [string, string][] = [...agents].map(([agent, color]): [string, string] => [color, agent]);
-  if (rows.some((r) => r.cut > 0)) legend.push(['var(--dim)', 'spent on cut answers']);
+  if (rows.some((r) => r.cut > 0)) legend.push(['var(--dim)', 'faded: spent on cut answers']);
   return (
     <Card title="Which runs cost the most?" note={note}>
       {rows.map((row) => (

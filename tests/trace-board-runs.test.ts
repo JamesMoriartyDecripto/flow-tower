@@ -62,6 +62,15 @@ describe('runs chart', () => {
   it('draws nothing when no run has a known cost', () => {
     expect(runsHtml([run('unpriced', undefined)])).toBe('');
   });
+
+  it('keys the faded part as spent on cut answers when a run has one', () => {
+    const cut: TraceStep = { kind: 'call', name: 'model', failed: false, start: 0, end: 1, tone: 'read', cut: false, cost: 0.01, limited: true };
+    expect(runsHtml([run('cut', 0.05, [cut])])).toContain('faded: spent on cut answers');
+  });
+
+  it('leaves the cut answers out of the key when no run has one', () => {
+    expect(runsHtml([run('a', 0.05)])).not.toContain('spent on cut answers');
+  });
 });
 
 describe('tools chart', () => {
