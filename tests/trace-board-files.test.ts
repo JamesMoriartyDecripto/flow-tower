@@ -47,7 +47,23 @@ describe('FilesChart', () => {
       ]),
     ]);
     expect(html).toContain('2 edits');
-    expect(html).toContain('src/a.ts, Review 1: edited by 2 runs, 1 objections');
+    expect(html).toContain('src/a.ts, Review 1: edited by 2 runs, 1 objection');
+  });
+
+  it('writes "1 edit" for a single edit', () => {
+    const html = markup([phase('Work', [runEvent('a', { files: ['src/a.ts'] })])]);
+    expect(html).toContain('>1 edit<');
+    expect(html).toContain('src/a.ts, Work: edited by 1 run"');
+  });
+
+  it('writes no edit text in a cell that only has an objection, and leaves it out of the tip', () => {
+    const html = markup([
+      phase('Work', [runEvent('a', { files: ['src/a.ts'] })]),
+      phase('Review 1', [runEvent('b', { findings: [{ id: 'f1', severity: 'high', file: 'src/a.ts', what: 'x' }] })]),
+    ]);
+    expect(html).not.toContain('0 edits');
+    expect(html).not.toContain('0 edit');
+    expect(html).toContain('src/a.ts, Review 1: 1 objection"');
   });
 
   it('draws an empty cell in the line colour, with no tip', () => {

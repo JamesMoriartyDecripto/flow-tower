@@ -2,6 +2,7 @@ import type { FileCell, FileRow, FileTable } from '../workRows';
 import type { TraceEvent } from '../../../core/trace';
 import { Card, Legend } from '../chartParts';
 import { fit } from '../../exportSvg';
+import { countOf } from '../words';
 import { Chart, Label, Mark, fitText } from './Chart';
 
 const ROW = 29;
@@ -58,14 +59,20 @@ function Cell({ file, phase, cell, x, y, width, onPick }: {
   if (cell.runs.length === 0) {
     return <rect x={x} y={y} width={width} height={height} fill="var(--line-soft)" opacity={0.35} />;
   }
-  const tip = `${file}, ${phase}: edited by ${cell.edits} runs, ${cell.objections} objections`;
+  const parts = [
+    cell.edits > 0 && `edited by ${countOf(cell.edits, 'run', 'runs')}`,
+    cell.objections > 0 && countOf(cell.objections, 'objection', 'objections'),
+  ].filter(Boolean);
+  const tip = `${file}, ${phase}: ${parts.join(', ')}`;
   return (
     <Mark tip={tip} onPick={() => onPick(cell.runs)}>
       <rect x={x} y={y} width={width} height={height} style={{ fill: fill(cell) }} />
-      {width >= TEXT_MIN ? (
-        <Label x={x + 4} y={y + 14} text={`${cell.edits} edits`} />
-      ) : (
-        <Label x={x + 4} y={y + 14} text={`${cell.edits}`} />
+      {cell.edits > 0 && (
+        <Label
+          x={x + 4}
+          y={y + height / 2 + 4}
+          text={width >= TEXT_MIN ? countOf(cell.edits, 'edit', 'edits') : `${cell.edits}`}
+        />
       )}
       <Objections cell={cell} x={x} y={y} width={width} />
     </Mark>
