@@ -8,7 +8,6 @@ const traceDir = 'src/app/trace';
 const boardDir = 'src/app/trace/board';
 const declaration = /^(?:export\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*=\s*(?:\(|\w+\s*=>))/;
 const longest = 100;
-const exempt = 'TimeChart';
 
 interface TopFunction {
   name: string;
@@ -49,7 +48,7 @@ function duplicateFunctions(files: Record<string, string>): string[] {
 function longFunctions(files: Record<string, string>): string[] {
   return Object.entries(files).flatMap(([file, text]) =>
     topLevelFunctions(text)
-      .filter((fn) => fn.lines > longest && fn.name !== exempt)
+      .filter((fn) => fn.lines > longest)
       .map((fn) => `${file}:${fn.name} (${fn.lines} lines)`),
   );
 }
@@ -76,12 +75,12 @@ describe('each trace helper has one home (#551)', () => {
     expect(duplicateFunctions(files)).toEqual([]);
   });
 
-  it('names a function over 100 lines under board/, and passes one of exactly 100 lines or the exempt TimeChart', () => {
+  it('names a function over 100 lines under board/, including TimeChart, and passes one of exactly 100 lines', () => {
     const body = (n: number) => ['function f(x: number) {', ...Array(n - 2).fill('  x += 1;'), '}'].join('\n');
     expect(longFunctions({ 'board/Long.tsx': body(101) })).toEqual(['board/Long.tsx:f (101 lines)']);
     expect(longFunctions({ 'board/Edge.tsx': body(100) })).toEqual([]);
     const timeChart = body(120).replace('function f', 'function TimeChart');
-    expect(longFunctions({ 'board/TimeChart.tsx': timeChart })).toEqual([]);
+    expect(longFunctions({ 'board/TimeChart.tsx': timeChart })).toEqual(['board/TimeChart.tsx:TimeChart (120 lines)']);
   });
 
   it('reads a component whose props span several lines to its closing brace, so same props with other bodies pass', () => {
@@ -102,7 +101,7 @@ describe('each trace helper has one home (#551)', () => {
     expect(duplicateFunctions({ ...sourcesIn(traceDir), ...sourcesIn(boardDir) })).toEqual([]);
   });
 
-  it('keeps every board function under 100 lines, except TimeChart', () => {
+  it('keeps every board function under 100 lines', () => {
     expect(longFunctions(sourcesIn(boardDir))).toEqual([]);
   });
 });

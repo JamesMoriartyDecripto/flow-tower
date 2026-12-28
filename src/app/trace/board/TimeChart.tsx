@@ -5,11 +5,12 @@ import { Card, Legend, niceMax } from '../chartParts';
 import { OTHER } from '../costRows';
 import { phaseLabel } from '../labels';
 import { spendSteps } from '../chartRows';
-import { axis, clock, duration, usd } from '../time';
+import { axis, clock, duration } from '../time';
 import { agentLanes, timeNote } from './timeModel';
 import { Chart, Label, Mark, fitText } from './Chart';
 import { LaneChecks, LaneNames, LaneRuns } from './TimeLanes';
-import { MONEY_H, PHASE_H, frameOf, layoutOf, spendPoints } from './timeLayout';
+import { TimeMoney } from './TimeMoney';
+import { PHASE_H, frameOf, layoutOf } from './timeLayout';
 
 const SECOND = 1e3;
 const HATCH_MIN = 60;
@@ -49,7 +50,6 @@ export function TimeChart({
         {(width) => {
           const { left, plot, at } = frameOf(width);
           const { tops, lanesBottom, moneyTop, axisY } = layout;
-          const yOf = (v: number) => moneyTop + MONEY_H - (v / spendMax) * MONEY_H;
           const phaseSpans = phases
             .filter((p) => p.events.length > 0)
             .map((p) => ({
@@ -95,25 +95,7 @@ export function TimeChart({
               })}
               <LaneChecks checks={checks} runs={runs} lanes={lanes} tops={tops} time={time} at={at} plot={plot} />
               <LaneRuns lanes={lanes} tops={tops} hues={hues} time={time} at={at} plot={plot} onPick={onPick} />
-              {hasCost && (
-                <g>
-                  <Label x={at(0)} y={moneyTop - 6} text="Money spent so far" />
-                  {[spendMax / 2, spendMax].map((v) => (
-                    <g key={v}>
-                      <line x1={at(0)} x2={at(1)} y1={yOf(v)} y2={yOf(v)} stroke="var(--line-soft)" />
-                      <Label
-                        x={left > 0 ? left - 6 : at(0) + 4}
-                        y={yOf(v) + 4}
-                        anchor={left > 0 ? 'end' : 'start'}
-                        tone="dim"
-                        text={usd(v)}
-                      />
-                    </g>
-                  ))}
-                  <path d={`${spendPoints(steps).map(([x, v], k) => `${k ? 'L' : 'M'}${at(x)},${yOf(v)}`).join(' ')} L${at(1)},${moneyTop + MONEY_H} L${at(0)},${moneyTop + MONEY_H} Z`} fill="var(--dim)" fillOpacity={0.3} />
-                  <path d={spendPoints(steps).map(([x, v], k) => `${k ? 'L' : 'M'}${at(x)},${yOf(v)}`).join(' ')} fill="none" stroke="var(--white)" strokeWidth={2} />
-                </g>
-              )}
+              {hasCost && <TimeMoney steps={steps} spendMax={spendMax} moneyTop={moneyTop} left={left} at={at} />}
               {ticks(time, [0, 1]).map((tick, i, all) => (
                 <text key={tick.t} x={at(tick.x)} y={axisY} textAnchor="middle" fill="var(--dim)">
                   {clock(tick.t, all[i - 1]?.t)}
