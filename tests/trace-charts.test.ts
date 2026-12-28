@@ -6,7 +6,7 @@ import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/t
 vi.stubGlobal('location', { search: '' });
 const { AnalysisPanel } = await import('../src/app/trace/Analysis');
 import { niceMax } from '../src/app/trace/chartParts';
-import { decisionsByAgent, objectionGrid, phaseTimes, spendSteps } from '../src/app/trace/chartRows';
+import { decisionsByAgent, objectionGrid, phaseTimes, reviewRounds, spendSteps } from '../src/app/trace/chartRows';
 import type { TimeAxis } from '../src/app/trace/time';
 import type { Comparison } from '../src/app/trace/normal';
 
@@ -53,6 +53,41 @@ describe('niceMax', () => {
   it('keeps a value that is already nice, and gives 1 for zero', () => {
     expect(niceMax(5)).toBe(5);
     expect(niceMax(0)).toBe(1);
+  });
+});
+
+describe('reviewRounds', () => {
+  it('counts a round cost, its lost answers and its objections, fixed first then by severity', () => {
+    const finding = (id: string, over: Partial<TraceFinding>) => ({ id, severity: 'high' as const, what: id, ...over });
+    const low = event('low', 0, MIN, {
+      run: run('reviewer', { verdict: 'changes', cost: 0.25, findings: [finding('l', { severity: 'low' })] }),
+    });
+    const fixed = event('fixed', 0, MIN, {
+      run: run('reviewer', { verdict: 'changes', cost: 0.5, findings: [finding('f', { severity: 'low', outcome: 'fixed' })] }),
+    });
+    const lost = event('lost', 0, MIN, { failed: true, run: run('reviewer', { cost: 0.125 }) });
+    const phase = { name: 'Review 1', kind: 'review' as const, events: [low, fixed, lost] };
+    expect(reviewRounds([phase])).toEqual([
+      {
+        name: 'Review 1',
+        runs: [low, fixed],
+        severity: { high: 0, medium: 0, low: 2 },
+        cost: { known: 0.875, unknown: 0 },
+        lost: 1,
+        objections: [
+          { finding: finding('f', { severity: 'low', outcome: 'fixed' }), event: fixed },
+          { finding: finding('l', { severity: 'low' }), event: low },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps a review phase whose runs all failed as a round with no verdict', () => {
+    const failed = event('failed', 0, MIN, { failed: true, run: run('reviewer') });
+    const phase = { name: 'Review 2', kind: 'review' as const, events: [failed] };
+    expect(reviewRounds([phase])).toEqual([
+      { name: 'Review 2', runs: [], severity: { high: 0, medium: 0, low: 0 }, cost: { known: undefined, unknown: 1 }, lost: 1, objections: [] },
+    ]);
   });
 });
 

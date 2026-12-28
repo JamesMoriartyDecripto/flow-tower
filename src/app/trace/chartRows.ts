@@ -1,5 +1,5 @@
 import type { TraceEvent, TracePhase, TraceFinding } from '../../core/trace';
-import { busy, span } from './stats';
+import { busy, costOf, span, type Cost } from './stats';
 import type { TimeAxis } from './time';
 
 export interface PhaseTime {
@@ -89,20 +89,38 @@ export function decisionsByAgent(reviews: TraceEvent[]): AgentDecisions[] {
   return [...byAgent.values()];
 }
 
+export interface Objection {
+  finding: TraceFinding;
+  event: TraceEvent;
+}
+
 export interface ReviewRound {
   name: string;
   runs: TraceEvent[];
   severity: Record<TraceFinding['severity'], number>;
+  cost: Cost;
+  lost: number;
+  objections: Objection[];
 }
 
-/** Each review phase: its runs with their verdicts, and its findings counted by severity. */
+const SEVERITY_RANK: Record<TraceFinding['severity'], number> = { high: 1, medium: 2, low: 3 };
+
+function objectionsOf(runs: TraceEvent[]): Objection[] {
+  const all = runs.flatMap((event) => (event.run?.findings ?? []).map((finding) => ({ finding, event })));
+  const rank = ({ finding }: Objection) => (finding.outcome === 'fixed' ? 0 : SEVERITY_RANK[finding.severity]);
+  return all.sort((a, b) => rank(a) - rank(b));
+}
+
+/** Each review phase with a verdict or with only failed runs: its runs, its findings by severity, its cost, its lost answers and its objections. */
 export function reviewRounds(phases: TracePhase[]): ReviewRound[] {
-  return phases
-    .map((phase) => {
-      const runs = phase.events.filter((e) => e.run?.verdict !== undefined);
-      const severity = { high: 0, medium: 0, low: 0 };
-      for (const e of runs) for (const f of e.run?.findings ?? []) severity[f.severity]++;
-      return { name: phase.name, runs, severity };
-    })
-    .filter((round) => round.runs.length > 0);
+  return phases.flatMap((phase) => {
+    const runs = phase.events.filter((e) => e.run?.verdict !== undefined);
+    const attempts = phase.events.filter((e) => e.run !== undefined);
+    const allFailed = phase.kind === 'review' && attempts.length > 0 && attempts.every((e) => e.failed);
+    if (runs.length === 0 && !allFailed) return [];
+    const severity = { high: 0, medium: 0, low: 0 };
+    for (const e of runs) for (const f of e.run?.findings ?? []) severity[f.severity]++;
+    const lost = attempts.filter((e) => e.failed).length;
+    return [{ name: phase.name, runs, severity, cost: costOf(attempts), lost, objections: objectionsOf(attempts) }];
+  });
 }
