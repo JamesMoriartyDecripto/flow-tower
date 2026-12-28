@@ -77,9 +77,9 @@ The edges of the details, of the replay panel and of the time bar can be dragged
 
 ## Save a job as a file
 
-**Save or open .tower**, on the time bar of Trace and Analysis, saves the whole job as one `.tower` file, compressed, to keep or to hand to a teammate. They open it from the same button, from Settings, or by dropping it on the page. It stays in that page's memory: nothing goes to a server.
+**Share**, on the time bar of Trace and Analysis, saves the whole job as one `.tower` file, compressed, to keep or to hand to a teammate. They open it from the same button, from Settings, or by dropping it on the page. It stays in that page's memory: nothing goes to a server.
 
-The file names its tower. When that tower is in the library, the viewer opens it and shows the job there. When it is not, or the file names none, the job opens alone and the panel says so; it closes when you go back to the tower, and **Save or open .tower** keeps it in a list.
+The file names its tower. When that tower is in the library, the viewer opens it and shows the job there. When it is not, or the file names none, the job opens alone and the panel says so; it closes when you go back to the tower, and **Share** keeps it in a list.
 
 | Choice | Holds |
 |---|---|
