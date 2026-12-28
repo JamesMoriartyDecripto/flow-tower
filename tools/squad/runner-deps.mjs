@@ -166,6 +166,12 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return pathsOfStatus(out).filter((p) => !p.startsWith('tools/squad/tasks/') && !p.includes(','));
   }
 
+  // The paths the branch changed against the merge base with origin/main, as git names them (-z keeps odd names whole).
+  function changed(path) {
+    const out = String(must(git(['-C', path, 'diff', '-z', '--name-only', 'origin/main...HEAD']), 'git diff').stdout);
+    return out.split('\0').filter(Boolean);
+  }
+
   // Drops every tracked change and every untracked file in the worktree. Ignored files stay, so node_modules is kept.
   function discard(path) {
     must(git(['-C', path, 'reset', '--hard', 'HEAD']), 'git reset');
@@ -260,5 +266,5 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return summarize(readRuns(ledgerPath({ ...env, FLOW_TOWER_HOME: home })), n).total.cost;
   }
 
-  return { gh, role, worktree, writeTasks, steps, leftovers, discard, quality, push, gate, spent, decide, now };
+  return { gh, role, worktree, writeTasks, steps, leftovers, changed, discard, quality, push, gate, spent, decide, now };
 }

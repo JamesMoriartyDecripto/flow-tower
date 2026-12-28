@@ -67,3 +67,7 @@ export function scrub(text, paths = LOCAL_PATHS) {
   const redacted = SECRETS.reduce((t, re) => t.replace(re, '[redacted]'), String(text ?? ''));
   return paths.reduce((t, [prefix, label]) => (prefix.length > 1 ? t.split(prefix).join(label) : t), redacted);
 }
+
+// A stop is a failed check: its message is the reason the issue is written up with.
+export class Stop extends Error {}
+export const stop = (reason) => { throw new Stop(reason); };

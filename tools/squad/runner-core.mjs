@@ -4,19 +4,17 @@
 // lstat of the Files paths below: it must see the worktree as it is, before any task is written, and it never writes.
 import { join } from 'node:path';
 import { env } from 'node:process';
-import { firstAccepted, fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement, stripFence } from './runner-judge.mjs';
+import { firstAccepted, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
+import { qualityRounds } from './runner-quality.mjs';
 import { repairTask } from './runner-recover.mjs';
-import { SENSITIVE, controlEntry, isNotRegular, lastLines, scrub } from './runner-rules.mjs';
-import { findingId } from './trace.mjs';
+import { SENSITIVE, Stop, controlEntry, lastLines, scrub, stop } from './runner-rules.mjs';
 
 const SIGN_OFF = 'sensitive area in the plan: a person must lead this issue (plan sign-off)';
 // A person releases the plan sign-off for one issue by setting SQUAD_APPROVE to that issue's number. The runner works many
 // issues in one process, so a bare flag would release the sign-off of every sensitive issue it picks up. It is read at
 // call time so each run (and each test) sees the value it was started with. It does not release a sensitive fix round.
 const approved = (n) => env.SQUAD_APPROVE === String(n);
-const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead this issue';
-const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
 const ROUTES = ['full', 'needs_info', 'reject'];
 // The finish tool's report is the only text the caller gets back, so each prompt says the actual JSON goes in it.
 const FINISH_JSON = 'Call finish with the actual ```json block as the report (not a summary of it), then a `Known gaps:` line '
@@ -29,10 +27,6 @@ const TRIAGE_RETRY = 'Your last answer could not be read. Answer only with the j
 const PLAN_ASK = 'Plan the change for the issue below. Answer only with a ```json block: {"criteria": [strings], "steps": '
   + '[{"title": "...", "items": [1 to 3 strings], "files": ["relative/path", "new/path+"], "reads": ["existing/path"]}]}, with 1 to 8 steps. A "+" marks a new file. "reads" is optional and lists existing files the step must read but not edit (the source of its text or data). Each step is a code change the coder makes with file tools and the project checks; list only the files that step must edit. The runner itself runs the checks, review and verifier and opens the draft PR, so no step does those. Each criterion says what the finished change does, checkable in the code, never the runner\'s own work (checks, review, records, the pull request). '
   + FINISH_JSON;
-
-// A stop is a failed check: its message is the reason the issue is written up with.
-class Stop extends Error {}
-const stop = (reason) => { throw new Stop(reason); };
 
 // The PR title is public and lands in git history, so it is one line, secret-free, and short. Scrub runs first, on the
 // raw title, so the secret patterns see the text as written; the control characters are replaced after that.
@@ -96,22 +90,6 @@ async function makePlan(deps, issue, path, extra = []) {
   return p.plan;
 }
 
-// Keep or drop for each numbered finding. A bad answer is asked for once more, then the issue stops.
-async function judge(deps, findings, brief, path, n) {
-  const ids = findings.map((f) => f.id);
-  const prompt = judgePrompt(findings, brief);
-  // The retry names the refusal reason (scope limits, unsafe paths), so the judge does not repeat the same mistake.
-  let reason = '';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const ask = attempt === 0 ? prompt : `${prompt}\n\nYour last answer was refused: ${reason}. Answer again with the json block.`;
-    const r = await deps.role('lead-judge', ask, path, n);
-    const j = r.ok ? parseJudgement(r.text, ids) : { ok: false, error: 'the run failed' };
-    if (j.ok) return j;
-    reason = j.error ?? 'the answer could not be read';
-  }
-  return stop('lead-judge gave no usable answer');
-}
-
 // Runs the steps and returns the HEAD commit after them. A red step is run once more with its task repaired (the failure
 // is given back to it). A second red of the same step gives the plan one replan, when one is passed: the replan returns
 // the tasks of the remaining work. Any other red, or a red after the replan, stops the issue with the end of its output.
@@ -154,19 +132,6 @@ function remainingPart(done, redTitle, failure) {
   ].join('\n');
 }
 
-function recordedId(f, runs) {
-  const run = runs?.[f.role];
-  return run ? findingId(run, Number(f.id.slice(1))) : null;
-}
-
-// One decision per finding that has a recorded id. Each finding passed in carries the judge's reason.
-function decisionsFor(findings, runs, outcome, commit = null) {
-  return findings.flatMap((f) => {
-    const finding = recordedId(f, runs);
-    return finding ? [{ finding, outcome, reason: f.reason, commit }] : [];
-  });
-}
-
 // The sensitive-area rule applied to the plan's own words: a plan can name an auth file the issue never mentioned.
 function sensitivePlan(plan) {
   const words = [...plan.criteria, ...plan.steps.flatMap((s) => [s.title, ...s.items, ...s.files])];
@@ -176,11 +141,6 @@ function sensitivePlan(plan) {
 
 const planComment = (plan, heading = 'Plan:') => [heading, ...plan.criteria.map((c) => `- criterion: ${c}`),
   ...plan.steps.map((s, i) => `${i + 1}. ${s.title}`)].join('\n');
-
-function droppedComment(drop, byId) {
-  const lines = drop.map((d) => `- ${d.id} (\`${byId.get(d.id).file}\`): ${d.reason}`);
-  return ['Lead judge dropped these review findings:', ...lines].join('\n');
-}
 
 // Open findings are the kept ones left after the last fix round; the section is omitted when there are none.
 function prBody(issue, plan, dropped, open, spend) {
@@ -268,52 +228,18 @@ export async function workIssue(issue, deps, limits) {
     await runSteps(deps, run, wt.path, taskDir, issue, tasks, replan);
 
     // Quality: each round the findings are judged; kept ones become one fix step, then the steps run again.
-    const dropped = [];
-    let open = [];
-    for (let round = 1; round <= limits.fixRounds + 1; round++) {
-      await guard();
-      const q = await deps.quality(wt.path, issue);
-      if (!q.ok) stop(q.error ?? 'quality check failed');
-      const findings = numberFindings(q.review, q.security);
-      if (!findings.length) break;
-      const byId = new Map(findings.map((f) => [f.id, f]));
-      const j = await judge(deps, findings, evidence(issue, plan), wt.path, n);
-      for (const d of j.drop) dropped.push({ id: d.id, file: byId.get(d.id).file, reason: d.reason });
-      if (j.drop.length) await gh.comment(n, droppedComment(j.drop, byId));
-      const drops = j.drop.map((d) => ({ ...byId.get(d.id), reason: d.reason }));
-      await deps.decide(wt.path, issue, decisionsFor(drops, q.runs, 'dropped'));
-      const keepReason = new Map(j.keep.map((k) => [k.id, k.reason]));
-      const kept = findings.filter((f) => keepReason.has(f.id)).map((f) => ({ ...f, reason: keepReason.get(f.id) }));
-      if (!kept.length) break;
-      // Past the last round, a kept security finding stops the issue unless its severity is clearly low or medium. Severity
-      // is model text, so anything else (High., missing, "critical (CVSS 9)") fails closed. Other kept findings are recorded
-      // as open, so the verifier and the draft PR see them and a person reviews them there.
-      if (round > limits.fixRounds) {
-        const blocking = kept.some((f) => f.role === 'security' && !/^(medium|low)$/i.test(String(f.severity ?? '').trim()));
-        if (blocking) stop(`findings still open after ${limits.fixRounds} fix rounds`);
-        open = kept.map((f) => ({ id: f.id, file: f.file, what: f.what }));
-        await deps.decide(wt.path, issue, decisionsFor(kept, q.runs, 'postponed'));
-        break;
-      }
-      // The fix round edits files the plan never named, so the sensitive-area rule is checked on the kept findings too.
-      // Only kept ids carry supporting files (parseJudgement drops the rest), and their names are checked like the
-      // finding files, so an extra file named for a sensitive area stops the issue before any task is written.
-      const supportingFiles = kept.flatMap((f) => j.supporting?.[f.id] ?? []);
-      // Every path the Files line will name is checked on disk, finding files included: a directory would match every file
-      // under it by prefix in files-check, and a link could lead outside the worktree. A missing path is allowed (it may be created).
-      const filePaths = fixPaths(kept, [...new Set(supportingFiles)]);
-      if (filePaths.some((p) => isNotRegular(join(wt.path, p)))) stop(FILES_NOT_REGULAR);
-      const keptText = [...kept.flatMap((f) => [f.file, f.what, f.why, f.fix, f.reason]), ...supportingFiles].join('\n');
-      if (SENSITIVE.test(keptText) || filePaths.some(controlEntry)) stop(FIX_SENSITIVE);
-      // A finding whose files are all outside the repository leaves nothing to fix in place, so the issue stops.
-      const fix = fixTask(kept, { issue: n, round, supportingFiles: [...new Set(supportingFiles)], rules: limits.rules });
-      if (!fix) stop('kept findings name no safe file inside the repository');
-      const fixDir = await deps.writeTasks(wt.path, n, [fix]);
-      const commit = await runSteps(deps, run, wt.path, fixDir, issue, [fix]);
-      // Only a finding inside the repository reaches the coder (fixTask leaves the others out), so only those count as fixed.
-      const inRepo = kept.filter((f) => fixPaths([f]).length > 0);
-      await deps.decide(wt.path, issue, decisionsFor(inRepo, q.runs, 'fixed', commit));
-    }
+    const state = { fixes: 0, dropped: [], open: [] };
+    const ctx = {
+      deps,
+      run,
+      path: wt.path,
+      issue,
+      limits,
+      evidence: evidence(issue, plan),
+      runFix: (dir, tasks) => runSteps(deps, run, wt.path, dir, issue, tasks),
+    };
+    await qualityRounds(ctx, state);
+    const { dropped, open } = state;
 
     // Verifier: the change must be a PASS against the criteria; a HOLD, or no clear PASS, stops it.
     await guard();

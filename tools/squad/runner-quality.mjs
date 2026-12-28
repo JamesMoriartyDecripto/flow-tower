@@ -1,0 +1,97 @@
+import { join } from 'node:path';
+import { fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
+import { SENSITIVE, controlEntry, isNotRegular, stop } from './runner-rules.mjs';
+import { findingId } from './trace.mjs';
+
+const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead this issue';
+const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
+
+// Keep or drop for each numbered finding. A bad answer is asked for once more, then the issue stops.
+async function judge(deps, findings, brief, path, n) {
+  const ids = findings.map((f) => f.id);
+  const prompt = judgePrompt(findings, brief);
+  // The retry names the refusal reason (scope limits, unsafe paths), so the judge does not repeat the same mistake.
+  let reason = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ask = attempt === 0 ? prompt : `${prompt}\n\nYour last answer was refused: ${reason}. Answer again with the json block.`;
+    const r = await deps.role('lead-judge', ask, path, n);
+    const j = r.ok ? parseJudgement(r.text, ids) : { ok: false, error: 'the run failed' };
+    if (j.ok) return j;
+    reason = j.error ?? 'the answer could not be read';
+  }
+  return stop('lead-judge gave no usable answer');
+}
+
+function recordedId(f, runs) {
+  const run = runs?.[f.role];
+  return run ? findingId(run, Number(f.id.slice(1))) : null;
+}
+
+// One decision per finding that has a recorded id. Each finding passed in carries the judge's reason.
+function decisionsFor(findings, runs, outcome, commit = null) {
+  return findings.flatMap((f) => {
+    const finding = recordedId(f, runs);
+    return finding ? [{ finding, outcome, reason: f.reason, commit }] : [];
+  });
+}
+
+function droppedComment(drop, byId) {
+  const lines = drop.map((d) => `- ${d.id} (\`${byId.get(d.id).file}\`): ${d.reason}`);
+  return ['Lead judge dropped these review findings:', ...lines].join('\n');
+}
+
+// Each call reviews at least once. Kept findings become one fix step while state.fixes is under limits.fixRounds; the
+// fix task's round number is fixes + 1, so task names never repeat across calls. state is { fixes, dropped, open }, made
+// once by the caller. ctx holds deps, run ({ gh, guard }), path, issue, limits, evidence (text) and runFix(dir, tasks),
+// which runs the steps and gives the commit.
+export async function qualityRounds(ctx, state) {
+  const { deps, run, path, issue, limits, evidence } = ctx;
+  const n = issue.number;
+  state.open.length = 0;
+  for (;;) {
+    await run.guard();
+    const q = await deps.quality(path, issue);
+    if (!q.ok) stop(q.error ?? 'quality check failed');
+    const findings = numberFindings(q.review, q.security);
+    if (!findings.length) return;
+    const byId = new Map(findings.map((f) => [f.id, f]));
+    const j = await judge(deps, findings, evidence, path, n);
+    for (const d of j.drop) state.dropped.push({ id: d.id, file: byId.get(d.id).file, reason: d.reason });
+    if (j.drop.length) await run.gh.comment(n, droppedComment(j.drop, byId));
+    const drops = j.drop.map((d) => ({ ...byId.get(d.id), reason: d.reason }));
+    await deps.decide(path, issue, decisionsFor(drops, q.runs, 'dropped'));
+    const keepReason = new Map(j.keep.map((k) => [k.id, k.reason]));
+    const kept = findings.filter((f) => keepReason.has(f.id)).map((f) => ({ ...f, reason: keepReason.get(f.id) }));
+    if (!kept.length) return;
+    // Past the last round, a kept security finding stops the issue unless its severity is clearly low or medium. Severity
+    // is model text, so anything else (High., missing, "critical (CVSS 9)") fails closed. Other kept findings are recorded
+    // as open, so the verifier and the draft PR see them and a person reviews them there.
+    if (state.fixes >= limits.fixRounds) {
+      const blocking = kept.some((f) => f.role === 'security' && !/^(medium|low)$/i.test(String(f.severity ?? '').trim()));
+      if (blocking) stop(`findings still open after ${limits.fixRounds} fix rounds`);
+      state.open.push(...kept.map((f) => ({ id: f.id, file: f.file, what: f.what })));
+      await deps.decide(path, issue, decisionsFor(kept, q.runs, 'postponed'));
+      return;
+    }
+    const round = state.fixes + 1;
+    // The fix round edits files the plan never named, so the sensitive-area rule is checked on the kept findings too.
+    // Only kept ids carry supporting files (parseJudgement drops the rest), and their names are checked like the
+    // finding files, so an extra file named for a sensitive area stops the issue before any task is written.
+    const supportingFiles = kept.flatMap((f) => j.supporting?.[f.id] ?? []);
+    // Every path the Files line will name is checked on disk, finding files included: a directory would match every file
+    // under it by prefix in files-check, and a link could lead outside the worktree. A missing path is allowed (it may be created).
+    const filePaths = fixPaths(kept, [...new Set(supportingFiles)]);
+    if (filePaths.some((p) => isNotRegular(join(path, p)))) stop(FILES_NOT_REGULAR);
+    const keptText = [...kept.flatMap((f) => [f.file, f.what, f.why, f.fix, f.reason]), ...supportingFiles].join('\n');
+    if (SENSITIVE.test(keptText) || filePaths.some(controlEntry)) stop(FIX_SENSITIVE);
+    // A finding whose files are all outside the repository leaves nothing to fix in place, so the issue stops.
+    const fix = fixTask(kept, { issue: n, round, supportingFiles: [...new Set(supportingFiles)], rules: limits.rules });
+    if (!fix) stop('kept findings name no safe file inside the repository');
+    const fixDir = await deps.writeTasks(path, n, [fix]);
+    const commit = await ctx.runFix(fixDir, [fix]);
+    state.fixes = round;
+    // Only a finding inside the repository reaches the coder (fixTask leaves the others out), so only those count as fixed.
+    const inRepo = kept.filter((f) => fixPaths([f]).length > 0);
+    await deps.decide(path, issue, decisionsFor(inRepo, q.runs, 'fixed', commit));
+  }
+}
