@@ -66,6 +66,19 @@ describe('fileTable', () => {
     expect(table.rows[1].file).toBe('src/f9.ts');
   });
 
+  it('breaks a tie in objections by the edits of a file, not by the runs that objected to it', () => {
+    const events = [
+      runEvent('r1', { files: ['src/r.ts'] }),
+      runEvent('r2', { findings: [finding('src/r.ts')] }),
+      runEvent('r3', { findings: [finding('src/r.ts')] }),
+      runEvent('s1', { files: ['src/s.ts'] }),
+      runEvent('s2', { files: ['src/s.ts'] }),
+      runEvent('s3', { findings: [finding('src/s.ts'), finding('src/s.ts')] }),
+    ];
+    const table = fileTable([phase('Work', events)]);
+    expect(table.rows.map((row) => row.file)).toEqual(['src/s.ts', 'src/r.ts']);
+  });
+
   it('lists the runs that edited a file or objected to it in a phase, each run once', () => {
     const a = runEvent('a', { files: ['src/a.ts', 'src/a.ts'], findings: [finding('src/a.ts:3')] });
     const table = fileTable([phase('Work', [a])]);

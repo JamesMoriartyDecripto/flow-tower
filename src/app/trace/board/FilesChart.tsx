@@ -18,7 +18,8 @@ function tail(file: string): string {
 }
 
 function fill(cell: FileCell): string {
-  const n = Math.min(88, 20 + 17 * (cell.runs.length - 1));
+  if (cell.edits === 0) return 'var(--line-soft)';
+  const n = Math.min(88, 20 + 17 * (cell.edits - 1));
   return `color-mix(in srgb, ${EDIT_BLUE} ${n}%, transparent)`;
 }
 

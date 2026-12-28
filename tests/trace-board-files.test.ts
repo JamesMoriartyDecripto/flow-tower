@@ -76,6 +76,22 @@ describe('FilesChart', () => {
     expect(html).not.toContain('src/a.ts, Review 1');
   });
 
+  it('shades a cell by its edits, not by the runs that only objected to the file', () => {
+    const html = markup([
+      phase('Work', [runEvent('a', { files: ['src/a.ts'] }), runEvent('b', { findings: [{ id: 'f1', severity: 'high', file: 'src/a.ts', what: 'x' }] })]),
+    ]);
+    expect(html).toContain('fill:color-mix(in srgb, #78a5e1 20%, transparent)');
+  });
+
+  it('draws a cell with only objections in the empty-cell fill, keeping its objection marks', () => {
+    const html = markup([
+      phase('Work', [runEvent('a', { files: ['src/a.ts'] })]),
+      phase('Review 1', [runEvent('b', { findings: [{ id: 'f1', severity: 'high', file: 'src/a.ts', what: 'x' }] })]),
+    ]);
+    expect(html).toContain('fill:var(--line-soft)');
+    expect(html).toContain('<circle');
+  });
+
   it('adds the legend keys', () => {
     const html = markup([phase('Work', [runEvent('a', { files: ['src/a.ts'] })])]);
     expect(html).toContain('runs that edited it');

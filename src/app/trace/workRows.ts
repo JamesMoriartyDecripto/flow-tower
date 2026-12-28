@@ -91,7 +91,7 @@ export function fileTable(phases: TracePhase[]): FileTable {
   const editedIn = (cells: FileCell[]) => cells.filter((c) => c.edits > 0).length;
   const again = (cells: FileCell[]) => Math.max(0, editedIn(cells) - 1);
   const objections = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.objections, 0);
-  const editRuns = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.runs.length, 0);
+  const editRuns = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.edits, 0);
   const listed = [...byFile]
     .sort(([, a], [, b]) => again(b) - again(a) || objections(b) - objections(a) || editRuns(b) - editRuns(a))
     .slice(0, FILE_ROWS);
