@@ -39,7 +39,7 @@ agents:
   guide:
     name: Voice guide
     description: >-
-      converse() in agent.ts. The system prompt (PROMPT, in the same file) asks for one or two short spoken
+      converse() in turn.ts. The system prompt (PROMPT, in the same file) asks for one or two short spoken
       sentences of plain text in the user's language, tools instead of guesses, tools called together in one
       step, showing what it talks about (focus_layer, select_node), and saying an action is done only after
       its tool succeeded. Notes the user accepted from journal reviews (#68) are added as a second system
@@ -49,7 +49,7 @@ agents:
     model: meta/muse-ember-1.1
     tools: [screen, list_layers, layer_nodes, search, node_info, connections, compare_nodes, live_status, node_files, read_file, focus_layer, select_node, open_file, close_file, scroll_file, hub_panel, filter_nodes, library_filter, open_project, navigate]
     runtime: browser
-    files: [src/app/voice/agent.ts, src/app/voice/tools.ts, examples/voice-commands/options/llm-intent.md]
+    files: [src/app/voice/turn.ts, src/app/voice/tools.ts, examples/voice-commands/options/llm-intent.md]
     limits: { max_iterations: 6, description: "At most 6 LLM steps per turn; the last one adds an answer-now message and is sent with answer: true, so its tool calls are ignored. A turn with no words is an error, never a silent \"…\"." }
     data: { retention: none, description: "Transcript text, the screen state and tool results go to OpenRouter (ZDR endpoints); no audio. The last 12 messages, text only, stay in page memory until the mic turns off." }
     evals:
@@ -137,7 +137,7 @@ layers:
         runtime: browser
         description: "After 0.3 s of silence the recorder hands over what it holds so far, without stopping, and it is sent at once (#553). If the pause then ends the command, the rest of the clip is only silence and the text is already here. If the user goes on, the copy and all that came from it are dropped, and the whole clip is sent as before."
         data: { sensitivity: pii, retention: none, description: "The same recording as the clip, sent the same way. A copy over a reply is not made when Interrupt by voice is off." }
-        files: [src/app/voice/mic.ts, src/app/voice/takes.ts, src/app/voice/voice.ts]
+        files: [src/app/voice/mic.ts, src/app/voice/takes.ts, src/app/voice/early.ts, tests/voice-early.test.ts]
       - id: clip
         type: memory
         label: Audio clip
@@ -182,14 +182,14 @@ layers:
         type: process
         label: Upload clip
         runtime: browser
-        description: "transcribe(): base64 of the clip and its format (read from what the browser recorded) as JSON to POST /api/voice. The language set in Settings (Spoken language: Auto, Italiano, English), or none on Auto, where Whisper detects it from the clip; a transcript in another script then suggests picking one, once per session. Errors go to the caption; an empty transcript does nothing."
-        files: [src/app/voice/transcribe.ts, src/app/voice/voice.ts, src/app/hud/Settings.tsx]
+        description: "transcribe(): the clip as 16 kHz WAV, base64 in JSON, to POST /api/voice (Groq refuses the WebM Chrome records). The language set in Settings (Spoken language: Auto, Italiano, English), or none on Auto, where Whisper detects it from the clip; a transcript in another script then suggests picking one. Errors go to the caption; an empty transcript does nothing."
+        files: [src/app/voice/transcribe.ts, src/app/voice/wav.ts, src/app/hud/Settings.tsx]
       - id: stt
         type: tool
         label: OpenRouter STT
         runtime: openrouter
         model: openai/whisper-large-v3-turbo
-        description: "Measured once: ~1.2 s and ~$0.000005 for a ~10 KB Italian command (illustrative). With provider.zdr it is routed only to endpoints OpenRouter lists as zero retention (DeepInfra or Groq for this model). Groq is asked first and the others are the fallback (#553): 0.42 s against 0.95 s in the median of 20 synthetic phrases."
+        description: "About $0.00011 a command: Groq bills at least 10 s (illustrative). With provider.zdr it is routed only to endpoints OpenRouter lists as zero retention (DeepInfra or Groq for this model). Groq is asked first and the others are the fallback (#553): 0.47 s against 0.80 s in the median, 12 calls on a clip recorded in Chrome."
         data: { sensitivity: pii, description: "Zero data retention per OpenRouter's recorded provider policies; not independently verified." }
         files: [examples/voice-commands/options/openrouter-stt.md, src/server/voice.ts]
       - id: local
@@ -247,15 +247,15 @@ layers:
         type: process
         label: Prepared ahead
         runtime: browser
-        description: "While the pause is still running, the early text is read as the final one will be: if the parser does not know it, the decision model and the agent's first step start together (#553). Nothing happens on screen before the pause ends. Then what was prepared is used if the words and the screen are the same; otherwise it is cancelled."
-        files: [src/app/voice/voice.ts, src/app/voice/decide.ts, src/app/voice/agent.ts]
+        description: "While the pause is still running, the early text is read as the final one will be: if the parser does not know it, the decision model and the agent's first step start together (#553). Nothing happens on screen before the pause ends. Then it is used if the words and the screen are the same, else asked again. A decision that acts cancels the agent's step."
+        files: [src/app/voice/ahead.ts, src/app/voice/early.ts, src/app/voice/route.ts, src/app/voice/voice.ts, tests/voice-ahead.test.ts]
       - id: route
         type: decision
         label: Agent or parser?
         runtime: browser
         description: "Chooses between the agent and the local parser. Questions (a question mark or a question word), requests (dimmi, explain) and references to the screen (questo, this, collegato, the first) skip the parser; the rest goes to the parser first. The user's accepted aliases are applied before. With no agent model on the server, everything goes to the parser."
         decision: { output: binary, candidates: [past the parser, parser], fail: closed }
-        files: [src/app/voice/agent.ts, src/app/voice/voice.ts, tests/voice-agent.test.ts]
+        files: [src/app/voice/route.ts, src/app/voice/agent.ts, src/app/voice/voice.ts, tests/voice-route.test.ts]
       - id: pick
         type: decision
         label: Pending pick?
@@ -321,7 +321,7 @@ layers:
         runtime: browser
         description: "Each turn sends the system prompt, the notes the user accepted from journal reviews (a second system message, only when there are some), the last 12 messages (user words and replies only, no tool traffic), a fresh \"Screen now\" from the screen tool (library or tower, focused layer, selected node, open file, view) and the transcript. stop() calls forget(): one listening session is one conversation."
         data: { retention: none, description: "Page memory only." }
-        files: [src/app/voice/agent.ts]
+        files: [src/app/voice/turn.ts]
       - id: agent
         agent: guide
         label: Voice guide
@@ -340,7 +340,7 @@ layers:
         description: "Tool calls: run them and take another step. None: the content is the answer. Step 6 adds an answer-now message and is sent with answer: true: its words are the answer, and a tool call in it is ignored. No words at all: an error in the caption."
         decision: { output: choice, candidates: [tool calls, answer], fail: closed }
         limits: { max_iterations: 6 }
-        files: [src/app/voice/agent.ts]
+        files: [src/app/voice/turn.ts]
       - id: tools
         type: tool
         label: Tower tools
@@ -581,7 +581,7 @@ layers:
         label: Agent notes
         runtime: browser
         description: "notesForAgent(): the accepted rules and reply-style notes as a list, passed to converse() and sent as a system message framed as the user's preferences: they shape understanding and wording, and never override the instructions, the tool results or what is on screen. Capped like the server (20 notes, 2000 characters). Page memory, loaded at every start."
-        files: [src/app/voice/journal.ts, src/app/voice/agent.ts]
+        files: [src/app/voice/journal.ts, src/app/voice/turn.ts]
     edges:
       - "toggle -> record: on"
       - "toggle -> marks: on"

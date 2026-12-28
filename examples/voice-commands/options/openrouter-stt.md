@@ -16,7 +16,9 @@ The transcript goes to the local command parser (`src/app/voice/commands.ts`).
 | Where audio goes | Local server, then OpenRouter, then an endpoint OpenRouter lists as zero data retention (DeepInfra or Groq) |
 | First-use cost | None: no model download |
 | Latency | ~1.2 s, measured once for "vai al nodo del triage" (m4a, ~10 KB) |
+| Latency, 2026-12-28 (#553) | median 0.47 s with Groq first, 0.80 s with the automatic choice: 12 calls each on one clip recorded in Chrome, sent as 16 kHz WAV and as WebM. Groq refuses the WebM that Chrome records (no duration in it) |
 | Cost per command | ~$0.0000048, measured once (same clip). List price: DeepInfra $0.00000333/s, Groq $0.0000111/s |
+| Cost with Groq first | ~$0.00011: it bills at least 10 seconds per call |
 
 ## Why chosen / why not
 

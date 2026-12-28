@@ -98,7 +98,7 @@ Single runs on this machine, not benchmarks:
 
 | What | Time | Cost |
 |---|---|---|
-| Transcription, ~10 KB Italian command | ~1.2 s | ~$0.000005 |
+| Transcription of a 3 s clip, Groq first (median of 12) | ~0.47 s | ~$0.00011 (10 s minimum) |
 | Agent turn on the dev-squad tower | 1.1-2.9 s | ~$0.001 |
 | Spoken reply, two sentences | ~0.7 s | not measured (~$0.003 at list price) |
 | Time to first audio, agent turn, before / with the ack (#70) | 1.9-2.9 s / 0.60-0.65 s | ack phrases synthesized once at mic start |
