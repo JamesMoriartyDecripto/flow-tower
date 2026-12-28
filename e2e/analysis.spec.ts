@@ -47,9 +47,9 @@ test('a click on a run of the first chart selects its events in the time bar', a
   await expect(page.getByRole('region', { name: 'Time bar' })).toContainText(/picked events/);
 });
 
-test('a click on a band of a flow selects its events in the time bar', async ({ page }) => {
+test('a click on a node of a flow selects its events in the time bar', async ({ page }) => {
   await openAnalysis(page);
-  await page.locator('section[aria-label="Money"] g.mark.pick').first().click();
+  await page.locator('section[aria-label="Money"] g.mark.pick rect').first().click();
   await expect(page.getByRole('region', { name: 'Time bar' })).toContainText(/picked events/);
 });
 
