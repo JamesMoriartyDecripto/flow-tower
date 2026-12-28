@@ -33,7 +33,7 @@ describe('agent hues', () => {
     expect(top).toEqual([
       'var(--cost-orange)',
       'var(--cost-cyan)',
-      'var(--cost-green)',
+      'var(--cost-pink)',
       'var(--cost-violet)',
       'var(--cost-yellow)',
     ]);
