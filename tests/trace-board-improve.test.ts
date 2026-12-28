@@ -107,12 +107,26 @@ describe('headline', () => {
     phases: [phase('Review', 'review', [event('r', 0, 1, { run: run({ verdict: 'approve' }) }), event('k', 1, 2, { kind: 'check' })])],
   });
 
-  it('says Delivered when the checks and the reviews approved, with the note on whose trial is missing', () => {
+  it('says Checks passed when only the checks passed, and names that no gate or merge is recorded', () => {
     expect(headline(approved(), undefined)).toEqual({
-      word: 'Delivered',
-      tone: 'good',
-      line: 'The last check passed and the reviews approved. 1 of 1 checks passed.',
+      word: 'Checks passed',
+      tone: 'none',
+      line: 'The last check passed and the reviews approved. 1 of 1 checks passed. No gate or merge is recorded.',
       note: "This is what the checks and the reviews say. Nobody's own trial of the result is recorded.",
+    });
+  });
+
+  it('says Delivered when a merge is recorded and nothing failed after it', () => {
+    const job: TraceJob = { id: 'h3', source: 'squad', phases: [phase('Ship', 'work', [event('m', 0, 1, { kind: 'merge', title: 'Merge PR #5' })])] };
+    expect(headline(job, undefined)).toMatchObject({ word: 'Delivered', tone: 'good', line: 'Merged: Merge PR #5.' });
+  });
+
+  it('says Ready to merge when the gate passed and no merge is recorded', () => {
+    const job: TraceJob = { id: 'h4', source: 'squad', phases: [phase('Gate', 'work', [event('g', 0, 1, { kind: 'gate' })])] };
+    expect(headline(job, undefined)).toMatchObject({
+      word: 'Ready to merge',
+      tone: 'good',
+      line: 'Every check of the gate passed. No merge is recorded.',
     });
   });
 
@@ -141,7 +155,7 @@ describe('headline', () => {
       ...approved(),
       phases: [phase('Check', 'work', [event('k1', 0, 1, { kind: 'check' }), event('k2', 1, 2, { kind: 'check' })])],
     };
-    expect(headline(job, undefined).line).toBe('The last check passed. 2 of 2 checks passed.');
+    expect(headline(job, undefined).line).toBe('The last check passed. 2 of 2 checks passed. No gate or merge is recorded.');
   });
 
   it('adds the comparison with earlier jobs when cost and time were not as usual', () => {
@@ -149,7 +163,9 @@ describe('headline', () => {
       { name: 'Start to end', now: '40 min', usual: '20 min', ratio: 2, word: 'more than usual' as const },
       { name: 'Cost', now: '$0.100', usual: '$0.100', ratio: 1, word: 'as usual' as const },
     ];
-    expect(headline(approved(), { earlier: 3, rows }).line).toBe('The last check passed and the reviews approved. 1 of 1 checks passed. It took more than usual.');
+    expect(headline(approved(), { earlier: 3, rows }).line).toBe(
+      'The last check passed and the reviews approved. 1 of 1 checks passed. It took more than usual. No gate or merge is recorded.',
+    );
   });
 });
 

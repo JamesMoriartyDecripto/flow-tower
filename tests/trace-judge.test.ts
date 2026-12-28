@@ -21,7 +21,7 @@ function job(events: TraceEvent[]): TraceJob {
 describe('judge', () => {
   it('says yes when a merge is recorded and nothing failed after it', () => {
     const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
-    expect(judge(job([merge]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge] });
+    expect(judge(job([merge]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge], proof: 'merge' });
   });
 
   it('says yes after a failed gate when a merge follows it', () => {
@@ -60,13 +60,13 @@ describe('judge', () => {
   it('says yes after the merge when a reviewer approves later', () => {
     const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
     const review = ev('r', 3, 4, { run: run({ agent: 'reviewer', verdict: 'approve' }) });
-    expect(judge(job([merge, review]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge] });
+    expect(judge(job([merge, review]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge], proof: 'merge' });
   });
 
   it('says yes after the merge when only a model run failed later', () => {
     const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
     const failedRun = ev('r', 3, 4, { run: run({ outcome: 'step-cap' }), failed: true });
-    expect(judge(job([merge, failedRun]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge] });
+    expect(judge(job([merge, failedRun]))).toEqual({ answer: 'yes', line: 'Merged: Merge PR #5.', events: [merge], proof: 'merge' });
   });
 
   it('says not yet when the gate passed and a reviewer asks for changes later', () => {
@@ -97,6 +97,7 @@ describe('judge', () => {
       answer: 'yes',
       line: 'Ready to merge: every check of the gate passed. No merge is recorded.',
       events: [gate],
+      proof: 'gate',
     });
   });
 
@@ -160,7 +161,19 @@ describe('judge', () => {
   it('says merged and a later gate passed when a gate passed after the merge', () => {
     const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
     const gate = ev('g', 3, 4, { kind: 'gate' });
-    expect(judge(job([merge, gate]))).toEqual({ answer: 'yes', line: 'Merged, and a later gate passed too.', events: [merge, gate] });
+    expect(judge(job([merge, gate]))).toEqual({ answer: 'yes', line: 'Merged, and a later gate passed too.', events: [merge, gate], proof: 'merge' });
+  });
+
+  it('says the proof of a yes is the last check when only a check passed', () => {
+    expect(judge(job([ev('c', 1, 2, { kind: 'check' })])).proof).toBe('checks');
+  });
+
+  it('gives no proof when only the reviews approved', () => {
+    expect(judge(job([ev('r', 1, 2, { run: run({ verdict: 'approve' }) })])).proof).toBeUndefined();
+  });
+
+  it('gives no proof to a not yet answer', () => {
+    expect(judge(job([ev('g', 1, 2, { kind: 'gate', failed: true })])).proof).toBeUndefined();
   });
 
   it('lists only the reviewers who still ask for changes at the end', () => {

@@ -9,12 +9,22 @@ export interface Headline {
   note?: string;
 }
 
-const WORDS: Record<ReturnType<typeof judge>['answer'], { word: string; tone: Headline['tone'] }> = {
+type Wording = { word: string; tone: Headline['tone'] };
+
+const WORDS: Record<ReturnType<typeof judge>['answer'], Wording> = {
   yes: { word: 'Delivered', tone: 'good' },
   'not yet': { word: 'Not ready yet', tone: 'warn' },
   no: { word: 'It did not work', tone: 'bad' },
   'not recorded': { word: 'No end recorded', tone: 'none' },
 };
+
+const PROOF_WORDS: Record<NonNullable<ReturnType<typeof judge>['proof']>, Wording> = {
+  merge: { word: 'Delivered', tone: 'good' },
+  gate: { word: 'Ready to merge', tone: 'good' },
+  checks: { word: 'Checks passed', tone: 'none' },
+};
+
+const CHECKS_ONLY_NOTE = 'No gate or merge is recorded.';
 
 function checksLine(job: TraceJob): string | undefined {
   const events = job.phases.flatMap((p) => p.events);
@@ -37,8 +47,9 @@ function usualLine(comparison: Comparison | undefined): string | undefined {
 /** The word, tone and one-line verdict of the job's head, with the checks and the comparison with earlier jobs. */
 export function headline(job: TraceJob, comparison: Comparison | undefined): Headline {
   const verdict = judge(job);
-  const { word, tone } = WORDS[verdict.answer];
-  const lines = [verdict.line, checksLine(job), usualLine(comparison)].filter((l): l is string => l !== undefined);
+  const { word, tone } = verdict.answer === 'yes' && verdict.proof ? PROOF_WORDS[verdict.proof] : WORDS[verdict.answer];
+  const head = verdict.proof === 'gate' ? 'Every check of the gate passed. No merge is recorded.' : verdict.line;
+  const lines = [head, checksLine(job), usualLine(comparison), verdict.proof === 'checks' ? CHECKS_ONLY_NOTE : undefined].filter((l): l is string => l !== undefined);
   return {
     word,
     tone,
