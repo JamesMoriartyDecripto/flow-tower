@@ -25,7 +25,7 @@ const MIN_CONTEXT_CALLS = 5;
 const FAST_MS = 500;
 const MIN_OUTPUT_TOKENS = 50;
 
-function callsOf(run: TraceRun): TraceStep[] {
+export function callsOf(run: TraceRun): TraceStep[] {
   return run.steps.filter((s) => s.kind === 'call').sort((a, b) => a.start - b.start);
 }
 
