@@ -30,7 +30,7 @@ describe('improvements: answers cut at the limit', () => {
     const cutRun = (id: string) => event(id, 0, 1, { run: run({ agent: 'writer', steps: [cutCall(0.0335)], cost: 0.0335 }) });
     const [first] = improvements([phase('Write', 'work', [cutRun('a'), cutRun('b'), event('c', 1, 2, { run: run({ steps: [freeCall()], cost: 0.01 }) })])]);
     expect(first).toMatchObject({
-      text: 'Raise the answer limit of it, or give it less to read.',
+      text: 'Raise the answer limit of writer, or give it less to read.',
       why: '2 answers were cut short: $0.067, 87% of the cost.',
     });
   });
@@ -43,7 +43,7 @@ describe('improvements: answers cut at the limit', () => {
   it('proposes it for one cut call whose run was lost', () => {
     const lost = event('a', 0, 1, { failed: true, run: run({ agent: 'writer', steps: [cutCall(0.02)], cost: 0.02 }) });
     const [first] = improvements([phase('Write', 'work', [lost])]);
-    expect(first).toMatchObject({ text: 'Raise the answer limit of it, or give it less to read.', why: '1 answer was cut short: $0.020, 100% of the cost. 1 run was lost for good.' });
+    expect(first).toMatchObject({ text: 'Raise the answer limit of writer, or give it less to read.', why: '1 answer was cut short: $0.020, 100% of the cost. 1 run was lost for good.' });
   });
 
   it('names the agents with cut calls, joined with and', () => {

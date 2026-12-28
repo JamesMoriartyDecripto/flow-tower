@@ -36,14 +36,13 @@ function cutImprovement(events: TraceEvent[], cut: Cut): Improvement {
     .filter((a) => a.cut > 0)
     .map((a) => a.agent);
   const one = agents.length === 1;
-  const who = one ? 'it' : joinNames(agents);
   const cost = cut.cost !== undefined && cut.cost > 0 ? usd(cut.cost) : undefined;
   const share = cost && cut.share ? `${percent(cut.share)} of the cost` : undefined;
   const costParts = [cost, share].filter((p): p is string => p !== undefined);
   const costNote = costParts.length > 0 ? `: ${costParts.join(', ')}` : '';
   const lostNote = cut.lost > 0 ? ` ${countOf(cut.lost, 'run was lost for good', 'runs were lost for good')}.` : '';
   return {
-    text: `Raise the answer limit of ${who}, or give ${one ? 'it' : 'them'} less to read.`,
+    text: `Raise the answer limit of ${joinNames(agents)}, or give ${one ? 'it' : 'them'} less to read.`,
     why: `${countOf(cut.count, 'answer was cut short', 'answers were cut short')}${costNote}.${lostNote}`,
     events: cut.runs,
   };
