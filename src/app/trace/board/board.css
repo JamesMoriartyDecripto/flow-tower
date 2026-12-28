@@ -48,3 +48,17 @@
 .trace-charts .board .bar-track {
   height: 20px;
 }
+
+.trace-charts .board .bar {
+  grid-template-columns: minmax(110px, 180px) 1fr minmax(64px, 130px);
+}
+
+@container analysis (max-width: 559px) {
+  .trace-charts .board .bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.trace-charts .board .bar-track i {
+  min-width: 4px;
+}

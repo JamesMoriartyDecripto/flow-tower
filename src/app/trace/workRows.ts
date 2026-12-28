@@ -31,6 +31,13 @@ export interface WorkerRow extends Tally {
 
 export interface ToolRow extends Tally {
   name: string;
+  runs: TraceEvent[];
+  failedRuns: TraceEvent[];
+}
+
+export interface FailedTarget {
+  target: string;
+  times: number;
 }
 
 function runsIn(events: TraceEvent[]): TraceRun[] {
@@ -87,18 +94,37 @@ export function workers(events: TraceEvent[]): WorkerRow[] {
   return [...byWho].map(([who, t]) => ({ who, ...t })).sort(byCallsDesc);
 }
 
-/** The most used tools by name, at most ten, with their calls and failed calls. */
+function addRun(runs: TraceEvent[], event: TraceEvent): TraceEvent[] {
+  return runs.at(-1) === event ? runs : [...runs, event];
+}
+
+/** The most used tools by name, at most ten, with their calls, failed calls, and the runs that made them (the failed ones too). */
 export function topTools(events: TraceEvent[]): ToolRow[] {
-  const byName = new Map<string, Tally>();
-  for (const run of runsIn(events)) {
-    for (const step of toolSteps(run)) {
-      byName.set(step.name, addStep(byName.get(step.name) ?? { calls: 0, failed: 0 }, step));
+  const byName = new Map<string, ToolRow>();
+  for (const event of events) {
+    if (!event.run) continue;
+    for (const step of toolSteps(event.run)) {
+      const row = byName.get(step.name) ?? { name: step.name, calls: 0, failed: 0, runs: [], failedRuns: [] };
+      byName.set(step.name, {
+        ...row,
+        ...addStep(row, step),
+        runs: addRun(row.runs, event),
+        failedRuns: step.failed ? addRun(row.failedRuns, event) : row.failedRuns,
+      });
     }
   }
-  return [...byName]
-    .map(([name, t]) => ({ name, ...t }))
-    .sort(byCallsDesc)
-    .slice(0, TOOL_ROWS);
+  return [...byName.values()].sort(byCallsDesc).slice(0, TOOL_ROWS);
+}
+
+/** The targets of failed tool calls, the most failures first. */
+export function failedTargets(events: TraceEvent[]): FailedTarget[] {
+  const byTarget = new Map<string, number>();
+  for (const run of runsIn(events)) {
+    for (const step of toolSteps(run)) {
+      if (step.failed && step.target !== undefined) byTarget.set(step.target, (byTarget.get(step.target) ?? 0) + 1);
+    }
+  }
+  return [...byTarget].map(([target, times]) => ({ target, times })).sort((a, b) => b.times - a.times);
 }
 
 /** How many runs started a check and passed at once, passed after a fix, or still failed at the end. */

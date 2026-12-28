@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TraceEvent, TracePhase, TraceRun } from '../src/core/trace';
+import type { TraceEvent, TracePhase, TraceRun, TraceStep } from '../src/core/trace';
 import { agentHues, costLegend, modelRows, phaseCosts, runDots } from '../src/app/trace/costRows';
 
 const MIN = 60e3;
@@ -117,5 +117,24 @@ describe('run dots', () => {
     const dots = runDots(events, agentHues(events));
     expect(dots).toHaveLength(1);
     expect(dots[0]).toMatchObject({ agent: 'coder', ms: 3 * MIN, cost: 0.2, color: 'var(--cost-orange)' });
+  });
+
+  it('counts the cost of the calls cut at their output limit, never more than the run cost', () => {
+    const call = (cost: number, limited: boolean): TraceStep => ({
+      kind: 'call',
+      name: 'model',
+      failed: false,
+      start: 0,
+      end: 1,
+      tone: 'read',
+      cut: false,
+      cost,
+      limited,
+    });
+    const events = [
+      runEvent('a', 0, MIN, { cost: 0.2, steps: [call(0.05, true), call(0.1, false)] }),
+      runEvent('b', 0, MIN, { cost: 0.1, steps: [call(0.3, true)] }),
+    ];
+    expect(runDots(events, agentHues(events)).map((d) => d.cut)).toEqual([0.05, 0.1]);
   });
 });

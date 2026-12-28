@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceFinding, TracePhase, TraceRun, TraceStep } from '../src/core/trace';
-import { checkCounts, fileTable, hasWork, topTools, workers } from '../src/app/trace/workRows';
+import { checkCounts, failedTargets, fileTable, hasWork, topTools, workers } from '../src/app/trace/workRows';
 
 function step(over: Partial<TraceStep> = {}): TraceStep {
   return { kind: 'tool', name: 'read', failed: false, start: 0, end: 1, tone: 'read', cut: false, ...over };
@@ -91,8 +91,34 @@ describe('topTools', () => {
     const steps = names.flatMap((name, i) => Array.from({ length: 12 - i }, (_, n) => step({ name, failed: n === 0 })));
     const rows = topTools([runEvent('a', { steps })]);
     expect(rows).toHaveLength(10);
-    expect(rows[0]).toEqual({ name: 'tool0', calls: 12, failed: 1 });
-    expect(rows[9]).toEqual({ name: 'tool9', calls: 3, failed: 1 });
+    expect(rows[0]).toMatchObject({ name: 'tool0', calls: 12, failed: 1 });
+    expect(rows[9]).toMatchObject({ name: 'tool9', calls: 3, failed: 1 });
+  });
+
+  it('lists the runs that used each tool, and the runs where it failed, each run once', () => {
+    const a = runEvent('a', { steps: [step({ name: 'typecheck' }), step({ name: 'typecheck', failed: true })] });
+    const b = runEvent('b', { steps: [step({ name: 'typecheck' })] });
+    const row = topTools([a, b]).find((r) => r.name === 'typecheck');
+    expect(row?.runs.map((e) => e.id)).toEqual(['a', 'b']);
+    expect(row?.failedRuns.map((e) => e.id)).toEqual(['a']);
+  });
+});
+
+describe('failedTargets', () => {
+  it('counts the failed calls per target, the most failed first, and leaves out calls that did not fail', () => {
+    const a = runEvent('a', {
+      steps: [
+        step({ target: 'tests/a.test.ts', failed: true }),
+        step({ target: 'typecheck', failed: true }),
+        step({ target: 'typecheck', failed: true }),
+        step({ target: 'typecheck' }),
+        step({ target: 'src/x.ts' }),
+      ],
+    });
+    expect(failedTargets([a])).toEqual([
+      { target: 'typecheck', times: 2 },
+      { target: 'tests/a.test.ts', times: 1 },
+    ]);
   });
 });
 

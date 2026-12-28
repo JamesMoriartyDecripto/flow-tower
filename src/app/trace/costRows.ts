@@ -28,6 +28,7 @@ export interface RunDot {
   color: string;
   ms: number;
   cost: number;
+  cut: number;
 }
 
 function sum(values: number[]): number {
@@ -97,6 +98,16 @@ export function runDots(events: TraceEvent[], hues: Map<string, string>): RunDot
   return events.flatMap((event) => {
     const { run } = event;
     if (run?.cost === undefined) return [];
-    return [{ event, agent: run.agent, color: hues.get(run.agent) ?? OTHER, ms: event.end - event.start, cost: run.cost }];
+    const limited = sum(run.steps.filter((s) => s.kind === 'call' && s.limited).map((s) => s.cost ?? 0));
+    return [
+      {
+        event,
+        agent: run.agent,
+        color: hues.get(run.agent) ?? OTHER,
+        ms: event.end - event.start,
+        cost: run.cost,
+        cut: Math.min(limited, run.cost),
+      },
+    ];
   });
 }
