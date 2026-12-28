@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { TraceEvent, TracePhase } from '../../core/trace';
-import { download } from './save';
-import { COLUMNS, dataRows, filterRows, sortRows, toCsv, type Column, type Level, type Row } from './dataRows';
+import { COLUMNS, dataRows, filterRows, sortRows, type Column, type Level, type Row } from './dataRows';
 import { NodeTable, type TowerShape } from './NodeTable';
 
 const PAGE = 100;
@@ -9,7 +8,6 @@ const PAGE = 100;
 type Choice = Level | 'parts';
 
 interface Props {
-  name: string;
   events: TraceEvent[];
   phases: TracePhase[];
   tower: TowerShape | undefined;
@@ -17,12 +15,8 @@ interface Props {
   onNode: (node: string) => void;
 }
 
-function fileName(name: string, level: Level): string {
-  return `${name.replace(/[^a-zA-Z0-9]+/g, '-')}-${level}.csv`;
-}
-
-/** Every event, or every call and tool of the runs, or each part of the tower, as a table to sort, filter and download. */
-export function AnalysisData({ name, events, phases, tower, onOpen, onNode }: Props) {
+/** Every event, or every call and tool of the runs, or each part of the tower, as a table to sort and filter. */
+export function AnalysisData({ events, phases, tower, onOpen, onNode }: Props) {
   const [level, setLevel] = useState<Choice>('events');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ column: Column; down: boolean } | undefined>();
@@ -57,7 +51,6 @@ export function AnalysisData({ name, events, phases, tower, onOpen, onNode }: Pr
           <>
             <input type="search" aria-label="Search the rows" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
             <span className="dim">{`${rows.length} of ${all.length}`}</span>
-            <button onClick={() => download(fileName(name, level), toCsv(rows), 'text/csv')}>Download CSV</button>
           </>
         )}
       </div>

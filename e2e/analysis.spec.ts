@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { expectNothingWiderThanWindow, openTrace, PAGE, trace, workspaces, type FlowTowerWindow } from './trace-helpers.ts';
@@ -138,7 +137,7 @@ test('a click on the name of a node opens the Tower tab with that node selected'
     .toBe(node);
 });
 
-test('All the data sorts by cost, filters by a word and downloads a CSV with the column names', async ({ page }) => {
+test('All the data sorts by cost and filters by a word', async ({ page }) => {
   await openAnalysis(page);
   await page.getByRole('button', { name: 'All the data', exact: true }).click();
 
@@ -154,16 +153,6 @@ test('All the data sorts by cost, filters by a word and downloads a CSV with the
   await expect(rows.first()).toContainText(word);
   const texts = await rows.allTextContents();
   expect(texts.every((t) => t.toLowerCase().includes(word.toLowerCase()))).toBe(true);
-
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download CSV', exact: true }).click();
-  const file = await download;
-  const [header] = (await readFile((await file.path())!, 'utf8')).split('\n');
-  expect(header).toContain('Duration (ms)');
-  expect(header).toContain('Cost (USD)');
-  for (const label of await page.locator('.data-scroll thead th button').allTextContents()) {
-    expect(header).toContain(label);
-  }
 });
 
 test.describe('the analysis at 683x384, a 1366x768 screen at 200%', () => {

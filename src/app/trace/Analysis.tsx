@@ -144,7 +144,6 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
         <section ref={dataRef} aria-label="All the data">
           <h1>All the data</h1>
           <AnalysisData
-            name={job.title ?? job.job ?? job.id}
             events={picked.length > 0 ? picked : events}
             phases={job.phases}
             tower={tower}

@@ -31,7 +31,7 @@ export interface Row {
   cells: Cells;
 }
 
-export const COLUMNS: readonly { key: Column; label: string; csvLabel?: string; number: boolean }[] = [
+export const COLUMNS: readonly { key: Column; label: string; number: boolean }[] = [
   { key: 'time', label: 'Time', number: false },
   { key: 'phase', label: 'Phase', number: false },
   { key: 'who', label: 'Who', number: false },
@@ -39,8 +39,8 @@ export const COLUMNS: readonly { key: Column; label: string; csvLabel?: string; 
   { key: 'name', label: 'Name', number: false },
   { key: 'model', label: 'Model', number: false },
   { key: 'target', label: 'Target', number: false },
-  { key: 'duration', label: 'Duration', csvLabel: 'Duration (ms)', number: true },
-  { key: 'cost', label: 'Cost', csvLabel: 'Cost (USD)', number: true },
+  { key: 'duration', label: 'Duration', number: true },
+  { key: 'cost', label: 'Cost', number: true },
   { key: 'inputTokens', label: 'Input tokens', number: true },
   { key: 'outputTokens', label: 'Output tokens', number: true },
   { key: 'result', label: 'Result', number: false },
@@ -130,33 +130,3 @@ export function filterRows(rows: Row[], words: string[]): Row[] {
   });
 }
 
-function isNumber(text: string): boolean {
-  return text.trim() !== '' && Number.isFinite(Number(text));
-}
-
-function guard(text: string): string {
-  return /^\s*[=+\-@]/.test(text) && !isNumber(text) ? `'${text}` : text;
-}
-
-function quote(cell: string): string {
-  return /[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
-}
-
-type ColumnDef = (typeof COLUMNS)[number];
-
-function csvValue(column: ColumnDef, cell: Cell): string {
-  const { value } = cell;
-  if (value === undefined) return '';
-  if (column.key === 'time') return new Date(value).toISOString();
-  return column.number ? String(value) : guard(cell.text);
-}
-
-/**
- * The rows as CSV with a byte order mark and a header line, quoted per RFC 4180. Numbers and times are raw
- * values a spreadsheet can add up; text that could run as a formula gets a ' in front.
- */
-export function toCsv(rows: Row[]): string {
-  const header = COLUMNS.map((c) => quote(c.csvLabel ?? c.label));
-  const body = rows.map((row) => COLUMNS.map((c) => quote(csvValue(c, row.cells[c.key]))));
-  return '\uFEFF' + [header, ...body].map((line) => line.join(',')).join('\r\n');
-}
