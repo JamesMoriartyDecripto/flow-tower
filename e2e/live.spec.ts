@@ -119,3 +119,33 @@ test('OTLP logs: tokens and cost per node, per tower and per project', async ({ 
   await page.keyboard.press('l');
   await expect(page.locator(`[data-card="${id}"] .lib-usage`)).toContainText(fmt({ tokens: towerBase.tokens + added.tokens, cost: towerBase.cost + added.cost }));
 });
+
+test('live panel at 683x384: the list keeps its height and long messages take two lines', async ({ page }) => {
+  await page.setViewportSize({ width: 683, height: 384 });
+  const id = ws.projects.find((p) => p.startsWith('sre-incident/'))!;
+  const t = tower(id);
+  const node = t.layers[1].nodes.find((n) => n.type === 'agent') ?? t.layers[1].nodes[0];
+  await openProject(page, id);
+  await page.keyboard.press('f');
+  const panel = page.locator('.livefeed');
+  await expect(panel).toBeVisible();
+
+  const tag = `e2e-${Date.now()}`;
+  const long = 'long '.repeat(60);
+  const body = (message: string) => ({ kind: 'tool.start', source: tag, node: node.key, tower: t.id, message, call: tag });
+  await Promise.all(['short', 'short', 'short', long, long, long].map((message) => page.request.post('/api/events', { data: body(message) })));
+
+  const shortRow = panel.locator('.feed-row').filter({ has: panel.locator('.msg', { hasText: /^short$/ }) }).first();
+  const longRow = panel.locator('.feed-row').filter({ has: panel.locator('.msg', { hasText: 'long long' }) }).first();
+  await expect(longRow).toBeVisible();
+  const height = async (loc: typeof shortRow) => (await loc.boundingBox())!.height;
+  expect(await height(panel.locator('.feed'))).toBeGreaterThanOrEqual(120);
+  expect(await height(longRow)).toBeGreaterThan(await height(shortRow));
+
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  const p = await box('.livefeed');
+  const top = await box('.topbar');
+  const ctl = await box('.controls');
+  expect(p.y).toBeGreaterThanOrEqual(top.y + top.height);
+  expect(p.y + p.height).toBeLessThanOrEqual(ctl.y);
+});

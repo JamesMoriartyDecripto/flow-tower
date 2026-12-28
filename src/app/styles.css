@@ -318,6 +318,7 @@ input[type=range] { accent-color: var(--orange); width: 110px; }
 .feed-chips { grid-column: 3; display: flex; gap: 4px; }
 .feed-chips .chip { font-size: 9px; padding: 0 5px; color: var(--dim); border-color: var(--line-soft); }
 .feed-row .msg { grid-column: 3; color: #9fb2d3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.livefeed .feed-row .msg { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: break-word; line-height: 1.3; }
 /* row tone = same palette as the 3D overlay */
 .feed-row.run { border-left-color: color-mix(in srgb, var(--live-run) 55%, transparent); }
 .feed-row.run .k { color: var(--live-run); }
@@ -504,6 +505,12 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); bo
   /* The bottom bar would run over the legend; layer spacing stays available in Settings. */
   .controls label { display: none; }
   .hud:has(.livefeed) .inspector { bottom: calc(76px + 42 * var(--vh) + 12px); }
+}
+@media (max-height: 520px) {
+  .hud:not(:has(.inspector, .nodelist, .issues)) .livefeed { max-height: calc(100 * var(--vh) - 160px); }
+}
+@media (max-height: 520px) and (max-width: 760px) {
+  .hud:has(.livefeed) .towerinfo { display: none; }
 }
 /* Smallest labels: never below ~7px on screen, even at the 0.7× interface floor. */
 .lib-stats dt, .legend-tabs button, .filelist .ext, .lib-current, .lib-origin, .chip.sens, .conn .proto { font-size: max(9px, calc(7px / var(--ui-scale, 1))); }
