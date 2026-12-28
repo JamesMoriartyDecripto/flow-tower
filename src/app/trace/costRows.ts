@@ -22,7 +22,7 @@ export interface RunDot {
   cut: number;
 }
 
-function sum(values: number[]): number {
+export function sum(values: number[]): number {
   return values.reduce((total, v) => total + v, 0);
 }
 

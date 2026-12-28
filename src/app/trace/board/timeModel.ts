@@ -50,7 +50,7 @@ function minutes(ms: number): string {
   return `${Math.round(ms / MIN)} min`;
 }
 
-function waitLength(ms: number): string {
+export function waitLength(ms: number): string {
   const min = ms / MIN;
   return `${min < 10 ? min.toFixed(1) : Math.round(min)} min`;
 }

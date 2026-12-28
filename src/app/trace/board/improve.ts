@@ -6,7 +6,7 @@ import { percent } from '../normal';
 import { pauses, type Pause } from '../stats';
 import { duration, usd } from '../time';
 import { countOf } from '../words';
-import { timeShares } from './timeModel';
+import { timeShares, waitLength } from './timeModel';
 import { cutCost } from './tries';
 
 export interface Improvement {
@@ -90,11 +90,6 @@ function lateImprovement(phases: TracePhase[]): Improvement[] {
 
 function longestWait(events: TraceEvent[]): Pause | undefined {
   return pauses(events).reduce<Pause | undefined>((best, p) => (!best || p.end - p.start > best.end - best.start ? p : best), undefined);
-}
-
-function waitLength(ms: number): string {
-  const min = ms / MIN;
-  return `${min < 10 ? min.toFixed(1) : Math.round(min)} min`;
 }
 
 function waitImprovement(events: TraceEvent[]): Improvement[] {

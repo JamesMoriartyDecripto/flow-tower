@@ -1,5 +1,6 @@
 import type { TraceEvent, TraceStep } from '../../../core/trace';
 import { callsOf } from '../modelCalls';
+import { sum } from '../costRows';
 
 const MAX_TRIES = 4;
 const LIMIT_TOLERANCE = 0.02;
@@ -9,10 +10,6 @@ export interface TryRow {
   event: TraceEvent;
   tries: { step: TraceStep; tokens: number; cut: boolean }[];
   lost: boolean;
-}
-
-function sum(values: number[]): number {
-  return values.reduce((a, b) => a + b, 0);
 }
 
 /** The runs with a call cut at its output limit, in time order, each with its last tries. */
