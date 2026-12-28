@@ -2,18 +2,24 @@
 // this file makes them real. Short calls go through one injected exec(cmd, args, opts) -> { status, stdout, stderr };
 // long stages (role runs, steps.sh, the reviewer run) go through stage, the same shape but async, so a deadline can stop
 // them. The tests run the whole set with fakes and never reach git, gh or OpenRouter.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { basename, dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { env } from 'node:process';
 import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
 import { ROLES } from './roles.mjs';
 import { slugOf } from './runner-plan.mjs';
+import { isNotRegular, lastLines } from './runner-rules.mjs';
+import { pathsOfStatus } from './step-scope.mjs';
 import { ledgerPath, projectOf, readRuns, summarize } from './ledger.mjs';
 import { openTrace, towerName } from './trace.mjs';
 
 const TASK_NAME = /^[\w.-]+$/;
+const RED_LINE = /^RED after step ([^:]+): (.*)$/;
+const NOT_TOUCHED = 'files listed in the task were not touched';
+const MISSING_LINE = /^files check: missing (.+)$/;
 
 // A failed git or push call stops the issue, so the error names the command and carries its first stderr line.
 const must = (r, what) => {
@@ -60,6 +66,28 @@ export function envWithoutKey() {
   const copy = { ...env };
   delete copy.OPENROUTER_API_KEY;
   return copy;
+}
+
+// files-check.mjs prints the missing paths on the line just before steps.sh's RED line, joined with ', '.
+function redOf(tail, issue) {
+  const lines = tail.split('\n');
+  const at = lines.findLastIndex((l) => l.startsWith('RED'));
+  const line = at < 0 ? '' : lines[at];
+  const m = RED_LINE.exec(line);
+  if (!m) return null;
+  const [, step, why] = m;
+  const before = lines[at - 1] ?? '';
+  const missing = why === NOT_TOUCHED ? (MISSING_LINE.exec(before)?.[1].split(', ') ?? []) : [];
+  const head = missing.length ? `${before}\n` : '';
+  const printed = /^see (.+)$/.exec(why)?.[1];
+  const log = printed && resolve(printed);
+  const ownLog = log && basename(log) === `check-${step}.log` && basename(dirname(log)).startsWith(`squad-${issue}-`)
+    && dirname(dirname(log)) === tmpdir() && !isNotRegular(log);
+  let text = '';
+  if (ownLog) {
+    try { text = `\n${lastLines(readFileSync(log, 'utf8'), 60)}`; } catch { text = ''; }
+  }
+  return { step, failure: `${head}${line}${text}`, missing };
 }
 
 // gh is the GitHub adapter from runner-gh.mjs; it is passed in so the runner builds it once and the core reads it here.
@@ -109,9 +137,11 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return { path, branch };
   }
 
+  const taskFolder = (path, n) => join(path, 'tools', 'squad', 'tasks', String(n));
+
   // The names come from the caller's plan, so a name that escapes the folder (../x.md) is refused before any write.
   function writeTasks(path, n, files) {
-    const dir = join(path, 'tools', 'squad', 'tasks', String(n));
+    const dir = taskFolder(path, n);
     mkdirSync(dir, { recursive: true });
     for (const { name, text } of files) {
       // '.' and '..' match the pattern, and a leading dot would make a hidden file: all three are refused.
@@ -126,13 +156,35 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   // steps.sh is the one place that runs the repo's checks and commits each step. Its output is the evidence on a red run.
   // It comes from the runner folder, never the worktree: the coder may edit the worktree's copy on its branch, and that
   // copy would then run for the next steps. The worktree is only the folder the script works in (REPO).
-  async function steps(path, dir, issue) {
+  async function steps(path, dir, issue, adopt = []) {
     const coder = modelFor(loadConfig(repo), 'coder');
+    const stepEnv = { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder };
+    delete stepEnv.SQUAD_ADOPT;
+    if (adopt.length) stepEnv.SQUAD_ADOPT = adopt.join(',');
     const r = await stage('bash', [join(runner, 'steps.sh'), String(issue.number), dir, '', `squad #${issue.number}`],
-      { env: { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder } });
+      { env: stepEnv });
     const ok = r.status === 0;
     const commit = ok ? String(git(['-C', path, 'rev-parse', 'HEAD']).stdout ?? '').trim() || null : null;
-    return { ok, tail: `${r.stdout ?? ''}${r.stderr ?? ''}`, commit };
+    const tail = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+    return { ok, tail, commit, red: ok ? null : redOf(tail, issue.number) };
+  }
+
+  function leftovers(path) {
+    const out = String(must(git(['-C', path, 'status', '--porcelain=v1', '-z', '--untracked-files=all']), 'git status').stdout);
+    return pathsOfStatus(out).filter((p) => !p.startsWith('tools/squad/tasks/') && !p.includes(','));
+  }
+
+  function changed(path) {
+    const out = String(must(git(['-C', path, 'diff', '-z', '--name-only', 'origin/main...HEAD']), 'git diff').stdout);
+    return out.split('\0').filter(Boolean);
+  }
+
+  // Task files are ignored by squad init, so clean keeps them: the named ones are removed here.
+  function discard(path, n, names) {
+    must(git(['-C', path, 'reset', '--hard', 'HEAD']), 'git reset');
+    must(git(['-C', path, 'clean', '-fd']), 'git clean');
+    const dir = taskFolder(path, n);
+    for (const name of names) rmSync(join(dir, name), { force: true });
   }
 
   // The lead's decisions on the review findings go to the trace store as 'decision' events. Off tracing records
@@ -223,5 +275,5 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return summarize(readRuns(ledgerPath({ ...env, FLOW_TOWER_HOME: home })), n).total.cost;
   }
 
-  return { gh, role, worktree, writeTasks, steps, quality, push, gate, spent, decide, now };
+  return { gh, role, worktree, writeTasks, steps, leftovers, changed, discard, quality, push, gate, spent, decide, now };
 }

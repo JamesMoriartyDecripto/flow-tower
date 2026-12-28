@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixTask, isConcreteFile, numberFindings, parseJudgement } from '../tools/squad/runner-judge.mjs';
 import { parseFiles } from '../tools/squad/files-check.mjs';
-import { controlEntry } from '../tools/squad/runner-core.mjs';
+import { controlEntry } from '../tools/squad/runner-rules.mjs';
 
 const REVIEW = { findings: [{ file: 'src/index.html:3', what: 'bug', why: 'x', fix: 'y' }] };
 const fence = (v: unknown) => '```json\n' + JSON.stringify(v) + '\n```';

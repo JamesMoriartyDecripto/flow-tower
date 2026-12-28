@@ -2,9 +2,7 @@
 // plan as JSON; this module checks it and writes one NN-<slug>.md task per step, in the shape of kit/TEMPLATE.md.
 // Both functions are pure: no git, no disk. A bad plan is reported in words, never thrown, so the lead can ask again.
 import { taskRules } from './config.mjs';
-import { firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
-
-const VERIFY = 'Verify: `run check`; `finish` with the output and a `Known gaps:` line.';
+import { VERIFY, firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
 
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -93,13 +91,13 @@ export function slugOf(title) {
 // A step that names a test gets the testSkill line, when the project has that skill ('' means none).
 /**
  * @param {object} plan
- * @param {{ issue: string | number, title: string, readFirst?: string[], rules?: string, testSkill?: string }} options
+ * @param {{ issue: string | number, title: string, readFirst?: string[], rules?: string, testSkill?: string, from?: number }} options
  * @returns {{ name: string, text: string }[]}
  */
-export function taskFiles(plan, { issue, title, readFirst = [], rules = taskRules(), testSkill = '' }) {
+export function taskFiles(plan, { issue, title, readFirst = [], rules = taskRules(), testSkill = '', from = 1 }) {
   const criteria = plan.criteria.join('; ');
   return plan.steps.map((step, i) => {
-    const nn = String(i + 1).padStart(2, '0');
+    const nn = String(from + i).padStart(2, '0');
     const readLinePaths = [...new Set([...step.files.filter((f) => !f.endsWith('+')), ...(step.reads ?? []), ...readFirst])];
     const readLine = readLinePaths.length ? `Read ${readLinePaths.join(', ')}.` : 'Read nothing beyond the task.';
     const items = step.items.map((item, j) => `${j + 1}. ${item}`).join('\n');

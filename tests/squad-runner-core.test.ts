@@ -1,7 +1,8 @@
 import { homedir, tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 // The procedure is plain JavaScript; the fakes below record every call so each route can be checked in order.
-import { parseTriage, scrub, workIssue } from '../tools/squad/runner-core.mjs';
+import { parseTriage, workIssue } from '../tools/squad/runner-core.mjs';
+import { scrub } from '../tools/squad/runner-rules.mjs';
 
 const ISSUE = { number: 91, title: 'Add a badge', body: 'Show a badge on the card.' };
 const LIMITS = { usdPerIssue: 5, minutes: 30, fixRounds: 1 };
@@ -39,6 +40,7 @@ function fakeDeps(over: Record<string, any> = {}, answers: Record<string, string
       return '/wt/tasks';
     },
     steps: async () => { calls.push('steps'); return { ok: true, tail: '' }; },
+    changed: () => [],
     quality: async () => { calls.push('quality'); return qs.shift() ?? { ok: true, review: { findings: [] }, security: { findings: [] } }; },
     push: async () => { calls.push('push'); },
     decide: async () => {},

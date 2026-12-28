@@ -196,6 +196,12 @@ describe('taskFiles', () => {
     expect(tasks[0].text.split('\n')).toHaveLength(plain.split('\n').length);
   });
 
+  it('numbers the tasks from the given first step, so a new plan goes on after the green steps', () => {
+    const tasks = taskFiles(p, { issue: 320, title: 'Runner plan', from: 3 });
+    expect(tasks.map((t) => t.name)).toEqual(['03-add-the-helper.md', '04-second-part.md']);
+    expect(tasks[0].text.startsWith('# 320-03: Add the helper!')).toBe(true);
+  });
+
   it('writes no Skills line at all when testSkill is not given', () => {
     for (const t of taskFiles(p, { issue: 320, title: 'Runner plan' })) expect(t.text).not.toContain('Skills:');
   });
