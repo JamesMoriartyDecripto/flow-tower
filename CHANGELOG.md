@@ -9,7 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 - Dev squad run records, off by default (#525): with `"tracing": true` in the user folder's `config.json`, each role run writes its inputs, model calls, tool calls, report and objections, and each step its check and commit, to a private `runs.db` on this machine. Texts expire after 14 days. The tables are neutral (`source`, `job`, `phase`, `agent`, `parent_id`), so other systems can write them.
 - **Trace** and **Analysis**, two workspaces beside the classic tower (#525). They appear once a job is recorded. Trace shows a job as a tower of phases over a time bar, down to each prompt, tool call and objection; Analysis shows time, cost, reviews, files, tools and problems for the part of the bar in view. All figures come from code. Shift + 1, 2, 3 switch workspace. See `docs/trace.md`.
-- A recorded job can be saved as one compressed `.tower` file, with or without prompts, and opened by a teammate from the Share dialog, Settings or a drop on the page (#525). An opened file is checked field by field and stays in that page.
+- A recorded job can be saved as one compressed `.tower` file, with or without prompts, from the **Save or open .tower** button of Trace and Analysis, and opened by a teammate from the same button, Settings or a drop on the page (#525, #551). An opened file is checked field by field and stays in that page.
 - Voice in Trace and Analysis (#529): fixed phrases move between the workspaces and along the time bar, the decision model picks a phase or a role, and the agent answers about the open job from its records ("which agent cost the most?", "what should I improve?").
 - Trace and Analysis show only the jobs of the tower on screen, with the same tower in other projects listed apart (#530). A `.tower` timeline file names its tower and opens there, or alone when the tower is not in the library.
 - A replay says what is happening: who works, on which call, the errors so far. A line opens its request and answer, and the replay can stop at each error. Speeds down to ¼× (#532).
@@ -20,11 +20,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Changed
 
-- Analysis is one page of charts, all open (#551). At the top: how the job ended, what to improve first and what it cost, five figures against the usual ones. Then what happened and what held it up, where the money went, why answers were cut short, whether the reviews helped, the dearest runs, the files that kept coming back, the tools, the context and the speed of the models. A click selects the events in the time bar; every event, call and part of the tower is in a table with CSV download (#534).
+- Analysis is one page of charts, all open (#551). At the top: how the job ended, what to improve first and what it cost, five figures against the usual ones. Then what happened and what held it up, where the money went, why answers were cut short, whether the reviews helped, the dearest runs, the files that kept coming back, the tools, the context and the speed of the models. A click selects the events in the time bar; every event, call and part of the tower is in a table (#534).
 - Analysis follows the browser's zoom and the width of its panel, so its text stays readable on a small screen (#534).
 - Header: YAML checks, microphone, LIVE and settings stay at the right edge at every width; on a small window they get shorter instead of scrolling away (#547).
 - The Layers panel grows down to the node types below it, and the layer in focus is always in view (#547).
 - Links use the lighter blue of the theme, readable on every background (#529).
+- Costs read the same everywhere: two decimals from $0.10 up, four below, never three, so one dollar no longer looks like a thousand. Large counts always use a comma between thousands, whatever the language of the computer (#551).
 
 ### Fixed
 

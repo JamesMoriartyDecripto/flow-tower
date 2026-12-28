@@ -38,7 +38,7 @@ One page of charts, all open. Each has a question as its title, and answers it f
 | Work | The runs that cost the most, the tools and their failures, the files that kept coming back |
 | Models | How the context grew, how fast each model wrote |
 | After them | Where the time of the runs went, what was read again, what went well and wrong |
-| All the data | Every event, every call and tool, or the parts of the tower, to sort; the first two can be searched and saved as CSV with raw values |
+| All the data | Every event, every call and tool, or the parts of the tower, to sort; the first two can be searched |
 
 The buttons at the top go to a section. A chart with nothing to show is not there. An agent keeps its colour in the whole page.
 
@@ -75,11 +75,11 @@ The panel on the right says what is happening at that moment: who is working, on
 
 The edges of the details, of the replay panel and of the time bar can be dragged, or moved with the arrow keys; a double click gives the usual size. Under 900 px of width or 520 px of height one frame is open at a time.
 
-## Share a job as a file
+## Save a job as a file
 
-**Share** saves the job as one `.tower` file, compressed, to hand to a teammate. They open it from **Share**, from Settings, or by dropping it on the page. It stays in that page's memory: nothing goes to a server.
+**Save or open .tower**, on the time bar of Trace and Analysis, saves the whole job as one `.tower` file, compressed, to keep or to hand to a teammate. They open it from the same button, from Settings, or by dropping it on the page. It stays in that page's memory: nothing goes to a server.
 
-The file names its tower. When that tower is in the library, the viewer opens it and shows the job there. When it is not, or the file names none, the job opens alone and the panel says so; it closes when you go back to the tower, and **Share** keeps it in a list.
+The file names its tower. When that tower is in the library, the viewer opens it and shows the job there. When it is not, or the file names none, the job opens alone and the panel says so; it closes when you go back to the tower, and **Save or open .tower** keeps it in a list.
 
 | Choice | Holds |
 |---|---|

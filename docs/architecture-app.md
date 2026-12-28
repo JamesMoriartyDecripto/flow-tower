@@ -79,7 +79,7 @@ Two workspaces over the recorded jobs ([trace.md](trace.md)). `useTrace` (`src/a
 | `src/app/trace/Analysis.tsx`, `AnalysisData.tsx`, `NodeTable.tsx`, `AnalysisSelection.tsx`, `chartParts.tsx`, `charts.css`, `tables.css` | The page of Analysis: its order, the jump row, the line of the selection, the table of All the data. Widths are container queries on its panel, never media queries; `--read-scale` (`readScale.ts`) gives its text back what the interface scale takes in a small window (#534) |
 | `src/app/trace/board/` | The charts (#551), one file each. `Chart.tsx` measures the frame and has the marks and labels all of them use; `FlowChart.tsx` and `flowModel.ts` draw the flows on `d3-sankey`; `TimeChart.tsx` places `TimeLanes.tsx` and `TimeMoney.tsx` with the measures of `timeLayout.ts`. `headline.ts`, `improve.ts`, `tiles.ts`, `timeModel.ts` and `tries.ts` are pure: the words and figures |
 | `src/app/trace/{judge,causes,normal,nodeRows}.ts` | The rules behind the answers: the verdict, the findings, the comparison with earlier jobs, one row per node |
-| `src/app/trace/{chartRows,costRows,workRows,runTime,modelCalls,trend,dataRows}.ts` | The rows behind the charts, the table and its CSV |
+| `src/app/trace/{chartRows,costRows,workRows,runTime,modelCalls,trend,dataRows}.ts` | The rows behind the charts and the table |
 | `src/app/trace/Share.tsx`, `opened.ts`, `share.css` | Save a job as a `.tower` file, open one from the dialog, Settings or a drop. Its texts stay with that job |
 | `src/app/trace/TraceSpace.tsx`, `frames.ts`, `FrameEdge.tsx`, `Spaces.tsx`, `keys.ts`, `trace.css` | The workspace tabs, the frames (sizes as shares of the window, kept in `localStorage`), their keys, and the one-frame layout of small windows |
 
