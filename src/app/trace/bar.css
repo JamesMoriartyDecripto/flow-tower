@@ -143,10 +143,7 @@
   flex: 0 0 122px;
 }
 
-.trace-time .who {
-  position: sticky;
-  left: 0;
-  z-index: 2;
+.trace .who {
   text-align: left;
   padding: 2px 8px;
   font: 600 11px var(--display);
@@ -154,6 +151,12 @@
   text-transform: uppercase;
   color: var(--amber);
   background: var(--bg);
+}
+
+.trace-time .who {
+  position: sticky;
+  left: 0;
+  z-index: 2;
 }
 
 .trace-time .who[aria-pressed='false'] {

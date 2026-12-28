@@ -131,7 +131,6 @@ const FeedRow = memo(function FeedRow({ e, n, label, away, mapped, host, user, o
         {!mapped && <em> unmapped</em>}
       </span>
       {e.message && <span className="msg" title={e.message}>{e.message}</span>}
-      {/* Who ran it and where: small chips, so a line stays readable even with long messages. */}
       <OriginChips host={host} user={user} />
     </button>
   );

@@ -1,8 +1,6 @@
 .trace-feed .feed-row, .trace-feed .feed-now { min-width: 0; width: 100%; box-sizing: border-box; overflow: hidden; flex: none; line-height: 20px; }
 .trace-feed .feed-row { background: none; border-top: 0; border-right: 0; border-bottom: 0; color: inherit; cursor: pointer; }
 .trace-feed .feed-row .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.trace-feed .feed-row .who { padding: 2px 8px; text-align: left; font: 600 11px var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber); background: var(--bg); }
-.trace-feed .feed-row.error .who { color: var(--live-error); }
 .trace-feed .feed-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .trace-feed .feed-now { font: 12px/20px var(--mono); padding: 2px 6px; white-space: nowrap; text-overflow: ellipsis; }
 .trace-feed > * { flex: none; }

@@ -55,7 +55,7 @@ test('live feed: mapped, error and unmapped events', async ({ page }) => {
 });
 
 test('the Live panel looks the same after Trace and Analysis were open', async ({ page }) => {
-  const panel = await postLiveEvents(page, { prefix: 'docs-qa/', messages: ['short', 'long '.repeat(60)], mock: { jobs: 1 } });
+  const panel = await postLiveEvents(page, { prefix: 'docs-qa/', messages: [...Array.from({ length: 13 }, (_, i) => `event ${i}`), 'long '.repeat(60)], mock: { jobs: 1 } });
   const row = panel.locator('.feed-row').first();
   const look = async () => ({
     height: (await row.boundingBox())!.height,
