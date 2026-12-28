@@ -1,10 +1,10 @@
 import type { TraceEvent } from '../../../core/trace';
 import { Card, niceMax } from '../chartParts';
+import { OTHER } from '../costRows';
 import { callRates } from '../modelCalls';
 import { tokens } from '../words';
 import { Chart, Label, Mark } from './Chart';
 
-const OTHER = 'var(--dim)';
 const MODELS = 5;
 const ROW = 72;
 const LEFT = 120;

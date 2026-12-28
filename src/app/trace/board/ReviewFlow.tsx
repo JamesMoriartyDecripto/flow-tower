@@ -1,11 +1,11 @@
 import type { TraceEvent, TraceFinding } from '../../../core/trace';
 import { Card } from '../chartParts';
+import { OTHER } from '../costRows';
 import { FlowChart } from './FlowChart';
 import type { FlowItem } from './flowModel';
+import { SEVERITIES } from './tiles';
 
-const OTHER = 'var(--dim)';
 const NOT_RECORDED = 'Not recorded';
-const SEVERITIES = ['high', 'medium', 'low'];
 const OUTCOME_NAMES: Record<NonNullable<TraceFinding['outcome']>, string> = {
   fixed: 'Fixed',
   postponed: 'Postponed',

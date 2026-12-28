@@ -26,7 +26,7 @@ export interface Tile {
   events: TraceEvent[];
 }
 
-const SEVERITIES: ('high' | 'medium' | 'low')[] = ['high', 'medium', 'low'];
+export const SEVERITIES: ('high' | 'medium' | 'low')[] = ['high', 'medium', 'low'];
 const FINISHED_DROP = 0.05;
 
 function barsOf(trend: Trend | undefined): Bar[] | undefined {

@@ -2,7 +2,7 @@ import type { TraceEvent } from '../../core/trace';
 import { busy } from './stats';
 
 const HUES = ['var(--cost-orange)', 'var(--cost-cyan)', 'var(--cost-pink)', 'var(--cost-violet)', 'var(--cost-yellow)'];
-const OTHER = 'var(--dim)';
+export const OTHER = 'var(--dim)';
 
 export interface ModelRow {
   model: string;

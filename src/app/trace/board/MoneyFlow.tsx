@@ -1,12 +1,12 @@
 import type { TraceEvent, TracePhase } from '../../../core/trace';
 import { Card } from '../chartParts';
+import { OTHER } from '../costRows';
 import { costOf } from '../stats';
 import { usd } from '../time';
 import { countOf } from '../words';
 import { FlowChart } from './FlowChart';
 import { foldStage, type FlowItem } from './flowModel';
 
-const OTHER = 'var(--dim)';
 const FINISHED = 'Finished';
 const DID_NOT_FINISH = 'Did not finish';
 const OTHER_AGENTS = 'other agents';
