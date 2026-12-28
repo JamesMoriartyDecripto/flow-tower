@@ -46,7 +46,7 @@ export function callTime(ms: number): string {
   return duration(ms);
 }
 
-/** A cost in words: "unknown", "$1.234", or "at least $1.234" when some runs have no cost. */
+/** A cost in words: "unknown", "$1.23", or "at least $1.23" when some runs have no cost. */
 export function costText({ known, unknown }: Cost): string {
   if (known === undefined) return 'unknown';
   return `${unknown > 0 ? 'at least ' : ''}${usd(known)}`;

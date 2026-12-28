@@ -31,7 +31,7 @@ describe('improvements: answers cut at the limit', () => {
     const [first] = improvements([phase('Write', 'work', [cutRun('a'), cutRun('b'), event('c', 1, 2, { run: run({ steps: [freeCall()], cost: 0.01 }) })])]);
     expect(first).toMatchObject({
       text: 'Raise the answer limit of writer, or give it less to read.',
-      why: '2 answers were cut short: $0.067, 87% of the cost.',
+      why: '2 answers were cut short: $0.0670, 87% of the cost.',
     });
   });
 
@@ -43,7 +43,7 @@ describe('improvements: answers cut at the limit', () => {
   it('proposes it for one cut call whose run was lost', () => {
     const lost = event('a', 0, 1, { failed: true, run: run({ agent: 'writer', steps: [cutCall(0.02)], cost: 0.02 }) });
     const [first] = improvements([phase('Write', 'work', [lost])]);
-    expect(first).toMatchObject({ text: 'Raise the answer limit of writer, or give it less to read.', why: '1 answer was cut short: $0.020, 100% of the cost. 1 run was lost for good.' });
+    expect(first).toMatchObject({ text: 'Raise the answer limit of writer, or give it less to read.', why: '1 answer was cut short: $0.0200, 100% of the cost. 1 run was lost for good.' });
   });
 
   it('names the agents with cut calls, joined with and', () => {
@@ -61,14 +61,14 @@ describe('improvements: late review rounds', () => {
 
   it('asks whether review 2 is needed when its objections were all dropped', () => {
     const [first] = improvements([round('Review 1', 'fixed', 0.01), round('Review 2', 'dropped', 0.056)]);
-    expect(first).toMatchObject({ text: 'Check whether review 2 is needed.', why: 'It cost $0.056 and none of its objections was fixed.' });
+    expect(first).toMatchObject({ text: 'Check whether review 2 is needed.', why: 'It cost $0.0560 and none of its objections was fixed.' });
   });
 
   it('names the two later rounds and counts their cost when there are three rounds', () => {
     const later = improvements([round('R1', 'fixed', 0.01), round('R2', 'dropped', 0.02), round('R3', 'dropped', 0.03)]);
     expect(later.find((i) => i.text.startsWith('Check'))).toMatchObject({
       text: 'Check whether reviews 2 and 3 are needed.',
-      why: 'They cost $0.050 and none of their objections was fixed.',
+      why: 'They cost $0.0500 and none of their objections was fixed.',
     });
   });
 
@@ -94,27 +94,27 @@ describe('improvements: late review rounds', () => {
 
   it('says the cost is at least the recorded part when only some later rounds record one', () => {
     const [first] = improvements([round('R1', 'fixed', 0.01), round('R2', 'dropped', 0.02), round('R3', 'dropped', undefined)]);
-    expect(first.why).toBe('They cost at least $0.020 and none of their objections was fixed.');
+    expect(first.why).toBe('They cost at least $0.0200 and none of their objections was fixed.');
   });
 
   it('says the cost is at least the recorded part when one run of a late round has no cost', () => {
     const priced = event('R2a', 0, 1, { run: run({ verdict: 'changes', cost: 0.02, findings: [{ id: 'f', severity: 'medium', what: 'x', outcome: 'dropped' }] }) });
     const unpriced = event('R2b', 1, 2, { run: run({ verdict: 'changes', cost: undefined, findings: [{ id: 'g', severity: 'medium', what: 'y', outcome: 'dropped' }] }) });
     const [first] = improvements([round('R1', 'fixed', 0.01), phase('R2', 'review', [priced, unpriced])]);
-    expect(first.why).toBe('It cost at least $0.020 and none of its objections was fixed.');
+    expect(first.why).toBe('It cost at least $0.0200 and none of its objections was fixed.');
   });
 
   it('counts a failed run that has a verdict once, as a lost answer', () => {
     const failed = event('R2', 0, 1, { failed: true, run: run({ verdict: 'changes', cost: 0.02, findings: [{ id: 'f', severity: 'medium', what: 'x', outcome: 'dropped' }] }) });
     const [first] = improvements([round('R1', 'fixed', 0.01), phase('R2', 'review', [failed])]);
-    expect(first.why).toBe('It cost $0.020 and none of its objections was fixed. 1 of its 1 answers was lost.');
+    expect(first.why).toBe('It cost $0.0200 and none of its objections was fixed. 1 of its 1 answers was lost.');
   });
 
   it('counts the answers of a late round as the runs that did not fail plus the lost ones', () => {
     const ok = event('R2a', 0, 1, { run: run({ verdict: 'changes', cost: 0.01, findings: [{ id: 'f', severity: 'medium', what: 'x', outcome: 'dropped' }] }) });
     const failed = event('R2b', 1, 2, { failed: true, run: run({ verdict: 'changes', cost: 0.01, findings: [{ id: 'g', severity: 'medium', what: 'y', outcome: 'dropped' }] }) });
     const [first] = improvements([round('R1', 'fixed', 0.01), phase('R2', 'review', [ok, failed])]);
-    expect(first.why).toBe('It cost $0.020 and none of its objections was fixed. 1 of its 2 answers was lost.');
+    expect(first.why).toBe('It cost $0.0200 and none of its objections was fixed. 1 of its 2 answers was lost.');
   });
 });
 

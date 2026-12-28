@@ -31,8 +31,8 @@ describe('time chart', () => {
     const events = [run('coder', 0, MIN, {}, 0.5), run('coder', MIN, 2 * MIN, {}, 1.25)];
     const html = renderToStaticMarkup(h(TimeChart, { phases: [phase('build', events)], hues, onPick: () => {} }));
     expect(html.match(/role="button"/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(html).toContain('$0.500');
-    expect(html).toContain('$1.250');
+    expect(html).toContain('$0.50');
+    expect(html).toContain('$1.25');
   });
 
   it('says a failed run did not finish', () => {

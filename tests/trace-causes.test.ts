@@ -26,7 +26,7 @@ describe('wrong', () => {
       ev('c', 5, 6, { run: run({ agent: 'coder', cost: 1 }) }),
     ];
     expect(wrong(events)).toEqual([
-      { text: 'coder: 2 of 3 runs did not finish (stopped at the step limit), $0.750.', events: [events[0], events[1]], cost: 0.75 },
+      { text: 'coder: 2 of 3 runs did not finish (stopped at the step limit), $0.75.', events: [events[0], events[1]], cost: 0.75 },
     ]);
   });
 
@@ -41,7 +41,7 @@ describe('wrong', () => {
       ev('other', 11, 12, { run: run({ agent: 'coder', outcome: 'crash' }), failed: true }),
     ];
     expect(wrong(events).map((p) => p.text)).toEqual([
-      'reviewer: 4 of 5 runs did not finish (2 crashed, 2 gave an empty answer), $0.039.',
+      'reviewer: 4 of 5 runs did not finish (2 crashed, 2 gave an empty answer), $0.0390.',
       'coder: 1 of 1 run did not finish (crashed).',
     ]);
   });
@@ -123,7 +123,7 @@ describe('wrong', () => {
     const cheap = [ev('a', 1, 2, { kind: 'install', failed: true }), ev('b', 3, 4, { kind: 'install', failed: true })];
     const dear = ev('c', 5, 6, { run: run({ agent: 'coder', outcome: 'crash', cost: 2 }), failed: true });
     const texts = wrong([...cheap, dear]).map((p) => p.text);
-    expect(texts).toEqual(['coder: 1 of 1 run did not finish (crashed), $2.000.', 'install: 2 script steps failed.']);
+    expect(texts).toEqual(['coder: 1 of 1 run did not finish (crashed), $2.00.', 'install: 2 script steps failed.']);
   });
 
   it('returns nothing for a job with no reviews and nothing failed', () => {

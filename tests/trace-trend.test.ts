@@ -29,7 +29,7 @@ describe('trace trend: how the last jobs of a tower move', () => {
       ['j3', 3],
       ['j4', 4],
     ]);
-    expect(result?.text(4)).toBe('$4.000');
+    expect(result?.text(4)).toBe('$4.00');
   });
 
   it('keeps the last 20 jobs in order of start', () => {

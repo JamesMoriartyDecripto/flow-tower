@@ -53,7 +53,7 @@ describe('feed lines of two files with the same last two parts', () => {
 
 describe('nowLines', () => {
   it('says the model is awaited for a call, with its calls and cost so far', () => {
-    expect(nowLines(working({ now: call(), calls: 2, cost: 0.5 }))).toEqual(['Ana (m1)', 'waiting for the model · 2 calls · $0.500 so far']);
+    expect(nowLines(working({ now: call(), calls: 2, cost: 0.5 }))).toEqual(['Ana (m1)', 'waiting for the model · 2 calls · $0.50 so far']);
   });
 
   it('names the tool and its target for a tool step', () => {

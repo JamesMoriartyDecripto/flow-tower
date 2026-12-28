@@ -78,7 +78,7 @@ describe('trace report counts', () => {
 
 describe('trace report costs', () => {
   it('says at least when some run has no recorded cost', () => {
-    expect(overview(view()).cost).toBe('at least $0.750');
+    expect(overview(view()).cost).toBe('at least $0.75');
   });
 
   it('says no outcome is recorded for an objection without one', () => {
@@ -161,8 +161,8 @@ describe('trace report answers', () => {
 
   it('gives each node its runs, finished runs, cost, lost cost, objections raised and right', () => {
     expect(figures(view(), 'nodes').groups[0].rows).toEqual([
-      { label: 'agent coder', value: '2 runs, 2 finished, cost at least $0.500, lost $0.000, 0 objections raised, 0 right' },
-      { label: 'agent reviewer', value: '1 run, 1 finished, cost $0.250, lost $0.000, 1 objection raised, 0 right' },
+      { label: 'agent coder', value: '2 runs, 2 finished, cost at least $0.50, lost $0.00, 0 objections raised, 0 right' },
+      { label: 'agent reviewer', value: '1 run, 1 finished, cost $0.25, lost $0.00, 1 objection raised, 0 right' },
     ]);
   });
 
@@ -196,7 +196,7 @@ describe('trace report range', () => {
     expect(overview(narrow).phases).toHaveLength(2);
     expect(overview(narrow).in_view).toBe('a part');
     const rows = figures(narrow, 'cost').groups[0].rows;
-    expect(rows.find((r) => r.label === 'Build')?.value).toBe('at least $0.500');
+    expect(rows.find((r) => r.label === 'Build')?.value).toBe('at least $0.50');
     expect(rows.find((r) => r.label === 'Review')).toBeUndefined();
   });
 });

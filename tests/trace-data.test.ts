@@ -23,7 +23,7 @@ describe('dataRows', () => {
     const rows = dataRows([event({}, { model: 'gpt', cost: 0.5 }), event({ id: 'p', kind: 'note', title: 'Said' })], 'events', phases);
     expect(rows).toHaveLength(2);
     expect(rows[0].cells.duration.text).toBe('1.0 s');
-    expect(rows[0].cells.cost.text).toBe('$0.500');
+    expect(rows[0].cells.cost.text).toBe('$0.50');
     expect(rows[0].cells.model.text).toBe('gpt');
     expect(rows[1].cells.cost.text).toBe('');
   });
@@ -34,7 +34,7 @@ describe('dataRows', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].cells.name.text).toBe('read');
     expect(rows[0].cells.duration.text).toBe('2.0 s');
-    expect(rows[0].cells.cost.text).toBe('$0.200');
+    expect(rows[0].cells.cost.text).toBe('$0.20');
     expect(rows[0].cells.inputTokens.text).toBe('10');
     expect(rows[0].cells.result.text).toBe('ok');
     expect(rows[1].cells.target.text).toBe('a.ts');

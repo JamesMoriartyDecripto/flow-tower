@@ -36,8 +36,8 @@ describe('trace board top: the tiles of a job', () => {
     const jobs = [...earlier, now];
     const list = tiles([event({ run: run({ cost: 0.2 }) })], trend(now, jobs), compare(now, jobs));
     const cost = tile(list, 'Cost');
-    expect(cost.value).toBe('$0.200');
-    expect(cost.line).toBe('usual $1.000');
+    expect(cost.value).toBe('$0.20');
+    expect(cost.line).toBe('usual $1.00');
     expect(cost.tone).toBe('good');
     expect(cost.direction).toBe('down');
   });
