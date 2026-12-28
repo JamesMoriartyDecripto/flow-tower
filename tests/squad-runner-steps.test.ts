@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { env } from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { makeDeps } from '../tools/squad/runner-deps.mjs';
@@ -47,6 +47,17 @@ describe('steps red', () => {
     expect(r.red?.failure.startsWith(`RED after step 02-parse: see ${log}\n`)).toBe(true);
     expect(r.red?.failure).toContain('log line 100');
     expect(r.red?.failure).toContain('log line 41');
+    expect(r.red?.failure).not.toContain('log line 40\n');
+  });
+
+  it('reads the log when the printed path has a double slash after the temp folder', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'squad-7-'));
+    writeFileSync(join(folder, 'check-02-parse.log'), Array.from({ length: 100 }, (_, i) => `log line ${i + 1}`).join('\n'));
+    const printed = `${tmpdir()}//${basename(folder)}/check-02-parse.log`;
+    const { deps } = setup({ status: 1, stdout: `RED after step 02-parse: see ${printed}\n` });
+    const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    expect(r.red?.failure.startsWith(`RED after step 02-parse: see ${printed}\n`)).toBe(true);
+    expect(r.red?.failure).toContain('log line 100');
     expect(r.red?.failure).not.toContain('log line 40\n');
   });
 

@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { env } from 'node:process';
 import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
@@ -71,7 +71,8 @@ function redOf(tail, issue) {
   const m = RED_LINE.exec(line);
   if (!m) return null;
   const [, step, why] = m;
-  const log = /^see (.+)$/.exec(why)?.[1];
+  const printed = /^see (.+)$/.exec(why)?.[1];
+  const log = printed && resolve(printed);
   const ownLog = log && basename(log) === `check-${step}.log` && basename(dirname(log)).startsWith(`squad-${issue}-`)
     && dirname(dirname(log)) === tmpdir() && !isNotRegular(log);
   let text = '';
