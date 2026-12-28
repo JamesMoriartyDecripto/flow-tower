@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun, TraceStep } from '../src/core/trace';
 import { AnalysisModels } from '../src/app/trace/AnalysisModels';
-import { contextLines, cutAnswers, modelSpeed } from '../src/app/trace/modelCalls';
+import { cachedShare, callRates, contextLines, cutAnswers, modelSpeed } from '../src/app/trace/modelCalls';
 
 function call(start: number, end: number, extra: Partial<TraceStep> = {}): TraceStep {
   return { kind: 'call', name: 'call', failed: false, start, end, tone: 'read', cut: false, ...extra };
@@ -68,16 +68,43 @@ describe('cut answers', () => {
 });
 
 describe('context lines', () => {
-  it('leaves out a run with 4 calls and keeps one with 5', () => {
-    const four = runEvent('a', 0, run('coder', [1, 2, 3, 4].map((n, i) => call(i, i + 1, { inputTokens: n }))));
-    const five = runEvent('b', 10, run('coder', [1, 2, 3, 4, 5].map((n, i) => call(i, i + 1, { inputTokens: n }))));
-    expect(contextLines([four, five])).toEqual([{ event: five, points: [1, 2, 3, 4, 5] }]);
+  it('leaves out a run with 2 calls and keeps one with 3', () => {
+    const two = runEvent('a', 0, run('coder', [1, 2].map((n, i) => call(i, i + 1, { inputTokens: n }))));
+    const three = runEvent('b', 10, run('coder', [1, 2, 3].map((n, i) => call(i, i + 1, { inputTokens: n }))));
+    expect(contextLines([two, three])).toEqual([{ event: three, points: [1, 2, 3] }]);
   });
 
   it('keeps the runs in time order', () => {
     const late = runEvent('late', 100, run('coder', [1, 2, 3, 4, 5].map((n, i) => call(i, i + 1, { inputTokens: n }))));
     const early = runEvent('early', 0, run('coder', [1, 2, 3, 4, 5].map((n, i) => call(i, i + 1, { inputTokens: n }))));
     expect(contextLines([late, early]).map((l) => l.event.id)).toEqual(['early', 'late']);
+  });
+});
+
+describe('call rates', () => {
+  it('lists the models with most calls first and gives each its usual rate', () => {
+    const coder = runEvent('a', 0, run('coder', [call(0, 2000, { outputTokens: 100 })], 'opus'));
+    const tester = runEvent('b', 0, run('tester', [call(0, 2000, { outputTokens: 200 }), call(0, 2000, { outputTokens: 400 })], 'haiku'));
+    const rates = callRates([coder, tester]);
+    expect(rates.map((r) => r.model)).toEqual(['haiku', 'opus']);
+    expect(rates[0].usual).toBe(100);
+    expect(rates[1].usual).toBe(50);
+  });
+
+  it('leaves out a model with no rated call', () => {
+    expect(callRates([runEvent('a', 0, run('coder', [call(0, 400, { outputTokens: 300 })]))])).toEqual([]);
+  });
+});
+
+describe('cached share', () => {
+  it('gives the share of input tokens read from the cache', () => {
+    const e = runEvent('a', 0, { ...run('coder', []), inputTokens: 1000, cachedTokens: 850 });
+    expect(cachedShare(e)).toBe(0.85);
+  });
+
+  it('gives nothing when the cache is not recorded or the input is 0', () => {
+    expect(cachedShare(runEvent('a', 0, { ...run('coder', []), inputTokens: 1000 }))).toBeUndefined();
+    expect(cachedShare(runEvent('b', 0, { ...run('coder', []), inputTokens: 0, cachedTokens: 0 }))).toBeUndefined();
   });
 });
 

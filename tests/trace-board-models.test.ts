@@ -1,0 +1,77 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { TraceEvent, TraceRun, TraceStep } from '../src/core/trace';
+import { ContextChart } from '../src/app/trace/board/ContextChart';
+import { SpeedChart } from '../src/app/trace/board/SpeedChart';
+
+function call(start: number, end: number, extra: Partial<TraceStep> = {}): TraceStep {
+  return { kind: 'call', name: 'call', failed: false, start, end, tone: 'read', cut: false, ...extra };
+}
+
+function run(agent: string, steps: TraceStep[], extra: Partial<TraceRun> = {}): TraceRun {
+  return { agent, model: 'm', calls: steps.length, rebuilt: false, inputs: [], steps, files: [], findings: [], ...extra };
+}
+
+function runEvent(id: string, title: string, r: TraceRun): TraceEvent {
+  return { id, phase: 0, who: 'model', kind: 'run', title, start: 0, end: 1e5, failed: false, run: r };
+}
+
+const noop = () => undefined;
+const hues = new Map([['coder', '#f00']]);
+
+describe('context chart', () => {
+  it('renders nothing when no run has 3 calls that record input tokens', () => {
+    const e = runEvent('a', 'two', run('coder', [1, 2].map((n, i) => call(i, i + 1, { inputTokens: n }))));
+    expect(renderToStaticMarkup(createElement(ContextChart, { events: [e], hues, onPick: noop }))).toBe('');
+  });
+
+  it('counts the runs with 3 calls or more and names the largest share from the cache', () => {
+    const big = runEvent('big', 'big run', run('coder', [1000, 2000, 5000].map((n, i) => call(i, i + 1, { inputTokens: n })), { inputTokens: 1000, cachedTokens: 850 }));
+    const small = runEvent('small', 'small run', run('coder', [1, 2, 3].map((n, i) => call(i, i + 1, { inputTokens: n }))));
+    const html = renderToStaticMarkup(createElement(ContextChart, { events: [small, big], hues, onPick: noop }));
+    expect(html).toContain('Tokens sent at each call, for the 2 runs with 3 calls or more. In the largest, 85% came from the cache.');
+    expect(html).toContain('first call');
+    expect(html).toContain('call 3');
+  });
+
+  it('tips the largest last call with its agent, title and the calls it had', () => {
+    const big = runEvent('big', 'big run', run('coder', [1000, 2000, 46000].map((n, i) => call(i, i + 1, { inputTokens: n }))));
+    const more = runEvent('more', 'more', run('coder', [1, 2, 3].map((n, i) => call(i, i + 1, { inputTokens: n }))));
+    const html = renderToStaticMarkup(createElement(ContextChart, { events: [more, big], hues, onPick: noop }));
+    expect(html).toContain('data-tip="coder, big run: 46k tokens at the last of 3 calls"');
+    expect(html).toContain('big run 46k');
+  });
+
+  it('shows only the 40 largest runs when there are more than 40', () => {
+    const events = Array.from({ length: 41 }, (_, k) =>
+      runEvent(`r${k}`, `run ${k}`, run('coder', [1, 2, 3].map((n, i) => call(i, i + 1, { inputTokens: n * (k + 1) })))),
+    );
+    const html = renderToStaticMarkup(createElement(ContextChart, { events, hues, onPick: noop }));
+    expect(html).toContain('the 40 largest of 41 runs');
+    expect(html.match(/class="mark pick"/g)?.length).toBe(40);
+  });
+});
+
+describe('speed chart', () => {
+  it('renders nothing when no call has a rate', () => {
+    const e = runEvent('a', 'a', run('coder', [call(0, 400, { outputTokens: 300 })], { model: 'opus' }));
+    expect(renderToStaticMarkup(createElement(SpeedChart, { events: [e], hues, onPick: noop }))).toBe('');
+  });
+
+  it('tips each call with its agent and tokens a second', () => {
+    const e = runEvent('a', 'a', run('coder', [call(0, 1000, { outputTokens: 211 })], { model: 'opus' }));
+    const html = renderToStaticMarkup(createElement(SpeedChart, { events: [e], hues, onPick: noop }));
+    expect(html).toContain('data-tip="coder: 211 tokens a second"');
+    expect(html).toContain('opus');
+    expect(html).toContain('How fast was each model?');
+  });
+
+  it('draws a model with more than 60 calls as one row with its usual rate', () => {
+    const steps = Array.from({ length: 61 }, (_, i) => call(i, i + 1000, { outputTokens: 211 }));
+    const e = runEvent('a', 'a', run('coder', steps, { model: 'opus' }));
+    const html = renderToStaticMarkup(createElement(SpeedChart, { events: [e], hues, onPick: noop }));
+    expect(html).toContain('data-tip="opus: usually 211 tokens a second, over 61 calls"');
+    expect(html).not.toContain('data-tip="coder: 211 tokens a second"');
+  });
+});
