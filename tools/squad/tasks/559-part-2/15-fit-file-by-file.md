@@ -2,7 +2,7 @@
 
 Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines; never rewrite or empty an existing test file (append new cases; an existing case changes only where this task says so).
 Read tools/squad/pack.mjs, tests/squad-pack.test.ts.
-Start editing after reading the files below: they are all you need, and no other reader of these names exists.
+Start editing after reading the files above: they are all you need, and no other reader of these names exists.
 Reuse: `fileBlocks`, `bytes` and `limit` in pack.mjs.
 Verify: `run typecheck`, then `run test` on the test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after.
 
