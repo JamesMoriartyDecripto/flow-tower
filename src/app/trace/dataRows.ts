@@ -1,3 +1,4 @@
+import { count } from '../../core/numbers';
 import type { TraceEvent, TracePhase, TraceRun, TraceStep } from '../../core/trace';
 import { callTime } from './words';
 import { clock, usd } from './time';
@@ -76,8 +77,8 @@ function eventCells(e: TraceEvent, phases: TracePhase[]): Cells {
     target: text(e.step),
     duration: num(e.end - e.start, callTime),
     cost: num(run?.cost, usd),
-    inputTokens: num(run?.inputTokens),
-    outputTokens: num(run?.outputTokens),
+    inputTokens: num(run?.inputTokens, count),
+    outputTokens: num(run?.outputTokens, count),
     result: text(resultOf(e.failed, run?.steps.some((s) => s.cut) ?? false)),
   };
 }
@@ -93,8 +94,8 @@ function stepCells(e: TraceEvent, run: TraceRun, s: TraceStep, phases: TracePhas
     target: text(s.target),
     duration: num(s.end - s.start, callTime),
     cost: num(s.cost, usd),
-    inputTokens: num(s.inputTokens),
-    outputTokens: num(s.outputTokens),
+    inputTokens: num(s.inputTokens, count),
+    outputTokens: num(s.outputTokens, count),
     result: text(resultOf(s.failed, s.cut)),
   };
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { count } from '../../core/numbers';
 import type { TraceEvent, TracePhase } from '../../core/trace';
 import { COLUMNS, dataRows, filterRows, sortRows, type Column, type Level, type Row } from './dataRows';
 import { NodeTable, type TowerShape } from './NodeTable';
@@ -50,7 +51,7 @@ export function AnalysisData({ events, phases, tower, onOpen, onNode }: Props) {
         {level !== 'parts' && (
           <>
             <input type="search" aria-label="Search the rows" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <span className="dim">{`${rows.length} of ${all.length}`}</span>
+            <span className="dim">{`${count(rows.length)} of ${count(all.length)}`}</span>
           </>
         )}
       </div>

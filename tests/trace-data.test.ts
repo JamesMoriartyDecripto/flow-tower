@@ -42,6 +42,12 @@ describe('dataRows', () => {
     expect(rows[1].cells.result.text).toBe('failed');
   });
 
+  it('shows the token counts with a comma between thousands and sorts on the plain number', () => {
+    const rows = dataRows([event({}, { steps: [step({ inputTokens: 122185 })] })], 'steps', phases);
+    expect(rows[0].cells.inputTokens.text).toBe('122,185');
+    expect(rows[0].cells.inputTokens.value).toBe(122185);
+  });
+
   it('shows the name of the event phase, and sorts the phases by their number', () => {
     const rows = dataRows([event({ id: 'a', phase: 1 }), event({ id: 'b', phase: 0 })], 'events', phases);
     expect(rows[0].cells.phase.text).toBe('Build');
