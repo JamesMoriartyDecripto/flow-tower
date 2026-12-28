@@ -11,7 +11,6 @@ interface Gap {
   after: TraceEvent;
 }
 
-/** The time with nothing running between `events`, each gap with the event that ended it. */
 function gapsOf(events: TraceEvent[]): Gap[] {
   const sorted = [...events].sort((a, b) => a.start - b.start);
   const gaps: Gap[] = [];

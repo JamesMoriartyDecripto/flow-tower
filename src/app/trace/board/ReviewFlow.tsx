@@ -34,7 +34,6 @@ export function reviewItems(events: TraceEvent[], hues: Map<string, string>): Fl
   return [...byPath.values()];
 }
 
-/** The order of each stage: agents by count, severities high to low, then the outcomes. */
 function reviewOrders(items: FlowItem<TraceEvent>[]): string[][] {
   const totals = new Map<string, number>();
   for (const it of items) totals.set(it.path[0], (totals.get(it.path[0]) ?? 0) + it.value);

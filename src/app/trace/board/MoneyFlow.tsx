@@ -38,7 +38,6 @@ export function moneyItems(phases: TracePhase[], hues: Map<string, string>): Flo
   return single ? byAgent : foldStage(byAgent, 1, 7, OTHER_PHASES);
 }
 
-/** The order of each stage: agents by cost, phases in the order of the job, then the ends. */
 function moneyOrders(items: FlowItem<TraceEvent>[], phases: TracePhase[]): string[][] {
   const totals = new Map<string, number>();
   for (const it of items) totals.set(it.path[0], (totals.get(it.path[0]) ?? 0) + it.value);

@@ -7,7 +7,6 @@ const BAR_H = 46;
 const SHARE_H = 14;
 const CUT_AT = 2.6;
 
-/** The drawing at the right of a tile: its bars against the usual value, or its share as one bar. */
 function Drawing({ tile, onJob }: { tile: Tile; onJob: (job: TraceJobSummary) => void }) {
   if (tile.bars && tile.usual !== undefined) {
     const usual = tile.usual;

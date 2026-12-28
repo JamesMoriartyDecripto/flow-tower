@@ -8,7 +8,6 @@ import { LANE_ROW, lastRunBefore, laneHeight, rowHeight } from './timeLayout';
 
 type Time = ReturnType<typeof axis>;
 
-/** The run's tooltip: its event lines, then its cost when it is known, joined on one line. */
 function runTip(run: TraceEvent): string {
   const lines = eventLabel(run);
   if (run.run?.cost !== undefined) lines.push(usd(run.run.cost));
