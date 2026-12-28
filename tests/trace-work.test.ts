@@ -92,6 +92,16 @@ describe('fileTable', () => {
     expect(table.hiddenPhases).toBe(8);
   });
 
+  it('leaves out a file edited only in phases that are not among the last eight shown', () => {
+    const phases = Array.from({ length: 12 }, (_, i) =>
+      phase(`Fix ${i}`, [runEvent(`e${i}`, { files: [i < 2 ? 'src/old.ts' : `src/n${i}.ts`] })]),
+    );
+    const table = fileTable(phases);
+    expect(table.phases).toEqual(['Fix 4', 'Fix 5', 'Fix 6', 'Fix 7', 'Fix 8', 'Fix 9', 'Fix 10', 'Fix 11']);
+    expect(table.rows.map((r) => r.file)).not.toContain('src/old.ts');
+    expect(table.files).toBe(11);
+  });
+
   it('keeps every phase when there are eight or fewer, touched or not', () => {
     const phases = [phase('Work', [runEvent('a', { files: ['src/a.ts'] })]), phase('Review', [])];
     const table = fileTable(phases);

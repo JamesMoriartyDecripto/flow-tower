@@ -65,8 +65,9 @@ function withoutLine(fileRef: string): string {
 
 /**
  * Per file, each phase: the runs that edited it, the objections that name it and the runs behind them.
- * Files come first by the phases after their first edit that edited them again, then by objections, then by runs that edited them.
- * At most 12 files; with more than 8 phases, only those where a listed file was touched, the last 8 of them.
+ * With more than 8 phases, only the last 8 where any file was edited or named are shown.
+ * Files are ranked over those phases by the phases after their first edit that edited them again, then by objections, then by edits.
+ * A file with nothing in the shown phases is left out, and at most 12 are listed; `files` counts every file.
  */
 export function fileTable(phases: TracePhase[]): FileTable {
   const byFile = new Map<string, FileCell[]>();
@@ -92,13 +93,14 @@ export function fileTable(phases: TracePhase[]): FileTable {
   const again = (cells: FileCell[]) => Math.max(0, editedIn(cells) - 1);
   const objections = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.objections, 0);
   const editRuns = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.edits, 0);
-  const listed = [...byFile]
-    .sort(([, a], [, b]) => again(b) - again(a) || objections(b) - objections(a) || editRuns(b) - editRuns(a))
-    .slice(0, FILE_ROWS);
-  const touched = (i: number) => listed.some(([, cells]) => cells[i].edits + cells[i].objections > 0);
   const all = phases.map((_, i) => i);
-  const shown = phases.length > PHASE_COLUMNS ? all.filter(touched).slice(-PHASE_COLUMNS) : all;
-  const rows = listed.map(([file, cells]) => ({ file, cells: shown.map((i) => cells[i]) }));
+  const touchedIn = (i: number) => [...byFile.values()].some((cells) => cells[i].edits + cells[i].objections > 0);
+  const shown = phases.length > PHASE_COLUMNS ? all.filter(touchedIn).slice(-PHASE_COLUMNS) : all;
+  const rows = [...byFile]
+    .map(([file, cells]) => ({ file, cells: shown.map((i) => cells[i]) }))
+    .filter((row) => row.cells.some((c) => c.edits + c.objections > 0))
+    .sort((a, b) => again(b.cells) - again(a.cells) || objections(b.cells) - objections(a.cells) || editRuns(b.cells) - editRuns(a.cells))
+    .slice(0, FILE_ROWS);
   return {
     phases: shown.map((i) => phases[i].name),
     rows,
