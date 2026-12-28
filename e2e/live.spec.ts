@@ -3,8 +3,8 @@ import { emit, expect, openProject, state, test, tower, ws } from './fixtures.ts
 import { workspaces } from './trace-helpers.ts';
 import { mockTraces } from './trace-data.ts';
 
-async function postLiveEvents(page: Page, messages: string[], mock?: { jobs: number }) {
-  const id = ws.projects.find((p) => p.startsWith('sre-incident/'))!;
+async function postLiveEvents(page: Page, { prefix, messages, mock }: { prefix: string; messages: string[]; mock?: { jobs: number } }) {
+  const id = ws.projects.find((p) => p.startsWith(prefix))!;
   const t = tower(id);
   const node = t.layers[1].nodes.find((n) => n.type === 'agent') ?? t.layers[1].nodes[0];
   if (mock) await mockTraces(page, { ...mock, tower: t.name });
@@ -15,8 +15,8 @@ async function postLiveEvents(page: Page, messages: string[], mock?: { jobs: num
   await panel.locator('button', { hasText: 'Clear' }).click();
 
   const tag = `e2e-${Date.now()}`;
-  const body = (message: string) => ({ kind: 'tool.start', source: tag, node: node.key, tower: t.id, message, call: tag });
-  await Promise.all(messages.map((message) => page.request.post('/api/events', { data: body(message) })));
+  const body = (message: string, i: number) => ({ kind: 'tool.start', source: tag, node: node.key, tower: t.id, message, call: `${tag}-${i}` });
+  await Promise.all(messages.map((message, i) => page.request.post('/api/events', { data: body(message, i) })));
   await expect(panel.locator('.feed-row')).toHaveCount(messages.length);
   return panel;
 }
@@ -55,7 +55,7 @@ test('live feed: mapped, error and unmapped events', async ({ page }) => {
 });
 
 test('the Live panel looks the same after Trace and Analysis were open', async ({ page }) => {
-  const panel = await postLiveEvents(page, ['short', 'long '.repeat(60)], { jobs: 1 });
+  const panel = await postLiveEvents(page, { prefix: 'docs-qa/', messages: ['short', 'long '.repeat(60)], mock: { jobs: 1 } });
   const row = panel.locator('.feed-row').first();
   const look = async () => ({
     height: (await row.boundingBox())!.height,
@@ -129,7 +129,7 @@ test('OTLP logs: tokens and cost per node, per tower and per project', async ({ 
 test('live panel at 683x384: the list keeps its height and long messages take two lines', async ({ page }) => {
   await page.setViewportSize({ width: 683, height: 384 });
   const long = 'long '.repeat(60);
-  const panel = await postLiveEvents(page, ['short', 'short', 'short', long, long, long]);
+  const panel = await postLiveEvents(page, { prefix: 'fraud-desk/', messages: ['short', 'short', 'short', long, long, long] });
 
   const shortRow = panel.locator('.feed-row').filter({ has: page.locator('.msg', { hasText: /^short$/ }) }).first();
   const longRow = panel.locator('.feed-row').filter({ has: page.locator('.msg', { hasText: 'long long' }) }).first();
