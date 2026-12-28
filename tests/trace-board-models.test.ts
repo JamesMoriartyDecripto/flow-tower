@@ -74,4 +74,19 @@ describe('speed chart', () => {
     expect(html).toContain('data-tip="opus: usually 211 tokens a second, over 61 calls"');
     expect(html).not.toContain('data-tip="coder: 211 tokens a second"');
   });
+
+  it('draws a band from the slowest to the fastest tenth for a model with more than 60 calls', () => {
+    const steps = Array.from({ length: 61 }, (_, i) => call(i, i + 1000, { outputTokens: 100 + i }));
+    const e = runEvent('a', 'a', run('coder', steps, { model: 'opus' }));
+    const html = renderToStaticMarkup(createElement(SpeedChart, { events: [e], hues, onPick: noop }));
+    expect(html).toContain('One dot for each call, or a band with eight calls in ten when they are many; the line is the middle value.');
+    expect(html).toContain('height="14" fill="var(--dim)" opacity="0.45"');
+  });
+
+  it('puts the model name over its line, so a long name starts at the left edge', () => {
+    const e = runEvent('a', 'a', run('coder', [call(0, 1000, { outputTokens: 211 })], { model: 'a-very-long-model-name' }));
+    const html = renderToStaticMarkup(createElement(SpeedChart, { events: [e], hues, onPick: noop }));
+    expect(html).toContain('<text x="8" y="16"');
+    expect(html).toContain('>a-very-long-model-name</text>');
+  });
 });

@@ -36,7 +36,7 @@ function durationOf(step: TraceStep): number {
 }
 
 /** The value at `share` of the sorted values, by nearest rank; undefined for none. */
-function rank(values: number[], share: number): number | undefined {
+export function rank(values: number[], share: number): number | undefined {
   if (values.length === 0) return undefined;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.ceil(share * sorted.length) - 1];
