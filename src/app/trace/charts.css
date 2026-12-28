@@ -18,7 +18,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--panel);
+  background: var(--panel-solid);
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -94,7 +94,8 @@
   max-width: 760px;
 }
 
-.trace-charts .card h2 {
+.trace-charts .card h2,
+.trace-charts .head h2 {
   margin: 0;
   font-size: 13px;
   line-height: 1.4;
