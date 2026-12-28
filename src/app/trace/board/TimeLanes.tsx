@@ -67,14 +67,13 @@ export function LaneRuns({
                 y={y + 1}
                 width={w}
                 height={h}
-                rx={3}
                 fill={hue}
                 fillOpacity={e.failed ? 0.25 : undefined}
                 stroke={e.failed ? 'var(--error)' : undefined}
                 strokeWidth={e.failed ? 2.5 : undefined}
               />
               {shown && (
-                <text x={at(p.left) + 3} y={y + 1 + h / 2 + 4} fill={e.failed ? 'var(--white)' : '#07162e'}>
+                <text x={at(p.left) + 3} y={y + 1 + h / 2 + 4} fill={e.failed ? 'var(--white)' : 'var(--bg)'}>
                   {label}
                 </text>
               )}

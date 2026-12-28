@@ -119,7 +119,7 @@ export function FlowChart<T>({
                   y={line.y}
                   textAnchor={p.anchor}
                   fill="var(--white)"
-                  stroke="#07162e"
+                  stroke="var(--bg)"
                   strokeWidth={5}
                   paintOrder="stroke"
                 >

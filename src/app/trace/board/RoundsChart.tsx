@@ -67,7 +67,7 @@ function roundRow(round: ReviewRound, top: number, width: number, max: number, o
               stroke={fixedOne ? undefined : 'var(--dim)'}
               strokeWidth={fixedOne ? undefined : 2.5}
             />
-            <text x={cx} y={cy + 5} textAnchor="middle" fontWeight={600} fill={fixedOne ? '#111' : 'var(--white)'}>
+            <text x={cx} y={cy + 5} textAnchor="middle" fontWeight={600} fill={fixedOne ? 'var(--bg)' : 'var(--white)'}>
               {objection.finding.severity[0].toUpperCase()}
             </text>
           </Mark>
