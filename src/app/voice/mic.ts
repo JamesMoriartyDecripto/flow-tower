@@ -1,6 +1,6 @@
 import type { Recorded } from './duplex';
 import { dbToPower, flatness, isSpeech, updateFloor, VOICE_BAND, type Sensitivity } from './noise';
-import { idleStep, onset, ONSET_WINDOW, PAUSE_MS, type VoicePause } from './takes';
+import { earlyStep, idleStep, MIN_SPEECH_MS, onset, ONSET_WINDOW, PAUSE_MS, type VoicePause } from './takes';
 
 /**
  * Microphone with end-of-speech detection, in every browser. A MediaRecorder runs all the time;
@@ -19,8 +19,12 @@ const TYPES: [mime: string, format: string][] = [
   ['audio/ogg;codecs=opus', 'ogg'], // Firefox
   ['audio/mp4', 'm4a'], // Safari
 ];
+// Label the audio with what the browser recorded (known once it ran), not with what was asked for.
+const packed = (chunks: Blob[], mime: string): [Blob, string] => {
+  const type = chunks[0].type || mime;
+  return [new Blob(chunks, { type }), TYPES.find(([t]) => type.startsWith(t.split(';')[0]))?.[1] ?? 'webm'];
+};
 const TICK_MS = 40;
-const MIN_SPEECH_MS = 200;
 const MAX_SPEECH_MS = 20_000;
 /** The noise floor is measured first: no speech is accepted while it is (the user rarely talks this soon). */
 const CALIBRATE_MS = 700;
@@ -32,6 +36,10 @@ export interface MicEvents {
   voice?(): void;
   /** A finished command; `at` is when its speech started and when the clip was cut (recording time). */
   clip(audio: Blob, format: string, at: Recorded): void;
+  /** The phrase so far, before the pause ends (takes.ts earlyStep); `at` as in `clip`. */
+  early?(audio: Blob, format: string, at: Recorded): void;
+  /** The user went on after an early copy: that copy is not the whole phrase. */
+  goesOn?(): void;
   /** The device went away (unplugged, taken by another app) or the recorder failed. */
   ended(): void;
 }
@@ -62,17 +70,21 @@ export async function openMic(
     const floor = new Float64Array(band.length); // the noise floor per bin
     const ratio = new Float64Array(band.length); // power over floor: steady noise is ~1 in every bin
     let closed = false;
+    let early: Recorded | undefined;
 
     const record = () => {
       const rec = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 32_000 } : undefined);
       const chunks: Blob[] = [];
-      const clip = { keep: false, at: performance.now(), speech: { from: 0, to: 0 } as Recorded };
-      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const clip = { keep: false, asked: false, at: performance.now(), speech: { from: 0, to: 0 } as Recorded };
+      rec.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+        if (!clip.asked) return;
+        clip.asked = false;
+        if (early && chunks.length) on.early?.(...packed(chunks, rec.mimeType), early);
+      };
       rec.onstop = () => {
         if (!clip.keep || !chunks.length) return;
-        // Label the clip with what the browser recorded (known once it ran), not with what was asked for.
-        const type = chunks[0].type || rec.mimeType;
-        on.clip(new Blob(chunks, { type }), TYPES.find(([t]) => type.startsWith(t.split(';')[0]))?.[1] ?? 'webm', clip.speech);
+        on.clip(...packed(chunks, rec.mimeType), clip.speech);
       };
       rec.onerror = () => { if (!closed) on.ended(); };
       rec.start();
@@ -87,6 +99,8 @@ export async function openMic(
     };
     const cut = (keep: boolean, speech?: Recorded) => {
       if (next) { discard(next); next = undefined; }
+      early = undefined;
+      current.clip.asked = false;
       current.clip.keep = keep;
       if (speech) current.clip.speech = speech;
       if (current.rec.state !== 'inactive') current.rec.stop(); // a failed recorder is already inactive
@@ -137,6 +151,9 @@ export async function openMic(
         on.speaking(false);
         cut(lastLoud - start >= MIN_SPEECH_MS, { from: start, to: now }); // a click or a cough is not a command
       } else {
+        const copy = earlyStep(now, speaking, start, lastLoud, loud, early !== undefined);
+        if (copy === 'send') { early = { from: start, to: now }; current.clip.asked = true; current.rec.requestData(); }
+        else if (copy === 'drop') { early = undefined; on.goesOn?.(); }
         const step = idleStep(now, current.clip.at, next?.clip.at, speaking);
         if (step === 'open') next = record();
         else if (step === 'swap' && next) { discard(current); current = next; next = undefined; }
