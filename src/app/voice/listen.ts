@@ -5,7 +5,7 @@ import { bargeIn, playedDuring, type Recorded } from './duplex';
 import type { Verdict } from './interrupt';
 import { isHallucination, otherScript, stripNoise } from './noise';
 import { isTourCommand, isTouring, stopTour } from './tour';
-import { transcribe as upload, type Transcript } from './transcribe';
+import type { Transcript } from './transcribe';
 
 /** What listen() needs from the session that recorded the clip (voice.ts builds it per clip). */
 export interface ListenDeps {
@@ -22,12 +22,12 @@ export interface ListenDeps {
 export interface Judged { text: string; out: Transcript; settleAfter?: true }
 
 /**
- * Uploads a clip and judges its text as soon as it is back: noise is dropped, a words-over-reply cut stops the
+ * Judges a clip's transcript as soon as it is back: noise is dropped, a words-over-reply cut stops the
  * reply here, and what remains is returned for handle(). Never rejects: the caller queues the result.
  */
-export async function listen(audio: Blob, format: string, at: Recorded, deps: ListenDeps): Promise<Judged | undefined> {
+export async function listen(transcript: Promise<Transcript>, at: Recorded, deps: ListenDeps): Promise<Judged | undefined> {
   try {
-    const out = await upload(audio, format);
+    const out = await transcript;
     if (!deps.live()) return undefined; // stopped while transcribing: the command no longer applies
     const text = stripNoise(out.text);
     // Our own reply caught by the mic, or what Whisper writes for noise ("Grazie.", "Thank you."): dropped

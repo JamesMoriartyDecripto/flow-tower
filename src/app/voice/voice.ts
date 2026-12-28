@@ -19,6 +19,7 @@ import { voiceUnavailable } from './unavailable';
 import { keepClip, playedDuring } from './duplex';
 import { createInterrupter } from './interrupt';
 import { listen } from './listen';
+import { createEarly } from './early';
 import { applyAliases, interrupted, judgeLast, loadMemory, notesForAgent, record, reviewIfDue } from './journal';
 
 export type VoiceStatus = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking';
@@ -77,6 +78,8 @@ const interrupter = createInterrupter({
   tooNoisy: () => flash('The speakers reach the microphone, so talking over a reply is off for now: lower the volume or use headphones. Esc stops a reply.'),
 });
 const interrupting = () => usePrefs.getState().voiceInterrupt && interrupter.enabled();
+/** The early copy of the phrase being spoken: its text serves for the clip when the phrase ends there (#553). */
+const early = createEarly();
 
 /**
  * The parser action for a transcript, from the store as it is now: a pending choice answers it, otherwise
@@ -201,6 +204,7 @@ async function start() {
   // A fresh session: no count or queue left over from a stopped one (its fetch may still be in flight).
   pending = 0;
   queue = Promise.resolve();
+  early.drop();
   interrupter.reset();
   tailHinted = false;
   languageHinted = false;
@@ -225,11 +229,17 @@ async function start() {
         if (!on) interrupter.speechEnd();
         if (mine === session) set({ status: status() });
       },
+      early: (audio, format, at) => {
+        if (mine !== session || !keepClip(at, interrupting())) return;
+        early.start(audio, format);
+      },
+      goesOn: () => early.drop(),
       clip: (audio, format, at) => {
         if (mine !== session) return; // the recorder's last clip can land just after a stop
         // Decided on when it was recorded, not when it would be transcribed: a clip recorded while the
         // reply played is the reply itself (laptop speakers), unless the user turned on interrupting by voice.
         if (!keepClip(at, interrupting())) {
+          early.drop();
           // Started just after the reply ended (not during it): the user was quick, tell them why it was missed.
           // During a tour the words that matter are the pause between layers, so the hint names that instead.
           if (!playedDuring(at, 0) && !tailHinted) {
@@ -242,7 +252,7 @@ async function start() {
         pending++;
         set({ status: status() });
         // The upload starts at once; only what comes after the text waits its turn in the queue.
-        const text = listen(audio, format, at, {
+        const text = listen(early.take(audio, format), at, {
           live: () => mine === session,
           interrupting,
           settle: interrupter.settle,
@@ -295,6 +305,7 @@ function stop() {
   turnAbort.abort();
   disarmAck();
   stopSpeaking();
+  early.drop();
   forget(); // one listening session is one conversation
   stopTour(); // the mic is off: a tour it was narrating ends with it
   clearAgentSearch();

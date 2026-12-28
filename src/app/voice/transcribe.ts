@@ -14,11 +14,12 @@ const base64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
 });
 
 /** Uploads one clip to /api/voice. The language is the one set in Settings, or none: Whisper detects it from the clip. */
-export async function transcribe(audio: Blob, format: string): Promise<Transcript> {
+export async function transcribe(audio: Blob, format: string, signal?: AbortSignal): Promise<Transcript> {
   const language = usePrefs.getState().voiceLanguage;
   const r = await fetch('/api/voice', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', [VOICE_HEADER]: '1' },
+    signal,
     // A hint helps short commands.
     body: JSON.stringify({ audio: await base64(audio), format, ...(language !== 'auto' && { language }) }),
   });
