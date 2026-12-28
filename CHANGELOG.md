@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Changed
 
 - Analysis is one page of charts, all open (#551). At the top: how the job ended, what to improve first and what it cost, five figures against the usual ones. Then what happened and what held it up, where the money went, why answers were cut short, whether the reviews helped, the dearest runs, the files that kept coming back, the tools, the context and the speed of the models. A click selects the events in the time bar; every event, call and part of the tower is in a table (#534).
+- Voice acts and answers sooner (#553). The work starts after 0.3 s of silence: when the pause ends, the text is usually ready, and the choice of the command and the first step of the answer are under way. A phrase that goes on drops all of it, so nothing runs on half a phrase or twice. Transcription asks the fastest provider first, still with zero data retention.
 - Analysis follows the browser's zoom and the width of its panel, so its text stays readable on a small screen (#534).
 - Header: YAML checks, microphone, LIVE and settings stay at the right edge at every width; on a small window they get shorter instead of scrolling away (#547).
 - The Layers panel grows down to the node types below it, and the layer in focus is always in view (#547).

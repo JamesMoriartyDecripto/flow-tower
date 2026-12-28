@@ -8,6 +8,10 @@ export type VoicePause = keyof typeof PAUSE_MS;
 /** Loud ticks needed within the last ONSET_WINDOW to call it voice: 160 ms of it in 240 ms, while a click or a key press is shorter. */
 export const ONSET_TICKS = 4;
 export const ONSET_WINDOW = 6;
+/** A speech shorter than this is a click or a cough, not a command. */
+export const MIN_SPEECH_MS = 200;
+/** Silence after which the speech so far is copied out early, so the text can be ready when the pause ends. */
+export const EARLY_MS = 300;
 
 /** `recent` holds one flag per tick, oldest first: true when that tick was loud. */
 export function onset(recent: boolean[]): boolean {
@@ -22,4 +26,13 @@ export function idleStep(now: number, currentAt: number, nextAt: number | undefi
   if (speaking) return nextAt === undefined ? 'keep' : 'drop';
   if (nextAt === undefined) return now - currentAt > IDLE_CUT_MS ? 'open' : 'keep';
   return now - nextAt >= OVERLAP_MS ? 'swap' : 'keep';
+}
+
+/**
+ * What the mic does with its early copy at one tick. `sent` is whether a copy is out and the user has
+ * not gone on since; `start` and `lastLoud` bound the speech so far.
+ */
+export function earlyStep(now: number, speaking: boolean, start: number, lastLoud: number, loud: boolean, sent: boolean): 'send' | 'drop' | 'keep' {
+  if (sent) return loud ? 'drop' : 'keep';
+  return speaking && now - lastLoud > EARLY_MS && lastLoud - start >= MIN_SPEECH_MS ? 'send' : 'keep';
 }

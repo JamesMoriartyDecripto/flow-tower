@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE_CUT_MS, idleStep, OVERLAP_MS, PAUSE_MS } from '../src/app/voice/takes';
+import { EARLY_MS, earlyStep, IDLE_CUT_MS, idleStep, MIN_SPEECH_MS, OVERLAP_MS, PAUSE_MS } from '../src/app/voice/takes';
 
 const TICK_MS = 40;
 
@@ -39,6 +39,32 @@ describe('silence rollover (takes.ts)', () => {
       if (speechAt >= OVERLAP_MS) expect(speechAt - kept).toBeGreaterThanOrEqual(OVERLAP_MS);
       else expect(kept).toBe(0);
     }
+  });
+
+  it('sends an early copy once the silence passes EARLY_MS, not before', () => {
+    expect(EARLY_MS).toBe(300);
+    // speech from 0 to 1000 ms, silent since 1000 ms
+    expect(earlyStep(1300, true, 0, 1000, false, false)).toBe('keep');
+    expect(earlyStep(1301, true, 0, 1000, false, false)).toBe('send');
+  });
+
+  it('sends no early copy for speech shorter than MIN_SPEECH_MS', () => {
+    expect(MIN_SPEECH_MS).toBe(200);
+    // 160 ms of speech, then 340 ms of silence
+    expect(earlyStep(1500, true, 1000, 1160, false, false)).toBe('keep');
+    // 200 ms of speech, then 301 ms of silence
+    expect(earlyStep(1501, true, 1000, 1200, false, false)).toBe('send');
+  });
+
+  it('sends one early copy per silence', () => {
+    expect(earlyStep(1400, true, 0, 1000, false, true)).toBe('keep');
+    expect(earlyStep(1500, true, 0, 1000, false, true)).toBe('keep');
+  });
+
+  it('drops the early copy when the user speaks again, and the next silence sends a new one', () => {
+    expect(earlyStep(1500, true, 0, 1500, true, true)).toBe('drop');
+    expect(earlyStep(1540, true, 0, 1500, false, false)).toBe('keep');
+    expect(earlyStep(1840, true, 0, 1500, false, false)).toBe('send');
   });
 
   it('sets the pause choices and the idle cut to the values in the spec', () => {

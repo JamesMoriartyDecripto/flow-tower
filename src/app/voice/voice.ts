@@ -1,24 +1,25 @@
 import { create } from 'zustand';
 import { usePrefs } from '../settings';
 import { useStore } from '../store';
-import { useTrace } from '../trace/store';
-import { isFixed, parseCommand, type VoiceAction } from './commands';
-import { decide, decideTrace, rememberReply, type Verdict } from './decide';
-import { pickOf } from './pick';
+import { type VoiceAction } from './commands';
+import { rememberReply, type Verdict } from './decide';
+import { parseNow, routeOf } from './route';
 import { followSentence } from './follow';
 import { execute, NOT_UNDERSTOOD } from './actions';
 import { openMic, type Mic } from './mic';
 import { ackLanguage, armAck, warmAck } from './ack';
-import { drained, firstAnswerAudio, firstAudio, converse, forget, holdSpeaking, isSpeaking, newReply, onPlaybackBlocked, resumeSpeaking, say, stopSpeaking, wantsAgent } from './agent';
+import { drained, firstAnswerAudio, firstAudio, holdSpeaking, isSpeaking, newReply, onPlaybackBlocked, resumeSpeaking, say, stopSpeaking } from './agent';
+import { converse, forget } from './turn';
 import { narrateLayer } from './narrate';
 import { narrateTower } from './narrate-tower';
 import { isTouring, stopTour, tourControl, type TourDeps } from './tour';
 import { clearAgentSearch } from './tools';
-import { workspace } from './toolset';
 import { voiceUnavailable } from './unavailable';
 import { keepClip, playedDuring } from './duplex';
 import { createInterrupter } from './interrupt';
 import { listen } from './listen';
+import { createEarly } from './early';
+import { askBoth, prepareAhead, stillRight, type Ahead } from './ahead';
 import { applyAliases, interrupted, judgeLast, loadMemory, notesForAgent, record, reviewIfDue } from './journal';
 
 export type VoiceStatus = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking';
@@ -77,23 +78,12 @@ const interrupter = createInterrupter({
   tooNoisy: () => flash('The speakers reach the microphone, so talking over a reply is off for now: lower the volume or use headphones. Esc stops a reply.'),
 });
 const interrupting = () => usePrefs.getState().voiceInterrupt && interrupter.enabled();
-
-/**
- * The parser action for a transcript, from the store as it is now: a pending choice answers it, otherwise
- * the command parser reads it. One place builds the context for both run() and handle()'s routing.
- * Undefined when no workspace is loaded: there is nothing to act on.
- */
-function parseNow(text: string): VoiceAction | undefined {
-  const s = useStore.getState();
-  const ws = s.workspace;
-  if (!ws) return undefined;
-  const options = useVoice.getState().options;
-  const pick = options && pickOf(text);
-  if (pick !== undefined && options![pick]) return options![pick].action;
-  const trace = useTrace.getState();
-  const traces = trace.job !== undefined || trace.opened.length > 0 || trace.jobs.length > 0;
-  return parseCommand(text, { ws, tower: ws.towers[s.stack[s.stack.length - 1]], library: s.library, space: workspace(), traces });
-}
+/** The early copy of the phrase being spoken: its text serves for the clip when the phrase ends there (#553). */
+const early = createEarly((heard) => {
+  if (pending > 0 || isSpeaking() || isTouring()) return undefined;
+  const { agent, options, decideAt } = useVoice.getState();
+  return prepareAhead(heard, { agent, options, decideAt });
+});
 
 /** What the guided tour (#275) needs from the session: the same speech, narration and caption as the rest. */
 const tourDeps: TourDeps = {
@@ -137,7 +127,7 @@ export const useVoice = create<VoiceState>((set, get) => ({
     void start();
   },
   run(text) {
-    const action = parseNow(text);
+    const action = parseNow(text, get().options);
     if (!action) return '';
     return act(text, action);
   },
@@ -201,6 +191,7 @@ async function start() {
   // A fresh session: no count or queue left over from a stopped one (its fetch may still be in flight).
   pending = 0;
   queue = Promise.resolve();
+  early.drop();
   interrupter.reset();
   tailHinted = false;
   languageHinted = false;
@@ -225,11 +216,17 @@ async function start() {
         if (!on) interrupter.speechEnd();
         if (mine === session) set({ status: status() });
       },
-      clip: (audio, format, at) => {
+      early: (audio, at) => {
+        if (mine !== session || !keepClip(at, interrupting())) return;
+        early.start(audio);
+      },
+      goesOn: () => early.drop(),
+      clip: (audio, at) => {
         if (mine !== session) return; // the recorder's last clip can land just after a stop
         // Decided on when it was recorded, not when it would be transcribed: a clip recorded while the
         // reply played is the reply itself (laptop speakers), unless the user turned on interrupting by voice.
         if (!keepClip(at, interrupting())) {
+          early.drop();
           // Started just after the reply ended (not during it): the user was quick, tell them why it was missed.
           // During a tour the words that matter are the pause between layers, so the hint names that instead.
           if (!playedDuring(at, 0) && !tailHinted) {
@@ -242,11 +239,12 @@ async function start() {
         pending++;
         set({ status: status() });
         // The upload starts at once; only what comes after the text waits its turn in the queue.
-        const text = listen(audio, format, at, {
+        const taken = early.take(audio);
+        const text = listen(taken.text, at, {
           live: () => mine === session,
           interrupting,
           settle: interrupter.settle,
-          parse: parseNow,
+          parse: (text) => parseNow(text, useVoice.getState().options),
           cutReply,
           stopped: () => useVoice.setState({ did: 'Stopped' }),
           flash,
@@ -258,9 +256,9 @@ async function start() {
         });
         queue = queue.then(async () => {
           const got = await text;
-          if (!got) return;
+          if (!got) { taken.ahead?.abort.abort(); return; }
           try {
-            await handle(got.text, mine, { sttMs: got.out.ms, sttCost: got.out.cost, language: got.out.language }, at.to);
+            await handle(got.text, mine, { sttMs: got.out.ms, sttCost: got.out.cost, language: got.out.language }, at.to, taken.ahead);
           } finally {
             if (got.settleAfter) interrupter.settle('real');
           }
@@ -295,6 +293,7 @@ function stop() {
   turnAbort.abort();
   disarmAck();
   stopSpeaking();
+  early.drop();
   forget(); // one listening session is one conversation
   stopTour(); // the mic is off: a tour it was narrating ends with it
   clearAgentSearch();
@@ -322,7 +321,7 @@ interface Heard { sttMs?: number; sttCost?: number; language?: string }
  * understand goes to the agent too. Whisper writes something even for noise ("Grazie.", "Thank you."):
  * those name nothing, and only an understood command or an answer keeps the mic alive.
  */
-async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?: number) {
+async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?: number, ahead?: Ahead) {
   const heardAt = performance.now();
   judgeLast(heard); // "no, the other one" or "back" right after: the last turn was wrong
   // Aliases the user accepted from past reviews ("triaje" → "triage") apply before anything reads it.
@@ -339,27 +338,26 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     ...(stt.sttMs !== undefined && { sttModel: models.stt }),
   };
   const { agent, options, decideAt } = useVoice.getState();
-  // A numbered choice is waiting: "il primo" / "the second" answer it, not the agent.
-  const picking = !!options && pickOf(text) !== undefined;
-  // A whole fixed phrase the parser knows ("chiudi il file") is a command, not a question: it must stay
-  // on the instant, free parser route even with an agent configured (#128).
-  const fixed = !picking && isFixed(parseNow(text) ?? { kind: 'unknown' });
-  if (!agent || picking || fixed || !wantsAgent(text)) {
+  // What was prepared during the pause is used only while the text and the screen are the same; else it is dropped.
+  const prepared = ahead && stillRight(ahead, text) ? ahead : undefined;
+  if (ahead && ahead !== prepared) ahead.abort.abort();
+  const route = routeOf(text, { agent, options });
+  if (route !== 'agent') {
     const did = useVoice.getState().run(text);
-    if (did !== NOT_UNDERSTOOD || !agent) record({ ...context, route: picking ? 'pick' : 'parser', did, outcome: did === NOT_UNDERSTOOD ? 'not_understood' : 'done' });
-    if (did !== NOT_UNDERSTOOD) return armIdle();
-    if (!agent) return;
+    if (did !== NOT_UNDERSTOOD || !agent) record({ ...context, route: route === 'pick' ? 'pick' : 'parser', did, outcome: did === NOT_UNDERSTOOD ? 'not_understood' : 'done' });
+    if (did !== NOT_UNDERSTOOD) { prepared?.abort.abort(); return armIdle(); }
+    if (!agent) { prepared?.abort.abort(); return; }
   }
+  // The phrase goes on past the parser: what was prepared during the pause, else asked now (#553).
+  const ready = prepared ?? (route !== 'pick' ? askBoth(text, { agent, decideAt }) : undefined);
   // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
-  const inTower = workspace() === 'tower';
-  const onScreen = inTower && tower ? s.workspace?.towers[tower] : undefined;
-  const job = inTower ? undefined : useTrace.getState().job;
   let verdict: Verdict | undefined;
-  if (decideAt !== undefined && !picking && (job || onScreen)) {
+  if (ready?.verdict) {
     useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
-    verdict = (job ? await decideTrace(text, job, decideAt) : onScreen && (await decide(text, onScreen, decideAt))) ?? {};
-    if (mine !== session) return;
+    verdict = await ready.verdict;
+    if (mine !== session) { ready.abort.abort(); return; }
     if (verdict.ignore) {
+      ready.abort.abort();
       useVoice.setState({ did: 'Not for me, I think: say it again if it was' });
       record({ ...context, route: 'decision', did: 'ignored', outcome: 'done', decision: verdict.log });
       return;
@@ -367,6 +365,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     if (verdict.act) {
       const did = act(text, verdict.act);
       if (did !== NOT_UNDERSTOOD) {
+        ready.abort.abort();
         record({ ...context, route: 'decision', did, outcome: 'done', decision: verdict.log });
         return armIdle();
       }
@@ -378,7 +377,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
   newReply();
   clearAgentSearch();
-  turnAbort = new AbortController();
+  turnAbort = ready?.abort ?? new AbortController();
   const voice = usePrefs.getState().voiceReplies;
   const t = { muted: false, spoke: false };
   turnNow = t;
@@ -403,7 +402,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
       step: live,
       text: live,
       sentence: (s, tools) => { if (voice && mine === session && !t.muted) { disarmAck(); t.spoke = true; say(s, () => followSentence(s, tools)); } },
-    }, turnAbort.signal, notesForAgent());
+    }, turnAbort.signal, notesForAgent(), ready?.opening);
   } catch (err) {
     disarmAck();
     if (turnNow === t) turnNow = undefined;

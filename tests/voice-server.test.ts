@@ -38,8 +38,14 @@ describe('/api/voice (#62)', () => {
     expect(sent.url).toBe(OPENROUTER_STT);
     expect((sent.init.headers as Record<string, string>).Authorization).toBe('Bearer sk-or-test');
     expect(JSON.parse(sent.init.body as string)).toEqual({
-      model: 'openai/whisper-large-v3-turbo', input_audio: { data: 'AAAA', format: 'webm' }, language: 'it', provider: { zdr: true },
+      model: 'openai/whisper-large-v3-turbo', input_audio: { data: 'AAAA', format: 'webm' }, language: 'it', provider: { zdr: true, order: ['groq'] },
     });
+  });
+
+  it('asks Groq first for transcription, and only the order without zero data retention', async () => {
+    const url = await start({ key: 'sk-or-test', zdr: false });
+    await post(url, { audio: 'AAAA', format: 'webm' });
+    expect(JSON.parse(calls.at(-1)!.init.body as string).provider).toEqual({ order: ['groq'] });
   });
 
   it('refuses without a key, without JSON, or with an unknown format', async () => {
@@ -106,5 +112,44 @@ describe('/api/voice/chat streaming', () => {
     const r = await post(`${url}chat`, { messages: [{ role: 'user', content: 'ciao' }], tools: [], stream: true });
     expect(r.status).toBe(200); // the headers were already sent
     expect(await r.text()).toContain('Il primo livello.'); // what arrived, then a clean end, no crash
+  });
+});
+
+describe('/api/voice cancellation', () => {
+  const chatBody = JSON.stringify({ messages: [{ role: 'user', content: 'ciao' }], tools: [], stream: true });
+  const sentChat = { messages: [{ role: 'user', content: 'ciao' }], tools: [] };
+
+  it('sends no provider order on chat, which keeps the provider as it was', async () => {
+    const url = await start({ key: 'sk-or-test' });
+    await post(`${url}chat`, sentChat);
+    expect(JSON.parse(calls.at(-1)!.init.body as string).provider).toEqual({ zdr: true, require_parameters: true });
+  });
+
+  it('aborts the upstream call when the page closes a streamed chat half way, and frees its slot', async () => {
+    const first = new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Ciao. ' } }] })}\n\n`);
+    const aborted: Promise<unknown>[] = [];
+    const hanging = (async (target: string, init: RequestInit) => {
+      calls.push({ url: target, init });
+      const signal = init.signal!;
+      aborted.push(new Promise((resolve) => signal.addEventListener('abort', () => resolve(signal.reason))));
+      return new Response(new ReadableStream<Uint8Array>({
+        start(c) { c.enqueue(first); signal.addEventListener('abort', () => c.error(signal.reason)); },
+      }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const url = await start({ key: 'sk-or-test', fetch: hanging });
+    for (let i = 0; i < 6; i++) {
+      const ac = new AbortController();
+      const r = await fetch(`${url}chat`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-flow-tower-voice': '1' }, body: chatBody, signal: ac.signal,
+      });
+      const reader = r.body!.getReader();
+      await reader.read();
+      ac.abort();
+      await reader.cancel().catch(() => {});
+    }
+    await Promise.all(aborted);
+    expect(aborted).toHaveLength(6);
+    const seventh = await post(`${url}chat`, { messages: 'x' });
+    expect(seventh.status).toBe(400); // a slot was free: the body is checked, the request is not refused as busy
   });
 });

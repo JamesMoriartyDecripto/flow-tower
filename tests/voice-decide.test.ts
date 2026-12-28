@@ -112,13 +112,21 @@ describe('decision model (#518)', () => {
   });
 
   describe('handle with a decision', () => {
-    it('selects the node the decision names, without asking the agent', async () => {
+    it('selects the node the decision names, and cancels the agent', async () => {
       useVoice.setState({ decideAt: 0.7 });
       decision({ action: 'go_to_node', target: key, p: 0.9, model: 'd' });
+      let chatSignal: AbortSignal | undefined;
+      const sent = fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+        if (url.endsWith('/api/voice/chat')) chatSignal = init?.signal ?? undefined;
+        return sent(url, init);
+      });
       await useVoice.getState().hear('portami dove si uniscono le modifiche');
       expect(calls.filter((u) => u.endsWith('/api/voice/decide'))).toHaveLength(1);
-      expect(calls.some((u) => u.endsWith('/api/voice/chat'))).toBe(false);
+      expect(calls.filter((u) => u.endsWith('/api/voice/chat'))).toHaveLength(1);
+      expect(chatSignal?.aborted).toBe(true);
       expect(useStore.getState().selected).toBe(key);
+      expect(useVoice.getState().did).not.toMatch(/No answer|Thinking/);
     });
 
     it('asks the agent when the decision is not sure', async () => {

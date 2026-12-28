@@ -1,7 +1,6 @@
 import { usePrefs } from '../settings';
-
-/** Proves a request comes from this page: src/server/voice.ts refuses POSTs without it. */
-const VOICE_HEADER = 'x-flow-tower-voice';
+import { voiceHeaders } from './request';
+import { toWav } from './wav';
 
 /** What the server returns for one clip. Throws with the server's message when the upload fails. */
 export interface Transcript { text: string; ms?: number; cost?: number; language?: string }
@@ -14,13 +13,14 @@ const base64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
 });
 
 /** Uploads one clip to /api/voice. The language is the one set in Settings, or none: Whisper detects it from the clip. */
-export async function transcribe(audio: Blob, format: string): Promise<Transcript> {
+export async function transcribe(audio: Blob, signal?: AbortSignal): Promise<Transcript> {
   const language = usePrefs.getState().voiceLanguage;
   const r = await fetch('/api/voice', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', [VOICE_HEADER]: '1' },
+    headers: voiceHeaders,
+    signal,
     // A hint helps short commands.
-    body: JSON.stringify({ audio: await base64(audio), format, ...(language !== 'auto' && { language }) }),
+    body: JSON.stringify({ audio: await base64(await toWav(audio)), format: 'wav', ...(language !== 'auto' && { language }) }),
   });
   const out = (await r.json()) as { text?: string; error?: string; ms?: number; cost?: number; language?: string };
   if (!r.ok) throw new Error(out.error ?? `HTTP ${r.status}`);

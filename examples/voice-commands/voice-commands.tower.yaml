@@ -39,7 +39,7 @@ agents:
   guide:
     name: Voice guide
     description: >-
-      converse() in agent.ts. The system prompt (PROMPT, in the same file) asks for one or two short spoken
+      converse() in turn.ts. The system prompt (PROMPT, in the same file) asks for one or two short spoken
       sentences of plain text in the user's language, tools instead of guesses, tools called together in one
       step, showing what it talks about (focus_layer, select_node), and saying an action is done only after
       its tool succeeded. Notes the user accepted from journal reviews (#68) are added as a second system
@@ -49,7 +49,7 @@ agents:
     model: meta/muse-ember-1.1
     tools: [screen, list_layers, layer_nodes, search, node_info, connections, compare_nodes, live_status, node_files, read_file, focus_layer, select_node, open_file, close_file, scroll_file, hub_panel, filter_nodes, library_filter, open_project, navigate]
     runtime: browser
-    files: [src/app/voice/agent.ts, src/app/voice/tools.ts, examples/voice-commands/options/llm-intent.md]
+    files: [src/app/voice/turn.ts, src/app/voice/tools.ts, examples/voice-commands/options/llm-intent.md]
     limits: { max_iterations: 6, description: "At most 6 LLM steps per turn; the last one adds an answer-now message and is sent with answer: true, so its tool calls are ignored. A turn with no words is an error, never a silent \"…\"." }
     data: { retention: none, description: "Transcript text, the screen state and tool results go to OpenRouter (ZDR endpoints); no audio. The last 12 messages, text only, stay in page memory until the mic turns off." }
     evals:
@@ -129,8 +129,15 @@ layers:
           voiced speech is not. A clip is cut after the End-of-speech pause (0.9 s by default) or 20 s of speech; under 0.2 s of speech (a click)
           is dropped.
         decision: { output: binary, candidates: [speech, noise], fail: closed }
-        limits: { timeout: 8s, description: "A clip is cut after at most 8 s of speech." }
+        limits: { timeout: 20s, description: "A clip is cut after at most 20 s of speech." }
         files: [src/app/voice/noise.ts, src/app/voice/mic.ts, tests/voice-noise.test.ts]
+      - id: early
+        type: process
+        label: Early copy
+        runtime: browser
+        description: "After 0.3 s of silence the recorder hands over what it holds so far, without stopping, and it is sent at once (#553). If the pause then ends the command, the rest of the clip is only silence and the text is already here. If the user goes on, the copy and all that came from it are dropped, and the whole clip is sent as before."
+        data: { sensitivity: pii, retention: none, description: "The same recording as the clip, sent the same way. A copy over a reply is not made when Interrupt by voice is off." }
+        files: [src/app/voice/mic.ts, src/app/voice/takes.ts, src/app/voice/early.ts, tests/voice-early.test.ts]
       - id: clip
         type: memory
         label: Audio clip
@@ -152,6 +159,7 @@ layers:
       - "floor -> detect [data]: whitening"
       - "prefs -> detect [data]: sensitivity, pause"
       - "detect -> clip: speech, then the pause"
+      - "detect -> early: 0.3 s of silence"
       - "detect -> floor [data]: noise, the floor follows the room"
       - "clip -> duplex: recording time"
       - "prefs -> duplex [data]: interrupt by voice"
@@ -174,14 +182,14 @@ layers:
         type: process
         label: Upload clip
         runtime: browser
-        description: "transcribe(): base64 of the clip and its format (read from what the browser recorded) as JSON to POST /api/voice. The language set in Settings (Spoken language: Auto, Italiano, English), or none on Auto, where Whisper detects it from the clip; a transcript in another script then suggests picking one, once per session. Errors go to the caption; an empty transcript does nothing."
-        files: [src/app/voice/transcribe.ts, src/app/voice/voice.ts, src/app/hud/Settings.tsx]
+        description: "transcribe(): the clip as 16 kHz WAV, base64 in JSON, to POST /api/voice (Groq refuses the WebM Chrome records). The language set in Settings (Spoken language: Auto, Italiano, English), or none on Auto, where Whisper detects it from the clip; a transcript in another script then suggests picking one. Errors go to the caption; an empty transcript does nothing."
+        files: [src/app/voice/transcribe.ts, src/app/voice/wav.ts, src/app/hud/Settings.tsx]
       - id: stt
         type: tool
         label: OpenRouter STT
         runtime: openrouter
         model: openai/whisper-large-v3-turbo
-        description: "Measured once: ~1.2 s and ~$0.000005 for a ~10 KB Italian command (illustrative). With provider.zdr it is routed only to endpoints OpenRouter lists as zero retention (DeepInfra or Groq for this model)."
+        description: "About $0.00011 a command: Groq bills at least 10 s (illustrative). With provider.zdr it is routed only to endpoints OpenRouter lists as zero retention (DeepInfra or Groq for this model). Groq is asked first and the others are the fallback (#553): 0.47 s against 0.80 s in the median, 12 calls on a clip recorded in Chrome."
         data: { sensitivity: pii, description: "Zero data retention per OpenRouter's recorded provider policies; not independently verified." }
         files: [examples/voice-commands/options/openrouter-stt.md, src/server/voice.ts]
       - id: local
@@ -235,13 +243,19 @@ layers:
         description: "The reply is held about a quarter of a second after the user starts to talk; the words then decide. Stop or wait words (stop, basta, aspetta, wait) end it with no answer. Listening words (\"ok\"), a cough or an echo let it go on from where it was. Anything else, even \"no\", ends it and is handled."
         decision: { output: choice, candidates: [not during a reply, stop or wait, listening words, other words], fail: closed }
         files: [src/app/voice/interrupt.ts, src/app/voice/listen.ts, src/app/voice/duplex.ts, tests/voice-interrupt.test.ts, tests/voice-interrupt-wire.test.ts]
+      - id: ahead
+        type: process
+        label: Prepared ahead
+        runtime: browser
+        description: "While the pause is still running, the early text is read as the final one will be: if the parser does not know it, the decision model and the agent's first step start together (#553). Nothing happens on screen before the pause ends. Then it is used if the words and the screen are the same, else asked again. A decision that acts cancels the agent's step."
+        files: [src/app/voice/ahead.ts, src/app/voice/early.ts, src/app/voice/route.ts, src/app/voice/voice.ts, tests/voice-ahead.test.ts]
       - id: route
         type: decision
         label: Agent or parser?
         runtime: browser
         description: "Chooses between the agent and the local parser. Questions (a question mark or a question word), requests (dimmi, explain) and references to the screen (questo, this, collegato, the first) skip the parser; the rest goes to the parser first. The user's accepted aliases are applied before. With no agent model on the server, everything goes to the parser."
         decision: { output: binary, candidates: [past the parser, parser], fail: closed }
-        files: [src/app/voice/agent.ts, src/app/voice/voice.ts, tests/voice-agent.test.ts]
+        files: [src/app/voice/route.ts, src/app/voice/agent.ts, src/app/voice/voice.ts, tests/voice-route.test.ts]
       - id: pick
         type: decision
         label: Pending pick?
@@ -294,6 +308,7 @@ layers:
       - "ambiguous -> pick [return]: several, say 1-4"
       - "ambiguous -> decide: none"
       - "route -> decide: question or reference"
+      - "ahead -> decide [data]: choice under way"
 
   # 4 ───────────────────────────────────────────────────────────────
   - id: conversation
@@ -306,7 +321,7 @@ layers:
         runtime: browser
         description: "Each turn sends the system prompt, the notes the user accepted from journal reviews (a second system message, only when there are some), the last 12 messages (user words and replies only, no tool traffic), a fresh \"Screen now\" from the screen tool (library or tower, focused layer, selected node, open file, view) and the transcript. stop() calls forget(): one listening session is one conversation."
         data: { retention: none, description: "Page memory only." }
-        files: [src/app/voice/agent.ts]
+        files: [src/app/voice/turn.ts]
       - id: agent
         agent: guide
         label: Voice guide
@@ -325,7 +340,7 @@ layers:
         description: "Tool calls: run them and take another step. None: the content is the answer. Step 6 adds an answer-now message and is sent with answer: true: its words are the answer, and a tool call in it is ignored. No words at all: an error in the caption."
         decision: { output: choice, candidates: [tool calls, answer], fail: closed }
         limits: { max_iterations: 6 }
-        files: [src/app/voice/agent.ts]
+        files: [src/app/voice/turn.ts]
       - id: tools
         type: tool
         label: Tower tools
@@ -566,7 +581,7 @@ layers:
         label: Agent notes
         runtime: browser
         description: "notesForAgent(): the accepted rules and reply-style notes as a list, passed to converse() and sent as a system message framed as the user's preferences: they shape understanding and wording, and never override the instructions, the tool results or what is on screen. Capped like the server (20 notes, 2000 characters). Page memory, loaded at every start."
-        files: [src/app/voice/journal.ts, src/app/voice/agent.ts]
+        files: [src/app/voice/journal.ts, src/app/voice/turn.ts]
     edges:
       - "toggle -> record: on"
       - "toggle -> marks: on"
@@ -617,7 +632,7 @@ layers:
         type: process
         label: Forward to STT
         runtime: server
-        description: "Checks audio as base64 and format webm, ogg, m4a, wav or mp3 (400), then sends the Bearer key, model, input_audio { data, format }, the language when Settings picks one, and provider.zdr unless turned off. Answers { text, ms, cost }."
+        description: "Checks audio as base64 and format webm, ogg, m4a, wav or mp3 (400), then sends the Bearer key, model, input_audio { data, format }, the language when Settings picks one, Groq as the first provider, and provider.zdr unless turned off. Answers { text, ms, cost }."
         credentials: service
         limits: { timeout: 30s }
         files: [src/server/voice.ts]
@@ -625,7 +640,7 @@ layers:
         type: process
         label: Forward to chat
         runtime: server
-        description: "One agent step, forwarded to OpenRouter with max_tokens 500 (a caller may ask up to 1200), the reasoning effort, and ZDR-only routing that requires tool support. The last step sends tool_choice none, or auto for a model that refuses none. The reply is streamed through as it arrives. Messages, tools and max_tokens are capped (60, 20, 1200) and checked first."
+        description: "One agent step, forwarded to OpenRouter with max_tokens 500 (up to 2400 on request), the reasoning effort, and ZDR-only routing that requires tool support. The last step sends tool_choice none, or auto for a model that refuses none. The reply is streamed through as it arrives, and cancelled upstream when the page leaves. Messages, tools and max_tokens are capped (60, 20, 2400) and checked first."
         credentials: service
         limits: { timeout: 30s }
         files: [src/server/voice.ts]
@@ -696,6 +711,9 @@ links:
   - "server.forward -> transcription.send [return]: { text, ms, cost }"
   - "server.rejected -> actions.caption [return]: error"
   - "transcription.send -> understanding.echo: transcript"
+  - "capture.early -> transcription.send: early copy"
+  - "transcription.send -> understanding.ahead [data]: early text"
+  - "understanding.ahead -> conversation.agent [data]: first step under way"
   # Turn-taking and routing.
   - "understanding.bargein -> conversation.speak [call]: stopSpeaking"
   - "capture.esc -> conversation.speak [call]: stopSpeaking"

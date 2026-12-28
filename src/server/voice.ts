@@ -10,6 +10,7 @@ export const OPENROUTER_STT = `${OPENROUTER}/audio/transcriptions`;
  */
 export const VOICE_DEFAULTS = {
   stt: 'openai/whisper-large-v3-turbo',
+  sttProvider: 'groq',
   chat: 'meta/muse-ember-1.1',
   effort: 'minimal',
   tts: 'google/gemini-3.8-flash-lite-tts',
@@ -58,7 +59,7 @@ interface Route {
   /** Works without OPENROUTER_API_KEY: nothing goes upstream. */
   keyless?: boolean;
   get?(res: ServerResponse): void;
-  run(res: ServerResponse, body: Record<string, unknown>): Promise<void>;
+  run(res: ServerResponse, body: Record<string, unknown>, signal: AbortSignal): Promise<void>;
 }
 
 /**
@@ -84,15 +85,17 @@ export function voiceHandler(cfg: VoiceConfig) {
   const decisionModel = cfg.decisionModel === 'off' ? undefined : (cfg.decisionModel ?? VOICE_DEFAULTS.decision);
   const decisionThreshold = isUnitNumber(cfg.decisionThreshold) ? cfg.decisionThreshold : VOICE_DEFAULTS.threshold;
   const provider = cfg.zdr ? { zdr: true } : undefined;
+  // A preference, not a pin: OpenRouter skips the provider when it does not serve the model.
+  const transcribeProvider = { ...(cfg.zdr && { zdr: true }), order: [VOICE_DEFAULTS.sttProvider] };
   // Prompt caching is opt-in per request and only Claude models honour it here: cache reads cost 0.1x, writes 1.25x.
   const cacheControl = (model: string) => (model.startsWith('anthropic/') ? { cache_control: { type: 'ephemeral' } } : {});
   let inFlight = 0;
 
-  const upstream = (path: string, body: object) => call(`${OPENROUTER}${path}`, {
+  const upstream = (path: string, body: object, client?: AbortSignal) => call(`${OPENROUTER}${path}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.any([AbortSignal.timeout(30_000), ...(client ? [client] : [])]),
   });
   const failed = async (res: ServerResponse, r: Response) => {
     const out = (await r.json().catch(() => ({}))) as { error?: { message?: string } };
@@ -102,7 +105,7 @@ export function voiceHandler(cfg: VoiceConfig) {
   const routes: Record<string, Route> = {
     '/': {
       limit: LIMITS.stt,
-      async run(res, { audio, format, language }) {
+      async run(res, { audio, format, language }, signal) {
         if (typeof audio !== 'string' || !audio || typeof format !== 'string' || !FORMATS.has(format)) {
           return json(res, 400, { error: `send { audio: base64, format: ${[...FORMATS].join(' | ')} }` });
         }
@@ -111,8 +114,8 @@ export function voiceHandler(cfg: VoiceConfig) {
           model: cfg.model,
           input_audio: { data: audio, format },
           ...(typeof language === 'string' && /^[a-z]{2}$/.test(language) ? { language } : {}),
-          ...(provider && { provider }),
-        });
+          provider: transcribeProvider,
+        }, signal);
         if (!r.ok) return failed(res, r);
         const out = (await r.json()) as { text?: string; language?: unknown; usage?: { cost?: number } };
         json(res, 200, {
@@ -124,7 +127,7 @@ export function voiceHandler(cfg: VoiceConfig) {
     },
     '/chat': {
       limit: LIMITS.chat,
-      async run(res, { messages, tools, answer, stream, max_tokens }) {
+      async run(res, { messages, tools, answer, stream, max_tokens }, signal) {
         if (!Array.isArray(messages) || !messages.length || messages.length > 60 || !Array.isArray(tools) || tools.length > 20) {
           return json(res, 400, { error: 'send { messages: [...] (max 60), tools: [...] (max 20) }' });
         }
@@ -144,7 +147,7 @@ export function voiceHandler(cfg: VoiceConfig) {
           provider: { ...provider, require_parameters: true },
           // Streamed: the page shows the reply as it is written and speaks its first sentence early.
           ...(stream === true && { stream: true, usage: { include: true } }),
-        });
+        }, signal);
         if (!r.ok) return failed(res, r);
         if (stream === true && r.body) {
           res.statusCode = 200;
@@ -159,7 +162,7 @@ export function voiceHandler(cfg: VoiceConfig) {
     },
     '/decide': {
       limit: LIMITS.decide,
-      async run(res, { heard, targets, last, space }) {
+      async run(res, { heard, targets, last, space }, signal) {
         if (!decisionModel) return json(res, 503, { error: 'the decision model is off' });
         const texts = readTargets(targets);
         if (typeof heard !== 'string' || !heard || heard.length > MAX_HEARD || !texts) {
@@ -171,7 +174,7 @@ export function voiceHandler(cfg: VoiceConfig) {
         const where = space ?? 'tower';
         if (where !== 'tower' && where !== 'trace') return json(res, 400, { error: 'space must be tower or trace' });
         const started = Date.now();
-        const r = await upstream('/decisions', { model: decisionModel, ...decisionQuestions(heard, texts, last as string | undefined, where), ...(provider && { provider }) });
+        const r = await upstream('/decisions', { model: decisionModel, ...decisionQuestions(heard, texts, last as string | undefined, where), ...(provider && { provider }) }, signal);
         if (!r.ok) return failed(res, r);
         const out = (await r.json()) as { answers?: unknown; usage?: { cost?: number } };
         const decision = readDecision(out.answers, where);
@@ -181,14 +184,14 @@ export function voiceHandler(cfg: VoiceConfig) {
     },
     '/speak': {
       limit: LIMITS.speak,
-      async run(res, { text }) {
+      async run(res, { text }, signal) {
         if (typeof text !== 'string' || !text.trim()) return json(res, 400, { error: 'send { text }' });
         const google = ttsModel.startsWith('google/');
         const r = await upstream('/audio/speech', {
           model: ttsModel, voice, input: text.slice(0, MAX_REPLY_CHARS),
           ...(google ? { response_format: 'wav', instructions: SPEECH_STYLE } : { response_format: 'mp3' }),
           ...(provider && { provider }),
-        });
+        }, signal);
         if (!r.ok) return failed(res, r);
         res.statusCode = 200;
         res.setHeader('Content-Type', google ? 'audio/wav' : 'audio/mpeg');
@@ -217,6 +220,9 @@ export function voiceHandler(cfg: VoiceConfig) {
     // Reserved before the body is read, so parallel requests cannot each buffer a body first.
     if (inFlight >= MAX_IN_FLIGHT) return json(res, 429, { error: 'too many voice requests at once' });
     inFlight++;
+    // The page closing the connection before the answer is complete cancels the upstream call, freeing its slot.
+    const gone = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) gone.abort(); });
     try {
       let body: Record<string, unknown>;
       try {
@@ -224,9 +230,9 @@ export function voiceHandler(cfg: VoiceConfig) {
       } catch (err) {
         return json(res, (err as Error).message === 'too large' ? 413 : 400, { error: `body must be JSON under ${route.limit} bytes` });
       }
-      await route.run(res, body ?? {});
+      await route.run(res, body ?? {}, gone.signal);
     } catch (err) {
-      json(res, 502, { error: `OpenRouter unreachable: ${(err as Error).message}` });
+      if (!gone.signal.aborted) json(res, 502, { error: `OpenRouter unreachable: ${(err as Error).message}` });
     } finally {
       inFlight--;
     }

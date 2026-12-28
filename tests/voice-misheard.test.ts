@@ -8,14 +8,14 @@ describe('misheard words (#518)', () => {
   let tower: ResolvedTower;
   let decide: typeof import('../src/app/voice/decide');
   let referents: typeof import('../src/app/voice/referents');
-  let agent: typeof import('../src/app/voice/agent');
+  let turn: typeof import('../src/app/voice/turn');
   let useStore: typeof import('../src/app/store').useStore;
 
   beforeAll(async () => {
     vi.stubGlobal('location', { search: '' });
     decide = await import('../src/app/voice/decide');
     referents = await import('../src/app/voice/referents');
-    agent = await import('../src/app/voice/agent');
+    turn = await import('../src/app/voice/turn');
     ({ useStore } = await import('../src/app/store'));
     const { workspace } = await loadLibrary(['examples/dev-squad']);
     tower = workspace.towers[workspace.projects[0]];
@@ -42,7 +42,7 @@ describe('misheard words (#518)', () => {
       if (url.endsWith('/api/voice/chat')) sent ??= JSON.parse(init.body as string);
       return new Response('data: {"choices":[{"delta":{"content":"Ecco."}}]}\n\ndata: [DONE]\n\n');
     });
-    await agent.converse('spiegami questo nuovo video');
+    await turn.converse('spiegami questo nuovo video');
     expect(sent?.messages[0].role).toBe('system');
     expect(sent?.messages[0].content).toContain(MISHEARD);
   });

@@ -1,5 +1,6 @@
 import { usePrefs } from '../settings';
 import { norm } from './commands';
+import { voiceHeaders } from './request';
 
 /**
  * The page side of the voice journal (#68). Only when Settings > Voice > Learn from my sessions is on:
@@ -16,9 +17,8 @@ export interface Stats {
   agentMs?: number; firstAudioMs?: number; firstAnswerMs?: number; sttMs?: number; cost: number; costPerTurn: number; reviews: number; reviewCost: number;
 }
 
-const HEADER = { 'Content-Type': 'application/json', 'x-flow-tower-voice': '1' };
 const on = () => usePrefs.getState().voiceJournal;
-const post = (path: string, body: unknown) => fetch(`/api/voice${path}`, { method: 'POST', headers: HEADER, body: JSON.stringify(body) });
+const post = (path: string, body: unknown) => fetch(`/api/voice${path}`, { method: 'POST', headers: voiceHeaders, body: JSON.stringify(body) });
 /** Same caps as the server (voice-memory.ts): notes join every agent prompt. */
 const MAX_NOTES = 20;
 const MAX_NOTES_CHARS = 2000;
@@ -184,7 +184,7 @@ export function applyAliases(text: string, aliases: Alias[] = memory.aliases) {
 
 /**
  * Accepted rules and reply style, for the agent's prompt: capped like on the server, and never more than
- * preferences (agent.ts wraps them so they cannot override its instructions or the tools).
+ * preferences (turn.ts wraps them so they cannot override its instructions or the tools).
  */
 export function notesForAgent() {
   const notes = Array.isArray(memory.notes) ? memory.notes : [];
