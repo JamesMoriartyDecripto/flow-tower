@@ -4,6 +4,9 @@ import { useWidth } from '../useWidth';
 import { fit } from '../../exportSvg';
 import './board.css';
 
+/** The width of one character of chart text, in px. */
+export const CHAR_PX = 6.6;
+
 /** A chart drawn at the real width of its box, so its text keeps its size; `height` may depend on that width. */
 export function Chart({
   label,
@@ -70,5 +73,5 @@ export function Label({
 
 /** The text cut to fit `px` at 13px type, or nothing when there is too little room for any of it. */
 export function fitText(text: string, px: number): string {
-  return px < 24 ? '' : fit(text, px, 6.6);
+  return px < 24 ? '' : fit(text, px, CHAR_PX);
 }

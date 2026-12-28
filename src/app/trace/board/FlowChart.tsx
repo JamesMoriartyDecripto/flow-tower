@@ -1,13 +1,11 @@
 import { sankeyLinkHorizontal, type SankeyNode, type SankeyLink } from 'd3-sankey';
-import { Chart, Mark, fitText } from './Chart';
+import { Chart, CHAR_PX, Mark, fitText } from './Chart';
 import { layoutFlow, type FlowItem, type FlowLink, type FlowNode } from './flowModel';
 
 type Node<T> = SankeyNode<FlowNode<T>, FlowLink<T>>;
 type Band<T> = SankeyLink<FlowNode<T>, FlowLink<T>>;
 type Line = { y: number; text: string };
 type Placed = { key: string; x: number; anchor: 'start' | 'end'; big: boolean; lines: Line[] };
-
-const CHAR_PX = 6.6;
 
 function oneLine(name: string, value: string, room: number): string {
   const whole = `${name} ${value}`;

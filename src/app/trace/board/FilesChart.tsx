@@ -3,7 +3,7 @@ import type { TraceEvent } from '../../../core/trace';
 import { Card, Legend } from '../chartParts';
 import { fit } from '../../exportSvg';
 import { countOf } from '../words';
-import { Chart, Label, Mark, fitText } from './Chart';
+import { CHAR_PX, Chart, Label, Mark, fitText } from './Chart';
 
 const ROW = 29;
 const LABEL_MAX = 220;
@@ -91,7 +91,7 @@ function Row({ row, names, cellsX, cellWidth, width, onPick, onFile }: {
   return (
     <g>
       <Mark tip={row.file} onPick={() => onFile(row.file)}>
-        <Label x={0} y={18} text={fit(tail(row.file), Math.min(LABEL_MAX, 0.3 * width), 6.6)} />
+        <Label x={0} y={18} text={fit(tail(row.file), Math.min(LABEL_MAX, 0.3 * width), CHAR_PX)} />
       </Mark>
       {row.cells.map((cell, i) => (
         <Cell

@@ -1,6 +1,7 @@
 import type { TraceEvent } from '../../../core/trace';
 import type { Lane } from '../barModel';
 import type { spendSteps } from '../chartRows';
+import { CHAR_PX } from './Chart';
 
 const MARGIN_LEFT = 96;
 const NARROW = 560;
@@ -12,7 +13,6 @@ export const PHASE_H = 40;
 export const MONEY_H = 90;
 const SPEND_TOP = 42;
 const AXIS_GAP = 16;
-const TICK_CHAR_PX = 6.6;
 
 export function laneHeight(lane: Lane): number {
   return lane.n === 1 ? LANE_ONE : lane.n * LANE_ROW;
@@ -56,7 +56,7 @@ export function placeTicks(ticks: { x: number; text: string }[], width: number):
   const out: TickLabel[] = [];
   let right = -Infinity;
   for (const { x, text } of ticks) {
-    const w = text.length * TICK_CHAR_PX;
+    const w = text.length * CHAR_PX;
     const anchor = x - w / 2 < 0 ? 'start' : x + w / 2 > width ? 'end' : 'middle';
     const left = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
     if (left <= right) continue;
