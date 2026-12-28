@@ -1,5 +1,25 @@
+import type { Page } from '@playwright/test';
 import { emit, expect, openProject, state, test, tower, ws } from './fixtures.ts';
 import { workspaces } from './trace-helpers.ts';
+import { mockTraces } from './trace-data.ts';
+
+async function postLiveEvents(page: Page, messages: string[], mock?: { jobs: number }) {
+  const id = ws.projects.find((p) => p.startsWith('sre-incident/'))!;
+  const t = tower(id);
+  const node = t.layers[1].nodes.find((n) => n.type === 'agent') ?? t.layers[1].nodes[0];
+  if (mock) await mockTraces(page, { ...mock, tower: t.name });
+  await openProject(page, id);
+  await page.keyboard.press('f');
+  const panel = page.locator('.livefeed');
+  await expect(panel).toBeVisible();
+  await panel.locator('button', { hasText: 'Clear' }).click();
+
+  const tag = `e2e-${Date.now()}`;
+  const body = (message: string) => ({ kind: 'tool.start', source: tag, node: node.key, tower: t.id, message, call: tag });
+  await Promise.all(messages.map((message) => page.request.post('/api/events', { data: body(message) })));
+  await expect(panel.locator('.feed-row')).toHaveCount(messages.length);
+  return panel;
+}
 
 /** Live events: a mapped event lands on its node, an unmatched one is flagged, clicking a row selects the node. */
 test('live feed: mapped, error and unmapped events', async ({ page }) => {
@@ -35,22 +55,8 @@ test('live feed: mapped, error and unmapped events', async ({ page }) => {
 });
 
 test('the Live panel looks the same after Trace and Analysis were open', async ({ page }) => {
-  const id = ws.projects.find((p) => p.startsWith('sre-incident/'))!;
-  const t = tower(id);
-  const node = t.layers[1].nodes.find((n) => n.type === 'agent') ?? t.layers[1].nodes[0];
-  await openProject(page, id);
-  await page.keyboard.press('f');
-  const panel = page.locator('.livefeed');
-  await expect(panel).toBeVisible();
-
-  const tag = `e2e-${Date.now()}`;
-  const body = (message: string) => ({ kind: 'tool.start', source: tag, node: node.key, tower: t.id, message, call: tag });
-  await Promise.all([
-    page.request.post('/api/events', { data: body('short') }),
-    page.request.post('/api/events', { data: body('long '.repeat(60)) }),
-  ]);
+  const panel = await postLiveEvents(page, ['short', 'long '.repeat(60)], { jobs: 1 });
   const row = panel.locator('.feed-row').first();
-  await expect(row).toBeVisible();
   const look = async () => ({
     height: (await row.boundingBox())!.height,
     who: await row.locator('.who').evaluate((el) => {
@@ -122,21 +128,11 @@ test('OTLP logs: tokens and cost per node, per tower and per project', async ({ 
 
 test('live panel at 683x384: the list keeps its height and long messages take two lines', async ({ page }) => {
   await page.setViewportSize({ width: 683, height: 384 });
-  const id = ws.projects.find((p) => p.startsWith('sre-incident/'))!;
-  const t = tower(id);
-  const node = t.layers[1].nodes.find((n) => n.type === 'agent') ?? t.layers[1].nodes[0];
-  await openProject(page, id);
-  await page.keyboard.press('f');
-  const panel = page.locator('.livefeed');
-  await expect(panel).toBeVisible();
-
-  const tag = `e2e-${Date.now()}`;
   const long = 'long '.repeat(60);
-  const body = (message: string) => ({ kind: 'tool.start', source: tag, node: node.key, tower: t.id, message, call: tag });
-  await Promise.all(['short', 'short', 'short', long, long, long].map((message) => page.request.post('/api/events', { data: body(message) })));
+  const panel = await postLiveEvents(page, ['short', 'short', 'short', long, long, long]);
 
-  const shortRow = panel.locator('.feed-row').filter({ has: panel.locator('.msg', { hasText: /^short$/ }) }).first();
-  const longRow = panel.locator('.feed-row').filter({ has: panel.locator('.msg', { hasText: 'long long' }) }).first();
+  const shortRow = panel.locator('.feed-row').filter({ has: page.locator('.msg', { hasText: /^short$/ }) }).first();
+  const longRow = panel.locator('.feed-row').filter({ has: page.locator('.msg', { hasText: 'long long' }) }).first();
   await expect(longRow).toBeVisible();
   const height = async (loc: typeof shortRow) => (await loc.boundingBox())!.height;
   expect(await height(panel.locator('.feed'))).toBeGreaterThanOrEqual(120);
