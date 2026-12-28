@@ -100,7 +100,7 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
             {sections
               .filter(([, , shown]) => shown)
               .map(([name, ref]) => (
-                <button key={name} onClick={() => jumpTo(ref)}>
+                <button key={name} className="chip clickable" onClick={() => jumpTo(ref)}>
                   {name}
                 </button>
               ))}

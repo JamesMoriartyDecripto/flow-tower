@@ -22,7 +22,7 @@ export function niceMax(value: number): number {
 export function Card({ title, note, wide, children }: { title?: string; note?: string; wide?: boolean; children: ReactNode }) {
   return (
     <section className={wide ? 'card wide' : 'card'}>
-      {title && <h2>{title}</h2>}
+      {title && <h2 className="title">{title}</h2>}
       {note && <p>{note}</p>}
       {children}
     </section>
