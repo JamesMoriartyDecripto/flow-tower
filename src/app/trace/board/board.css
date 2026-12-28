@@ -19,7 +19,8 @@
 }
 
 .trace-charts .board .card,
-.trace-charts .head {
+.trace-charts .head,
+.trace-charts .tile {
   max-width: none;
   border: 1px solid var(--line-soft);
   padding: 14px 18px;
@@ -118,28 +119,31 @@
 
 .trace-charts .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 14px;
+  margin-bottom: 14px;
 }
 
 .trace-charts .tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
 }
 
-.trace-charts .tile-value {
-  font-weight: 600;
-  font-size: 32px;
+.trace-charts .tile dt {
+  font-size: 12px;
+}
+
+.trace-charts .tile dd {
+  font-size: 26px;
 }
 
 .trace-charts .tile-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
-  min-height: 46px;
+  margin-top: 6px;
 }
 
 .trace-charts .tile-line.good {
@@ -152,7 +156,7 @@
 
 .trace-charts .tile-drawing {
   flex: none;
-  overflow: visible;
+  overflow: hidden;
 }
 
 .trace-charts .two-lists {

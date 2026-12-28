@@ -47,17 +47,19 @@ export function Tiles({ tiles, onJob }: { tiles: Tile[]; onJob: (job: TraceJobSu
   return (
     <div className="tiles">
       {tiles.map((t) => (
-        <div key={t.name} className="tile">
-          <div className="tile-name dim">{t.name}</div>
-          <div className="tile-value">{t.value}</div>
-          <div className="tile-foot">
-            <span className={t.tone ? `tile-line ${t.tone}` : 'tile-line'}>
-              {t.direction === 'down' ? '▼ ' : t.direction === 'up' ? '▲ ' : ''}
-              {t.line}
-            </span>
-            <Drawing tile={t} onJob={onJob} />
+        <dl key={t.name} className="lib-stats tile">
+          <div>
+            <dt>{t.name}</dt>
+            <dd>{t.value}</dd>
+            <div className="tile-foot">
+              <span className={t.tone ? `tile-line ${t.tone}` : 'tile-line'}>
+                {t.direction === 'down' ? '▼ ' : t.direction === 'up' ? '▲ ' : ''}
+                {t.line}
+              </span>
+              <Drawing tile={t} onJob={onJob} />
+            </div>
           </div>
-        </div>
+        </dl>
       ))}
     </div>
   );
