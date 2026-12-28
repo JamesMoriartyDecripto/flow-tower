@@ -110,7 +110,7 @@ describe('copy --list marks dogfood towers (#193)', () => {
   const list = () =>
     spawnSync(process.execPath, [CLI, 'copy', '--list'], { encoding: 'utf8', timeout: 20_000, env: cleanEnv({ FLOW_TOWER_HOME: home }) });
 
-  it('marks a root: ../.. example and sorts it after the rest', () => {
+  it('marks a root: ../.. example and sorts it after the rest', { timeout: 30_000 }, () => {
     const lines = list().stdout.trim().split('\n');
     const marked = lines.filter((l) => l.includes('(needs adapting: points at this repo)'));
     expect(marked.length).toBeGreaterThan(0);

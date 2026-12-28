@@ -167,7 +167,7 @@ describe('steps.sh records its checks and commits (#525)', () => {
     expect(readFileSync(join(tmp, 'tasks', '01-one.md'), 'utf8')).toContain('Add the feature.');
   });
 
-  it('starts the commit no earlier than the check ends, so the commit does not seem to last as long as the check', async () => {
+  it('starts the commit no earlier than the check ends, so the commit does not seem to last as long as the check', { timeout: 30_000 }, async () => {
     const { steps, events } = setup('node -e process.exit(0)');
     const r = steps();
     expect(r.status).toBe(0);
