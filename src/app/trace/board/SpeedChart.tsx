@@ -31,14 +31,16 @@ export function SpeedChart({
   hues: Map<string, string>;
   onPick: (event: TraceEvent) => void;
 }) {
-  const rows = callRates(events).slice(0, MODELS);
+  const all = callRates(events);
+  const rows = all.slice(0, MODELS);
   if (rows.length === 0) return null;
   const top = niceMax(Math.max(...rows.flatMap((r) => r.rates.map((c) => c.perSecond))));
   const height = rows.length * ROW + 24;
   const banded = rows.some((r) => r.rates.length > DOTS_MAX);
+  const shown = all.length > MODELS ? ` The first ${MODELS} of ${all.length} models.` : '';
 
   return (
-    <Card title="How fast was each model?" note={banded ? BAND_NOTE : DOT_NOTE}>
+    <Card title="How fast was each model?" note={(banded ? BAND_NOTE : DOT_NOTE) + shown}>
       <Chart label="Tokens written a second, by model" height={height}>
         {(width) => {
           const plotW = width - LEFT - RIGHT;

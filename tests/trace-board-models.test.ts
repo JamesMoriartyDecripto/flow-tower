@@ -95,6 +95,23 @@ describe('speed chart', () => {
     expect(html).toContain('height="14" fill="var(--dim)" opacity="0.45"');
   });
 
+  it('says how many models it leaves out when there are more than 5', () => {
+    const events = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((m) =>
+      runEvent(m, m, run('coder', [call(0, 1000, { outputTokens: 211 })], { model: m })),
+    );
+    const html = renderToStaticMarkup(createElement(SpeedChart, { events, hues, onPick: noop }));
+    expect(html).toContain('The first 5 of 7 models.');
+    expect(html.match(/>[a-g]<\/text>/g)?.length).toBe(5);
+  });
+
+  it('adds no count to the note when all the models fit in the chart', () => {
+    const events = ['a', 'b', 'c', 'd', 'e'].map((m) =>
+      runEvent(m, m, run('coder', [call(0, 1000, { outputTokens: 211 })], { model: m })),
+    );
+    const html = renderToStaticMarkup(createElement(SpeedChart, { events, hues, onPick: noop }));
+    expect(html).not.toContain('models.');
+  });
+
   it('puts the model name over its line, so a long name starts at the left edge', () => {
     const e = runEvent('a', 'a', run('coder', [call(0, 1000, { outputTokens: 211 })], { model: 'a-very-long-model-name' }));
     const html = renderToStaticMarkup(createElement(SpeedChart, { events: [e], hues, onPick: noop }));

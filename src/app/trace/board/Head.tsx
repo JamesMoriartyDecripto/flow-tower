@@ -13,9 +13,7 @@ const SHOWN = 3;
 interface HeadProps {
   job: TraceJob;
   phases: TracePhase[];
-  /** Whether the range in view is only a part of the job. */
   partial: boolean;
-  /** Undefined when the earlier jobs of this tower are not loaded. */
   comparison: Comparison | undefined;
   onPick: (events: TraceEvent[]) => void;
   onNode: (node: string) => void;
