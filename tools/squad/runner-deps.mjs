@@ -2,7 +2,7 @@
 // this file makes them real. Short calls go through one injected exec(cmd, args, opts) -> { status, stdout, stderr };
 // long stages (role runs, steps.sh, the reviewer run) go through stage, the same shape but async, so a deadline can stop
 // them. The tests run the whole set with fakes and never reach git, gh or OpenRouter.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { env } from 'node:process';
@@ -128,9 +128,12 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return { path, branch };
   }
 
+  // The task folder of one issue in a worktree. writeTasks and discard both build it here.
+  const taskFolder = (path, n) => join(path, 'tools', 'squad', 'tasks', String(n));
+
   // The names come from the caller's plan, so a name that escapes the folder (../x.md) is refused before any write.
   function writeTasks(path, n, files) {
-    const dir = join(path, 'tools', 'squad', 'tasks', String(n));
+    const dir = taskFolder(path, n);
     mkdirSync(dir, { recursive: true });
     for (const { name, text } of files) {
       // '.' and '..' match the pattern, and a leading dot would make a hidden file: all three are refused.
@@ -173,9 +176,12 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   }
 
   // Drops every tracked change and every untracked file in the worktree. Ignored files stay, so node_modules is kept.
-  function discard(path) {
+  // Task files are ignored by squad init, so clean keeps them: the named ones are removed here, and a missing one is no error.
+  function discard(path, n, names) {
     must(git(['-C', path, 'reset', '--hard', 'HEAD']), 'git reset');
     must(git(['-C', path, 'clean', '-fd']), 'git clean');
+    const dir = taskFolder(path, n);
+    for (const name of names) rmSync(join(dir, name), { force: true });
   }
 
   // The lead's decisions on the review findings go to the trace store as 'decision' events. Off tracing records

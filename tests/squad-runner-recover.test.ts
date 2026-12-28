@@ -171,6 +171,23 @@ describe('a red step is run once more', () => {
 });
 
 describe('a red step after its repair gets one new plan for the remaining work', () => {
+  it('discards the old task files from the red one to the end of the plan, and keeps the green one', async () => {
+    const PLAN_THREE = { criteria: ['badge shows'], steps: [
+      { title: 'Add badge', items: ['render it'], files: ['src/badge.ts'] },
+      { title: 'Wire badge', items: ['wire it'], files: ['src/card.ts'] },
+      { title: 'Finish badge', items: ['finish it'], files: ['src/done.ts'] },
+    ] };
+    const discards: string[][] = [];
+    const log: string[] = [];
+    const asked: { name: string; prompt: string }[] = [];
+    const { deps } = harness([RED('02-wire-badge', 'first'), RED('02-wire-badge', 'second'), GREEN], {
+      role: roleAnswers(log, asked, [PLAN_THREE, NEW_PLAN]),
+      discard: async (_path: string, _n: number, names: string[]) => { discards.push(names); },
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(discards).toEqual([['02-wire-badge.md', '03-finish-badge.md']]);
+  });
+
   // Step 1 is green in the first run; step 2 goes red and is repaired, then red again: the new plan starts at 02.
   const redTwice = [RED('02-wire-badge', 'first'), RED('02-wire-badge', 'second')];
 

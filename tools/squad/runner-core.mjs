@@ -110,7 +110,8 @@ async function runSteps(deps, run, path, taskDir, issue, tasks, replan) {
     } else if (replan && !replanned) {
       replanned = true;
       repaired.clear();
-      ({ tasks: list, dir } = await replan(list.indexOf(task), r.red.failure));
+      const index = list.indexOf(task);
+      ({ tasks: list, dir } = await replan(index, r.red.failure, list.slice(index).map((t) => t.name)));
     } else {
       stop(redReason(r.tail));
     }
@@ -270,8 +271,8 @@ export async function workIssue(issue, deps, limits) {
     const taskDir = await deps.writeTasks(wt.path, n, tasks);
     await guard();
     // A red step after its repair gets one new plan for the steps not yet committed. The criteria stay the first plan's.
-    const replan = async (index, failure) => {
-      await deps.discard(wt.path);
+    const replan = async (index, failure, names) => {
+      await deps.discard(wt.path, n, names);
       const done = plan.steps.slice(0, index).map((s) => s.title);
       const next = await makePlan(deps, issue, wt.path, [remainingPart(done, plan.steps[index].title, failure)]);
       if (sensitivePlan(next) && !approved(n)) stop(SIGN_OFF);

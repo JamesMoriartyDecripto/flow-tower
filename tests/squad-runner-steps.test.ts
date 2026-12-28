@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { env } from 'node:process';
@@ -145,7 +146,7 @@ describe('changed', () => {
 describe('discard', () => {
   it('runs reset --hard before clean -fd, and never passes -x', () => {
     const { deps, execCalls } = setup({ status: 0 });
-    deps.discard('/wt/7');
+    deps.discard('/wt/7', 7, []);
     expect(execCalls.map((c) => c.args)).toEqual([
       ['-C', '/wt/7', 'reset', '--hard', 'HEAD'],
       ['-C', '/wt/7', 'clean', '-fd'],
@@ -161,6 +162,42 @@ describe('discard', () => {
         ? { status: 1, stdout: '', stderr: 'fatal: bad\nmore' }
         : { status: 0, stdout: '', stderr: '' }),
     });
-    expect(() => deps.discard('/wt/7')).toThrow('git reset: fatal: bad');
+    expect(() => deps.discard('/wt/7', 7, [])).toThrow('git reset: fatal: bad');
+  });
+});
+
+describe('discard removes the named task files on a real repository', () => {
+  it('restores the tracked file and removes the untracked one and the named tasks, keeping task 01 and node_modules', { timeout: 20000 }, () => {
+    const repo = join(tmp(), 'flow-tower');
+    mkdirSync(repo, { recursive: true });
+    const git = (args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+    git(['init', '-q']);
+    git(['config', 'user.email', 'squad@example.com']);
+    git(['config', 'user.name', 'squad']);
+    writeFileSync(join(repo, '.gitignore'), 'tools/squad/tasks/*\nnode_modules\n');
+    writeFileSync(join(repo, 'tracked.txt'), 'original\n');
+    git(['add', '.gitignore', 'tracked.txt']);
+    git(['commit', '-q', '-m', 'init']);
+    writeFileSync(join(repo, 'tracked.txt'), 'changed\n');
+    writeFileSync(join(repo, 'untracked.txt'), 'new\n');
+    mkdirSync(join(repo, 'node_modules'));
+    writeFileSync(join(repo, 'node_modules', 'dep.js'), 'dep\n');
+    const taskDir = join(repo, 'tools', 'squad', 'tasks', '7');
+    mkdirSync(taskDir, { recursive: true });
+    for (const name of ['01-a.md', '02-b.md', '03-c.md']) writeFileSync(join(taskDir, name), `${name}\n`);
+    const realExec = (cmd: string, args: string[], opts?: any) => {
+      const r = spawnSync(cmd, args, { encoding: 'utf8', ...opts });
+      return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+    };
+    const deps = makeDeps({ repo: tmp(), home: tmp(), exec: realExec, runner: '/runner', gh: FAKE_GH, stage: async () => ({ status: 0 }) });
+
+    deps.discard(repo, 7, ['02-b.md', '03-c.md', '04-none.md']);
+
+    expect(readFileSync(join(repo, 'tracked.txt'), 'utf8')).toBe('original\n');
+    expect(existsSync(join(repo, 'untracked.txt'))).toBe(false);
+    expect(existsSync(join(taskDir, '02-b.md'))).toBe(false);
+    expect(existsSync(join(taskDir, '03-c.md'))).toBe(false);
+    expect(existsSync(join(taskDir, '01-a.md'))).toBe(true);
+    expect(existsSync(join(repo, 'node_modules', 'dep.js'))).toBe(true);
   });
 });
