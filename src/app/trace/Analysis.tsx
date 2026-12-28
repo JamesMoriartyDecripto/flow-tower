@@ -128,15 +128,15 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
               </section>
               <section ref={workRef} className="board-part" aria-label="Work">
                 <RunsChart events={events} phases={phases} hues={hues} onPick={onPick} />
-                <FilesChart table={fileTable(phases)} onPick={onPick} onFile={onFile} />
                 <ToolsChart events={events} onPick={onPick} />
+                <FilesChart table={fileTable(phases)} onPick={onPick} onFile={onFile} />
               </section>
               <section ref={modelsRef} className="board-part" aria-label="Models">
                 <ContextChart events={events} hues={hues} onPick={one} />
                 <SpeedChart events={events} hues={hues} onPick={one} />
               </section>
+              <MoreCharts events={events} onPick={onPick} />
             </div>
-            <MoreCharts events={events} onPick={onPick} />
           </>
         ) : (
           <p className="dim">No model runs in this range. Widen it in the time bar.</p>

@@ -152,6 +152,46 @@ describe('AnalysisPanel', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
+  it('puts the tools card before the files card in the Work part', () => {
+    const tool = { kind: 'tool' as const, name: 'bash', failed: false, start: 0, end: MIN, tone: 'edit' as const, cut: false };
+    const edit = event('e', 0, MIN, { run: run('coder', { files: ['src/a.ts'], steps: [tool] }) });
+    const html = render(jobWith([edit]), [edit]);
+    expect(html.indexOf('Which tools, and did they fail?')).toBeGreaterThan(html.indexOf('aria-label="Work"'));
+    expect(html.indexOf('Which tools, and did they fail?')).toBeLessThan(html.indexOf('Which files kept coming back?'));
+  });
+
+  it('draws the read-again and went-well cards inside the board, before All the data', () => {
+    const read = {
+      kind: 'tool' as const,
+      name: 'read_file',
+      target: 'src/a.ts',
+      failed: false,
+      start: 0,
+      end: MIN,
+      tone: 'read' as const,
+      cut: false,
+    };
+    const priced = events.map((e) => event(e.id, e.start, e.end, { run: run(e.run?.agent ?? 'coder', { cost: 0.5, steps: [read] }) }));
+    const html = render(jobWith(priced), priced);
+    const boardAt = html.indexOf('<div class="board">');
+    const dataAt = html.indexOf('aria-label="All the data"');
+    let depth = 0;
+    let boardEnd = -1;
+    for (const m of html.slice(boardAt).matchAll(/<div\b|<\/div>/g)) {
+      depth += m[0] === '</div>' ? -1 : 1;
+      if (depth === 0) {
+        boardEnd = boardAt + (m.index ?? 0);
+        break;
+      }
+    }
+    for (const heading of ['What was read again and again?', 'What went well, and what went wrong?']) {
+      const at = html.indexOf(heading);
+      expect(at).toBeGreaterThan(boardAt);
+      expect(at).toBeLessThan(boardEnd);
+      expect(at).toBeLessThan(dataAt);
+    }
+  });
+
   it('draws no details fold and no table toggle', () => {
     const priced = events.map((e) => event(e.id, e.start, e.end, { run: run(e.run?.agent ?? 'coder', { cost: 0.5 }) }));
     const html = render(jobWith(priced), priced);
