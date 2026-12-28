@@ -78,7 +78,7 @@ describe('steps red', () => {
     writeFileSync(log, 'secret tail\n');
     const { deps } = setup({ status: 1, stdout: `RED after step 02-parse: see ${log}\n` });
     const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
-    expect(r.red).toEqual({ step: '02-parse', failure: `RED after step 02-parse: see ${log}` });
+    expect(r.red).toEqual({ step: '02-parse', failure: `RED after step 02-parse: see ${log}`, missing: [] });
   });
 
   it('reads no log through a symbolic link, and gives only the RED line', async () => {
@@ -87,7 +87,7 @@ describe('steps red', () => {
     symlinkSync(target, log);
     const { deps } = setup({ status: 1, stdout: `RED after step 02-parse: see ${log}\n` });
     const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
-    expect(r.red).toEqual({ step: '02-parse', failure: `RED after step 02-parse: see ${log}` });
+    expect(r.red).toEqual({ step: '02-parse', failure: `RED after step 02-parse: see ${log}`, missing: [] });
   });
 
   it('reads no log in a squad-<n>- folder that is not directly inside the temp folder', async () => {
@@ -97,7 +97,7 @@ describe('steps red', () => {
     writeFileSync(log, 'secret tail\n');
     const { deps } = setup({ status: 1, stdout: `RED after step 02-parse: see ${log}\n` });
     const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
-    expect(r.red).toEqual({ step: '02-parse', failure: `RED after step 02-parse: see ${log}` });
+    expect(r.red).toEqual({ step: '02-parse', failure: `RED after step 02-parse: see ${log}`, missing: [] });
   });
 
   it('reads no log for a file that is not check-<step>.log', async () => {
@@ -105,6 +105,16 @@ describe('steps red', () => {
     const { deps } = setup({ status: 1, stdout: `RED after step 02-parse: see ${log}\n` });
     const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
     expect(r.red?.failure).toBe(`RED after step 02-parse: see ${log}`);
+  });
+
+  it('gives the missing paths of a not-touched red, with the files line above its RED line in the failure', async () => {
+    const stdout = '=== #7 step 02-parse\nfiles check: missing src/a.ts, src/b.ts\n'
+      + 'RED after step 02-parse: files listed in the task were not touched\n';
+    const { deps } = setup({ status: 1, stdout });
+    const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    expect(r.red?.missing).toEqual(['src/a.ts', 'src/b.ts']);
+    expect(r.red?.failure).toBe('files check: missing src/a.ts, src/b.ts\n'
+      + 'RED after step 02-parse: files listed in the task were not touched');
   });
 
   it('gives a null red for RED before step and for a bad squad config', async () => {

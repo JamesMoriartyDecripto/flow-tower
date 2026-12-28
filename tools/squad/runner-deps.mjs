@@ -18,6 +18,8 @@ import { openTrace, towerName } from './trace.mjs';
 
 const TASK_NAME = /^[\w.-]+$/;
 const RED_LINE = /^RED after step ([^:]+): (.*)$/;
+const NOT_TOUCHED = 'files listed in the task were not touched';
+const MISSING_LINE = /^files check: missing (.+)$/;
 
 // A failed git or push call stops the issue, so the error names the command and carries its first stderr line.
 const must = (r, what) => {
@@ -66,11 +68,17 @@ export function envWithoutKey() {
   return copy;
 }
 
+// files-check.mjs prints the missing paths on the line just before steps.sh's RED line, joined with ', '.
 function redOf(tail, issue) {
-  const line = tail.split('\n').filter((l) => l.startsWith('RED')).pop() ?? '';
+  const lines = tail.split('\n');
+  const at = lines.findLastIndex((l) => l.startsWith('RED'));
+  const line = at < 0 ? '' : lines[at];
   const m = RED_LINE.exec(line);
   if (!m) return null;
   const [, step, why] = m;
+  const before = lines[at - 1] ?? '';
+  const missing = why === NOT_TOUCHED ? (MISSING_LINE.exec(before)?.[1].split(', ') ?? []) : [];
+  const head = missing.length ? `${before}\n` : '';
   const printed = /^see (.+)$/.exec(why)?.[1];
   const log = printed && resolve(printed);
   const ownLog = log && basename(log) === `check-${step}.log` && basename(dirname(log)).startsWith(`squad-${issue}-`)
@@ -79,7 +87,7 @@ function redOf(tail, issue) {
   if (ownLog) {
     try { text = `\n${lastLines(readFileSync(log, 'utf8'), 60)}`; } catch { text = ''; }
   }
-  return { step, failure: `${line}${text}` };
+  return { step, failure: `${head}${line}${text}`, missing };
 }
 
 // gh is the GitHub adapter from runner-gh.mjs; it is passed in so the runner builds it once and the core reads it here.

@@ -103,7 +103,7 @@ async function runSteps(deps, run, path, taskDir, issue, tasks, replan) {
     if (!repaired.has(task.name)) {
       repaired.add(task.name);
       await run.gh.comment(issue.number, `Step ${r.red.step} went red, running it once more.`);
-      dir = await deps.writeTasks(path, issue.number, [repairTask(task, r.red.failure)]);
+      dir = await deps.writeTasks(path, issue.number, [repairTask(task, r.red.failure, r.red.missing)]);
     } else if (replan && !replanned) {
       replanned = true;
       repaired.clear();
