@@ -1,7 +1,7 @@
 import type { TraceEvent, TracePhase } from '../../../core/trace';
 import { Card, Legend } from '../chartParts';
 import { countOf, tokens } from '../words';
-import { Chart, Label, Mark, fitText } from './Chart';
+import { Chart, Label, Mark, NARROW, fitText } from './Chart';
 import { cutCost, cutRuns, limitsOf } from './tries';
 
 const ROW = 40;
@@ -43,7 +43,7 @@ export function TriesChart({
     >
       <Chart label="Tries of the runs cut at their output limit" height={TOP + rows.length * ROW + 4}>
         {(width) => {
-          const labelW = width < 560 ? 100 : 160;
+          const labelW = width < NARROW ? 100 : 160;
           const x0 = labelW + 8;
           const barW = Math.max(0, width - x0 - 48);
           const x = (tokensAt: number) => x0 + (tokensAt / max) * barW;

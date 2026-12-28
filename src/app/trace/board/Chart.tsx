@@ -7,6 +7,9 @@ import './board.css';
 /** The width of one character of chart text, in px. */
 export const CHAR_PX = 6.6;
 
+/** The chart width below which the charts switch to their narrow layout, in px. */
+export const NARROW = 560;
+
 /** A chart drawn at the real width of its box, so its text keeps its size; `height` may depend on that width. */
 export function Chart({
   label,

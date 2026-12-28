@@ -1,5 +1,5 @@
 import { sankeyLinkHorizontal, type SankeyNode, type SankeyLink } from 'd3-sankey';
-import { Chart, CHAR_PX, Mark, fitText } from './Chart';
+import { Chart, CHAR_PX, Mark, NARROW, fitText } from './Chart';
 import { layoutFlow, type FlowItem, type FlowLink, type FlowNode } from './flowModel';
 
 type Node<T> = SankeyNode<FlowNode<T>, FlowLink<T>>;
@@ -22,7 +22,7 @@ export function placeLabels<T>(
   edges: { left: number; right: number; width: number },
   text: (value: number) => string,
 ): Placed[] {
-  const sideRoom = edges.width >= 560 ? 20 : 0;
+  const sideRoom = edges.width >= NARROW ? 20 : 0;
   return nodes.map((node): Placed => {
     const big = node.y1! - node.y0! >= 30;
     const mid = (node.y0! + node.y1!) / 2;
@@ -84,7 +84,7 @@ export function FlowChart<T>({
   return (
     <Chart label={label} height={height}>
       {(width) => {
-        const [left, right] = width < 560 ? [70, 90] : [90, 120];
+        const [left, right] = width < NARROW ? [70, 90] : [90, 120];
         const graph = layoutFlow(items, orders, { width, height, left, right });
         const nodes = graph.nodes as Node<T>[];
         const placed = placeLabels(nodes, orders.length, { left, right, width }, text);

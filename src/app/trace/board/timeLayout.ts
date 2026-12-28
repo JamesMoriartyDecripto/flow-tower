@@ -1,10 +1,9 @@
 import type { TraceEvent } from '../../../core/trace';
 import type { Lane } from '../barModel';
 import type { spendSteps } from '../chartRows';
-import { CHAR_PX } from './Chart';
+import { CHAR_PX, NARROW } from './Chart';
 
 const MARGIN_LEFT = 96;
-const NARROW = 560;
 const MARGIN_RIGHT = 12;
 const LANE_ONE = 32;
 export const LANE_ROW = 15;

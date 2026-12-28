@@ -2,7 +2,7 @@ import type { TraceEvent, TracePhase } from '../../../core/trace';
 import { Card, Legend } from '../chartParts';
 import { reviewRounds, type ReviewRound, type Objection } from '../chartRows';
 import { countOf, costText, outcomeLine } from '../words';
-import { Chart, Label, Mark, fitText } from './Chart';
+import { Chart, Label, Mark, NARROW, fitText } from './Chart';
 
 const STEP = 34;
 const RADIUS = 13;
@@ -11,7 +11,7 @@ const RIGHT_ROOM = 110;
 const SHOWN = 6;
 
 function leftWidth(width: number): number {
-  return width >= 560 ? 116 : 88;
+  return width >= NARROW ? 116 : 88;
 }
 
 function perLine(width: number): number {
