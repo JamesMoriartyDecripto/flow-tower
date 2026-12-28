@@ -1,0 +1,16 @@
+# 553-07: the choice and the first answer step start during the pause
+
+Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines; never rewrite or empty an existing test file (append new cases; an existing case changes only where this task says so).
+Read src/app/voice/early.ts, src/app/voice/route.ts, src/app/voice/voice.ts from `async function start` to the end, src/app/voice/noise.ts (`stripNoise`, `isHallucination`), tests/voice-early.test.ts.
+Reuse: `routeOf`, `parseNow`, `askDecision` (route.ts), `openTurn` (turn.ts, step 06), `screenNow` (toolset.ts:30) as the mark of what was on screen, `notesForAgent`, `applyAliases` (journal.ts), `isTouring` (tour.ts), `isSpeaking` (agent.ts). The fakes of tests/voice-early.test.ts are the pattern for the new test file.
+Verify: `run typecheck`, then `run test` on the unit test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after.
+
+When the early text is not for the parser, the decision model (0.3 s) and then the first step of the agent run one after the other, after the pause. Started together during the pause, they are ready or nearly so when it ends. They only ask: no tool runs and nothing on screen changes before the clip is handled.
+
+1. New src/app/voice/ahead.ts, with no import from voice.ts: `prepareAhead(heard, { agent, options, decideAt })` gives undefined when the text is empty after `stripNoise`, is a hallucination, is a pick, or is understood by the parser on the route "parser"; else it applies the aliases, starts `askDecision` (when `decideAt` is set) and `openTurn` (when `agent` is set) with the signal of one new AbortController, and gives `{ text, screen: screenNow(), verdict, opening, abort }`. `stillRight(ahead, text)` is true when the text and `screenNow()` are the same as then. No unhandled rejection when it is dropped.
+2. voice.ts and early.ts: when the early text arrives and was not dropped, prepare ahead, only when no phrase is pending, no reply is being spoken and no tour runs. `drop()` aborts it too. `handle` receives what was prepared: when `stillRight`, it awaits its verdict instead of asking, gives its opening to `converse`, and its AbortController becomes `turnAbort` of that turn, so Esc and stop cancel it; else it aborts it and asks as today. It is aborted too when the phrase ends without an answer of the agent (the decision acts or ignores, the parser acts, the text is dropped by `listen`).
+
+Tests, in new tests/voice-ahead.test.ts, through the mocked mic: a question with an early copy makes one decision call and one first chat call, both before the clip, and is answered once; a decision that acts aborts the chat call, and its action runs once, after the clip and never before; goesOn aborts both, and the full phrase asks again; a known command prepares nothing; a node selected between the early copy and the clip makes the calls again; a chat opening that answers 502 is asked again and the answer arrives.
+
+Skills: tests
+Files: src/app/voice/ahead.ts+, src/app/voice/early.ts, src/app/voice/voice.ts, tests/voice-ahead.test.ts+
