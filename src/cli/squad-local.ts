@@ -34,7 +34,7 @@ const MIN_NODE = [22, 12, 0];
 export const RUNNER_FILES = [
   'args.mjs', 'batch.mjs', 'batch.d.mts', 'config.mjs', 'config.d.mts', 'cost.mjs', 'decide.mjs', 'ev.sh', 'files-check.mjs',
   'gate.mjs', 'guard.mjs', 'ledger.mjs', 'log-prune.mjs', 'mode.mjs', 'mode.d.mts', 'oneshot.mjs', 'pack.mjs', 'prs.mjs',
-  'redact.mjs', 'roles.mjs', 'run.mjs', 'runner-core.mjs', 'runner-deps.mjs', 'runner-gh.mjs', 'runner-judge.mjs', 'runner-plan.mjs', 'runner.mjs', 'skills.d.mts', 'skills.mjs', 'step-limit.mjs', 'step-scope.mjs', 'steps.sh', 'tool-schema.mjs', 'trace-store.mjs', 'trace.mjs',
+  'redact.mjs', 'roles.mjs', 'run.mjs', 'runner-core.mjs', 'runner-deps.mjs', 'runner-gh.mjs', 'runner-judge.mjs', 'runner-plan.mjs', 'runner-rules.mjs', 'runner.mjs', 'skills.d.mts', 'skills.mjs', 'step-limit.mjs', 'step-scope.mjs', 'steps.sh', 'tool-schema.mjs', 'trace-store.mjs', 'trace.mjs',
 ];
 
 const defaultExec: Exec = (cmd, args, opts) => {
