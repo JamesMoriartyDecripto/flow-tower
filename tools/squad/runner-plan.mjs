@@ -2,9 +2,7 @@
 // plan as JSON; this module checks it and writes one NN-<slug>.md task per step, in the shape of kit/TEMPLATE.md.
 // Both functions are pure: no git, no disk. A bad plan is reported in words, never thrown, so the lead can ask again.
 import { taskRules } from './config.mjs';
-import { firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
-
-const VERIFY = 'Verify: `run check`; `finish` with the output and a `Known gaps:` line.';
+import { VERIFY, firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
 
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 

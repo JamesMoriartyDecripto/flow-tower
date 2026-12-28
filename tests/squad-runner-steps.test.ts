@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { env } from 'node:process';
@@ -31,8 +31,7 @@ function setup(stageAnswer: { status: number; stdout?: string; stderr?: string }
 
 // A squad worktree's check log: the coder's output is not in it, only the project check's text, one line per number.
 function checkLog(issue: number, step: string, lines: number) {
-  const folder = join(tmp(), `squad-${issue}-abc123`);
-  mkdirSync(folder, { recursive: true });
+  const folder = mkdtempSync(join(tmpdir(), `squad-${issue}-`));
   const file = join(folder, `check-${step}.log`);
   writeFileSync(file, Array.from({ length: lines }, (_, i) => `log line ${i + 1}`).join('\n'));
   return file;
@@ -63,6 +62,25 @@ describe('steps red', () => {
 
   it('reads no log for a path outside a squad-<n>- folder, and gives only the RED line', async () => {
     const folder = join(tmp(), 'other-7');
+    mkdirSync(folder, { recursive: true });
+    const log = join(folder, 'check-02-parse.log');
+    writeFileSync(log, 'secret tail\n');
+    const { deps } = setup({ status: 1, stdout: `RED after step 02-parse: see ${log}\n` });
+    const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    expect(r.red).toEqual({ step: '02-parse', failure: `RED after step 02-parse: see ${log}` });
+  });
+
+  it('reads no log through a symbolic link, and gives only the RED line', async () => {
+    const target = checkLog(7, '02-parse', 5);
+    const log = join(mkdtempSync(join(tmpdir(), 'squad-7-')), 'check-02-parse.log');
+    symlinkSync(target, log);
+    const { deps } = setup({ status: 1, stdout: `RED after step 02-parse: see ${log}\n` });
+    const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    expect(r.red).toEqual({ step: '02-parse', failure: `RED after step 02-parse: see ${log}` });
+  });
+
+  it('reads no log in a squad-<n>- folder that is not directly inside the temp folder', async () => {
+    const folder = join(tmp(), 'squad-7-abc123');
     mkdirSync(folder, { recursive: true });
     const log = join(folder, 'check-02-parse.log');
     writeFileSync(log, 'secret tail\n');

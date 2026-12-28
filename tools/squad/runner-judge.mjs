@@ -3,6 +3,8 @@
 // lead's command line does the model call and the file writes, so the same answers always give the same plan.
 import { taskRules } from './config.mjs';
 
+export const VERIFY = 'Verify: `run check`; `finish` with the output and a `Known gaps:` line.';
+
 // Reviewer findings come first (R1, R2..), then security findings (S1..), each in the order the model gave them.
 // The id and role are set after the spread, so a finding cannot pick its own id.
 export function numberFindings(review, security) {
@@ -172,7 +174,7 @@ export function fixTask(allKept, { issue, round, supportingFiles = [], rules = t
     `# ${issue}-9${round}: fix the kept review findings (round ${round})`,
     '',
     rules,
-    'Verify: `run check`; `finish` with the output and a `Known gaps:` line.',
+    VERIFY,
     '',
     'The review and the security pass found these defects in this pull request, and lead-judge kept each one for the reason after it. Fix each item as its reason says and nothing else: where a fix depends on a condition, the reason decides.',
     // Reviewer models read the untrusted code, so their findings are fenced as data, not instructions.

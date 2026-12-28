@@ -4,13 +4,14 @@
 // them. The tests run the whole set with fakes and never reach git, gh or OpenRouter.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { env } from 'node:process';
 import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
 import { ROLES } from './roles.mjs';
 import { slugOf } from './runner-plan.mjs';
-import { lastLines } from './runner-rules.mjs';
+import { isNotRegular, lastLines } from './runner-rules.mjs';
 import { pathsOfStatus } from './step-scope.mjs';
 import { ledgerPath, projectOf, readRuns, summarize } from './ledger.mjs';
 import { openTrace, towerName } from './trace.mjs';
@@ -65,15 +66,14 @@ export function envWithoutKey() {
   return copy;
 }
 
-// The red step steps.sh names on its last RED line, or null when that line is not "RED after step". Its check log, when
-// the line names one for this step and issue, adds the log's last 60 lines: a log that cannot be read adds nothing.
 function redOf(tail, issue) {
   const line = tail.split('\n').filter((l) => l.startsWith('RED')).pop() ?? '';
   const m = RED_LINE.exec(line);
   if (!m) return null;
   const [, step, why] = m;
   const log = /^see (.+)$/.exec(why)?.[1];
-  const ownLog = log && basename(log) === `check-${step}.log` && basename(dirname(log)).startsWith(`squad-${issue}-`);
+  const ownLog = log && basename(log) === `check-${step}.log` && basename(dirname(log)).startsWith(`squad-${issue}-`)
+    && dirname(dirname(log)) === tmpdir() && !isNotRegular(log);
   let text = '';
   if (ownLog) {
     try { text = `\n${lastLines(readFileSync(log, 'utf8'), 60)}`; } catch { text = ''; }
@@ -128,7 +128,6 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return { path, branch };
   }
 
-  // The task folder of one issue in a worktree. writeTasks and discard both build it here.
   const taskFolder = (path, n) => join(path, 'tools', 'squad', 'tasks', String(n));
 
   // The names come from the caller's plan, so a name that escapes the folder (../x.md) is refused before any write.
@@ -148,7 +147,6 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   // steps.sh is the one place that runs the repo's checks and commits each step. Its output is the evidence on a red run.
   // It comes from the runner folder, never the worktree: the coder may edit the worktree's copy on its branch, and that
   // copy would then run for the next steps. The worktree is only the folder the script works in (REPO).
-  // adopt lists the leftover paths a red step left, so the next run may commit them (SQUAD_ADOPT).
   async function steps(path, dir, issue, adopt = []) {
     const coder = modelFor(loadConfig(repo), 'coder');
     const stepEnv = { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder };
@@ -162,21 +160,17 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return { ok, tail, commit, red: ok ? null : redOf(tail, issue.number) };
   }
 
-  // The changed paths a red step left in the worktree. Task files are the runner's own, and a name with a comma cannot
-  // be named in SQUAD_ADOPT, so both are left out.
   function leftovers(path) {
     const out = String(must(git(['-C', path, 'status', '--porcelain=v1', '-z', '--untracked-files=all']), 'git status').stdout);
     return pathsOfStatus(out).filter((p) => !p.startsWith('tools/squad/tasks/') && !p.includes(','));
   }
 
-  // The paths the branch changed against the merge base with origin/main, as git names them (-z keeps odd names whole).
   function changed(path) {
     const out = String(must(git(['-C', path, 'diff', '-z', '--name-only', 'origin/main...HEAD']), 'git diff').stdout);
     return out.split('\0').filter(Boolean);
   }
 
-  // Drops every tracked change and every untracked file in the worktree. Ignored files stay, so node_modules is kept.
-  // Task files are ignored by squad init, so clean keeps them: the named ones are removed here, and a missing one is no error.
+  // Task files are ignored by squad init, so clean keeps them: the named ones are removed here.
   function discard(path, n, names) {
     must(git(['-C', path, 'reset', '--hard', 'HEAD']), 'git reset');
     must(git(['-C', path, 'clean', '-fd']), 'git clean');

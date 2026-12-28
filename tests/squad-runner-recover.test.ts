@@ -158,6 +158,23 @@ describe('a red step is run once more', () => {
     expect(calls.some((c) => c.startsWith('fail:a step went red') && c.includes('no red line'))).toBe(true);
   });
 
+  it('stops with the budget reason and writes no fix task when the spend is over the cap after a verifier HOLD', async () => {
+    let verifierRan = false;
+    const answers = queued({ verifier: [answer('HOLD: the card does not show it')] });
+    const { deps, calls, written } = harness([GREEN, GREEN], {
+      role: async (name: string, prompt?: string, cwd?: string, issue?: number) => {
+        const r = await answers(name, prompt, cwd, issue);
+        if (name === 'verifier') verifierRan = true;
+        return r;
+      },
+      spent: async () => (verifierRan ? 9 : 0),
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(calls).toContain('fail:over budget: $9 of $5');
+    expect(calls.some((c) => c.startsWith('comment:Verifier held the change'))).toBe(false);
+    expect(fixTexts(written)).toEqual([]);
+  });
+
   it('stops with the budget reason and runs no repair when the spend is over the cap', async () => {
     let spends = 0;
     const { deps, calls } = harness([RED('01-add-badge', 'boom'), GREEN], {
