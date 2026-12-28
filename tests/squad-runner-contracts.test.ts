@@ -87,6 +87,19 @@ describe('finish report contracts', () => {
     expect(calls).not.toContain('draftPr');
   });
 
+  it('asks the verifier for evidence per criterion, and says a criterion without it is a HOLD', async () => {
+    const { deps, prompts } = fakeDeps((name) => {
+      if (name === 'triage') return { ok: true, text: TRIAGE };
+      if (name === 'architect') return { ok: true, text: PLAN_REPORT };
+      return { ok: true, text: PASS };
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(prompts.verifier).toContain('Put the verdict alone on the first line: PASS or HOLD.');
+    expect(prompts.verifier).toContain('one line for each criterion with its evidence');
+    expect(prompts.verifier).toContain('file:line that shows it');
+    expect(prompts.verifier).toContain('A criterion with no evidence is a HOLD that names it.');
+  });
+
   it('does not accept a failed triage run whose report is valid-looking JSON', async () => {
     const { deps, calls } = fakeDeps((name) => ({ ok: name !== 'triage', text: TRIAGE }));
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');

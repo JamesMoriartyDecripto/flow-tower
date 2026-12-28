@@ -191,6 +191,20 @@ describe('a red step after its repair gets one new plan for the remaining work',
     expect(calls).toContain('draftPr');
   });
 
+  it('asks the second architect for what both runs took for granted, and the first one for no such thing', async () => {
+    const log: string[] = [];
+    const asked: { name: string; prompt: string }[] = [];
+    const { deps } = harness([...redTwice, GREEN], {
+      role: roleAnswers(log, asked, [PLAN_TWO, NEW_PLAN]),
+      discard: async () => {},
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    const [first, second] = asked.filter((a) => a.name === 'architect').map((a) => a.prompt);
+    expect(first).not.toContain('took for granted');
+    expect(second).toContain('took one thing for granted');
+    expect(second).toContain('name that file in the new plan');
+  });
+
   it('gives the verifier the criteria of the first plan', async () => {
     const log: string[] = [];
     const asked: { name: string; prompt: string }[] = [];
