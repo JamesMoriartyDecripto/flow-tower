@@ -11,4 +11,4 @@ Three places have their own rule for the decimals of a cost.
 2. VoiceLearning.tsx: the three costs (total, a turn, reviews) through `dollars`.
 
 Skills: tests
-Files: src/app/live.ts, src/server/alerts.ts, src/app/hud/VoiceLearning.tsx, + tests/live-usage.test.ts, tests/hub-alerts-rules.test.ts (optional)
+Files: src/app/live.ts, src/server/alerts.ts, src/app/hud/VoiceLearning.tsx, tests/live-usage.test.ts+, tests/hub-alerts-rules.test.ts (optional)
