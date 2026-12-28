@@ -24,7 +24,7 @@ export function TimeMoney({
   const base = moneyTop + MONEY_H;
   return (
     <g>
-      <Label x={at(0)} y={moneyTop - 6} text="Money spent so far" />
+      <Label x={at(0)} y={moneyTop - 16} text="Money spent so far" />
       {[spendMax / 2, spendMax].map((v) => (
         <g key={v}>
           <line x1={at(0)} x2={at(1)} y1={yOf(v)} y2={yOf(v)} stroke="var(--line-soft)" />

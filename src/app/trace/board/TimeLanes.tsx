@@ -59,6 +59,7 @@ export function LaneRuns({
           const y = tops[i] + (lane.n === 1 ? 0 : row * LANE_ROW);
           const hue = hues.get(e.run.agent) ?? OTHER;
           const label = e.failed ? fitText('did not finish', w - 6) : fitText(e.title, w - 6);
+          const shown = e.failed ? label.startsWith('did') : label.length >= 6;
           return (
             <Mark key={`${i}-${row}-${e.start}`} tip={runTip(e)} onPick={() => onPick([e])}>
               <rect
@@ -72,8 +73,8 @@ export function LaneRuns({
                 stroke={e.failed ? 'var(--error)' : undefined}
                 strokeWidth={e.failed ? 2.5 : undefined}
               />
-              {label.length >= 6 && (
-                <text x={at(p.left) + 3} y={y + 1 + h / 2 + 4} fill="#07162e">
+              {shown && (
+                <text x={at(p.left) + 3} y={y + 1 + h / 2 + 4} fill={e.failed ? 'var(--white)' : '#07162e'}>
                   {label}
                 </text>
               )}

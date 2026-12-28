@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { TraceEvent, TracePhase } from '../src/core/trace';
 import { TimeChart } from '../src/app/trace/board/TimeChart';
-import { layoutOf, spendPoints } from '../src/app/trace/board/timeLayout';
+import { layoutOf, placeTicks, spendPoints } from '../src/app/trace/board/timeLayout';
 import type { Lane } from '../src/app/trace/barModel';
 import type { SpendStep } from '../src/app/trace/chartRows';
 
@@ -41,6 +41,12 @@ describe('time chart', () => {
     expect(html).toContain('did not finish');
   });
 
+  it('writes the text of a failed run in white, so it reads on the dark bar', () => {
+    const events = [run('coder', 0, MIN, { failed: true }, 0.5)];
+    const html = renderToStaticMarkup(h(TimeChart, { phases: [phase('build', events)], hues, onPick: () => {} }));
+    expect(html).toContain('fill="var(--white)">did not finish</text>');
+  });
+
   it('draws no money when no cost is known', () => {
     const events = [run('coder', 0, MIN)];
     const html = renderToStaticMarkup(h(TimeChart, { phases: [phase('build', events)], hues, onPick: () => {} }));
@@ -57,19 +63,43 @@ describe('time chart layout', () => {
   const lane = (n: number): Lane => ({ track: 'coder', row: new Map(), n });
 
   it('gives a one-row lane the single-row height, with no money rows when no cost is known', () => {
-    expect(layoutOf([lane(1)], false)).toEqual({ tops: [40], lanesBottom: 72, moneyTop: 94, axisY: 88, height: 94 });
+    expect(layoutOf([lane(1)], false)).toEqual({ tops: [40], lanesBottom: 72, moneyTop: 114, axisY: 88, height: 94 });
   });
 
   it('adds the money rows under a one-row lane when a cost is known', () => {
-    expect(layoutOf([lane(1)], true)).toEqual({ tops: [40], lanesBottom: 72, moneyTop: 94, axisY: 200, height: 206 });
+    expect(layoutOf([lane(1)], true)).toEqual({ tops: [40], lanesBottom: 72, moneyTop: 114, axisY: 220, height: 226 });
   });
 
   it('gives a three-row lane fifteen pixels per row, with no money rows when no cost is known', () => {
-    expect(layoutOf([lane(3)], false)).toEqual({ tops: [40], lanesBottom: 85, moneyTop: 107, axisY: 101, height: 107 });
+    expect(layoutOf([lane(3)], false)).toEqual({ tops: [40], lanesBottom: 85, moneyTop: 127, axisY: 101, height: 107 });
   });
 
   it('adds the money rows under a three-row lane when a cost is known', () => {
-    expect(layoutOf([lane(3)], true)).toEqual({ tops: [40], lanesBottom: 85, moneyTop: 107, axisY: 213, height: 219 });
+    expect(layoutOf([lane(3)], true)).toEqual({ tops: [40], lanesBottom: 85, moneyTop: 127, axisY: 233, height: 239 });
+  });
+
+  it('pulls a tick label that would run past the left edge to start at its tick', () => {
+    expect(placeTicks([{ x: 2, text: '10:00' }], 300)).toEqual([{ x: 2, text: '10:00', anchor: 'start' }]);
+  });
+
+  it('pulls a tick label that would run past the right edge to end at its tick', () => {
+    expect(placeTicks([{ x: 298, text: '10:00' }], 300)).toEqual([{ x: 298, text: '10:00', anchor: 'end' }]);
+  });
+
+  it('leaves out a tick label that would touch the one before it, and keeps one clear of it', () => {
+    expect(
+      placeTicks(
+        [
+          { x: 100, text: '10:00' },
+          { x: 110, text: '10:01' },
+          { x: 200, text: '10:02' },
+        ],
+        300,
+      ),
+    ).toEqual([
+      { x: 100, text: '10:00', anchor: 'middle' },
+      { x: 200, text: '10:02', anchor: 'middle' },
+    ]);
   });
 
   it('draws the money line flat at zero when nothing was spent', () => {

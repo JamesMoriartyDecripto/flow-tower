@@ -10,7 +10,7 @@ import { agentLanes, timeNote } from './timeModel';
 import { Chart, Label, Mark, fitText } from './Chart';
 import { LaneChecks, LaneNames, LaneRuns } from './TimeLanes';
 import { TimeMoney } from './TimeMoney';
-import { PHASE_H, frameOf, layoutOf } from './timeLayout';
+import { PHASE_H, frameOf, layoutOf, placeTicks } from './timeLayout';
 
 const SECOND = 1e3;
 const HATCH_MIN = 60;
@@ -96,9 +96,12 @@ export function TimeChart({
               <LaneChecks checks={checks} runs={runs} lanes={lanes} tops={tops} time={time} at={at} plot={plot} />
               <LaneRuns lanes={lanes} tops={tops} hues={hues} time={time} at={at} plot={plot} onPick={onPick} />
               {hasCost && <TimeMoney steps={steps} spendMax={spendMax} moneyTop={moneyTop} left={left} at={at} />}
-              {ticks(time, [0, 1]).map((tick, i, all) => (
-                <text key={tick.t} x={at(tick.x)} y={axisY} textAnchor="middle" fill="var(--dim)">
-                  {clock(tick.t, all[i - 1]?.t)}
+              {placeTicks(
+                ticks(time, [0, 1]).map((tick, i, all) => ({ x: at(tick.x), text: clock(tick.t, all[i - 1]?.t) })),
+                width,
+              ).map((label) => (
+                <text key={label.x} x={label.x} y={axisY} textAnchor={label.anchor} fill="var(--dim)">
+                  {label.text}
                 </text>
               ))}
             </>

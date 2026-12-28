@@ -10,8 +10,9 @@ export const LANE_ROW = 15;
 const LANE_GAP = 14;
 export const PHASE_H = 40;
 export const MONEY_H = 90;
-const SPEND_TOP = 22;
+const SPEND_TOP = 42;
 const AXIS_GAP = 16;
+const TICK_CHAR_PX = 6.6;
 
 export function laneHeight(lane: Lane): number {
   return lane.n === 1 ? LANE_ONE : lane.n * LANE_ROW;
@@ -46,6 +47,23 @@ export function frameOf(width: number) {
 /** The last run that ended before `check` began, or undefined when none did. */
 export function lastRunBefore(runs: TraceEvent[], check: TraceEvent): TraceEvent | undefined {
   return runs.filter((r) => r.end <= check.start).reduce<TraceEvent | undefined>((best, r) => (!best || r.end > best.end ? r : best), undefined);
+}
+
+export type TickLabel = { x: number; text: string; anchor: 'start' | 'middle' | 'end' };
+
+/** Anchors each axis label on its tick, pulled inside the chart at either edge; one that would touch the label before it is left out. */
+export function placeTicks(ticks: { x: number; text: string }[], width: number): TickLabel[] {
+  const out: TickLabel[] = [];
+  let right = -Infinity;
+  for (const { x, text } of ticks) {
+    const w = text.length * TICK_CHAR_PX;
+    const anchor = x - w / 2 < 0 ? 'start' : x + w / 2 > width ? 'end' : 'middle';
+    const left = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+    if (left <= right) continue;
+    right = left + w;
+    out.push({ x, text, anchor });
+  }
+  return out;
 }
 
 /** The money line: a stepped area from zero up to each running total, as points in share units. */
