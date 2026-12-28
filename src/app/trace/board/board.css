@@ -130,3 +130,15 @@
   flex: none;
   overflow: visible;
 }
+
+.trace-charts .two-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+@container analysis (min-width: 900px) {
+  .trace-charts .two-lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
