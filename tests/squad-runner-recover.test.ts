@@ -413,6 +413,28 @@ describe('a verifier HOLD becomes one fix step', () => {
     const body = written.flat().find((f) => f.name === 'PR_BODY.md')?.text ?? '';
     expect(body).toContain('Open findings (after the last fix round):\n- R1 (`src/a.ts:3`): bug');
   });
+
+  it('keeps a finding open before the HOLD in the pull request when the review after the HOLD finds nothing', async () => {
+    const reviews = [REVIEW_ONE, REVIEW_ONE, { ok: true, review: { findings: [] }, security: { findings: [] } }];
+    const { deps, written } = harness([GREEN, GREEN, GREEN], {
+      role: queued({ 'lead-judge': [answer(KEEP), answer(KEEP)], verifier: [answer('HOLD: fix it'), answer('PASS')] }),
+      quality: async () => reviews.shift(),
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    const body = written.flat().find((f) => f.name === 'PR_BODY.md')?.text ?? '';
+    expect(body).toContain('Open findings (after the last fix round):\n- R1 (`src/a.ts:3`): bug');
+  });
+
+  it('lists a finding once in the pull request when the review after the HOLD raises it again', async () => {
+    const reviews = [REVIEW_ONE, REVIEW_ONE, REVIEW_ONE];
+    const { deps, written } = harness([GREEN, GREEN, GREEN], {
+      role: queued({ 'lead-judge': [answer(KEEP), answer(KEEP), answer(KEEP)], verifier: [answer('HOLD: fix it'), answer('PASS')] }),
+      quality: async () => reviews.shift(),
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    const body = written.flat().find((f) => f.name === 'PR_BODY.md')?.text ?? '';
+    expect(body.split('- R1 (`src/a.ts:3`): bug')).toHaveLength(2);
+  });
 });
 
 describe('a step red only for a missing listed file is run once more with that file optional', () => {

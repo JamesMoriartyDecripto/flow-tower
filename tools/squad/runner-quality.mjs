@@ -47,7 +47,6 @@ function droppedComment(drop, byId) {
 export async function qualityRounds(ctx, state) {
   const { deps, run, path, issue, limits, evidence } = ctx;
   const n = issue.number;
-  state.open.length = 0;
   for (;;) {
     await run.guard();
     const q = await deps.quality(path, issue);
@@ -69,7 +68,9 @@ export async function qualityRounds(ctx, state) {
     if (state.fixes >= limits.fixRounds) {
       const blocking = kept.some((f) => f.role === 'security' && !/^(medium|low)$/i.test(String(f.severity ?? '').trim()));
       if (blocking) stop(`findings still open after ${limits.fixRounds} fix rounds`);
-      state.open.push(...kept.map((f) => ({ id: f.id, file: f.file, what: f.what })));
+      for (const f of kept) {
+        if (!state.open.some((o) => o.file === f.file && o.what === f.what)) state.open.push({ id: f.id, file: f.file, what: f.what });
+      }
       await deps.decide(path, issue, decisionsFor(kept, q.runs, 'postponed'));
       return;
     }

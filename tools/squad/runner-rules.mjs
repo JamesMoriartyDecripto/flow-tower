@@ -1,7 +1,4 @@
-// The text and path rules of the unattended lead (#320): what needs a person, which paths are control files, which
-// file paths are safe to read, and what is scrubbed from public text. They read text and the disk only, and call no dep.
 import { lstatSync, realpathSync } from 'node:fs';
-import { env } from 'node:process';
 import { homedir, tmpdir } from 'node:os';
 import { matchesEntry } from './files-check.mjs';
 import { dirOf } from './step-scope.mjs';
