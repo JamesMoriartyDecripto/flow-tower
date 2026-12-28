@@ -1,8 +1,8 @@
-# 559-16: the runner's reviewers see the whole change and the earlier drops
+# 559-18: the runner's reviewers see the whole change and the earlier drops
 
 Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines; never rewrite or empty an existing test file (append new cases; an existing case changes only where this task says so).
 Read tools/squad/runner-quality.mjs, tools/squad/runner-deps.mjs, tools/squad/runner-judge.mjs, tools/squad/runner-recover.mjs, tools/squad/runner-core.mjs, tests/squad-runner-deps.test.ts, tests/squad-runner-recover.test.ts.
-Reuse: `droppedList` from runner-judge.mjs (step 15), `freshTask` in runner-deps.mjs, `--context` of pack.mjs (step 14), `ctx.evidence`.
+Reuse: `droppedList` from runner-judge.mjs (step 17), `freshTask` in runner-deps.mjs, `--context` of pack.mjs (step 16), `ctx.evidence`.
 Verify: `run typecheck`, then `run test` on the test files named below; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after.
 
 1. runner-quality.mjs, `qualityRounds`:

@@ -1,4 +1,4 @@
-# 559-15: a finding needs its proof, and the judge knows the earlier drops
+# 559-17: a finding needs its proof, and the judge knows the earlier drops
 
 Rules: English only; never touch secret files; edit only the files named below; no comment but the kinds the style rules keep; no lint or type suppression; files under ~400 lines; never rewrite or empty an existing test file (append new cases; an existing case changes only where this task says so).
 Read tools/squad/pack.mjs, tools/squad/runner-judge.mjs, tests/squad-runner-judge.test.ts, tests/squad-pack-quote.test.ts.
