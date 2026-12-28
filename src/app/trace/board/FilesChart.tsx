@@ -103,21 +103,21 @@ function Row({ row, names, cellsX, cellWidth, width, onPick, onFile }: {
 }
 
 /** The files by phase: a row per file, a cell per phase, the files edited again first. */
-export function FilesChart({ phases, onPick, onFile }: {
-  phases: FileTable;
+export function FilesChart({ table, onPick, onFile }: {
+  table: FileTable;
   onPick: (runs: TraceEvent[]) => void;
   onFile: (file: string) => void;
 }) {
-  if (phases.rows.length === 0) return null;
+  if (table.rows.length === 0) return null;
   const labelWidth = (width: number) => Math.min(LABEL_MAX, 0.3 * width);
   const cellsX = (width: number) => labelWidth(width) + 8;
   const columns = (width: number) => Math.max(0, Math.floor((width - cellsX(width) - 4 + GAP) / (CELL_MIN + GAP)));
   return (
-    <Card wide title="Which files kept coming back?" note={note(phases)}>
-      <Chart label="Files by phase" height={18 + ROW * phases.rows.length + 4}>
+    <Card wide title="Which files kept coming back?" note={note(table)}>
+      <Chart label="Files by phase" height={18 + ROW * table.rows.length + 4}>
         {(width) => {
-          const drawn = Math.min(columns(width), phases.phases.length);
-          const shown = phases.phases.slice(phases.phases.length - drawn);
+          const drawn = Math.min(columns(width), table.phases.length);
+          const shown = table.phases.slice(table.phases.length - drawn);
           const start = cellsX(width);
           const cellWidth = drawn === 0 ? 0 : (width - start - 4 - (drawn - 1) * GAP) / drawn;
           return (
@@ -125,7 +125,7 @@ export function FilesChart({ phases, onPick, onFile }: {
               {shown.map((name, i) => (
                 <Label key={name} x={start + i * (cellWidth + GAP) + cellWidth / 2} y={12} anchor="middle" text={fitText(name, cellWidth)} />
               ))}
-              {phases.rows.map((row, r) => (
+              {table.rows.map((row, r) => (
                 <g key={row.file} transform={`translate(0, ${18 + r * ROW})`}>
                   <Row
                     row={{ ...row, cells: row.cells.slice(row.cells.length - drawn) }}

@@ -1,20 +1,12 @@
-import { createRef, useEffect, type ReactNode, type RefObject } from 'react';
+import { createRef, useEffect, type RefObject } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { TraceEvent, TraceJob } from '../../core/trace';
-import { AnalysisTime } from './AnalysisTime';
-import { AnalysisCost } from './AnalysisCost';
-import { AnalysisModels, hasModels } from './AnalysisModels';
-import { AnalysisReviews } from './AnalysisReviews';
-import { AnalysisWork } from './AnalysisWork';
-import { AnalysisAnswers } from './AnalysisAnswers';
 import { hasNode, type TowerShape } from './NodeTable';
 import './charts.css';
 import './tables.css';
-import { Bar, Card, Legend } from './chartParts';
 import { phaseTimes, reviewRounds } from './chartRows';
 import type { Comparison } from './normal';
 import { comparisonOf, summaryOf } from './normal';
-import { AnalysisTrend } from './AnalysisTrend';
 import { Selection } from './AnalysisSelection';
 import { AnalysisData } from './AnalysisData';
 import { trend, type Trend } from './trend';
@@ -22,82 +14,37 @@ import { focusedEvents, scopedPhases, shownEvents } from './selectors';
 import { useTrace } from './store';
 import { useStore, useTower } from '../store';
 import type { TraceJobSummary } from '../../server/trace-db';
-import { jobPlace } from './words';
-import { busy, costOf, longestPause, span } from './stats';
-import { TONE } from './tones';
-import { duration } from './time';
+import { costOf } from './stats';
 import { eventsOf } from './view';
-import { costText } from './words';
-import { hasWork } from './workRows';
-
-const WORKING = TONE.measure;
-const IDLE = 'var(--line)';
+import { fileTable, hasWork } from './workRows';
+import { agentHues, runDots } from './costRows';
+import { callRates, contextLines } from './modelCalls';
+import { Head } from './board/Head';
+import { Tiles } from './board/Tiles';
+import { tiles } from './board/tiles';
+import { TimeChart } from './board/TimeChart';
+import { MoneyFlow } from './board/MoneyFlow';
+import { TriesChart } from './board/TriesChart';
+import { ReviewFlow } from './board/ReviewFlow';
+import { RoundsChart } from './board/RoundsChart';
+import { RunsChart } from './board/RunsChart';
+import { FilesChart } from './board/FilesChart';
+import { ToolsChart } from './board/ToolsChart';
+import { ContextChart } from './board/ContextChart';
+import { SpeedChart } from './board/SpeedChart';
+import { MoreCharts } from './board/MoreCharts';
 
 const NONE = new Set<string>();
 const answersRef = createRef<HTMLElement>();
-const overviewRef = createRef<HTMLElement>();
-const timeRef = createRef<HTMLDetailsElement>();
-const reviewsRef = createRef<HTMLDetailsElement>();
-const workRef = createRef<HTMLDetailsElement>();
-const modelsRef = createRef<HTMLDetailsElement>();
-const costRef = createRef<HTMLDetailsElement>();
-const jobsRef = createRef<HTMLDetailsElement>();
-const dataRef = createRef<HTMLDetailsElement>();
+const timeRef = createRef<HTMLElement>();
+const moneyRef = createRef<HTMLElement>();
+const reviewsRef = createRef<HTMLElement>();
+const workRef = createRef<HTMLElement>();
+const modelsRef = createRef<HTMLElement>();
+const dataRef = createRef<HTMLElement>();
 
 function jumpTo(ref: RefObject<HTMLElement | null>) {
-  if (ref.current instanceof HTMLDetailsElement) ref.current.open = true;
-  ref.current?.scrollIntoView({ block: 'start' });
-}
-
-function Figures({ rows }: { rows: [string, string][] }) {
-  return (
-    <dl className="figures">
-      {rows.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Overview({ events, runs }: { events: TraceEvent[]; runs: TraceEvent[] }) {
-  const all = span(events);
-  const working = busy(runs);
-  const idle = all - working;
-  const share = all > 0 ? Math.round((100 * working) / all) : 0;
-  const pause = longestPause(events).ms;
-  const objections = runs.reduce((sum, e) => sum + (e.run?.findings.length ?? 0), 0);
-  const failed = runs.filter((e) => e.failed).length;
-  const rows: [string, string][] = [
-    ['Start to end', duration(all)],
-    ['A model working', duration(working)],
-    ['Model cost', costText(costOf(events))],
-    ['Model runs', String(runs.length)],
-    ['Objections', String(objections)],
-    ['Did not finish', String(failed)],
-  ];
-  return (
-    <Card title="In this range" note={`${duration(working)} with a model at work. The longest pause was ${duration(pause)}.`}>
-      <Figures rows={rows} />
-      <Bar
-        name="Time"
-        max={all || 1}
-        parts={[
-          { value: working, color: WORKING, tip: `A model was working for ${duration(working)}` },
-          { value: idle, color: IDLE, tip: `No model working for ${duration(idle)}` },
-        ]}
-        label={`${share}%`}
-      />
-      <Legend
-        items={[
-          [WORKING, 'a model working'],
-          [IDLE, 'no model working'],
-        ]}
-      />
-    </Card>
-  );
+  ref.current?.firstElementChild?.scrollIntoView({ block: 'start' });
 }
 
 interface TrendProps {
@@ -114,45 +61,34 @@ interface PanelProps {
   trend?: TrendProps;
   onOpen: (event: TraceEvent) => void;
   onPick: (events: TraceEvent[]) => void;
+  onFile: (file: string) => void;
   onTrace: () => void;
   onClear: () => void;
   tower: TowerShape | undefined;
   onNode: (node: string) => void;
 }
 
-function Fold({ name, hint, foldRef, children }: { name: string; hint: string; foldRef: RefObject<HTMLDetailsElement | null>; children: ReactNode }) {
-  return (
-    <details ref={foldRef} className="fold">
-      <summary>
-        <span className="fold-name">{name}</span>
-        <span className="dim">{hint}</span>
-      </summary>
-      <div className="cards">{children}</div>
-    </details>
-  );
-}
-
 /** The analysis cards for the events in range; `focused` is what the time bar and the search leave in scope. */
-export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen, onPick, onTrace, onClear, tower, onNode }: PanelProps) {
+export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen, onPick, onFile, onTrace, onClear, tower, onNode }: PanelProps) {
   const phases = scopedPhases(job, focused);
   const events = phases.flatMap((p) => p.events);
   const runs = events.filter((e) => e.run !== undefined);
   const total = eventsOf(job).length;
   const hasRuns = runs.length > 0;
-  const hasReviews = reviewRounds(phases).length > 0;
+  const hues = agentHues(eventsOf(job));
   const hasTime = phaseTimes(phases).length > 0;
-  const showWork = hasWork(phases);
   const hasCost = costOf(events).known !== undefined;
-  const showModels = hasModels(events);
+  const hasReviews = reviewRounds(phases).length > 0;
+  const showWork = hasWork(phases) || runDots(events, hues).length > 0;
+  const showModels = callRates(events).length > 0 || contextLines(events).length > 0;
+  const one = (event: TraceEvent) => onPick([event]);
   const sections: [string, RefObject<HTMLElement | null>, boolean][] = [
     ['Answers', answersRef, hasRuns],
-    ['Overview', overviewRef, hasRuns],
     ['Time', timeRef, hasRuns && hasTime],
+    ['Money', moneyRef, hasRuns && hasCost],
     ['Reviews', reviewsRef, hasRuns && hasReviews],
     ['Work', workRef, hasRuns && showWork],
     ['Models', modelsRef, hasRuns && showModels],
-    ['Cost', costRef, hasRuns && hasCost],
-    ['Jobs', jobsRef, hasRuns && trend !== undefined],
     ['All the data', dataRef, true],
   ];
 
@@ -175,50 +111,38 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
         {hasRuns ? (
           <>
             <section ref={answersRef}>
-              <AnalysisAnswers job={job} events={events} partial={focused.length < total} comparison={comparison} onPick={onPick} />
+              <Head job={job} phases={phases} partial={focused.length < total} comparison={comparison} onPick={onPick} onNode={onNode} tower={tower} />
+              <Tiles tiles={tiles(events, trend?.rows, comparison)} onJob={(j) => trend?.onJob(j)} />
             </section>
-            <section ref={overviewRef}>
-              <h1>Overview</h1>
-              <p className="dim">{jobPlace(job)}</p>
-              <div className="cards">
-                <Overview events={events} runs={runs} />
-              </div>
-            </section>
-            {hasTime && (
-              <Fold name="Time" hint="where the time went" foldRef={timeRef}>
-                <AnalysisTime phases={phases} />
-              </Fold>
-            )}
-            {hasReviews && (
-              <Fold name="Reviews" hint="objections and how they ended" foldRef={reviewsRef}>
-                <AnalysisReviews phases={phases} onPick={onPick} />
-              </Fold>
-            )}
-            {showWork && (
-              <Fold name="Work" hint="files, tools and checks" foldRef={workRef}>
-                <AnalysisWork phases={phases} />
-              </Fold>
-            )}
-            {showModels && (
-              <Fold name="Models" hint="cut answers, speed, context" foldRef={modelsRef}>
-                <AnalysisModels job={job} events={events} onOpen={onOpen} onPick={onPick} />
-              </Fold>
-            )}
-            {hasCost && (
-              <Fold name="Cost" hint="by phase, model and run" foldRef={costRef}>
-                <AnalysisCost job={job} phases={phases} onOpen={onOpen} />
-              </Fold>
-            )}
-            {trend && (
-              <Fold name="Jobs" hint="this one among the last ones" foldRef={jobsRef}>
-                <AnalysisTrend rows={trend.rows} now={trend.now} onJob={trend.onJob} />
-              </Fold>
-            )}
+            <div className="board">
+              <section ref={timeRef} className="board-part" aria-label="Time">
+                <TimeChart phases={phases} hues={hues} onPick={onPick} />
+              </section>
+              <section ref={moneyRef} className="board-part" aria-label="Money">
+                <MoneyFlow phases={phases} hues={hues} onPick={onPick} />
+                <TriesChart events={events} phases={phases} hues={hues} onPick={one} />
+              </section>
+              <section ref={reviewsRef} className="board-part" aria-label="Reviews">
+                <ReviewFlow events={events} hues={hues} onPick={onPick} />
+                <RoundsChart phases={phases} onPick={onPick} />
+              </section>
+              <section ref={workRef} className="board-part" aria-label="Work">
+                <RunsChart events={events} phases={phases} hues={hues} onPick={onPick} />
+                <FilesChart table={fileTable(phases)} onPick={onPick} onFile={onFile} />
+                <ToolsChart events={events} onPick={onPick} />
+              </section>
+              <section ref={modelsRef} className="board-part" aria-label="Models">
+                <ContextChart events={events} hues={hues} onPick={one} />
+                <SpeedChart events={events} hues={hues} onPick={one} />
+              </section>
+            </div>
+            <MoreCharts events={events} onPick={onPick} />
           </>
         ) : (
           <p className="dim">No model runs in this range. Widen it in the time bar.</p>
         )}
-        <Fold name="All the data" hint="every event, to sort, filter and download" foldRef={dataRef}>
+        <section ref={dataRef} aria-label="All the data">
+          <h1>All the data</h1>
           <AnalysisData
             name={job.title ?? job.job ?? job.id}
             events={picked.length > 0 ? picked : events}
@@ -227,7 +151,7 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
             onOpen={onOpen}
             onNode={onNode}
           />
-        </Fold>
+        </section>
       </div>
     </section>
   );
@@ -240,7 +164,7 @@ function trendOf(now: TraceJobSummary | undefined, jobs: TraceJobSummary[], onJo
 
 /** The analysis space: reads the time bar's range from the store and draws the cards for it. */
 export function Analysis() {
-  const { job, jobs, range, hidden, picked, query, pick, openEvent, open, goTo, refresh } = useTrace(
+  const { job, jobs, range, hidden, picked, query, pick, openEvent, open, goTo, refresh, search } = useTrace(
     useShallow((s) => ({
       job: s.job,
       jobs: s.jobs,
@@ -253,6 +177,7 @@ export function Analysis() {
       open: s.open,
       goTo: s.goTo,
       refresh: s.refresh,
+      search: s.search,
     })),
   );
   const tower = useTower();
@@ -279,6 +204,7 @@ export function Analysis() {
         void goTo('trace');
       }}
       onPick={(events) => pick(events.map((e) => e.id), false)}
+      onFile={search}
       tower={tower}
       onNode={(node) => {
         void goTo('tower');

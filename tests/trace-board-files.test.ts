@@ -19,7 +19,7 @@ function phase(name: string, events: TraceEvent[]): TracePhase {
 
 function markup(phases: TracePhase[]): string {
   const noop = () => {};
-  return renderToStaticMarkup(createElement(FilesChart, { phases: fileTable(phases), onPick: noop, onFile: noop }));
+  return renderToStaticMarkup(createElement(FilesChart, { table: fileTable(phases), onPick: noop, onFile: noop }));
 }
 
 describe('FilesChart', () => {

@@ -10,11 +10,15 @@
   }
 }
 
-.trace-charts .board > .wide {
+.trace-charts .board-part {
+  display: contents;
+}
+
+.trace-charts .board .wide {
   grid-column: 1 / -1;
 }
 
-.trace-charts .board > .card {
+.trace-charts .board .card {
   max-width: none;
   border: 1px solid var(--line-soft);
   padding: 14px 18px;
