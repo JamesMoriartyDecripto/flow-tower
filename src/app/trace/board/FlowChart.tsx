@@ -7,13 +7,24 @@ type Band<T> = SankeyLink<FlowNode<T>, FlowLink<T>>;
 type Line = { y: number; text: string };
 type Placed = { key: string; x: number; anchor: 'start' | 'end'; big: boolean; lines: Line[] };
 
+const CHAR_PX = 6.6;
+
+function oneLine(name: string, value: string, room: number): string {
+  const whole = `${name} ${value}`;
+  if (fitText(whole, room) === whole) return whole;
+  if (fitText(value, room) !== value) return fitText(name, room);
+  const cut = fitText(name, room - (value.length + 1) * CHAR_PX);
+  return cut ? `${cut} ${value}` : value;
+}
+
 /** Places the label of each node beside it: left of the first stage, right of the others, cut to the room it has. */
-function placeLabels<T>(
+export function placeLabels<T>(
   nodes: Node<T>[],
   stages: number,
   edges: { left: number; right: number; width: number },
   text: (value: number) => string,
 ): Placed[] {
+  const sideRoom = edges.width >= 560 ? 20 : 0;
   return nodes.map((node): Placed => {
     const big = node.y1! - node.y0! >= 30;
     const mid = (node.y0! + node.y1!) / 2;
@@ -21,9 +32,9 @@ function placeLabels<T>(
     const x = first ? node.x0! - 6 : node.x1! + 6;
     const next = nodes.find((n) => n.stage === node.stage + 1);
     const room = first
-      ? edges.left - 6
+      ? edges.left - 6 + sideRoom
       : node.stage === stages - 1
-        ? edges.right - 6
+        ? edges.right - 6 + sideRoom
         : (next?.x0 ?? edges.width - edges.right) - node.x1! - 24;
     const value = text(node.value ?? 0);
     const fitted = (s: string) => fitText(s, room);
@@ -32,7 +43,7 @@ function placeLabels<T>(
           { y: mid - 2, text: fitted(node.name) },
           { y: mid + 12, text: fitted(value) },
         ]
-      : [{ y: mid + 4, text: fitted(`${node.name} ${value}`) }];
+      : [{ y: mid + 4, text: oneLine(node.name, value, room) }];
     return { key: node.id, x, anchor: first ? 'end' : 'start', big, lines };
   });
 }

@@ -2,7 +2,7 @@ import { createElement as h } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { foldStage, layoutFlow, type FlowItem } from '../src/app/trace/board/flowModel';
-import { FlowChart } from '../src/app/trace/board/FlowChart';
+import { FlowChart, placeLabels } from '../src/app/trace/board/FlowChart';
 
 const items: FlowItem<string>[] = [
   { path: ['coder', 'build', 'api'], value: 30, color: 'red', strong: true, sources: ['a'] },
@@ -69,6 +69,34 @@ describe('foldStage', () => {
     const merged = folded.find((it) => it.path[1] === 'rest' && it.path[0] === 'judge' && it.path[2] === 'api');
     expect(merged?.value).toBe(24);
     expect(merged?.sources.sort()).toEqual(['c', 'd']);
+  });
+});
+
+describe('placeLabels', () => {
+  const longName = 'Did not finish the long migration review';
+  const tiny: FlowItem<string>[] = [
+    { path: ['coder', longName, 'api'], value: 1, color: 'red', strong: false, sources: ['a'] },
+    { path: ['coder', 'build', 'api'], value: 99, color: 'red', strong: true, sources: ['b'] },
+  ];
+  const tinyOrders = [['coder'], ['build', longName], ['api']];
+  const label = (width: number) => {
+    const left = width < 560 ? 70 : 90;
+    const right = width < 560 ? 90 : 120;
+    const graph = layoutFlow(tiny, tinyOrders, { width, height: 400, left, right });
+    const placed = placeLabels(graph.nodes as never[], 3, { left, right, width }, (v) => `$${v}`);
+    return placed.find((p) => p.key.endsWith(longName))!.lines[0].text;
+  };
+
+  it('keeps the whole value of a small node with a long name at 740px', () => {
+    const text = label(740);
+    expect(text.endsWith(' $1')).toBe(true);
+    expect(text.length).toBeLessThan(`${longName} $1`.length);
+  });
+
+  it('keeps the whole value of a small node with a long name at 330px', () => {
+    const text = label(330);
+    expect(text.endsWith('$1')).toBe(true);
+    expect(text.length).toBeLessThan(`${longName} $1`.length);
   });
 });
 
