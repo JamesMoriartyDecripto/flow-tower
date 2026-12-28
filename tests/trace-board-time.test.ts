@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { TraceEvent, TracePhase } from '../src/core/trace';
 import { TimeChart } from '../src/app/trace/board/TimeChart';
+import { layoutOf, spendPoints } from '../src/app/trace/board/timeLayout';
+import type { Lane } from '../src/app/trace/barModel';
+import type { SpendStep } from '../src/app/trace/chartRows';
 
 const MIN = 60e3;
 
@@ -47,5 +50,48 @@ describe('time chart', () => {
   it('draws nothing at all with no run', () => {
     const html = renderToStaticMarkup(h(TimeChart, { phases: [phase('build', [])], hues, onPick: () => {} }));
     expect(html).toBe('');
+  });
+});
+
+describe('time chart layout', () => {
+  const lane = (n: number): Lane => ({ track: 'coder', row: new Map(), n });
+
+  it('gives a one-row lane the single-row height, with no money rows when no cost is known', () => {
+    expect(layoutOf([lane(1)], false)).toEqual({ tops: [40], lanesBottom: 72, moneyTop: 94, axisY: 88, height: 94 });
+  });
+
+  it('adds the money rows under a one-row lane when a cost is known', () => {
+    expect(layoutOf([lane(1)], true)).toEqual({ tops: [40], lanesBottom: 72, moneyTop: 94, axisY: 200, height: 206 });
+  });
+
+  it('gives a three-row lane fifteen pixels per row, with no money rows when no cost is known', () => {
+    expect(layoutOf([lane(3)], false)).toEqual({ tops: [40], lanesBottom: 85, moneyTop: 107, axisY: 101, height: 107 });
+  });
+
+  it('adds the money rows under a three-row lane when a cost is known', () => {
+    expect(layoutOf([lane(3)], true)).toEqual({ tops: [40], lanesBottom: 85, moneyTop: 107, axisY: 213, height: 219 });
+  });
+
+  it('draws the money line flat at zero when nothing was spent', () => {
+    const steps: SpendStep[] = [];
+    expect(spendPoints(steps)).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+  });
+
+  it('steps the money line up at each spend and holds it to the end', () => {
+    const steps = [
+      { event: {} as SpendStep['event'], x: 0.25, total: 0.5 },
+      { event: {} as SpendStep['event'], x: 0.75, total: 1.25 },
+    ];
+    expect(spendPoints(steps)).toEqual([
+      [0, 0],
+      [0.25, 0],
+      [0.25, 0.5],
+      [0.75, 0.5],
+      [0.75, 1.25],
+      [1, 1.25],
+    ]);
   });
 });

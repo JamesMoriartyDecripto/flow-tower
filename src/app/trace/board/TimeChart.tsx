@@ -1,70 +1,22 @@
 import { useId } from 'react';
 import type { TraceEvent, TracePhase } from '../../../core/trace';
-import { placed, ticks, type Lane } from '../barModel';
+import { placed, ticks } from '../barModel';
 import { Card, Legend, niceMax } from '../chartParts';
 import { eventLabel, phaseLabel } from '../labels';
 import { spendSteps } from '../chartRows';
 import { axis, clock, duration, usd } from '../time';
 import { agentLanes, timeNote } from './timeModel';
 import { Chart, Label, Mark, fitText } from './Chart';
+import { LANE_ROW, MONEY_H, PHASE_H, frameOf, laneHeight, lastRunBefore, layoutOf, rowHeight, spendPoints } from './timeLayout';
 
-const MARGIN_LEFT = 96;
-const NARROW = 560;
-const MARGIN_RIGHT = 12;
-const LANE_ONE = 32;
-const LANE_ROW = 15;
-const LANE_GAP = 14;
-const PHASE_H = 40;
-const MONEY_H = 90;
 const SECOND = 1e3;
 const HATCH_MIN = 60;
-const SPEND_TOP = 22;
-const AXIS_GAP = 16;
-
-function laneHeight(lane: Lane): number {
-  return lane.n === 1 ? LANE_ONE : lane.n * LANE_ROW;
-}
-
-function rowHeight(lane: Lane): number {
-  return lane.n === 1 ? LANE_ONE : LANE_ROW;
-}
-
-/** Where each lane starts, and the height of the whole chart with its money and time rows. */
-function layoutOf(lanes: Lane[], hasCost: boolean) {
-  const tops: number[] = [];
-  let y = PHASE_H;
-  for (const lane of lanes) {
-    tops.push(y);
-    y += laneHeight(lane) + LANE_GAP;
-  }
-  const lanesBottom = y - LANE_GAP;
-  const moneyTop = lanesBottom + SPEND_TOP;
-  const axisY = (hasCost ? moneyTop + MONEY_H : lanesBottom) + AXIS_GAP;
-  return { tops, lanesBottom, moneyTop, axisY, height: axisY + 6 };
-}
 
 /** The run's tooltip: its event lines, then its cost when it is known, joined on one line. */
 function runTip(run: TraceEvent): string {
   const lines = eventLabel(run);
   if (run.run?.cost !== undefined) lines.push(usd(run.run.cost));
   return lines.join(' · ');
-}
-
-/** The last run that ended before `check` began, or undefined when none did. */
-function lastRunBefore(runs: TraceEvent[], check: TraceEvent): TraceEvent | undefined {
-  return runs.filter((r) => r.end <= check.start).reduce<TraceEvent | undefined>((best, r) => (!best || r.end > best.end ? r : best), undefined);
-}
-
-/** The money line: a stepped area from zero up to each running total, as points in share units. */
-function spendPoints(steps: ReturnType<typeof spendSteps>): [number, number][] {
-  const pts: [number, number][] = [[0, 0]];
-  let cur = 0;
-  for (const s of steps) {
-    pts.push([s.x, cur], [s.x, s.total]);
-    cur = s.total;
-  }
-  pts.push([1, cur]);
-  return pts;
 }
 
 /** The first chart of the board: phases, one lane per agent, the money spent and the time with nothing running. */
@@ -100,9 +52,7 @@ export function TimeChart({
     <Card title="What happened, and what held it up?" note={timeNote(events)} wide>
       <Chart label="What happened, and what held it up?" height={layout.height}>
         {(width) => {
-          const left = width < NARROW ? 0 : MARGIN_LEFT;
-          const plot = width - left - MARGIN_RIGHT;
-          const at = (share: number) => left + share * plot;
+          const { left, plot, at } = frameOf(width);
           const { tops, lanesBottom, moneyTop, axisY } = layout;
           const yOf = (v: number) => moneyTop + MONEY_H - (v / spendMax) * MONEY_H;
           const laneOf = (e: TraceEvent) => lanes.findIndex((l) => l.row.has(e));
