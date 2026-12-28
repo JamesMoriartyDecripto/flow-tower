@@ -61,6 +61,7 @@ export function MoneyFlow({
   const cost = costOf(phases.flatMap((p) => p.events));
   if (cost.known === undefined) return null;
   const items = moneyItems(phases, hues);
+  if (items.length === 0) return null;
   const unknown =
     cost.unknown > 0 ? ` ${countOf(cost.unknown, 'run has', 'runs have')} an unknown cost and ${cost.unknown === 1 ? 'is' : 'are'} left out.` : '';
   return (

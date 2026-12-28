@@ -2,7 +2,7 @@ import { createElement as h } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { foldStage, layoutFlow, type FlowItem } from '../src/app/trace/board/flowModel';
-import { FlowChart, placeLabels } from '../src/app/trace/board/FlowChart';
+import { FlowChart, placeLabels, spread } from '../src/app/trace/board/FlowChart';
 
 const items: FlowItem<string>[] = [
   { path: ['coder', 'build', 'api'], value: 30, color: 'red', strong: true, sources: ['a'] },
@@ -122,6 +122,26 @@ describe('middle labels', () => {
   it('writes a middle value whole or not at all, never cut', () => {
     const text = valueLine(330, 123456789);
     expect(['', '$123456789']).toContain(text);
+  });
+});
+
+describe('spread', () => {
+  const small = (key: string, x: number, y: number) => ({
+    key,
+    x,
+    anchor: 'start' as const,
+    big: false,
+    lines: [{ y, text: key }],
+  });
+
+  it('leaves small labels in two columns alone when they are at the same height', () => {
+    const placed = spread([small('middle', 200, 100), small('last', 400, 100)]);
+    expect(placed.map((p) => p.lines[0].y)).toEqual([100, 100]);
+  });
+
+  it('still pushes apart small labels that share a column', () => {
+    const placed = spread([small('a', 200, 100), small('b', 200, 105)]);
+    expect(placed.find((p) => p.key === 'b')!.lines[0].y).toBe(115);
   });
 });
 

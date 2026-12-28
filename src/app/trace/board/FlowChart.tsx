@@ -47,16 +47,20 @@ export function placeLabels<T>(
   });
 }
 
-/** Moves small labels down so that their lines are at least 15px apart. */
-function spread(labels: Placed[]): Placed[] {
-  let prev = -Infinity;
-  return [...labels]
-    .sort((a, b) => a.lines[0].y - b.lines[0].y)
-    .map((label) => {
-      const dy = label.big ? 0 : Math.max(0, prev + 15 - label.lines[0].y);
-      prev = label.lines[0].y + dy + (label.big ? 12 : 0);
-      return { ...label, lines: label.lines.map((l) => ({ ...l, y: l.y + dy })) };
-    });
+/** Moves small labels down so that their lines are at least 15px apart, within each column of labels (same `x`). */
+export function spread(labels: Placed[]): Placed[] {
+  const columns = new Map<number, Placed[]>();
+  for (const label of labels) columns.set(label.x, [...(columns.get(label.x) ?? []), label]);
+  return [...columns.values()].flatMap((column) => {
+    let prev = -Infinity;
+    return column
+      .sort((a, b) => a.lines[0].y - b.lines[0].y)
+      .map((label) => {
+        const dy = label.big ? 0 : Math.max(0, prev + 15 - label.lines[0].y);
+        prev = label.lines[0].y + dy + (label.big ? 12 : 0);
+        return { ...label, lines: label.lines.map((l) => ({ ...l, y: l.y + dy })) };
+      });
+  });
 }
 
 /** A Sankey of `items` through `orders`: bands coloured by who started them, then the nodes, then their labels. */
@@ -84,10 +88,7 @@ export function FlowChart<T>({
         const graph = layoutFlow(items, orders, { width, height, left, right });
         const nodes = graph.nodes as Node<T>[];
         const placed = placeLabels(nodes, orders.length, { left, right, width }, text);
-        const sides = [
-          spread(placed.filter((p) => p.anchor === 'end')),
-          spread(placed.filter((p) => p.anchor === 'start')),
-        ].flat();
+        const sides = spread(placed);
         return (
           <>
             {(graph.links as Band<T>[]).map((link, i) => (

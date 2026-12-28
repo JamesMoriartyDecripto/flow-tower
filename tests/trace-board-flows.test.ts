@@ -63,6 +63,11 @@ describe('moneyItems', () => {
     const items = moneyItems([{ name: 'build', events: [run('coder', undefined), run('judge', 0)] }] as TracePhase[], hues);
     expect(items).toEqual([]);
   });
+
+  it('gives no item when every run costs nothing', () => {
+    const items = moneyItems([{ name: 'build', events: [run('coder', 0), run('judge', 0)] }] as TracePhase[], hues);
+    expect(items).toEqual([]);
+  });
 });
 
 describe('reviewItems', () => {
