@@ -129,8 +129,15 @@ layers:
           voiced speech is not. A clip is cut after the End-of-speech pause (0.9 s by default) or 20 s of speech; under 0.2 s of speech (a click)
           is dropped.
         decision: { output: binary, candidates: [speech, noise], fail: closed }
-        limits: { timeout: 8s, description: "A clip is cut after at most 8 s of speech." }
+        limits: { timeout: 20s, description: "A clip is cut after at most 20 s of speech." }
         files: [src/app/voice/noise.ts, src/app/voice/mic.ts, tests/voice-noise.test.ts]
+      - id: early
+        type: process
+        label: Early copy
+        runtime: browser
+        description: "After 0.3 s of silence the recorder hands over what it holds so far, without stopping, and it is sent at once (#553). If the pause then ends the command, the rest of the clip is only silence and the text is already here. If the user goes on, the copy and all that came from it are dropped, and the whole clip is sent as before."
+        data: { sensitivity: pii, retention: none, description: "The same recording as the clip, sent the same way. A copy over a reply is not made when Interrupt by voice is off." }
+        files: [src/app/voice/mic.ts, src/app/voice/takes.ts, src/app/voice/voice.ts]
       - id: clip
         type: memory
         label: Audio clip
@@ -152,6 +159,7 @@ layers:
       - "floor -> detect [data]: whitening"
       - "prefs -> detect [data]: sensitivity, pause"
       - "detect -> clip: speech, then the pause"
+      - "detect -> early: 0.3 s of silence"
       - "detect -> floor [data]: noise, the floor follows the room"
       - "clip -> duplex: recording time"
       - "prefs -> duplex [data]: interrupt by voice"
@@ -181,7 +189,7 @@ layers:
         label: OpenRouter STT
         runtime: openrouter
         model: openai/whisper-large-v3-turbo
-        description: "Measured once: ~1.2 s and ~$0.000005 for a ~10 KB Italian command (illustrative). With provider.zdr it is routed only to endpoints OpenRouter lists as zero retention (DeepInfra or Groq for this model)."
+        description: "Measured once: ~1.2 s and ~$0.000005 for a ~10 KB Italian command (illustrative). With provider.zdr it is routed only to endpoints OpenRouter lists as zero retention (DeepInfra or Groq for this model). Groq is asked first and the others are the fallback (#553): 0.42 s against 0.95 s in the median of 20 synthetic phrases."
         data: { sensitivity: pii, description: "Zero data retention per OpenRouter's recorded provider policies; not independently verified." }
         files: [examples/voice-commands/options/openrouter-stt.md, src/server/voice.ts]
       - id: local
@@ -235,6 +243,12 @@ layers:
         description: "The reply is held about a quarter of a second after the user starts to talk; the words then decide. Stop or wait words (stop, basta, aspetta, wait) end it with no answer. Listening words (\"ok\"), a cough or an echo let it go on from where it was. Anything else, even \"no\", ends it and is handled."
         decision: { output: choice, candidates: [not during a reply, stop or wait, listening words, other words], fail: closed }
         files: [src/app/voice/interrupt.ts, src/app/voice/listen.ts, src/app/voice/duplex.ts, tests/voice-interrupt.test.ts, tests/voice-interrupt-wire.test.ts]
+      - id: ahead
+        type: process
+        label: Prepared ahead
+        runtime: browser
+        description: "While the pause is still running, the early text is read as the final one will be: if the parser does not know it, the decision model and the agent's first step start together (#553). Nothing happens on screen before the pause ends. Then what was prepared is used if the words and the screen are the same; otherwise it is cancelled."
+        files: [src/app/voice/voice.ts, src/app/voice/decide.ts, src/app/voice/agent.ts]
       - id: route
         type: decision
         label: Agent or parser?
@@ -294,6 +308,7 @@ layers:
       - "ambiguous -> pick [return]: several, say 1-4"
       - "ambiguous -> decide: none"
       - "route -> decide: question or reference"
+      - "ahead -> decide [data]: choice under way"
 
   # 4 ───────────────────────────────────────────────────────────────
   - id: conversation
@@ -617,7 +632,7 @@ layers:
         type: process
         label: Forward to STT
         runtime: server
-        description: "Checks audio as base64 and format webm, ogg, m4a, wav or mp3 (400), then sends the Bearer key, model, input_audio { data, format }, the language when Settings picks one, and provider.zdr unless turned off. Answers { text, ms, cost }."
+        description: "Checks audio as base64 and format webm, ogg, m4a, wav or mp3 (400), then sends the Bearer key, model, input_audio { data, format }, the language when Settings picks one, Groq as the first provider, and provider.zdr unless turned off. Answers { text, ms, cost }."
         credentials: service
         limits: { timeout: 30s }
         files: [src/server/voice.ts]
@@ -625,7 +640,7 @@ layers:
         type: process
         label: Forward to chat
         runtime: server
-        description: "One agent step, forwarded to OpenRouter with max_tokens 500 (a caller may ask up to 1200), the reasoning effort, and ZDR-only routing that requires tool support. The last step sends tool_choice none, or auto for a model that refuses none. The reply is streamed through as it arrives. Messages, tools and max_tokens are capped (60, 20, 1200) and checked first."
+        description: "One agent step, forwarded to OpenRouter with max_tokens 500 (a caller may ask up to 1200), the reasoning effort, and ZDR-only routing that requires tool support. The last step sends tool_choice none, or auto for a model that refuses none. The reply is streamed through as it arrives, and cancelled upstream when the page leaves. Messages, tools and max_tokens are capped (60, 20, 1200) and checked first."
         credentials: service
         limits: { timeout: 30s }
         files: [src/server/voice.ts]
@@ -696,6 +711,9 @@ links:
   - "server.forward -> transcription.send [return]: { text, ms, cost }"
   - "server.rejected -> actions.caption [return]: error"
   - "transcription.send -> understanding.echo: transcript"
+  - "capture.early -> transcription.send: early copy"
+  - "transcription.send -> understanding.ahead [data]: early text"
+  - "understanding.ahead -> conversation.agent [data]: first step under way"
   # Turn-taking and routing.
   - "understanding.bargein -> conversation.speak [call]: stopSpeaking"
   - "capture.esc -> conversation.speak [call]: stopSpeaking"
