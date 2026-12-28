@@ -246,7 +246,9 @@ Per issue it:
    `package.json`, the files that run CI or the runner itself);
 3. makes a worktree `<repo>-squad/<n>` beside the repo on a fresh branch `squad/<n>-<slug>` from `origin/main`, and runs `commands.setup` there (#462);
 4. plans as JSON, writes the task files and posts the plan on the issue;
-5. runs `steps.sh`. A red step runs once more, on the edits it left and with the end of its failure in the task. Still red,
+5. runs `steps.sh`. A red step runs once more, on the edits it left and with the end of its failure in the task. When the
+   only failure is a listed file nobody touched, that file becomes optional in the second run: the coder changes it or says
+   why the step does not need it, and the verifier judges the criteria. Still red,
    the leftovers are discarded and the architect plans the remaining work, once per issue: the green commits stay, and
    the new plan passes the same sensitive-area and control-file checks (#559);
 6. runs reviewer and security, has the lead-judge keep or drop each finding against the original issue and the plan,
