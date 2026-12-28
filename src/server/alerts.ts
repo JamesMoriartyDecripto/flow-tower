@@ -5,6 +5,7 @@
  * message or a user name (the employees profile depends on that).
  */
 import type { Cadence, Profile } from './config.ts';
+import { dollars } from '../core/numbers.ts';
 
 export const RULES = ['silent', 'budget', 'error-spike', 'new-host', 'errors'] as const;
 export type Rule = (typeof RULES)[number];
@@ -82,9 +83,6 @@ const SPIKE_FLOOR = 5;
 const HISTORY_HOURS = 7 * 24;
 const NEW_HOST_MS = DAY;
 
-// Sub-cent amounts get 4 decimals: at 2 a 0.004 budget reads "$0.00", which hides what the alert is about.
-// Same rule as the live cost in src/app/live.ts.
-const usd = (n: number) => `$${n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
 const hours = (ms: number) => `${Math.floor(ms / HOUR)} h`;
 
 function median(values: number[]): number {
@@ -129,7 +127,7 @@ function budgetAlert(subject: Alert['subject'], spent: number, budget: number): 
     rule: 'budget',
     level,
     subject,
-    message: `${subject.name} at ${percent}% of its monthly budget (${usd(spent)} of ${usd(budget)})`,
+    message: `${subject.name} at ${percent}% of its monthly budget (${dollars(spent)} of ${dollars(budget)})`,
   };
 }
 
