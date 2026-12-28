@@ -6,8 +6,10 @@ Verify: `run typecheck`, then `run test` on the test files named below; `finish`
 
 `percent` is in normal.ts:36 and replay.ts:68, `pct` in LaneEvent.tsx:11 and TimeBar.tsx:16; nothing but a review would notice the next one.
 
-1. replay.ts imports `percent` from normal.ts, TimeBar.tsx imports `pct` from LaneEvent.tsx, and both lose their copies.
-2. New tests/trace-one-home.test.ts, over the .ts and .tsx files of src/app/trace and its board folder: it fails, naming the files and the function, when two files hold the same top-level function (same parameters and body once spaces and the name are left out, as `function` or arrow `const`), and when a function under board/ is longer than 100 lines, except TimeChart. Both checks are plain functions with a small case of their own that must be caught.
+The work is in the tree, from a run that stopped: keep it. replay.ts and TimeBar.tsx are done. Two things are left, both seen when the test ran.
+
+1. tests/trace-one-home.test.ts, topLevelFunctions: a function ends at the first line that is only `}` or `};`, not at any line that starts with `}`: a component written as `export function X({ … }) {` over several lines has `}) {` at the start of a line, so only its props were read. That gave three false duplicates (ContextChart with ReviewFlow and SpeedChart, MoneyFlow with TimeChart, RunsChart with TriesChart) and wrong lengths. Add a case for it: two components with the same props and different bodies are not duplicates, and one of 101 lines written that way is found.
+2. A true duplicate: `clip` in src/app/trace/stats.ts:127 and `clipTitle` in src/app/trace/board/timeModel.ts:58. stats.ts exports it as `clipTitle`; timeModel.ts imports it and loses its copy.
 
 Skills: tests
-Files: src/app/trace/replay.ts, src/app/trace/TimeBar.tsx, tests/trace-one-home.test.ts+
+Files: src/app/trace/replay.ts, src/app/trace/TimeBar.tsx, src/app/trace/stats.ts, src/app/trace/board/timeModel.ts, tests/trace-one-home.test.ts+
