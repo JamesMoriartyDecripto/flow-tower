@@ -152,7 +152,7 @@ export async function openMic(
         cut(lastLoud - start >= MIN_SPEECH_MS, { from: start, to: now }); // a click or a cough is not a command
       } else {
         const copy = earlyStep(now, speaking, start, lastLoud, loud, early !== undefined);
-        if (copy === 'send') { early = { from: start, to: now }; current.clip.asked = true; current.rec.requestData(); }
+        if (copy === 'send' && current.rec.state === 'recording') { early = { from: start, to: now }; current.clip.asked = true; current.rec.requestData(); }
         else if (copy === 'drop') { early = undefined; on.goesOn?.(); }
         const step = idleStep(now, current.clip.at, next?.clip.at, speaking);
         if (step === 'open') next = record();
