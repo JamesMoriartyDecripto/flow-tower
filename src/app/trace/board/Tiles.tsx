@@ -11,7 +11,8 @@ function Drawing({ tile, onJob }: { tile: Tile; onJob: (job: TraceJobSummary) =>
   if (tile.bars && tile.usual !== undefined) {
     const usual = tile.usual;
     const cutAt = usual * CUT_AT;
-    const top = Math.max(cutAt, ...tile.bars.map((b) => b.value));
+    const largest = Math.max(usual, ...tile.bars.map((b) => b.value));
+    const top = usual > 0 ? Math.min(cutAt, largest) : largest;
     if (top === 0) return null;
     const h = (value: number) => (value / top) * BAR_H;
     const width = tile.bars.length * 8;

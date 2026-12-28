@@ -140,6 +140,23 @@ describe('trace board top: the drawing of a tile with a usual of 0', () => {
   });
 });
 
+describe('trace board top: the drawing of a tile with a usual above 0', () => {
+  it('fills the height with a cut bar and scales the others by the cut line, not by the cut bar', () => {
+    const now = summary({ job: 'now', start: 10e6, cost: 50 });
+    const earlier = [1, 2, 3, 4].map((n) => summary({ job: `j${n}`, start: n * 1e6, cost: 1 }));
+    const jobs = [...earlier, now];
+    const list = tiles([event({ run: run({ cost: 50 }) })], trend(now, jobs), compare(now, jobs));
+    const html = renderToStaticMarkup(createElement(Tiles, { tiles: [tile(list, 'Cost')], onJob: noop }));
+    const heights = [...html.matchAll(/<rect[^>]*height="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(heights).toHaveLength(5);
+    expect(heights[4]).toBeCloseTo(46);
+    expect(heights[0]).toBeCloseTo(46 / 2.6);
+    expect(heights[1]).toBeCloseTo(46 / 2.6);
+    expect(heights[2]).toBeCloseTo(46 / 2.6);
+    expect(heights[3]).toBeCloseTo(46 / 2.6);
+  });
+});
+
 describe('trace board top: the head', () => {
   it('says nothing needs a change when there is no improvement', () => {
     expect(head({})).toContain('Nothing here needs a change, by these rules.');
