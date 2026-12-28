@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { splitTarget, type FlowEvent } from '../../core/events';
 import { towerPath } from '../graph';
 import { glyph } from '../hub';
-import { formatUsage, useLive, usageOf, declaredRuntime, towerScope, isLiveError, foldRepeats } from '../live';
+import { formatUsage, useLive, usageOf, declaredRuntime, towerScope, isLiveError, foldRepeats, sharedOrigin } from '../live';
 import { useDescendants } from '../liveHooks';
 import { usePrefs } from '../settings';
 import { findNode, useStore, useTower } from '../store';
@@ -47,6 +47,7 @@ function FeedPanel() {
   // The Tower scope is a subset of the Library one: when it holds nothing while the library does, the
   // feed says how much is elsewhere instead of pretending nothing happened.
   const elsewhere = scope === 'tower' && rows.length === 0 && events.length > 0 && inTower.length === 0 ? events.length : 0;
+  const origin = useMemo(() => sharedOrigin(rows.map((r) => r.e)), [rows]);
   const errors = useMemo(() => shown.filter(isLiveError).length, [shown]);
   // Events no node matched never reach the Tower scope: say how many, and offer the Library view.
   const unmapped = useMemo(() => (scope === 'tower' ? events.filter((e) => !e.targets.length).length : 0), [events, scope]);
@@ -97,6 +98,7 @@ function FeedPanel() {
       )}
       <div className="feed-legend">
         <span className="run">● running</span><span className="done">● done</span><span className="error">● error</span><span className="dim">○ unmapped</span>
+        <OriginChips host={origin.host} user={origin.user} />
       </div>
       <div className="feed">
         {rows.length === 0 && (
@@ -106,7 +108,8 @@ function FeedPanel() {
         )}
         {rows.map(({ e, n }) => {
           const w = where(e);
-          return <FeedRow key={e.id} e={e} n={n} label={w?.node?.label} away={w && !w.here ? w.towerName : undefined} mapped={!!w} onJump={jump} />;
+          return <FeedRow key={e.id} e={e} n={n} label={w?.node?.label} away={w && !w.here ? w.towerName : undefined} mapped={!!w}
+            host={origin.host ? undefined : e.host} user={origin.user ? undefined : e.user} onJump={jump} />;
         })}
       </div>
     </aside>
@@ -114,8 +117,8 @@ function FeedPanel() {
 }
 
 /** One feed line. Memoized: when an event arrives only the new rows render. */
-const FeedRow = memo(function FeedRow({ e, n, label, away, mapped, onJump }: {
-  e: FlowEvent; n: number; label?: string; away?: string; mapped: boolean; onJump(e: FlowEvent): void;
+const FeedRow = memo(function FeedRow({ e, n, label, away, mapped, host, user, onJump }: {
+  e: FlowEvent; n: number; label?: string; away?: string; mapped: boolean; host?: string; user?: string; onJump(e: FlowEvent): void;
 }) {
   return (
     <button className={`feed-row ${tone(e)} ${mapped ? '' : 'unmapped'}`} onClick={() => onJump(e)} title={mapped ? 'Select the node this event landed on' : 'No node matched this event: add a match: rule (docs/realtime.md)'}>
@@ -129,15 +132,21 @@ const FeedRow = memo(function FeedRow({ e, n, label, away, mapped, onJump }: {
       </span>
       {e.message && <span className="msg" title={e.message}>{e.message}</span>}
       {/* Who ran it and where: small chips, so a line stays readable even with long messages. */}
-      {(e.host || e.user) && (
-        <span className="feed-chips">
-          {e.host && <span className="chip" title={`host: ${e.host}`}>{e.host}</span>}
-          {e.user && <span className="chip" title={`user: ${e.user}`}>@{e.user}</span>}
-        </span>
-      )}
+      <OriginChips host={host} user={user} />
     </button>
   );
-}, (a, b) => a.e === b.e && a.n === b.n && a.label === b.label && a.away === b.away && a.mapped === b.mapped && a.onJump === b.onJump);
+}, (a, b) => a.e === b.e && a.n === b.n && a.label === b.label && a.away === b.away && a.mapped === b.mapped
+  && a.host === b.host && a.user === b.user && a.onJump === b.onJump);
+
+function OriginChips({ host, user }: { host?: string; user?: string }) {
+  if (!host && !user) return null;
+  return (
+    <span className="feed-chips">
+      {host && <span className="chip" title={`host: ${host}`}>{host}</span>}
+      {user && <span className="chip" title={`user: ${user}`}>@{user}</span>}
+    </span>
+  );
+}
 
 /** Live section of the inspector for the selected node. */
 export function NodeLiveInfo({ nodeKey }: { nodeKey: string }) {

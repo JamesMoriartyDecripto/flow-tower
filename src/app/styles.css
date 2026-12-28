@@ -339,7 +339,8 @@ input[type=range] { accent-color: var(--orange); width: 110px; }
 .seg { display: inline-flex; border: 1px solid var(--line-soft); }
 .seg button { padding: 2px 8px; font: 500 11px var(--mono); color: var(--dim); }
 .seg button.on { color: var(--bg); background: var(--live-run); }
-.feed-legend { display: flex; gap: 12px; font: 10px var(--mono); margin-bottom: 6px; }
+.feed-legend { display: flex; flex-wrap: wrap; gap: 12px; font: 10px var(--mono); margin-bottom: 6px; }
+.feed-legend .feed-chips { margin-left: auto; }
 .feed-legend .run { color: var(--live-run); }
 .feed-legend .done { color: var(--live-done); }
 .feed-legend .error { color: var(--live-error); }
