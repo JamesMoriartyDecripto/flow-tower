@@ -13,6 +13,26 @@ const RING = 12;
 const TEXT_MIN = 70;
 const EDIT_BLUE = '#78a5e1';
 
+function labelWidth(width: number): number {
+  return Math.min(LABEL_MAX, 0.3 * width);
+}
+
+function cellsX(width: number): number {
+  return labelWidth(width) + 8;
+}
+
+/** How many of the last phases fit in a chart `width` px wide; the earlier ones are left out. */
+export function phasesThatFit(width: number, phases: string[]): number {
+  const columns = Math.max(0, Math.floor((width - cellsX(width) - 4 + GAP) / (CELL_MIN + GAP)));
+  return Math.min(columns, phases.length);
+}
+
+/** The line that says how many earlier phases are left out, or nothing when none are. */
+export function hiddenNote(hidden: number): string {
+  if (hidden === 0) return '';
+  return `${countOf(hidden, 'earlier phase', 'earlier phases')} ${hidden === 1 ? 'needs' : 'need'} a wider window.`;
+}
+
 function tail(file: string): string {
   return file.split('/').slice(-2).join('/');
 }
@@ -92,7 +112,7 @@ function Row({ row, names, cellsX, cellWidth, width, onPick, onFile }: {
   return (
     <g>
       <Mark tip={row.file} onPick={() => onFile(row.file)}>
-        <Label x={0} y={18} text={fit(tail(row.file), Math.min(LABEL_MAX, 0.3 * width), CHAR_PX)} />
+        <Label x={0} y={18} text={fit(tail(row.file), labelWidth(width), CHAR_PX)} />
       </Mark>
       {row.cells.map((cell, i) => (
         <Cell
@@ -117,14 +137,17 @@ export function FilesChart({ table, onPick, onFile }: {
   onFile: (file: string) => void;
 }) {
   if (table.rows.length === 0) return null;
-  const labelWidth = (width: number) => Math.min(LABEL_MAX, 0.3 * width);
-  const cellsX = (width: number) => labelWidth(width) + 8;
-  const columns = (width: number) => Math.max(0, Math.floor((width - cellsX(width) - 4 + GAP) / (CELL_MIN + GAP)));
+  const drawnOf = (width: number) => phasesThatFit(width, table.phases);
+  const rowsEnd = 18 + ROW * table.rows.length;
   return (
     <Card wide title="Which files kept coming back?" note={note(table)}>
-      <Chart label="Files by phase" height={18 + ROW * table.rows.length + 4}>
+      <Chart
+        label="Files by phase"
+        height={(width) => rowsEnd + 4 + (drawnOf(width) < table.phases.length ? 18 : 0)}
+      >
         {(width) => {
-          const drawn = Math.min(columns(width), table.phases.length);
+          const drawn = drawnOf(width);
+          const hidden = table.phases.length - drawn;
           const shown = table.phases.slice(table.phases.length - drawn);
           const start = cellsX(width);
           const cellWidth = drawn === 0 ? 0 : (width - start - 4 - (drawn - 1) * GAP) / drawn;
@@ -133,6 +156,14 @@ export function FilesChart({ table, onPick, onFile }: {
               {shown.map((name, i) => (
                 <Label key={name} x={start + i * (cellWidth + GAP) + cellWidth / 2} y={12} anchor="middle" text={fitText(name, cellWidth)} />
               ))}
+              {hidden > 0 && (
+                <Label
+                  x={0}
+                  y={rowsEnd + 14}
+                  tone="dim"
+                  text={hiddenNote(hidden)}
+                />
+              )}
               {table.rows.map((row, r) => (
                 <g key={row.file} transform={`translate(0, ${18 + r * ROW})`}>
                   <Row

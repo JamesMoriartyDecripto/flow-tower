@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { TraceEvent, TracePhase, TraceRun } from '../src/core/trace';
 import { fileTable } from '../src/app/trace/workRows';
-import { FilesChart } from '../src/app/trace/board/FilesChart';
+import { FilesChart, hiddenNote, phasesThatFit } from '../src/app/trace/board/FilesChart';
 
 function run(over: Partial<TraceRun> = {}): TraceRun {
   return { agent: 'coder', calls: 0, rebuilt: false, inputs: [], steps: [], files: [], findings: [], ...over };
@@ -96,5 +96,27 @@ describe('FilesChart', () => {
     const html = markup([phase('Work', [runEvent('a', { files: ['src/a.ts'] })])]);
     expect(html).toContain('runs that edited it');
     expect(html).toContain('one objection');
+  });
+
+  it('fits all 8 phases in a 720px chart', () => {
+    const phases = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'];
+    expect(phasesThatFit(720, phases)).toBe(8);
+  });
+
+  it('fits fewer than 8 phases in a 250px chart', () => {
+    const phases = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'];
+    expect(phasesThatFit(250, phases)).toBeLessThan(8);
+  });
+
+  it('says nothing about hidden phases when none are hidden', () => {
+    expect(hiddenNote(0)).toBe('');
+  });
+
+  it('says 1 earlier phase needs a wider window', () => {
+    expect(hiddenNote(1)).toBe('1 earlier phase needs a wider window.');
+  });
+
+  it('says 2 earlier phases need a wider window', () => {
+    expect(hiddenNote(2)).toBe('2 earlier phases need a wider window.');
   });
 });
