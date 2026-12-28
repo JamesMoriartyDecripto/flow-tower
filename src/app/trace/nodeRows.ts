@@ -1,5 +1,5 @@
-import type { TraceEvent, TraceRun } from '../../core/trace';
-import { costOf, type Cost } from './stats';
+import type { TraceEvent } from '../../core/trace';
+import { costOf, withRun, type Cost, type RunEvent } from './stats';
 
 export interface NodeRow {
   key: string;
@@ -29,12 +29,6 @@ export interface Proposal {
   events: TraceEvent[];
 }
 
-type RunEvent = TraceEvent & { run: TraceRun };
-
-function runsOf(events: TraceEvent[]): RunEvent[] {
-  return events.filter((e): e is RunEvent => e.run !== undefined);
-}
-
 function rowOf(key: string, runs: RunEvent[]): NodeRow {
   const first = runs[0].run;
   const findings = runs.flatMap((e) => e.run.findings);
@@ -61,7 +55,7 @@ function rowOf(key: string, runs: RunEvent[]): NodeRow {
 /** One row per node, or per agent for runs without a node; the most costly first. */
 export function nodeRows(events: TraceEvent[]): NodeRow[] {
   const groups = new Map<string, RunEvent[]>();
-  for (const e of runsOf(events)) {
+  for (const e of withRun(events)) {
     const key = e.run.node !== undefined ? `node ${e.run.node}` : `agent ${e.run.agent}`;
     groups.set(key, [...(groups.get(key) ?? []), e]);
   }
@@ -79,13 +73,13 @@ export function proposals(rows: NodeRow[]): Proposal[] {
   for (const row of rows) {
     const name = row.node ?? row.agent;
     const withOutcome = (...outcomes: string[]): RunEvent[] =>
-      runsOf(row.events).filter((e) => outcomes.includes(e.run.outcome ?? ''));
+      withRun(row.events).filter((e) => outcomes.includes(e.run.outcome ?? ''));
     const truncated = withOutcome('truncated-answer');
     const stepCapped = withOutcome('step-cap');
     const silent = withOutcome('no-verdict', 'empty-answer');
     const decided = row.kept + row.dropped;
-    const raisedDropped = runsOf(row.events).filter((e) => e.run.findings.some((f) => f.outcome === 'dropped'));
-    const failedCall = runsOf(row.events).filter((e) => e.run.steps.some((s) => s.kind === 'tool' && s.failed));
+    const raisedDropped = withRun(row.events).filter((e) => e.run.findings.some((f) => f.outcome === 'dropped'));
+    const failedCall = withRun(row.events).filter((e) => e.run.steps.some((s) => s.kind === 'tool' && s.failed));
     if (row.runs >= 2 && truncated.length * 5 >= row.runs) {
       add(row, 'cut', truncated.length / row.runs, `${name} did not finish ${truncated.length} of ${row.runs} runs: the answer was cut at its limit.`, 'its output limit, or give it less to read', truncated);
     }

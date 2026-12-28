@@ -8,11 +8,11 @@ export interface Outcomes {
   unknown: number;
 }
 
-type RunEvent = TraceEvent & { run: TraceRun };
+export type RunEvent = TraceEvent & { run: TraceRun };
 type Timed = Pick<TraceEvent, 'start' | 'end'>;
 type Fate = 'none' | 'first' | 'recovered' | 'failing';
 
-function withRun(events: TraceEvent[]): RunEvent[] {
+export function withRun(events: TraceEvent[]): RunEvent[] {
   return events.filter((e): e is RunEvent => e.run !== undefined);
 }
 
