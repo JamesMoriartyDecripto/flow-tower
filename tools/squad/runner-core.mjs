@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { env } from 'node:process';
 import { firstAccepted, fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
+import { repairTask } from './runner-recover.mjs';
 import { SENSITIVE, controlEntry, isNotRegular, lastLines, scrub } from './runner-rules.mjs';
 import { findingId } from './trace.mjs';
 
@@ -111,11 +112,22 @@ async function judge(deps, findings, brief, path, n) {
   return stop('lead-judge gave no usable answer');
 }
 
-// Runs the steps and returns the HEAD commit after them; a red step stops the issue with the end of its output, which is
-// where the failure shows.
-async function runSteps(deps, path, taskDir, issue) {
-  const r = await deps.steps(path, taskDir, issue);
-  if (!r.ok) stop(`a step went red\n\`\`\`\n${lastLines(r.tail, 20)}\n\`\`\``);
+// Runs the steps and returns the HEAD commit after them. A red step is run once more with its task repaired (the failure
+// is given back to it); a second red of the same step, or a red with no step named, stops the issue with the end of
+// its output, which is where the failure shows.
+async function runSteps(deps, run, path, taskDir, issue, tasks) {
+  const repaired = new Set();
+  let dir = taskDir;
+  let r = await deps.steps(path, dir, issue);
+  while (!r.ok) {
+    const task = r.red && tasks.find((t) => t.name.replace(/\.md$/, '') === r.red.step);
+    if (!task || repaired.has(task.name)) stop(`a step went red\n\`\`\`\n${lastLines(r.tail, 20)}\n\`\`\``);
+    repaired.add(task.name);
+    await run.guard();
+    await run.gh.comment(issue.number, `Step ${r.red.step} went red, running it once more.`);
+    dir = await deps.writeTasks(path, issue.number, [repairTask(task, r.red.failure)]);
+    r = await deps.steps(path, dir, issue, deps.leftovers(path));
+  }
   return r.commit;
 }
 
@@ -174,6 +186,7 @@ export async function workIssue(issue, deps, limits) {
     if (deps.now() - start > limits.minutes * 60000) stop(`timeout after ${limits.minutes} min`);
     return spend;
   };
+  const run = { gh, guard };
 
   try {
     if (!(await gh.claim(n))) return 'skipped';
@@ -216,9 +229,10 @@ export async function workIssue(issue, deps, limits) {
     await gh.comment(n, planComment(plan));
     // A release is posted on the issue, so anyone can trace which run went past the sign-off.
     if (sensitiveTriage || sensitive) await gh.comment(n, `Plan approved by a person (SQUAD_APPROVE=${n}): sensitive area in the plan.`);
-    const taskDir = await deps.writeTasks(wt.path, n, taskFiles(plan, { issue: n, title: issue.title, rules: limits.rules, testSkill: limits.testSkill }));
+    const tasks = taskFiles(plan, { issue: n, title: issue.title, rules: limits.rules, testSkill: limits.testSkill });
+    const taskDir = await deps.writeTasks(wt.path, n, tasks);
     await guard();
-    await runSteps(deps, wt.path, taskDir, issue);
+    await runSteps(deps, run, wt.path, taskDir, issue, tasks);
 
     // Quality: each round the findings are judged; kept ones become one fix step, then the steps run again.
     const dropped = [];
@@ -262,7 +276,7 @@ export async function workIssue(issue, deps, limits) {
       const fix = fixTask(kept, { issue: n, round, supportingFiles: [...new Set(supportingFiles)], rules: limits.rules });
       if (!fix) stop('kept findings name no safe file inside the repository');
       const fixDir = await deps.writeTasks(wt.path, n, [fix]);
-      const commit = await runSteps(deps, wt.path, fixDir, issue);
+      const commit = await runSteps(deps, run, wt.path, fixDir, issue, [fix]);
       // Only a finding inside the repository reaches the coder (fixTask leaves the others out), so only those count as fixed.
       const inRepo = kept.filter((f) => fixPaths([f]).length > 0);
       await deps.decide(wt.path, issue, decisionsFor(inRepo, q.runs, 'fixed', commit));
