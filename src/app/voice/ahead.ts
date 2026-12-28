@@ -14,6 +14,20 @@ export interface Ahead {
   abort: AbortController;
 }
 
+/** Lets a promise that nobody awaits fail quietly: a refused or dropped opening is asked again, or not needed. */
+export function unawaited(p: Promise<unknown> | undefined) {
+  p?.catch(() => undefined);
+}
+
+/** Asks the decision and opens the agent turn for a phrase now, whatever the parser made of it. */
+export function askBoth(text: string, { agent, decideAt }: { agent?: boolean; decideAt?: number }): Ahead {
+  const abort = new AbortController();
+  const verdict = decideAt !== undefined ? askDecision(text, decideAt, abort.signal) : undefined;
+  const opening = agent ? openTurn(text, notesForAgent(), abort.signal) : undefined;
+  unawaited(opening);
+  return { text, screen: screenNow(), verdict, opening, abort };
+}
+
 /**
  * Starts the decision and the first agent step for an early copy of a phrase. Undefined when the copy is
  * noise, a pick, or something the parser understands: those are not asked about.
@@ -28,11 +42,7 @@ export function prepareAhead(
   const route = routeOf(text, { agent, options });
   const action = parseNow(text, options);
   if (route === 'pick' || (route === 'parser' && action !== undefined && action.kind !== 'unknown')) return undefined;
-  const abort = new AbortController();
-  const verdict = decideAt !== undefined ? askDecision(text, decideAt, abort.signal) : undefined;
-  const opening = agent ? openTurn(text, notesForAgent(), abort.signal) : undefined;
-  opening?.catch(() => undefined); // a refused or dropped opening: converse asks again, or nobody awaits it
-  return { text, screen: screenNow(), verdict, opening, abort };
+  return askBoth(text, { agent, decideAt });
 }
 
 /** True when the prepared text and the screen are still the ones it was asked about. */

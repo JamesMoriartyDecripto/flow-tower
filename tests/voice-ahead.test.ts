@@ -185,6 +185,28 @@ describe('an early copy prepares the decision and the first chat step (#553)', (
     expect(page.chats).toBe(2);
   });
 
+  it('a question with no early copy asks the decision and the chat together, before either answers, and is answered once', async () => {
+    await listen();
+    page.heard = { clip: 'come funziona il flusso?' };
+    clip();
+    await vi.waitFor(() => expect(page.calls).toEqual(['clip', 'decide', 'chat']));
+    await vi.waitFor(() => expect(useVoice.getState().did).toBe('Ecco.'));
+    expect(page.decides).toBe(1);
+    expect(page.chats).toBe(1);
+  });
+
+  it('a decision that acts on a clip with no early copy cancels the chat call and acts once', async () => {
+    await listen();
+    page.verdict = { action: 'overview', p: 0.99, model: 'decide-model' };
+    page.heard = { clip: 'com\'è organizzata la torre?' };
+    clip();
+    await vi.waitFor(() => expect(useVoice.getState().heard).toBe('com\'è organizzata la torre?'));
+    await settle();
+    expect(page.calls).toEqual(['clip', 'decide', 'chat']);
+    expect(page.decides).toBe(1);
+    expect(useVoice.getState().did).not.toBe('Ecco.');
+  });
+
   it('a chat opening that answers 502 is asked again and the answer arrives', async () => {
     await listen();
     page.chatFailures = 1;

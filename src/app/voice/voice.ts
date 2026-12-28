@@ -3,7 +3,7 @@ import { usePrefs } from '../settings';
 import { useStore } from '../store';
 import { type VoiceAction } from './commands';
 import { rememberReply, type Verdict } from './decide';
-import { askDecision, parseNow, routeOf } from './route';
+import { parseNow, routeOf } from './route';
 import { followSentence } from './follow';
 import { execute, NOT_UNDERSTOOD } from './actions';
 import { openMic, type Mic } from './mic';
@@ -19,7 +19,7 @@ import { keepClip, playedDuring } from './duplex';
 import { createInterrupter } from './interrupt';
 import { listen } from './listen';
 import { createEarly } from './early';
-import { prepareAhead, stillRight, type Ahead } from './ahead';
+import { askBoth, prepareAhead, stillRight, type Ahead } from './ahead';
 import { applyAliases, interrupted, judgeLast, loadMemory, notesForAgent, record, reviewIfDue } from './journal';
 
 export type VoiceStatus = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking';
@@ -348,15 +348,16 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     if (did !== NOT_UNDERSTOOD) { prepared?.abort.abort(); return armIdle(); }
     if (!agent) { prepared?.abort.abort(); return; }
   }
+  // The phrase goes on past the parser: what was prepared during the pause, else asked now (#553).
+  const ready = prepared ?? (route !== 'pick' ? askBoth(text, { agent, decideAt }) : undefined);
   // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
   let verdict: Verdict | undefined;
-  const asked = prepared ? prepared.verdict : decideAt !== undefined && route !== 'pick' ? askDecision(text, decideAt) : undefined;
-  if (asked) {
+  if (ready?.verdict) {
     useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
-    verdict = await asked;
-    if (mine !== session) { prepared?.abort.abort(); return; }
+    verdict = await ready.verdict;
+    if (mine !== session) { ready.abort.abort(); return; }
     if (verdict.ignore) {
-      prepared?.abort.abort();
+      ready.abort.abort();
       useVoice.setState({ did: 'Not for me, I think: say it again if it was' });
       record({ ...context, route: 'decision', did: 'ignored', outcome: 'done', decision: verdict.log });
       return;
@@ -364,7 +365,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     if (verdict.act) {
       const did = act(text, verdict.act);
       if (did !== NOT_UNDERSTOOD) {
-        prepared?.abort.abort();
+        ready.abort.abort();
         record({ ...context, route: 'decision', did, outcome: 'done', decision: verdict.log });
         return armIdle();
       }
@@ -376,7 +377,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
   newReply();
   clearAgentSearch();
-  turnAbort = prepared?.abort ?? new AbortController();
+  turnAbort = ready?.abort ?? new AbortController();
   const voice = usePrefs.getState().voiceReplies;
   const t = { muted: false, spoke: false };
   turnNow = t;
@@ -401,7 +402,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
       step: live,
       text: live,
       sentence: (s, tools) => { if (voice && mine === session && !t.muted) { disarmAck(); t.spoke = true; say(s, () => followSentence(s, tools)); } },
-    }, turnAbort.signal, notesForAgent(), prepared?.opening);
+    }, turnAbort.signal, notesForAgent(), ready?.opening);
   } catch (err) {
     disarmAck();
     if (turnNow === t) turnNow = undefined;

@@ -1,4 +1,4 @@
-import type { Ahead } from './ahead';
+import { unawaited, type Ahead } from './ahead';
 import { transcribe, type Transcript } from './transcribe';
 
 /** The early copy of the phrase being spoken (MicEvents.early): at most one, and it is dropped when the user goes on. */
@@ -18,7 +18,7 @@ export function createEarly(prepare: (text: string) => Ahead | undefined): Early
       if (copy) cut(copy);
       const abort = new AbortController();
       const text = transcribe(audio, abort.signal);
-      text.catch(() => undefined); // a dropped or failed copy has no one awaiting it
+      unawaited(text);
       const made: NonNullable<typeof copy> = { text, abort };
       copy = made;
       text.then((t) => { if (copy === made) made.ahead = prepare(t.text); }, () => undefined);
