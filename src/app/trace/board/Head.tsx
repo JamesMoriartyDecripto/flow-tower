@@ -50,7 +50,7 @@ export function Head({ job, phases, partial, comparison, onPick, onNode, tower }
         ))}
       </div>
       <div className="head-right">
-        <h2>What to improve</h2>
+        <h2 className="title">What to improve</h2>
         {improve.length === 0 ? (
           <p className="dim">Nothing here needs a change, by these rules.</p>
         ) : (
@@ -66,13 +66,13 @@ export function Head({ job, phases, partial, comparison, onPick, onNode, tower }
                 )}
                 <p className="dim">{item.why}</p>
                 {item.node !== undefined && hasNode(tower, item.node) && (
-                  <button onClick={() => onNode(item.node!)}>Open {item.node} in the tower</button>
+                  <button className="link" onClick={() => onNode(item.node!)}>Open {item.node} in the tower</button>
                 )}
               </li>
             ))}
           </ol>
         )}
-        {!more && improve.length > SHOWN && <button onClick={() => setMore(true)}>Show {improve.length - SHOWN} more</button>}
+        {!more && improve.length > SHOWN && <button className="link" onClick={() => setMore(true)}>Show {improve.length - SHOWN} more</button>}
       </div>
     </section>
   );

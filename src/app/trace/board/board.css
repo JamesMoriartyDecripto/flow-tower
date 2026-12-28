@@ -18,10 +18,30 @@
   grid-column: 1 / -1;
 }
 
-.trace-charts .board .card {
+.trace-charts .board .card,
+.trace-charts .head {
   max-width: none;
   border: 1px solid var(--line-soft);
   padding: 14px 18px;
+}
+
+.trace-charts .head {
+  margin-bottom: 14px;
+}
+
+.trace-charts .head p,
+.trace-charts .head ol,
+.trace-charts .head li {
+  margin: 0;
+}
+
+.trace-charts .head p + p,
+.trace-charts .head li + li {
+  margin-top: 8px;
+}
+
+.trace-charts .head ol {
+  padding-left: 22px;
 }
 
 .trace-charts .board .chart svg {
@@ -81,7 +101,7 @@
 }
 
 .trace-charts .head .answer {
-  font-size: 15px;
+  font: 500 17px/1.35 var(--ui);
 }
 
 .trace-charts .answer-word.good {
