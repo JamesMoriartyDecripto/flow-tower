@@ -244,6 +244,15 @@ export function foldRepeats<T extends FlowEvent>(rows: T[]): { e: T; n: number }
   return out;
 }
 
+/** The host and user every row shares; a field is set only when all rows have that same value. */
+export function sharedOrigin(rows: FlowEvent[]): { host?: string; user?: string } {
+  const [first] = rows;
+  if (!first) return {};
+  const host = first.host && rows.every((e) => e.host === first.host) ? first.host : undefined;
+  const user = first.user && rows.every((e) => e.user === first.user) ? first.user : undefined;
+  return { host, user };
+}
+
 /** Aggregated live state of a whole tower subtree (the tower itself + its nested towers). */
 export function subtreeState(towers: Set<string>, nodes: Map<string, NodeLive>, now: number) {
   const states = [];

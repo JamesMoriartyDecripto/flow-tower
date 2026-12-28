@@ -21,7 +21,7 @@ const workspace = (nested: Record<string, string[]>) => ({
 
 // Imported dynamically: `src/app/live` reads `location.search` while building its store at import time.
 vi.stubGlobal('location', { search: '' });
-const { descendants, towerScope, errorLayers, foldRepeats } = await import('../src/app/live');
+const { descendants, towerScope, errorLayers, foldRepeats, sharedOrigin } = await import('../src/app/live');
 const desc = descendants(workspace({ parent: ['child'], child: ['grand'], sibling: [] }));
 
 describe('towerScope', () => {
@@ -69,5 +69,21 @@ describe('foldRepeats', () => {
   });
   it('does not fold unmapped errors', () => {
     expect(foldRepeats([err([]), err([])]).map((r) => r.n)).toEqual([1, 1]);
+  });
+});
+
+describe('sharedOrigin', () => {
+  const at = (host?: string, user?: string) => ({ ...ev(['t#a.x']), host, user });
+  it('returns the host and user when every row has the same ones', () => {
+    expect(sharedOrigin([at('mac', 'ann'), at('mac', 'ann')])).toEqual({ host: 'mac', user: 'ann' });
+  });
+  it('returns only the host when two users share one machine', () => {
+    expect(sharedOrigin([at('mac', 'ann'), at('mac', 'bob')])).toEqual({ host: 'mac' });
+  });
+  it('returns only the user when one row has no host', () => {
+    expect(sharedOrigin([at('mac', 'ann'), at(undefined, 'ann')])).toEqual({ user: 'ann' });
+  });
+  it('returns nothing when there are no rows', () => {
+    expect(sharedOrigin([])).toEqual({});
   });
 });

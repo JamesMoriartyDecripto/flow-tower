@@ -33,6 +33,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - The header scrolls sideways when the window is small or the page is zoomed: the path of towers stays readable, and every control can be reached (#535).
 - Redaction of a long text without spaces no longer takes seconds (#525).
 - The table of the files that kept coming back is ordered by the runs that edited each file, so the most edited one is never left out (#529).
+- The Live panel stays readable after Trace or Analysis was open: their styles no longer squeeze its rows (#552). Messages take two lines, machine and user are written once when every event shares them, and on a low window the list takes the height between the two bars.
 
 ### Security
 
