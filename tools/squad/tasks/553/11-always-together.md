@@ -11,6 +11,9 @@ The early text often arrives just after the clip is cut (median 1.03 s after the
 2. ahead.ts and early.ts: remove the trailing comments on the two `catch(() => undefined)` lines; one small named function used by both says it instead.
 
 Tests, in tests/voice-ahead.test.ts: a clip with no early copy, for a question, starts the decision and the chat call before either answers, and is answered once; a clip whose decision acts cancels that chat call and acts once. The existing cases stay.
+In tests/voice-decide.test.ts:115 the case "selects the node the decision names, without asking the agent" changes: the agent is asked at once now and cancelled when the decision acts. It becomes "selects the node the decision names, and cancels the agent": one decision call, the node selected, the signal of the chat call aborted, and the caption is the one of the action, not the agent's words. The other cases of that file stay as they are.
+
+The work of a first run is in the tree and is right; only that case is missing.
 
 Skills: tests
-Files: src/app/voice/ahead.ts, src/app/voice/early.ts, src/app/voice/voice.ts, tests/voice-ahead.test.ts
+Files: src/app/voice/ahead.ts, src/app/voice/early.ts, src/app/voice/voice.ts, tests/voice-ahead.test.ts, tests/voice-decide.test.ts
