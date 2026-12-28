@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { splitTarget, type FlowEvent } from '../core/events';
+import { dollars } from '../core/numbers';
 import type { ResolvedRuntime, ResolvedTower, Workspace } from '../core/types';
 import { keepAlive } from './scene/frameBudget';
 import { STATIC } from './staticData';
@@ -307,7 +308,7 @@ export function usageOf(usage: Map<string, Usage>, towers: Set<string>): Usage |
 /** "12.3k tokens · $0.42" */
 export function formatUsage(u: Usage): string {
   const tokens = u.tokens >= 1e6 ? `${(u.tokens / 1e6).toFixed(1)}M` : u.tokens >= 1e3 ? `${(u.tokens / 1e3).toFixed(1)}k` : String(u.tokens);
-  const cost = u.cost > 0 ? ` · $${u.cost < 0.01 ? u.cost.toFixed(4) : u.cost.toFixed(2)}` : '';
+  const cost = u.cost > 0 ? ` · ${dollars(u.cost)}` : '';
   return `${tokens} tokens${cost}`;
 }
 

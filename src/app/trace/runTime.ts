@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceRun, TraceStep } from '../../core/trace';
-import { busy } from './stats';
+import { busy, withRun } from './stats';
 
 export interface AgentTime {
   agent: string;
@@ -32,14 +32,8 @@ export interface Repeats {
   events: string[];
 }
 
-type RunEvent = TraceEvent & { run: TraceRun };
-
 const READ_ROWS = 12;
 const MIN_RUNS = 2;
-
-function withRun(events: TraceEvent[]): RunEvent[] {
-  return events.filter((e): e is RunEvent => e.run !== undefined);
-}
 
 function timed(run: TraceRun): TraceStep[] {
   return run.steps.filter((s) => s.end > s.start);

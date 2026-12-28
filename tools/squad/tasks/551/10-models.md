@@ -1,0 +1,18 @@
+# 551 10: context and speed
+
+Rules: English only; edit only the files named below; TypeScript strict in src and tests; no comment but the kinds the style rules keep (a one-line doc comment on an exported function whose name does not say it all is fine); no lint or type suppression; plain functions; new files under 250 lines, others under 400. Reuse the functions and components this task names: never write a second one that does the same. Every new test must fail without the change. Every file under Files without (optional) must change: do not finish before all points are done.
+Read src/app/trace/board/Chart.tsx, src/app/trace/modelCalls.ts, src/app/trace/AnalysisModels.tsx lines 118-195, src/app/trace/words.ts lines 30-60, src/app/trace/chartParts.tsx, tests/trace-models.test.ts. All you need is here and in those files: do not search further.
+Verify: `run typecheck`, `run test` on every test file named below, one at a time; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Skills: tests
+
+Why (#551): the context lines and the model speed, in the form of the board. The context chart is the ContextCard of AnalysisModels.tsx, moved and grown; that file goes away in a later step.
+
+1. modelCalls.ts:
+   - `callRates(events): { model: string; rates: { event: TraceEvent; perSecond: number }[]; usual: number }[]`: for each model the output tokens a second of each call, with the limits modelSpeed uses (over 500 ms and over 50 tokens), usual the middle one by `rank`; the models with most calls first, none without a rate. modelSpeed uses the same helper for its rates, so the rule is written once.
+   - contextLines: MIN_CONTEXT_CALLS becomes 3.
+   - `cachedShare(event): number | undefined`: of the input tokens of a run, the share read from the cache; undefined when either is not recorded or the input is 0.
+2. New src/app/trace/board/ContextChart.tsx, `ContextChart({ events, hues, onPick })`: Card `How much did the context grow?`. Note: `Tokens sent at each call, for the 9 runs with 3 calls or more.` and, when known, ` In the largest, 85% came from the cache.` One line for each run, 1.8px var(--dim) at 0.6; the one with the largest last call 3.5px in its agent's hue with its title and `46k` at its end, inside the plot when there is no room at the right. Grid at 0, half and niceMax with `tokens`; `first call` and `call 12` under. With more than 40 lines, the 40 with the largest last call, and the note says `the 40 largest of 90 runs`. Each line is a Mark with a transparent 10px line over it: tip `<agent>, <title>: 46k tokens at the last of 12 calls`, pick the run. Height 270. Null without lines.
+3. New src/app/trace/board/SpeedChart.tsx, `SpeedChart({ events, hues, onPick })`: Card `How fast was each model?`, note `Tokens written a second. One dot for each call; the line is the middle value.` One row of 72px for each model, at most 5: its name, a thin line from 0 to niceMax of the largest rate, a dot of radius 5 at opacity 0.45 for each call in the hue of its agent, a 4px by 24px mark var(--white) at the usual value with the number under it. Dots are Marks (tip `<agent>: 211 tokens a second`, pick the run) up to 60 for a model; over that, only the row is one Mark with the tip `<model>: usually 211 tokens a second, over 90 calls`. `0` and the maximum under the last row. Null without rates.
+4. Tests: tests/trace-models.test.ts for the three functions (update the test of 4 and 5 calls); new tests/trace-board-models.test.ts for both charts.
+
+Files: src/app/trace/modelCalls.ts, src/app/trace/board/ContextChart.tsx+, src/app/trace/board/SpeedChart.tsx+, tests/trace-models.test.ts, tests/trace-board-models.test.ts+

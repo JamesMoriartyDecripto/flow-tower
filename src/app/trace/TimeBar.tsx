@@ -7,13 +7,12 @@ import { movedRange, type Side } from './barDrag';
 import type { Visible } from './barModel';
 import { FrameToggle } from './Details';
 import { useFrames } from './frames';
+import { pct } from './LaneEvent';
 import { Lanes } from './Lanes';
 import { phaseLabel } from './labels';
 import { axisOf } from './selectors';
 import { useTrace } from './store';
 import { eventsOf, isProblem, phaseSpans } from './view';
-
-const pct = (share: number) => `${share * 100}%`;
 
 interface Drag {
   side: Side;

@@ -1,10 +1,11 @@
-import type { TraceEvent, TraceJob, TraceRun, TraceText } from '../../core/trace';
+import type { TraceEvent, TraceJob, TracePhase, TraceRun, TraceText } from '../../core/trace';
 import type { TraceJobSummary } from '../../server/trace-db';
 import { modelRows } from '../trace/costRows';
 import { phaseTimes, reviewRounds } from '../trace/chartRows';
 import { well, wrong } from '../trace/causes';
 import { judge, openItems } from '../trace/judge';
-import { nodeRows, proposals, type Proposal } from '../trace/nodeRows';
+import { improvements } from '../trace/board/improve';
+import { nodeRows } from '../trace/nodeRows';
 import { compare, summaryOf } from '../trace/normal';
 import { checkCounts, fileTable, topTools, workers } from '../trace/workRows';
 import { focusedEvents, scopedPhases, shownEvents } from '../trace/selectors';
@@ -109,9 +110,9 @@ function pointTexts(points: { text: string }[]) {
   return { items: items.map((p) => clip(p.text)), more };
 }
 
-function improvements(fixes: Proposal[]) {
-  const { items, more } = capped(fixes, GROUP_LIMIT);
-  return { items: items.map((f) => ({ text: clip(f.text), look: f.look })), more };
+function improvementsOf(phases: TracePhase[]) {
+  const { items, more } = capped(improvements(phases), GROUP_LIMIT);
+  return { items: items.map((f) => ({ text: clip(f.text), why: clip(f.why) })), more };
 }
 
 function comparedWithEarlier(view: JobView) {
@@ -127,7 +128,6 @@ export function overview(view: JobView) {
   const focused = inView(view);
   const filtered = view.hidden.size > 0 || view.picked.size > 0 || view.query !== '';
   const verdict = judge(job);
-  const fixes = proposals(nodeRows(focused));
   const open = openItems(job);
   return {
     job: jobLabel(job),
@@ -149,7 +149,7 @@ export function overview(view: JobView) {
     still_open: pointTexts(open),
     went_well: pointTexts(well(focused)),
     went_wrong: pointTexts(wrong(focused)),
-    to_improve: improvements(fixes),
+    to_improve: improvementsOf(scopedPhases(view.job, focused)),
     compared_with_earlier_jobs: comparedWithEarlier(view),
     ...(filtered && { filters: { roles_hidden: [...view.hidden], picked: view.picked.size, search: view.query } }),
   };

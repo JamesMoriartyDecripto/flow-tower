@@ -29,6 +29,7 @@ function render(job: TraceJob, focused: TraceEvent[], picked: TraceEvent[]): str
       comparison: undefined,
       onOpen: () => undefined,
       onPick: () => undefined,
+      onFile: () => undefined,
       onTrace: () => undefined,
       onClear: () => undefined,
       tower: undefined,
@@ -43,9 +44,10 @@ const checks = Array.from({ length: 9 }, (_, i) =>
 );
 
 describe('AnalysisPanel with picked events', () => {
-  it('keeps the answer of Did it work? drawn when the picked events are script checks', () => {
+  it('keeps the verdict head drawn when the picked events are script checks', () => {
     const html = render(jobWith([coder, ...checks]), [coder, ...checks], checks);
-    expect(html).toContain('Did it work?');
+    expect(html).toContain('aria-label="Answers"');
+    expect(html).toContain('The last check passed.');
   });
 
   it('names the first five picked events and says how many more there are', () => {

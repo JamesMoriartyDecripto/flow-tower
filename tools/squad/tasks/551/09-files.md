@@ -1,0 +1,15 @@
+# 551 09: the files that came back
+
+Rules: English only; edit only the files named below; TypeScript strict in src and tests; no comment but the kinds the style rules keep (a one-line doc comment on an exported function whose name does not say it all is fine); no lint or type suppression; plain functions; new files under 250 lines, others under 400. Reuse the functions and components this task names: never write a second one that does the same. Every new test must fail without the change. Every file under Files without (optional) must change: do not finish before all points are done.
+Read src/app/trace/board/Chart.tsx, src/app/trace/workRows.ts lines 1-100, src/app/trace/chartParts.tsx, tests/trace-work.test.ts. All you need is here and in those files: do not search further.
+Verify: `run typecheck`, `run test` on every test file named below, one at a time; `finish` with the output and a `Known gaps:` line. steps.sh runs the full check after finish.
+Skills: tests
+
+Why (#551): a heatmap of files by phase. The files that were edited again after the first time, and those with most objections, come first.
+
+1. workRows.ts, fileTable: the order becomes: in how many phases after its first one a file was edited, the most first; then its objections; then the runs that edited it. FileCell gains `runs: TraceEvent[]`, the runs that edited the file or raised an objection on it in that phase, each once. At most 12 rows. When there are more than 8 phases, only the phases where some listed file was touched stay, and of those the last 8; the table says so with `hiddenPhases: number`. The doc comment says the new order.
+2. New src/app/trace/board/FilesChart.tsx, `FilesChart({ phases, onPick, onFile })`: Card `Which files kept coming back?`, note `First the files edited again later, then those with most objections.` and ` The 12 first of 40 files.` / ` 5 earlier phases are not shown.` when they apply. Null with no file. Rows of 29px: the last two parts of the path at the left, `fit` to 30% of the width, at most 220px, a Mark with the whole path as its tip whose pick calls onFile(path); a cell for each phase, 2px apart, its fill `color-mix(in srgb, #78a5e1 N%, transparent)` with N 20 for 1 run and 17 more for each other run, at most 88, or var(--line-soft) at 0.35 when empty; in it `2 edits` (`2` under 70px of width) and a 2.5px ring in var(--warn) of radius 5 for each objection, or one ring with `×5` when they do not fit. Names of the phases above, `fit` to the cell. When the cells would be under 34px wide only the last phases that fit are drawn, and the note says how many are not.
+   A cell that is not empty is a Mark: tip `<file>, <phase>: edited by 2 runs, 3 objections`, pick its runs. Legend: `runs that edited it`, `one objection`.
+3. Tests: tests/trace-work.test.ts for the order, the runs and the hidden phases (update the ones of the old order); new tests/trace-board-files.test.ts for the markup: names, a cell's words, no card without files.
+
+Files: src/app/trace/workRows.ts, src/app/trace/board/FilesChart.tsx+, tests/trace-work.test.ts, tests/trace-board-files.test.ts+

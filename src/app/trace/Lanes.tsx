@@ -7,6 +7,7 @@ import { uiScale } from '../hud/Tooltip';
 import { LaneEvent, pct } from './LaneEvent';
 import { Playhead } from './Playhead';
 import { Ruler, placedGaps } from './Ruler';
+import { useWidth } from './useWidth';
 import { axisOf, shownEvents } from './selectors';
 import { rangeAsked, useTrace } from './store';
 import { eventsOf, tracksOf, trackOf } from './view';
@@ -16,18 +17,6 @@ const ROW_HEIGHT = 22;
 
 const NO_HIDDEN = new Set<string>();
 
-/** The width in pixels of the element, kept current as it resizes. */
-function useWidth(): [(el: HTMLDivElement | null) => void, number] {
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    if (!el) return;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [el]);
-  return [setEl, width];
-}
 
 /** Writes each `.layer` under `root` at its place in `range`, the layers being drawn over `drawn`. */
 function slide(root: HTMLElement | null, drawn: Visible, range: Visible) {

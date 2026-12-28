@@ -78,10 +78,46 @@ export function demoJob(tower = 'Team Hub', node?: string): TraceJob {
   const events = [
     row('ev-issue', 'issue', 0, { name: 'cart', data: { title: 'Cart totals' } }),
     row('ev-in-1', 'input', 4, { runId: 'run-build-1', name: 'prompt', input: text(1) }),
-    row('ev-call-1', 'call', 5, { runId: 'run-build-1', name: 'edit_file', data: { target: 'src/cart.ts' }, output: text(2) }),
+    row('ev-call-1', 'call', 5, {
+      runId: 'run-build-1',
+      name: 'edit_file',
+      ended: T0 + 6 * MIN,
+      data: { target: 'src/cart.ts', promptTokens: 4_000, cachedTokens: 3_000, outputTokens: 300, finishReason: 'stop' },
+      output: text(2),
+    }),
     row('ev-tool-1', 'tool', 6, { runId: 'run-build-1', name: 'edit_file', data: { target: 'src/cart.ts' } }),
+    row('ev-call-2', 'call', 7, {
+      runId: 'run-build-1',
+      name: 'read_file',
+      ended: T0 + 8 * MIN,
+      data: { promptTokens: 6_000, cachedTokens: 5_000, outputTokens: 120, finishReason: 'stop' },
+    }),
+    row('ev-call-3', 'call', 9, {
+      runId: 'run-build-1',
+      name: 'run',
+      ended: T0 + 10 * MIN,
+      data: { promptTokens: 7_000, cachedTokens: 6_000, outputTokens: 200, finishReason: 'stop' },
+    }),
+    row('ev-call-4', 'call', 10, {
+      runId: 'run-build-1',
+      name: 'edit_file',
+      ended: T0 + 11 * MIN,
+      data: { promptTokens: 8_000, cachedTokens: 7_000, outputTokens: 250, finishReason: 'stop' },
+    }),
     row('ev-in-2', 'input', 13, { runId: 'run-build-2', name: 'prompt', input: text(3) }),
     row('ev-review-1', 'report', 24, { runId: 'run-review', data: { verdict: 'changes' }, output: text(4) }),
+    row('ev-call-5', 'call', 20, {
+      runId: 'run-review',
+      name: 'read_file',
+      ended: T0 + 21 * MIN,
+      data: { promptTokens: 9_000, cachedTokens: 4_000, outputTokens: 1_200, finishReason: 'length' },
+    }),
+    row('ev-call-6', 'call', 22, {
+      runId: 'run-review',
+      name: 'read_file',
+      ended: T0 + 23 * MIN,
+      data: { promptTokens: 9_500, cachedTokens: 8_000, outputTokens: 400, finishReason: 'stop' },
+    }),
     row('ev-find-1', 'finding', 23, {
       runId: 'run-review',
       name: 'src/cart.ts',

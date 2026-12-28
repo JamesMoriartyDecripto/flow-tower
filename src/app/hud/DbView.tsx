@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { DbCell, DbColumn, DbPreview, DbTable } from '../../core/dbPreview';
+import { count } from '../../core/numbers';
 import './dbView.css';
 
 const SCHEMA_ONLY = 'schema only: no data in a .sql file';
 
-const count = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number) => `${count(n)} ${n === 1 ? 'row' : 'rows'}`;
 // A capped count is a floor: the "+" says the real total is at least this many.
 const rowTotal = (table: DbTable, n: number) => (table.rowCountCapped ? `${count(n)}+ rows` : plural(n));

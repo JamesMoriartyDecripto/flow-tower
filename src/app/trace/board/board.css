@@ -1,0 +1,181 @@
+.trace-charts .board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+@container analysis (min-width: 900px) {
+  .trace-charts .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.trace-charts .board-part {
+  display: contents;
+}
+
+.trace-charts .board .wide {
+  grid-column: 1 / -1;
+}
+
+.trace-charts .board .card,
+.trace-charts .head,
+.trace-charts .tile {
+  max-width: none;
+  border: 1px solid var(--line-soft);
+  padding: 14px 18px;
+}
+
+.trace-charts .head {
+  margin-bottom: 14px;
+}
+
+.trace-charts .head p,
+.trace-charts .head ol,
+.trace-charts .head li {
+  margin: 0;
+}
+
+.trace-charts .head p + p,
+.trace-charts .head li + li {
+  margin-top: 8px;
+}
+
+.trace-charts .head ol {
+  padding-left: 22px;
+}
+
+.trace-charts .board .chart svg {
+  max-width: none;
+  height: unset;
+  overflow: visible;
+  font: 500 13px var(--ui);
+}
+
+.trace-charts .mark:hover,
+.trace-charts .mark:focus-visible {
+  filter: brightness(1.25);
+}
+
+.trace-charts .mark:focus-visible {
+  outline: 2px solid var(--white);
+}
+
+.trace-charts .mark.pick {
+  cursor: pointer;
+}
+
+.trace-charts .bar-track i.faded {
+  opacity: 0.35;
+  box-shadow: inset 0 0 0 1.5px var(--error);
+}
+
+.trace-charts .board .bar-track {
+  height: 20px;
+}
+
+.trace-charts .board .bar {
+  grid-template-columns: minmax(110px, 180px) 1fr minmax(64px, 130px);
+}
+
+@container analysis (max-width: 559px) {
+  .trace-charts .board .bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.trace-charts .board .bar-track i {
+  min-width: 4px;
+}
+
+.trace-charts .head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  font-size: 13px;
+}
+
+@container analysis (min-width: 900px) {
+  .trace-charts .head {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.trace-charts .head .answer {
+  font: 500 17px/1.35 var(--ui);
+}
+
+.trace-charts .answer-word.good {
+  color: var(--live-done);
+}
+
+.trace-charts .answer-word.warn {
+  color: var(--warn);
+}
+
+.trace-charts .answer-word.bad {
+  color: var(--error);
+}
+
+.trace-charts .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.trace-charts .tile {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.trace-charts .tile dt {
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.3;
+}
+
+@container analysis (max-width: 559px) {
+  .trace-charts .tile dt {
+    letter-spacing: 0.06em;
+  }
+}
+
+.trace-charts .tile dd {
+  font-size: 26px;
+}
+
+.trace-charts .tile-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.trace-charts .tile-line.good {
+  color: var(--live-done);
+}
+
+.trace-charts .tile-line.bad {
+  color: var(--error);
+}
+
+.trace-charts .tile-drawing {
+  flex: none;
+  overflow: hidden;
+}
+
+.trace-charts .two-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+@container analysis (min-width: 900px) {
+  .trace-charts .two-lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

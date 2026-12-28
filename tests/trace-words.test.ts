@@ -76,15 +76,15 @@ describe('phaseLine', () => {
       runEvent('a', 0.01, [finding(), finding()]),
       runEvent('b', 0.011, [finding(), finding(), finding()], true),
     ];
-    expect(phaseLine(events)).toBe('2 runs · $0.021 · 5 objections · 1 failed');
+    expect(phaseLine(events)).toBe('2 runs · $0.0210 · 5 objections · 1 failed');
   });
 
   it('uses singular words for one run and one objection, and leaves out failed when none failed', () => {
-    expect(phaseLine([runEvent('a', 0.01, [finding()])])).toBe('1 run · $0.010 · 1 objection');
+    expect(phaseLine([runEvent('a', 0.01, [finding()])])).toBe('1 run · $0.0100 · 1 objection');
   });
 
   it('reads a phase with no runs as zero', () => {
-    expect(phaseLine([])).toBe('0 runs · $0.000 · 0 objections');
+    expect(phaseLine([])).toBe('0 runs · $0.00 · 0 objections');
   });
 
   it('says the cost is unknown when no run in the phase records one', () => {
@@ -92,13 +92,13 @@ describe('phaseLine', () => {
   });
 
   it('says at least when some runs in the phase have no cost', () => {
-    expect(phaseLine([runEvent('a', 0.01, []), runEvent('b', undefined, [])])).toBe('2 runs · at least $0.010 · 0 objections');
+    expect(phaseLine([runEvent('a', 0.01, []), runEvent('b', undefined, [])])).toBe('2 runs · at least $0.0100 · 0 objections');
   });
 });
 
 describe('costText', () => {
   it('prints a fully known cost as dollars', () => {
-    expect(costText({ known: 1.234, unknown: 0 })).toBe('$1.234');
+    expect(costText({ known: 1.234, unknown: 0 })).toBe('$1.23');
   });
 
   it('prints unknown when no run has a cost', () => {
@@ -106,7 +106,7 @@ describe('costText', () => {
   });
 
   it('prints at least when some runs have no cost', () => {
-    expect(costText({ known: 0.01, unknown: 1 })).toBe('at least $0.010');
+    expect(costText({ known: 0.01, unknown: 1 })).toBe('at least $0.0100');
   });
 });
 

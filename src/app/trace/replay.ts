@@ -1,3 +1,5 @@
+import { percent } from './normal';
+
 /** Replay crosses the visible range in this long at speed 1. */
 export const REPLAY_MS = 30e3;
 
@@ -64,8 +66,6 @@ export function replayLabel(count: number, phase: boolean): string {
   if (count > 1) return `Replay ${count} events`;
   return phase ? 'Replay phase' : 'Replay';
 }
-
-const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 /** The filters that narrow the view, each named in order; empty when the whole job is on screen. */
 export function filtersText({ range, hidden, picked, query }: ViewFilters): string[] {

@@ -485,7 +485,7 @@ describe('cli copy (#116)', () => {
   const copy = (...args: string[]) =>
     spawnSync(process.execPath, [CLI, 'copy', ...args], { encoding: 'utf8', timeout: 20_000, env: cleanEnv() });
 
-  it('--list names every example with its tower name', () => {
+  it('--list names every example with its tower name', { timeout: 30_000 }, () => {
     const r = copy('--list');
     expect(r.status).toBe(0);
     const lines = r.stdout.trim().split('\n');

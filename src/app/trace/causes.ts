@@ -1,5 +1,5 @@
-import type { TraceEvent, TraceFinding, TraceRun } from '../../core/trace';
-import { checkFate, costOf } from './stats';
+import type { TraceEvent, TraceFinding } from '../../core/trace';
+import { checkFate, costOf, withRun, type RunEvent } from './stats';
 import { countOf, outcomeWords } from './words';
 import { usd } from './time';
 import { lastVerdicts } from './judge';
@@ -8,12 +8,6 @@ export interface Point {
   text: string;
   events: TraceEvent[];
   cost?: number;
-}
-
-type RunEvent = TraceEvent & { run: TraceRun };
-
-function runsOf(events: TraceEvent[]): RunEvent[] {
-  return events.filter((e): e is RunEvent => e.run !== undefined);
 }
 
 function tally(runs: RunEvent[], keep: (f: TraceFinding) => boolean): { count: number; events: RunEvent[] } {
@@ -114,7 +108,7 @@ function falseAlarms(runs: RunEvent[]): Point[] {
 /** What went wrong in the job, worst first: by the cost of the events, then by their count. */
 export function wrong(events: TraceEvent[]): Point[] {
   const sorted = [...events].sort((a, b) => a.end - b.end);
-  const runs = runsOf(sorted);
+  const runs = withRun(sorted);
   const points = [
     ...unfinished(runs),
     ...checkFailures(sorted),
@@ -129,7 +123,7 @@ export function wrong(events: TraceEvent[]): Point[] {
 /** What went well in the job: each point holds only when its facts are recorded. */
 export function well(events: TraceEvent[]): Point[] {
   const sorted = [...events].sort((a, b) => a.end - b.end);
-  const runs = runsOf(sorted);
+  const runs = withRun(sorted);
   const checks = sorted.filter((e) => e.kind === 'check');
   const verdicts = lastVerdicts(sorted);
   const last = verdicts.map((v) => v.event);

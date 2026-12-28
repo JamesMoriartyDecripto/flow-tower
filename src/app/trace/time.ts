@@ -1,3 +1,4 @@
+import { dollars } from '../../core/numbers';
 import type { TraceEvent } from '../../core/trace';
 
 const IDLE_MS = 10 * 60e3;
@@ -116,5 +117,5 @@ export function clock(t: number, previous?: number): string {
 }
 
 export function usd(cost: number | undefined): string {
-  return cost === undefined ? 'unknown' : `$${cost.toFixed(3)}`;
+  return cost === undefined ? 'unknown' : dollars(cost);
 }

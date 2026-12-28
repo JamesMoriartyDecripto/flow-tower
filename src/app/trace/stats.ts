@@ -8,11 +8,11 @@ export interface Outcomes {
   unknown: number;
 }
 
-type RunEvent = TraceEvent & { run: TraceRun };
+export type RunEvent = TraceEvent & { run: TraceRun };
 type Timed = Pick<TraceEvent, 'start' | 'end'>;
 type Fate = 'none' | 'first' | 'recovered' | 'failing';
 
-function withRun(events: TraceEvent[]): RunEvent[] {
+export function withRun(events: TraceEvent[]): RunEvent[] {
   return events.filter((e): e is RunEvent => e.run !== undefined);
 }
 
@@ -83,6 +83,26 @@ export function longestPause(events: TraceEvent[]): { ms: number; before?: Trace
   return best;
 }
 
+export interface Pause {
+  start: number;
+  end: number;
+  after: TraceEvent;
+  before: TraceEvent;
+}
+
+/** The stretches with nothing recorded, in time order; `after` is the event that ends last before the stretch. */
+export function pauses(events: TraceEvent[]): Pause[] {
+  const [first, ...rest] = [...events].sort((a, b) => a.start - b.start);
+  if (first === undefined) return [];
+  const out: Pause[] = [];
+  let after = first;
+  for (const e of rest) {
+    if (e.start > after.end) out.push({ start: after.end, end: e.start, after, before: e });
+    if (e.end > after.end || (e.end === after.end && e.run !== undefined)) after = e;
+  }
+  return out;
+}
+
 /** Counts the findings of the runs in `events` by their recorded outcome. */
 export function outcomes(events: TraceEvent[]): Outcomes {
   const counts: Outcomes = { fixed: 0, dropped: 0, postponed: 0, unknown: 0 };
@@ -104,7 +124,8 @@ function outcomeSentence(counts: Outcomes, total: number): string {
   return `Of ${total} ${total === 1 ? 'objection' : 'objections'}, ${parts.join(', ')}.`;
 }
 
-function clip(title: string): string {
+/** A title cut to 60 characters, with an ellipsis when it was longer. */
+export function clipTitle(title: string): string {
   return title.length > 60 ? `${title.slice(0, 59).trimEnd()}…` : title;
 }
 
@@ -119,7 +140,7 @@ export function summary(job: TraceJob): string[] {
   const changed = reviewPhases.filter((p) => reviewsOf(p.events).some((e) => e.run.verdict === 'changes')).length;
   const pauseNote =
     pause.before && pause.ms > all * 0.25
-      ? `, but ${duration(pause.ms)} of that is one pause with nothing recorded, before “${clip(pause.before.title)}”. Without it: ${duration(all - pause.ms)}`
+      ? `, but ${duration(pause.ms)} of that is one pause with nothing recorded, before “${clipTitle(pause.before.title)}”. Without it: ${duration(all - pause.ms)}`
       : '';
   out.push(`It took ${duration(all)} from start to end${pauseNote}.`);
   const n = reviewPhases.length;

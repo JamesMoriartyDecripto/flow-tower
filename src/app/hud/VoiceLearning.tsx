@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { usePrefs } from '../settings';
 import { decide, loadMemory, review, type Memory, type Stats } from '../voice/journal';
 import { useVoice } from '../voice/voice';
+import { dollars } from '../../core/numbers';
 import { Row, Toggle } from './Settings';
 
 /**
@@ -43,8 +44,8 @@ export function VoiceLearning() {
           {s.agentMs ? ` · answers in ${(s.agentMs / 1000).toFixed(1)} s` : ''}
           {s.firstAudioMs ? ` · first audio after ${(s.firstAudioMs / 1000).toFixed(1)} s` : ''}
           {s.sttMs ? ` · transcribed in ${(s.sttMs / 1000).toFixed(1)} s` : ''}
-          {s.cost ? ` · $${s.cost.toFixed(4)} ($${(s.costPerTurn ?? 0).toFixed(5)} a turn)` : ''}
-          {s.reviews ? ` · ${s.reviews} review${s.reviews > 1 ? 's' : ''} $${s.reviewCost.toFixed(4)}` : ''}
+          {s.cost ? ` · ${dollars(s.cost)} (${dollars(s.costPerTurn ?? 0)} a turn)` : ''}
+          {s.reviews ? ` · ${s.reviews} review${s.reviews > 1 ? 's' : ''} ${dollars(s.reviewCost)}` : ''}
         </p>
       )}
       {m && m.pending.length > 0 && (

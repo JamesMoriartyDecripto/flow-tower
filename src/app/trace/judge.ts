@@ -5,6 +5,8 @@ export interface Judged {
   answer: 'yes' | 'not yet' | 'no' | 'not recorded';
   line: string;
   events: TraceEvent[];
+  /** What proves a yes: a merge, a passed gate, or the last check alone. Absent when only reviews approved. */
+  proof?: 'merge' | 'gate' | 'checks';
 }
 
 export interface Verdict {
@@ -44,9 +46,9 @@ function judgeAfter(events: TraceEvent[], anchor: TraceEvent, merge: TraceEvent 
     const names = changed.map((v) => v.agent).join(', ');
     return { answer: 'not yet', line: `${subject}, but ${names} asked for changes later.`, events: [anchor, ...changed.map((v) => v.event)] };
   }
-  if (merged) return { answer: 'yes', line: `Merged: ${anchor.title}.`, events: [anchor] };
-  if (merge) return { answer: 'yes', line: 'Merged, and a later gate passed too.', events: [merge, anchor] };
-  return { answer: 'yes', line: 'Ready to merge: every check of the gate passed. No merge is recorded.', events: [anchor] };
+  if (merged) return { answer: 'yes', line: `Merged: ${anchor.title}.`, events: [anchor], proof: 'merge' };
+  if (merge) return { answer: 'yes', line: 'Merged, and a later gate passed too.', events: [merge, anchor], proof: 'merge' };
+  return { answer: 'yes', line: 'Ready to merge: every check of the gate passed. No merge is recorded.', events: [anchor], proof: 'gate' };
 }
 
 /** How the job ended, by fixed rules applied in order to the events of the whole job. */
@@ -79,7 +81,7 @@ export function judge(job: TraceJob): Judged {
     const parts = [...(check ? ['The last check passed'] : []), ...(approved ? ['the reviews approved'] : [])];
     parts[0] = parts[0][0].toUpperCase() + parts[0].slice(1);
     const read = [check, ...verdicts.map((v) => v.event)].filter((e): e is TraceEvent => e !== undefined);
-    return { answer: 'yes', line: `${parts.join(' and ')}.`, events: read };
+    return { answer: 'yes', line: `${parts.join(' and ')}.`, events: read, ...(check && { proof: 'checks' as const }) };
   }
   const lastRun = events.filter((e) => e.run !== undefined).at(-1);
   if (lastRun && (lastRun.failed || lastRun.run?.outcome === 'no end recorded')) {
