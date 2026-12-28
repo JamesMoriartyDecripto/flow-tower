@@ -97,26 +97,31 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
    (`{{FLOW_TOWER_CLI}} validate <tower> --json`: 0 errors, 0 warnings), commit it, then write the steps from it.
    The tower is the design the user reads; YAML, so you write it, not the squad. No tower yet: offer one
    ([flow-tower skill](../flow-tower/SKILL.md)).
-4. **Split** into steps of **one or two items** each (the coder has a step cap; multi-item steps fail). Each step
+4. **Read the code before you write a task.** Open every file the step will touch and what calls it, and search the
+   repo for what already does the job: functions, components, constants, styles, a dependency already installed. In
+   the task's `Reuse:` line name each with its `file:line`, or say that nothing exists. Then read the task against
+   the coder's rules (`tools/squad/skills/code-standards.md`) and the other steps: no line contradicts them, and
+   none forbids the coder to search (#551: "do not search further" left seven helpers written more than once).
+5. **Split** into steps of **one or two items** each (the coder has a step cap; multi-item steps fail). Each step
    small enough that a green check means it is done.
-5. **Write each step** from `tools/squad/tasks/TEMPLATE.md` into its own folder (`tools/squad/tasks/<n>/01-….md`,
+6. **Write each step** from `tools/squad/tasks/TEMPLATE.md` into its own folder (`tools/squad/tasks/<n>/01-….md`,
    zero-padded):
-   - Rules line, the files to read first, `Verify: run check`, `finish` with a `Known gaps:` line;
+   - Rules line, the files to read first, the `Reuse:` line, `Verify: run check`, `finish` with a `Known gaps:` line;
    - why the step exists, with `file:line` and the **exact current text** of any message to change;
    - numbered items, then a new test file with the cases and expected results;
    - the `Files:` line: every file the step must touch (`+` new, `(optional)` may stay untouched). It is checked.
-6. **Run**: `REPO=../wt-<n> bash tools/squad/steps.sh <n> tools/squad/tasks/<n> "" "<title>"` (empty write dirs
+7. **Run**: `REPO=../wt-<n> bash tools/squad/steps.sh <n> tools/squad/tasks/<n> "" "<title>"` (empty write dirs
    take squad.json's). One commit per green step; it stops at the first red step (coder failure, no change, red
    check, a `Files:` entry not touched). Rerunning the folder skips steps already committed. Only the step's own
    files are committed (its write dirs, the folders of its `Files:` entries); edits you had before the run stay out.
    List any root file the step changes (`package.json`, `CHANGELOG.md`) in `Files:`. Read the known gaps it prints
    before the next step.
-7. **Verify yourself**: run the tests, run the real thing; for UI, look at it (screenshots). Green is not done.
+8. **Verify yourself**: run the tests, run the real thing; for UI, look at it (screenshots). Green is not done.
    Then compare the tower with the code line by line: every edge and description proven by a `file:line`, every
    exit of a changed node drawn or left out on purpose. Above about 40 nodes, give it to a fresh read-only reviewer
    per area. Fix the drift in the tower, then validate and audit again (#457): `validate` proves the file is
    consistent, not true.
-8. **Review and security**, one request each with the code packed, **started together**: they are independent and
+9. **Review and security**, one request each with the code packed, **started together**: they are independent and
    read-only, so you wait for the slower one, not for both in a row. Each run has its own log and ledger line.
    ```bash
    node tools/squad/pack.mjs --role reviewer --issue <n> --repo ../wt-<n> --files <changed files> > /tmp/<n>-review.md
@@ -130,10 +135,10 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
    Both answer in one request with the packed code (the default) and only with the JSON verdict: an answer without
    one fails the run (`no JSON verdict`); rerun it once. `--loop` gives a pass tools to read files you did not pack.
    Every finding quotes its line. Verify each one in the code: keep the real ones, say why the others do not apply.
-9. **Fix steps** for the kept findings (same format, new folder), then verify again. With `"tracing": true` in the user's
+10. **Fix steps** for the kept findings (same format, new folder), then verify again. With `"tracing": true` in the user's
    `config.json`, record what became of each one: `node tools/squad/decide.mjs --issue <n>` lists the open ones,
    `--finding <id> --outcome fixed|dropped|postponed --reason "…" [--commit <rev>]` closes one.
-10. **Merge gate**: push, open the pull request, wait for CI, then
+11. **Merge gate**: push, open the pull request, wait for CI, then
     `node tools/squad/gate.mjs --pr <PR> --review /tmp/<n>-review.out --security /tmp/<n>-security.out --repo ../wt-<n>`.
     A script, no model: READY only when every CI check passed, the pull request is mergeable and not a draft, the
     worktree is clean and at the pull request head, and both passes answered on that head commit with no critical, high or
@@ -147,11 +152,11 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
     never run a PR's code; but a `--loop` pass there would still run that repo's `check`, so never `--loop` on it.
     **Several open pull requests**: `node tools/squad/prs.mjs` (README § The PR steward) runs pack, both passes with
     the fallback rule and the gate for each one and prints one row per PR; you still check every finding in the code.
-11. **Cost**: `node tools/squad/cost.mjs <n>` prints the issue's total; report it with the result. **Standards**: if
+12. **Cost**: `node tools/squad/cost.mjs <n>` prints the issue's total; report it with the result. **Standards**: if
     a review or a red step showed a kind of mistake no rule covers, add one to the project's coding-standards skill
     (`tools/squad/skills/code-standards.md` or `tests.md`), naming the issue, or a check that catches it; drop a rule
     a check now enforces. Keep each file under the 4 KB skill cap.
-12. **Clean up** after the merge (or when the work is dropped), from the main checkout: check the worktree has no
+13. **Clean up** after the merge (or when the work is dropped), from the main checkout: check the worktree has no
     uncommitted or unpushed work (`git -C ../wt-<n> status -s`, `git -C ../wt-<n> log @{u}..`) and ask if it has, then
     `git worktree remove ../wt-<n>` (it refuses a dirty one: never `--force` it away), delete the local branch and
     stop any scratch server by the PID on its port. Nothing of the issue stays on the user's disk.
