@@ -259,8 +259,8 @@ Per issue it:
    that ends with no verdict is asked once more (#559);
 8. pushes, opens a **draft** PR, runs the gate and comments the result; the label becomes `squad:review`.
 
-Each recovery is posted on the issue and stays inside its budget and minutes. A fix step that is red twice, a second red
-after the new plan or a second HOLD stops the issue. Any stop comments the reason and labels `squad:failed`; the worktree stays for inspection, and labelling the issue
+Each recovery is posted on the issue and stays inside its budget and minutes. The steps of the new plan get their
+own repair each. A fix step or a step of the new plan that is red twice, or a second HOLD, stops the issue. Any stop comments the reason and labels `squad:failed`; the worktree stays for inspection, and labelling the issue
 `squad:go` again starts over.
 
 A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not release a sensitive fix round.
