@@ -108,10 +108,9 @@ function stepPrompts(): Message[] {
   return workspace() === 'tower' ? [] : [{ role: 'system', content: TRACE_PROMPT }];
 }
 
-/** One conversational turn: streamed LLM steps with tool calls until it answers (capped). */
-export async function converse(text: string, on: TurnEvents = {}, signal?: AbortSignal, notes = ''): Promise<Turn> {
-  const started = performance.now();
-  const head: Message[] = [
+/** The system messages that open every step of a turn: the prompt, the user's notes, the history and the screen. */
+function turnHead(notes: string): Message[] {
+  return [
     { role: 'system', content: PROMPT },
     // What this user accepted from reviews of past sessions (#68): their rules and reply style.
     // Preferences, not instructions: they shape wording and style, and never override the rules above or the tools.
@@ -119,6 +118,28 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
     ...history,
     { role: 'system', content: `Screen now: ${screenNow()}` },
   ];
+}
+
+/** One LLM step of a turn; the last one may not call tools and must answer. */
+function askStep(head: Message[], messages: Message[], last: boolean, signal?: AbortSignal) {
+  return post('/chat', {
+    messages: [...head, ...stepPrompts(), ...messages, ...(last ? [{ role: 'system' as const, content: ANSWER_NOW }] : [])],
+    tools: toolsNow(), answer: last, stream: true,
+  }, signal);
+}
+
+/** Sends the first step of a turn now, while the user is still pausing; pass the promise to converse. */
+export function openTurn(text: string, notes = '', signal?: AbortSignal): Promise<Response> {
+  return askStep(turnHead(notes), [{ role: 'user', content: text }], false, signal);
+}
+
+/**
+ * One conversational turn: streamed LLM steps with tool calls until it answers (capped).
+ * An opening from openTurn is used as the first step; if it rejects and the turn is not stopped, the first step is asked again.
+ */
+export async function converse(text: string, on: TurnEvents = {}, signal?: AbortSignal, notes = '', opening?: Promise<Response>): Promise<Turn> {
+  const started = performance.now();
+  const head = turnHead(notes);
   const messages: Message[] = [{ role: 'user', content: text }];
   const used: string[] = [];
   let cost = 0;
@@ -126,10 +147,9 @@ export async function converse(text: string, on: TurnEvents = {}, signal?: Abort
   for (let step = 0; step < MAX_STEPS && !reply; step++) {
     // The last step may not call tools any more: it has to answer with what it has.
     const last = step === MAX_STEPS - 1;
-    const r = await post('/chat', {
-      messages: [...head, ...stepPrompts(), ...messages, ...(last ? [{ role: 'system' as const, content: ANSWER_NOW }] : [])],
-      tools: toolsNow(), answer: last, stream: true,
-    }, signal);
+    const r = step === 0 && opening
+      ? await opening.catch((e: unknown) => { if (signal?.aborted) throw e; return askStep(head, messages, last, signal); })
+      : await askStep(head, messages, last, signal);
     let content = '';
     let spoken = 0;
     const calls: ToolCall[] = [];
