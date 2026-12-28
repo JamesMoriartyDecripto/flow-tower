@@ -131,6 +131,14 @@
 
 .trace-charts .tile dt {
   font-size: 12px;
+  white-space: normal;
+  line-height: 1.3;
+}
+
+@container analysis (max-width: 559px) {
+  .trace-charts .tile dt {
+    letter-spacing: 0.06em;
+  }
 }
 
 .trace-charts .tile dd {
