@@ -19,6 +19,7 @@ import { keepClip, playedDuring } from './duplex';
 import { createInterrupter } from './interrupt';
 import { listen } from './listen';
 import { createEarly } from './early';
+import { prepareAhead, stillRight, type Ahead } from './ahead';
 import { applyAliases, interrupted, judgeLast, loadMemory, notesForAgent, record, reviewIfDue } from './journal';
 
 export type VoiceStatus = 'off' | 'starting' | 'listening' | 'hearing' | 'thinking';
@@ -78,7 +79,11 @@ const interrupter = createInterrupter({
 });
 const interrupting = () => usePrefs.getState().voiceInterrupt && interrupter.enabled();
 /** The early copy of the phrase being spoken: its text serves for the clip when the phrase ends there (#553). */
-const early = createEarly();
+const early = createEarly((heard) => {
+  if (pending > 0 || isSpeaking() || isTouring()) return undefined;
+  const { agent, options, decideAt } = useVoice.getState();
+  return prepareAhead(heard, { agent, options, decideAt });
+});
 
 /** What the guided tour (#275) needs from the session: the same speech, narration and caption as the rest. */
 const tourDeps: TourDeps = {
@@ -234,7 +239,8 @@ async function start() {
         pending++;
         set({ status: status() });
         // The upload starts at once; only what comes after the text waits its turn in the queue.
-        const text = listen(early.take(audio, format), at, {
+        const taken = early.take(audio, format);
+        const text = listen(taken.text, at, {
           live: () => mine === session,
           interrupting,
           settle: interrupter.settle,
@@ -250,9 +256,9 @@ async function start() {
         });
         queue = queue.then(async () => {
           const got = await text;
-          if (!got) return;
+          if (!got) { taken.ahead?.abort.abort(); return; }
           try {
-            await handle(got.text, mine, { sttMs: got.out.ms, sttCost: got.out.cost, language: got.out.language }, at.to);
+            await handle(got.text, mine, { sttMs: got.out.ms, sttCost: got.out.cost, language: got.out.language }, at.to, taken.ahead);
           } finally {
             if (got.settleAfter) interrupter.settle('real');
           }
@@ -315,7 +321,7 @@ interface Heard { sttMs?: number; sttCost?: number; language?: string }
  * understand goes to the agent too. Whisper writes something even for noise ("Grazie.", "Thank you."):
  * those name nothing, and only an understood command or an answer keeps the mic alive.
  */
-async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?: number) {
+async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?: number, ahead?: Ahead) {
   const heardAt = performance.now();
   judgeLast(heard); // "no, the other one" or "back" right after: the last turn was wrong
   // Aliases the user accepted from past reviews ("triaje" → "triage") apply before anything reads it.
@@ -332,8 +338,12 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     ...(stt.sttMs !== undefined && { sttModel: models.stt }),
   };
   const { agent, options, decideAt } = useVoice.getState();
+  // What was prepared during the pause is used only while the text and the screen are the same; else it is dropped.
+  const prepared = ahead && stillRight(ahead, text) ? ahead : undefined;
+  if (ahead && ahead !== prepared) ahead.abort.abort();
   const route = routeOf(text, { agent, options });
   if (route !== 'agent') {
+    prepared?.abort.abort();
     const did = useVoice.getState().run(text);
     if (did !== NOT_UNDERSTOOD || !agent) record({ ...context, route: route === 'pick' ? 'pick' : 'parser', did, outcome: did === NOT_UNDERSTOOD ? 'not_understood' : 'done' });
     if (did !== NOT_UNDERSTOOD) return armIdle();
@@ -341,12 +351,13 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   }
   // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
   let verdict: Verdict | undefined;
-  const asked = decideAt !== undefined && route !== 'pick' ? askDecision(text, decideAt) : undefined;
+  const asked = prepared ? prepared.verdict : decideAt !== undefined && route !== 'pick' ? askDecision(text, decideAt) : undefined;
   if (asked) {
     useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
     verdict = await asked;
-    if (mine !== session) return;
+    if (mine !== session) { prepared?.abort.abort(); return; }
     if (verdict.ignore) {
+      prepared?.abort.abort();
       useVoice.setState({ did: 'Not for me, I think: say it again if it was' });
       record({ ...context, route: 'decision', did: 'ignored', outcome: 'done', decision: verdict.log });
       return;
@@ -354,6 +365,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     if (verdict.act) {
       const did = act(text, verdict.act);
       if (did !== NOT_UNDERSTOOD) {
+        prepared?.abort.abort();
         record({ ...context, route: 'decision', did, outcome: 'done', decision: verdict.log });
         return armIdle();
       }
@@ -365,7 +377,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
   useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
   newReply();
   clearAgentSearch();
-  turnAbort = new AbortController();
+  turnAbort = prepared?.abort ?? new AbortController();
   const voice = usePrefs.getState().voiceReplies;
   const t = { muted: false, spoke: false };
   turnNow = t;
@@ -390,7 +402,7 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
       step: live,
       text: live,
       sentence: (s, tools) => { if (voice && mine === session && !t.muted) { disarmAck(); t.spoke = true; say(s, () => followSentence(s, tools)); } },
-    }, turnAbort.signal, notesForAgent());
+    }, turnAbort.signal, notesForAgent(), prepared?.opening);
   } catch (err) {
     disarmAck();
     if (turnNow === t) turnNow = undefined;
