@@ -1,6 +1,6 @@
 import type { TraceEvent } from '../../../core/trace';
 import { laneRows, type Lane } from '../barModel';
-import { busy, span } from '../stats';
+import { busy, clipTitle, span } from '../stats';
 import { rowsOf, trackOf, tracksOf } from '../view';
 
 const MIN = 60e3;
@@ -53,10 +53,6 @@ function minutes(ms: number): string {
 export function waitLength(ms: number): string {
   const min = ms / MIN;
   return `${min < 10 ? min.toFixed(1) : Math.round(min)} min`;
-}
-
-function clipTitle(title: string): string {
-  return title.length > 60 ? `${title.slice(0, 59).trimEnd()}…` : title;
 }
 
 function afterPhrase(event: TraceEvent): string {

@@ -124,7 +124,8 @@ function outcomeSentence(counts: Outcomes, total: number): string {
   return `Of ${total} ${total === 1 ? 'objection' : 'objections'}, ${parts.join(', ')}.`;
 }
 
-function clip(title: string): string {
+/** A title cut to 60 characters, with an ellipsis when it was longer. */
+export function clipTitle(title: string): string {
   return title.length > 60 ? `${title.slice(0, 59).trimEnd()}…` : title;
 }
 
@@ -139,7 +140,7 @@ export function summary(job: TraceJob): string[] {
   const changed = reviewPhases.filter((p) => reviewsOf(p.events).some((e) => e.run.verdict === 'changes')).length;
   const pauseNote =
     pause.before && pause.ms > all * 0.25
-      ? `, but ${duration(pause.ms)} of that is one pause with nothing recorded, before “${clip(pause.before.title)}”. Without it: ${duration(all - pause.ms)}`
+      ? `, but ${duration(pause.ms)} of that is one pause with nothing recorded, before “${clipTitle(pause.before.title)}”. Without it: ${duration(all - pause.ms)}`
       : '';
   out.push(`It took ${duration(all)} from start to end${pauseNote}.`);
   const n = reviewPhases.length;
