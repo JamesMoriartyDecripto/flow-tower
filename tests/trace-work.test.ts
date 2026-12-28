@@ -141,6 +141,13 @@ describe('failedTargets', () => {
       { target: 'tests/a.test.ts', times: 1 },
     ]);
   });
+
+  it('counts a failed call with no target under its tool name, with spaces for underscores', () => {
+    const a = runEvent('a', {
+      steps: [step({ name: 'write_file', failed: true }), step({ name: 'write_file', target: '', failed: true })],
+    });
+    expect(failedTargets([a])).toEqual([{ target: 'write file', times: 2 }]);
+  });
 });
 
 describe('hasWork', () => {

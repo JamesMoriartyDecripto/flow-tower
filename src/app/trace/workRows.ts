@@ -139,12 +139,14 @@ export function topTools(events: TraceEvent[]): ToolRow[] {
   return [...byName.values()].sort(byCallsDesc).slice(0, TOOL_ROWS);
 }
 
-/** The targets of failed tool calls, the most failures first. */
+/** The targets of failed tool calls, the most failures first; a call with no target counts under its tool's name. */
 export function failedTargets(events: TraceEvent[]): FailedTarget[] {
   const byTarget = new Map<string, number>();
   for (const run of runsIn(events)) {
     for (const step of toolSteps(run)) {
-      if (step.failed && step.target !== undefined) byTarget.set(step.target, (byTarget.get(step.target) ?? 0) + 1);
+      if (!step.failed) continue;
+      const target = step.target || step.name.replaceAll('_', ' ');
+      byTarget.set(target, (byTarget.get(target) ?? 0) + 1);
     }
   }
   return [...byTarget].map(([target, times]) => ({ target, times })).sort((a, b) => b.times - a.times);
