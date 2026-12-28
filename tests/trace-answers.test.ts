@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AnalysisAnswers, hasNode, type TowerShape } from '../src/app/trace/AnalysisAnswers';
+import { AnalysisAnswers } from '../src/app/trace/AnalysisAnswers';
+import { hasNode, NodeTable, type TowerShape } from '../src/app/trace/NodeTable';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
 
 const MIN = 60e3;
@@ -33,9 +34,7 @@ function render(comparison: Parameters<typeof AnalysisAnswers>[0]['comparison'],
       events,
       partial,
       comparison,
-      tower,
       onPick: () => {},
-      onNode: () => {},
     }),
   );
 }
@@ -53,11 +52,8 @@ describe('the answers page', () => {
     expect(html).toContain('<p class="answer" style="color:var(--live-done)">');
   });
 
-  it('keeps the node table outside the card of the proposals', () => {
-    const html = render(undefined);
-    const table = html.indexOf('How did each part of the tower do?');
-    expect(table).toBeGreaterThan(html.indexOf('What to improve in the tower?'));
-    expect(html.slice(html.indexOf('What to improve in the tower?'), table)).not.toContain('<table');
+  it('no longer draws the node table on the answers page: it lives under All the data', () => {
+    expect(render(undefined)).not.toContain('How did each part of the tower do?');
   });
 
   it('says the answer speaks of the whole job when the range is only a part', () => {
@@ -101,5 +97,33 @@ describe('hasNode', () => {
   it('refuses a node the tower does not have, and any node when no tower is on screen', () => {
     expect(hasNode(tower, 'build.reviewer')).toBe(false);
     expect(hasNode(undefined, 'build.coder')).toBe(false);
+  });
+});
+
+function renderTable(events: TraceEvent[]): string {
+  return renderToStaticMarkup(createElement(NodeTable, { events, tower, onNode: () => {} }));
+}
+
+describe('the parts of the tower table', () => {
+  it('makes a node on screen a button and a node the tower lacks plain text', () => {
+    const html = renderTable([runEvent('r1', 0, MIN), { ...runEvent('r2', 0, MIN), run: run('reviewer', 'build.reviewer') }]);
+    expect(html).toContain('<td><button>build.coder</button></td>');
+    expect(html).toContain('<td>build.reviewer</td>');
+  });
+
+  it('shows the Objections and Right columns only when a run raised an objection', () => {
+    expect(renderTable([runEvent('r1', 0, MIN)])).not.toContain('>Objections</th>');
+    const raised: TraceEvent = {
+      ...runEvent('r1', 0, MIN),
+      run: { ...run('coder', 'build.coder'), findings: [{ id: 'f1', severity: 'high', what: 'bug', outcome: 'fixed' }] },
+    };
+    const html = renderTable([raised]);
+    expect(html).toContain('>Objections</th>');
+    expect(html).toContain('>Right</th>');
+  });
+
+  it('is labelled as the parts of the tower, and is the root of the table block', () => {
+    const html = renderTable([runEvent('r1', 0, MIN)]);
+    expect(html.startsWith('<div class="table-scroll"><table aria-label="Parts of the tower">')).toBe(true);
   });
 });

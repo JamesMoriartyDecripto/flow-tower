@@ -3,7 +3,7 @@ import type { TraceEvent, TraceJob, TracePhase } from '../../../core/trace';
 import { openItems } from '../judge';
 import type { Comparison } from '../normal';
 import { jobLabel, jobPlace } from '../words';
-import { hasNode, type TowerShape } from '../AnalysisAnswers';
+import { hasNode, type TowerShape } from '../NodeTable';
 import { headline } from './headline';
 import { improvements } from './improve';
 import './board.css';

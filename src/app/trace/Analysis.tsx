@@ -6,7 +6,8 @@ import { AnalysisCost } from './AnalysisCost';
 import { AnalysisModels, hasModels } from './AnalysisModels';
 import { AnalysisReviews } from './AnalysisReviews';
 import { AnalysisWork } from './AnalysisWork';
-import { AnalysisAnswers, hasNode, type TowerShape } from './AnalysisAnswers';
+import { AnalysisAnswers } from './AnalysisAnswers';
+import { hasNode, type TowerShape } from './NodeTable';
 import './charts.css';
 import './tables.css';
 import { Bar, Card, Legend } from './chartParts';
@@ -174,15 +175,7 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
         {hasRuns ? (
           <>
             <section ref={answersRef}>
-              <AnalysisAnswers
-                job={job}
-                events={events}
-                partial={focused.length < total}
-                comparison={comparison}
-                tower={tower}
-                onPick={onPick}
-                onNode={onNode}
-              />
+              <AnalysisAnswers job={job} events={events} partial={focused.length < total} comparison={comparison} onPick={onPick} />
             </section>
             <section ref={overviewRef}>
               <h1>Overview</h1>
@@ -226,7 +219,14 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
           <p className="dim">No model runs in this range. Widen it in the time bar.</p>
         )}
         <Fold name="All the data" hint="every event, to sort, filter and download" foldRef={dataRef}>
-          <AnalysisData name={job.title ?? job.job ?? job.id} events={picked.length > 0 ? picked : events} phases={job.phases} onOpen={onOpen} />
+          <AnalysisData
+            name={job.title ?? job.job ?? job.id}
+            events={picked.length > 0 ? picked : events}
+            phases={job.phases}
+            tower={tower}
+            onOpen={onOpen}
+            onNode={onNode}
+          />
         </Fold>
       </div>
     </section>
