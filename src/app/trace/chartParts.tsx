@@ -84,12 +84,3 @@ export function Legend({ items }: { items: [string, string][] }) {
     </div>
   );
 }
-
-export function TableToggle({ children }: { children: ReactNode }) {
-  return (
-    <details>
-      <summary>Show as a table</summary>
-      {children}
-    </details>
-  );
-}

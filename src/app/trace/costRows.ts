@@ -1,17 +1,8 @@
-import type { TraceEvent, TracePhase } from '../../core/trace';
-import type { Part } from './chartParts';
-import { busy, costOf } from './stats';
-import { usd } from './time';
+import type { TraceEvent } from '../../core/trace';
+import { busy } from './stats';
 
 const HUES = ['var(--cost-orange)', 'var(--cost-cyan)', 'var(--cost-pink)', 'var(--cost-violet)', 'var(--cost-yellow)'];
 const OTHER = 'var(--dim)';
-
-export interface PhaseCost {
-  name: string;
-  parts: Part[];
-  total: number;
-  unknown: number;
-}
 
 export interface ModelRow {
   model: string;
@@ -43,28 +34,6 @@ export function agentHues(events: TraceEvent[]): Map<string, string> {
   }
   const ranked = [...totals].sort((a, b) => b[1] - a[1]);
   return new Map(ranked.map(([agent], i) => [agent, HUES[i] ?? OTHER]));
-}
-
-/** The legend for the agents in `hues`: each named agent with its hue, then grey for the rest when there are any. */
-export function costLegend(hues: Map<string, string>): [string, string][] {
-  const named = [...hues].filter(([, color]) => color !== OTHER).map(([agent, color]): [string, string] => [color, agent]);
-  return [...hues.values()].includes(OTHER) ? [...named, [OTHER, 'other agents']] : named;
-}
-
-/** The known run costs of each phase, split by agent; a run with an unknown cost adds nothing. */
-export function phaseCosts(phases: TracePhase[], hues: Map<string, string>): PhaseCost[] {
-  return phases.map((phase) => {
-    const byAgent = new Map<string, number>();
-    for (const { run } of phase.events) {
-      if (run?.cost !== undefined) byAgent.set(run.agent, (byAgent.get(run.agent) ?? 0) + run.cost);
-    }
-    const parts = [...byAgent].map(([agent, cost]) => ({
-      value: cost,
-      color: hues.get(agent) ?? OTHER,
-      tip: `${phase.name}, ${agent}: ${usd(cost)}`,
-    }));
-    return { name: phase.name, parts, total: sum(parts.map((p) => p.value)), unknown: costOf(phase.events).unknown };
-  });
 }
 
 /** The runs grouped by model: their count, known cost, time a model was working, and the share of input tokens read from cache. */

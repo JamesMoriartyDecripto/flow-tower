@@ -75,13 +75,11 @@
   border: 1px solid var(--line);
 }
 
-.trace-charts section,
-.trace-charts .fold {
+.trace-charts section {
   scroll-margin-top: 60px;
 }
 
-.trace-charts.selecting section,
-.trace-charts.selecting .fold {
+.trace-charts.selecting section {
   scroll-margin-top: 100px;
 }
 
@@ -92,26 +90,6 @@
   color: var(--orange);
 }
 
-.trace-charts .cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px 36px;
-  align-items: start;
-  justify-content: start;
-}
-
-@container analysis (min-width: 700px) {
-  .trace-charts .cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container analysis (min-width: 1100px) {
-  .trace-charts .cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 .trace-charts .card {
   min-width: 0;
   max-width: 760px;
@@ -120,92 +98,6 @@
 .trace-charts .card h2 {
   margin: 0;
   font: 600 16px var(--ui);
-}
-
-.trace-charts .cards > .data,
-.trace-charts .cards > .trend-group {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-
-.trace-charts .trend-cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px 36px;
-  align-items: start;
-}
-
-@container analysis (min-width: 700px) {
-  .trace-charts .trend-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.trace-charts .trend {
-  position: relative;
-  height: 120px;
-  margin: 12px 0 4px;
-  border-left: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.trace-charts .trend-line {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.trace-charts .trend-line polyline {
-  fill: none;
-  stroke: var(--dim);
-  stroke-width: 2px;
-  vector-effect: non-scaling-stroke;
-}
-
-.trace-charts .trend-dot {
-  position: absolute;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  background: none;
-  transform: translate(-50%, 50%);
-}
-
-.trace-charts .trend-dot::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--dim);
-  transform: translate(-50%, -50%);
-}
-
-.trace-charts .trend-dot.this::before {
-  width: 10px;
-  height: 10px;
-  background: var(--orange);
-}
-
-.trace-charts .trend-label {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font: 600 12px var(--ui);
-  color: var(--orange);
-}
-
-.trace-charts .trend-dates {
-  display: flex;
-  justify-content: space-between;
-  font: 12px var(--ui);
 }
 
 .trace-charts .figures {
@@ -244,50 +136,8 @@
   margin: 4px 0;
 }
 
-.trace-charts .card li > p,
-.trace-charts .card li > .look {
+.trace-charts .card li > p {
   margin: 0;
-}
-
-.trace-charts .answer-cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px 36px;
-  align-items: start;
-  justify-content: start;
-}
-
-.trace-charts .answer-stack {
-  display: grid;
-  gap: 24px;
-}
-
-@container analysis (min-width: 700px) {
-  .trace-charts .answer-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container analysis (min-width: 1100px) {
-  .trace-charts .answer-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.trace-charts .fold > summary {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  min-height: 36px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-}
-
-.trace-charts .fold-name {
-  font: 600 14px var(--display);
-  text-transform: uppercase;
-  color: var(--orange);
 }
 
 .trace-charts .show {
@@ -305,14 +155,6 @@
   height: auto;
   max-width: 640px;
   font: 500 12px var(--ui);
-}
-
-.trace-charts .trend svg {
-  height: 100%;
-}
-
-.trace-charts .fold > .cards {
-  margin: 14px 0 24px;
 }
 
 .trace-charts .answer {
@@ -369,24 +211,6 @@
   margin: 4px 0;
 }
 
-.trace-charts .bar-name {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.trace-charts button.bar-name {
-  cursor: pointer;
-}
-
-.trace-charts button.bar-name:hover,
-.trace-charts button.bar-name:focus-visible {
-  text-decoration: underline;
-}
-
 @container analysis (max-width: 559px) {
   .trace-charts .bar {
     grid-template-columns: minmax(0, 1fr);
@@ -396,10 +220,6 @@
 .trace-charts .bar > span {
   text-align: left;
   overflow-wrap: break-word;
-}
-
-.trace-charts .bar button.link {
-  text-align: left;
 }
 
 .trace-charts .bar-track {
@@ -415,8 +235,4 @@
 
 .trace-charts .legend-key i {
   display: inline-block;
-}
-
-.trace-charts .context-hit {
-  cursor: pointer;
 }

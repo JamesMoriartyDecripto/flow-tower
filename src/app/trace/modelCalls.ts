@@ -1,14 +1,5 @@
 import type { TraceEvent, TraceRun, TraceStep } from '../../core/trace';
 
-export interface ModelSpeed {
-  model: string;
-  calls: number;
-  timed: number;
-  usual?: number;
-  slow?: number;
-  perSecond?: number;
-}
-
 export interface CutAnswers {
   agent: string;
   cut: number;
@@ -75,31 +66,6 @@ export function callRates(events: TraceEvent[]): ModelRates[] {
     .flatMap(([model, { calls, rates }]) => {
       const usual = rank(rates.map((r) => r.perSecond), 0.5);
       return usual === undefined ? [] : [{ model, calls, rates, usual }];
-    })
-    .sort((a, b) => b.calls - a.calls);
-}
-
-/** Per model, its calls, the usual and slow durations of the timed calls, and output tokens a second. */
-export function modelSpeed(events: TraceEvent[]): ModelSpeed[] {
-  const groups = new Map<string, TraceStep[]>();
-  for (const e of events) {
-    if (!e.run) continue;
-    const model = e.run.model ?? 'unknown';
-    groups.set(model, [...(groups.get(model) ?? []), ...callsOf(e.run)]);
-  }
-  const usualRates = new Map(callRates(events).map((r) => [r.model, r.usual]));
-  return [...groups]
-    .filter(([, calls]) => calls.length > 0)
-    .map(([model, calls]): ModelSpeed => {
-      const timed = calls.filter((c) => durationOf(c) > 0);
-      return {
-        model,
-        calls: calls.length,
-        timed: timed.length,
-        usual: rank(timed.map(durationOf), 0.5),
-        slow: rank(timed.map(durationOf), 0.9),
-        perSecond: usualRates.get(model),
-      };
     })
     .sort((a, b) => b.calls - a.calls);
 }
