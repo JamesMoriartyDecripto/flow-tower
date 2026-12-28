@@ -216,12 +216,12 @@ async function start() {
         if (!on) interrupter.speechEnd();
         if (mine === session) set({ status: status() });
       },
-      early: (audio, format, at) => {
+      early: (audio, at) => {
         if (mine !== session || !keepClip(at, interrupting())) return;
-        early.start(audio, format);
+        early.start(audio);
       },
       goesOn: () => early.drop(),
-      clip: (audio, format, at) => {
+      clip: (audio, at) => {
         if (mine !== session) return; // the recorder's last clip can land just after a stop
         // Decided on when it was recorded, not when it would be transcribed: a clip recorded while the
         // reply played is the reply itself (laptop speakers), unless the user turned on interrupting by voice.
@@ -239,7 +239,7 @@ async function start() {
         pending++;
         set({ status: status() });
         // The upload starts at once; only what comes after the text waits its turn in the queue.
-        const taken = early.take(audio, format);
+        const taken = early.take(audio);
         const text = listen(taken.text, at, {
           live: () => mine === session,
           interrupting,

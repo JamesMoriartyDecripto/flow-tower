@@ -14,16 +14,13 @@ import { earlyStep, idleStep, MIN_SPEECH_MS, onset, ONSET_WINDOW, PAUSE_MS, type
  * like a fan, so a laptop fan spinning up no longer opens clips.
  */
 
-const TYPES: [mime: string, format: string][] = [
-  ['audio/webm;codecs=opus', 'webm'], // Chrome, Edge, Firefox
-  ['audio/ogg;codecs=opus', 'ogg'], // Firefox
-  ['audio/mp4', 'm4a'], // Safari
+const TYPES = [
+  'audio/webm;codecs=opus', // Chrome, Edge, Firefox
+  'audio/ogg;codecs=opus', // Firefox
+  'audio/mp4', // Safari
 ];
 // Label the audio with what the browser recorded (known once it ran), not with what was asked for.
-const packed = (chunks: Blob[], mime: string): [Blob, string] => {
-  const type = chunks[0].type || mime;
-  return [new Blob(chunks, { type }), TYPES.find(([t]) => type.startsWith(t.split(';')[0]))?.[1] ?? 'webm'];
-};
+const packed = (chunks: Blob[], mime: string): Blob => new Blob(chunks, { type: chunks[0].type || mime });
 const TICK_MS = 40;
 const MAX_SPEECH_MS = 20_000;
 /** The noise floor is measured first: no speech is accepted while it is (the user rarely talks this soon). */
@@ -35,9 +32,9 @@ export interface MicEvents {
   /** The user's voice started while speaking (takes.ts onset): once per utterance. */
   voice?(): void;
   /** A finished command; `at` is when its speech started and when the clip was cut (recording time). */
-  clip(audio: Blob, format: string, at: Recorded): void;
+  clip(audio: Blob, at: Recorded): void;
   /** The phrase so far, before the pause ends (takes.ts earlyStep); `at` as in `clip`. */
-  early?(audio: Blob, format: string, at: Recorded): void;
+  early?(audio: Blob, at: Recorded): void;
   /** The user went on after an early copy: that copy is not the whole phrase. */
   goesOn?(): void;
   /** The device went away (unplugged, taken by another app) or the recorder failed. */
@@ -56,7 +53,7 @@ export async function openMic(
   // Anything failing after the permission must release the device, or the browser keeps its mic indicator on.
   let ctx: AudioContext | undefined;
   try {
-    const mimeType = TYPES.find(([t]) => MediaRecorder.isTypeSupported(t))?.[0];
+    const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
     ctx = new AudioContext();
     await ctx.resume(); // Safari starts suspended even after the click
     const analyser = ctx.createAnalyser();
@@ -80,11 +77,11 @@ export async function openMic(
         if (e.data.size) chunks.push(e.data);
         if (!clip.asked) return;
         clip.asked = false;
-        if (early && chunks.length) on.early?.(...packed(chunks, rec.mimeType), early);
+        if (early && chunks.length) on.early?.(packed(chunks, rec.mimeType), early);
       };
       rec.onstop = () => {
         if (!clip.keep || !chunks.length) return;
-        on.clip(...packed(chunks, rec.mimeType), clip.speech);
+        on.clip(packed(chunks, rec.mimeType), clip.speech);
       };
       rec.onerror = () => { if (!closed) on.ended(); };
       rec.start();

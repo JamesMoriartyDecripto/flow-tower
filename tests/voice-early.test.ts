@@ -5,6 +5,7 @@ const mic = vi.hoisted(() => ({ events: undefined as MicEvents | undefined }));
 vi.mock('../src/app/voice/mic', () => ({
   openMic: async (events: MicEvents) => { mic.events = events; return { close() {} }; },
 }));
+vi.mock('../src/app/voice/wav', () => ({ toWav: async (blob: Blob) => blob }));
 
 let useVoice: typeof import('../src/app/voice/voice').useVoice;
 let usePrefs: typeof import('../src/app/settings').usePrefs;
@@ -62,8 +63,8 @@ beforeAll(() => {
 });
 
 const at = (end = performance.now()) => ({ from: end - 300, to: end });
-const clip = (end?: number) => mic.events!.clip(new Blob(['clip']), 'webm', at(end));
-const early = (end?: number) => mic.events!.early!(new Blob(['early']), 'webm', at(end));
+const clip = (end?: number) => mic.events!.clip(new Blob(['clip']), at(end));
+const early = (end?: number) => mic.events!.early!(new Blob(['early']), at(end));
 /** A reply that is speaking now: its first sentence plays on the fake Audio. */
 const speakReply = async (sentence = 'Una frase lunga da ascoltare.') => {
   agent.say(sentence);
@@ -126,6 +127,17 @@ describe('an early copy of the phrase (#553)', () => {
     early(performance.now());
     await settle();
     expect(page.uploads).toBe(0);
+  });
+
+  it('uploads the clip as WAV, whatever format it was recorded in', async () => {
+    await listen();
+    page.heard = { clip: 'il prossimo' };
+    const upload = vi.spyOn(globalThis, 'fetch');
+    clip();
+    await vi.waitFor(() => expect(useVoice.getState().heard).toBe('il prossimo'));
+    const sent = upload.mock.calls.filter(([url]) => url === '/api/voice').map(([, init]) => JSON.parse(init!.body as string));
+    upload.mockRestore();
+    expect(sent.map((body) => body.format)).toEqual(['wav']);
   });
 
   it('stop() after an early copy handles nothing', async () => {

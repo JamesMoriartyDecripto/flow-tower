@@ -5,6 +5,7 @@ const mic = vi.hoisted(() => ({ events: undefined as MicEvents | undefined }));
 vi.mock('../src/app/voice/mic', () => ({
   openMic: async (events: MicEvents) => { mic.events = events; return { close() {} }; },
 }));
+vi.mock('../src/app/voice/wav', () => ({ toWav: async (blob: Blob) => blob }));
 
 let useVoice: typeof import('../src/app/voice/voice').useVoice;
 let usePrefs: typeof import('../src/app/settings').usePrefs;
@@ -55,7 +56,7 @@ beforeAll(() => {
   });
 });
 
-const clip = (at = performance.now()) => mic.events!.clip(new Blob(['clip']), 'webm', { from: at - 300, to: at });
+const clip = (at = performance.now()) => mic.events!.clip(new Blob(['clip']), { from: at - 300, to: at });
 /** A reply that is speaking now: its first sentence plays on the fake Audio. */
 const speakReply = async (sentence = 'Una frase lunga da ascoltare.') => {
   agent.say(sentence);

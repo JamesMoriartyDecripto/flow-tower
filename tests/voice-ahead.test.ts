@@ -5,6 +5,7 @@ const mic = vi.hoisted(() => ({ events: undefined as MicEvents | undefined }));
 vi.mock('../src/app/voice/mic', () => ({
   openMic: async (events: MicEvents) => { mic.events = events; return { close() {} }; },
 }));
+vi.mock('../src/app/voice/wav', () => ({ toWav: async (blob: Blob) => blob }));
 
 let useVoice: typeof import('../src/app/voice/voice').useVoice;
 let usePrefs: typeof import('../src/app/settings').usePrefs;
@@ -78,8 +79,8 @@ beforeAll(() => {
 });
 
 const at = (end = performance.now()) => ({ from: end - 300, to: end });
-const clip = () => { page.calls.push('clip'); mic.events!.clip(new Blob(['clip']), 'webm', at()); };
-const early = () => mic.events!.early!(new Blob(['early']), 'webm', at());
+const clip = () => { page.calls.push('clip'); mic.events!.clip(new Blob(['clip']), at()); };
+const early = () => mic.events!.early!(new Blob(['early']), at());
 const listen = async () => {
   useVoice.getState().toggle();
   await vi.waitFor(() => expect(useVoice.getState().status).toBe('listening'));
