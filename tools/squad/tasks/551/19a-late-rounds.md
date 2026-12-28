@@ -9,6 +9,7 @@ Two wrong figures. A late round whose cost is not recorded counts as $0, so the 
 
 1. improve.ts, lateImprovement: when no late round has a known cost, the sentence is `None of its objections was fixed.` (`None of their …` for many); when only some have one, the cost is written `at least $0.050`.
 2. improve.ts, lateImprovement: the answers are the runs that did not fail plus the lost ones. A test for each case, and every existing sentence stays the same.
+3. All of this is already in the working tree with its tests, and is right: keep it. One case is missing: a late round where one run has a cost and another has none (`round.cost.unknown` above 0) must say `at least` too. Add it, with its test.
 
 Skills: tests
 Files: src/app/trace/board/improve.ts, tests/trace-board-improve.test.ts
