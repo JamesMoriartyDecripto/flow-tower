@@ -21,6 +21,7 @@ Which browser file owns what: navigation and live state (zustand stores), the th
 | `src/app/theme.ts`, `themes.ts` | Node / edge styles and bloom colors; theme switching (shared colors mutated in place, scene remounted) |
 | `src/app/graph.ts` | Neighbours, related nodes, search, breadcrumb paths, deep links (`?tower=&layer=&node=`) |
 | `src/app/voice/commands.ts` | Voice command parser, Italian and English: matches the transcript against project, layer, node and agent names, tolerates misheard words, returns a numbered choice when ambiguous. Pure, tested in `tests/voice-commands.test.ts` |
+| `src/app/voice/pick.ts`, `referents.ts`, `live-status.ts` | Pure helpers of the parser and the agent: the answer to a numbered choice, the list "the next one" walks, and what is happening now from the live events the page has |
 | `src/app/voice/decide.ts` | The decision step (#518): asks `/api/voice/decide` what a phrase the parser left open means, maps a sure answer to a parser action (`toAction`), and gives an empty verdict on any failure, so the agent takes the turn. Actions and targets come from `src/core/voice-intents.ts`, shared with the server. Tested in `tests/voice-decide*.test.ts` |
 | `src/app/voice/trace-commands.ts` | The fixed phrases of Trace and Analysis (#529), read before the tower's when a job is recorded |
 | `src/app/voice/toolset.ts`, `trace-prompt.ts` | Which tools and instructions the agent gets, by the workspace on screen, at each step of a turn; a tool not on offer is refused |

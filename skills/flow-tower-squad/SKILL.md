@@ -54,6 +54,16 @@ harness has been exercised: check the recorded trials before claiming support.
    (`npm run check`, `src` and `tests`), and a project in another language goes red on the first step.
 5. **Optional, live view**: `{{FLOW_TOWER_CLI}} <project>/tools/squad/squad.tower.yaml` with Flow Tower running:
    every coder, reviewer and security run lights its node.
+6. **Optional, recorded jobs**: Trace and Analysis show what each job did, from the phases down to the prompts, and what
+   to improve. Offer it, and turn it on only when the user agrees, because prompts and tool results are kept:
+   - set `"tracing": true` in `config.json` of the user folder (`~/.config/flow-tower`, or `FLOW_TOWER_HOME`), leaving its
+     other keys as they are. It needs Node 22.13 or later; an older one records nothing. It covers every project on
+     this machine, from the next run on;
+   - check that `tower` in `squad.json` is the `name` of the tower the user opens: a job appears only under the tower it names;
+   - run a step, then open that tower: the tabs **Tower · Trace · Analysis** are in the top bar;
+   - tell the user what stays: `runs.db` in the user folder, on this machine only, texts for 14 days and rows for 395.
+     `false` turns it off. How to read the pages, share a job and what to do when something is missing:
+     [docs/trace.md](../../docs/trace.md).
 
 ## Complete role workflow
 

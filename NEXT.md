@@ -6,6 +6,16 @@ What is in flight and what comes next. Where code lives: [docs/architecture.md](
 
 - **#11**: publish every release on npm too, with the same version. The plan is on the issue. npm holds only a placeholder (`0.0.1`) until then.
 
+## v0.23.0 — 2026-12-28
+
+- [Release report](examples/release-auditor/reports/v0.23.0.md). **Trace** and **Analysis** (#525): what a recorded job of the dev squad did, whether it worked and what to improve. How to turn it on and read it: [docs/trace.md](docs/trace.md). The voice acts and answers sooner (#553).
+- **After updating a checkout, restart every server.** Reinstall the skills where they are used (`flow-tower install-skill`), and refresh the squad of other projects with `squad init <project> --force`.
+- **Next:** #540 (every panel resizes and shrinks in the same way), #542 (the voice reads and uses every control), #528 (the squad finds dead code and duplicates by itself), #550 (small leftovers of Trace and Analysis).
+
+## v0.21.0 and v0.22.0 — 2026-12-16 and 2026-12-25
+
+- Reports: [v0.21.0](examples/release-auditor/reports/v0.21.0.md) (the PDF as a file, DevOps Studio), [v0.22.0](examples/release-auditor/reports/v0.22.0.md) (voice in your own words, two dependency advisories).
+
 ## v0.20.0 released — 2026-12-05
 
 - **[v0.20.0](https://github.com/JamesMoriartyDecripto/flow-tower/releases/tag/v0.20.0)** is published, with the tag on `606b8ca`. CI and Pages are green. [Release report](examples/release-auditor/reports/v0.20.0.md).

@@ -39,6 +39,7 @@ Voice commands: the browser records a clip, posts it to `/api/voice`, the server
 | `src/core/trace.ts`, `trace-run.ts`, `trace-job.ts` | A recorded job (#525): the types, and rows of `runs.db` turned into phases, runs, tool steps and findings |
 | `src/core/trace-file.ts` | The `.tower` timeline file (#525): pack with or without prompts, unpack an untrusted one (size limits, every field checked) |
 | `src/core/redact.ts` | Takes known kinds of keys and the home folder's name out of a text. The squad runner keeps its own copy, `tools/squad/redact.mjs`, because it also runs outside this repository; `tests/trace-redact.test.ts` keeps the two equal |
+| `src/core/numbers.ts` | How amounts and counts are written for people, the same everywhere in the app |
 | `src/core/types.ts` | Resolved model sent to the browser |
 | `src/core/audit.ts` | `flow-tower audit` (#173): `inventory`, the deterministic rules AUD01-AUD11 (`auditTower`, `auditNesting`, `RULES`); each rule is a section of docs/best-practices.md |
 | `src/core/roles.ts` | Role classes for the model fit (#173): `ROLE_CLASSES` (needs, OpenRouter categories, modality), `classifyNode` (first match wins: type, model id, role words in id or label, spawn edges, tools, other words), `modelFit` |
