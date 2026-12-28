@@ -6,7 +6,8 @@ import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/t
 vi.stubGlobal('location', { search: '' });
 const { AnalysisPanel } = await import('../src/app/trace/Analysis');
 import { niceMax } from '../src/app/trace/chartParts';
-import { decisionsByAgent, objectionGrid, phaseTimes } from '../src/app/trace/chartRows';
+import { decisionsByAgent, objectionGrid, phaseTimes, spendSteps } from '../src/app/trace/chartRows';
+import type { TimeAxis } from '../src/app/trace/time';
 import type { Comparison } from '../src/app/trace/normal';
 
 const MIN = 60e3;
@@ -52,6 +53,26 @@ describe('niceMax', () => {
   it('keeps a value that is already nice, and gives 1 for zero', () => {
     expect(niceMax(5)).toBe(5);
     expect(niceMax(0)).toBe(1);
+  });
+});
+
+describe('spendSteps', () => {
+  const axis: TimeAxis = { gaps: [], x: (t) => t, t: (x) => x };
+  const range: [number, number] = [0, 100];
+
+  it('gives the model runs in order of their end, with the running cost', () => {
+    const late = event('late', 0, 30, { run: run('coder', { cost: 0.5 }) });
+    const script = event('script', 0, 20, { who: 'script' });
+    const early = event('early', 0, 10, { run: run('coder', { cost: 0.25 }) });
+    expect(spendSteps([late, script, early], axis, range)).toEqual([
+      { event: early, x: 0.1, total: 0.25 },
+      { event: late, x: 0.3, total: 0.75 },
+    ]);
+  });
+
+  it('keeps a run past the range at the right edge', () => {
+    const past = event('past', 0, 150, { run: run('coder', { cost: 1 }) });
+    expect(spendSteps([past], axis, range)).toEqual([{ event: past, x: 1, total: 1 }]);
   });
 });
 

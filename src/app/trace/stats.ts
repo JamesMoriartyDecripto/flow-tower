@@ -83,6 +83,26 @@ export function longestPause(events: TraceEvent[]): { ms: number; before?: Trace
   return best;
 }
 
+export interface Pause {
+  start: number;
+  end: number;
+  after: TraceEvent;
+  before: TraceEvent;
+}
+
+/** The stretches with nothing recorded, in time order; `after` is the event that ends last before the stretch. */
+export function pauses(events: TraceEvent[]): Pause[] {
+  const [first, ...rest] = [...events].sort((a, b) => a.start - b.start);
+  if (first === undefined) return [];
+  const out: Pause[] = [];
+  let after = first;
+  for (const e of rest) {
+    if (e.start > after.end) out.push({ start: after.end, end: e.start, after, before: e });
+    if (e.end > after.end || (e.end === after.end && e.run !== undefined)) after = e;
+  }
+  return out;
+}
+
 /** Counts the findings of the runs in `events` by their recorded outcome. */
 export function outcomes(events: TraceEvent[]): Outcomes {
   const counts: Outcomes = { fixed: 0, dropped: 0, postponed: 0, unknown: 0 };

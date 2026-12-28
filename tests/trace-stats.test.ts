@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceFinding, TracePhase, TraceRun, TraceStep } from '../src/core/trace';
-import { busy, costOf, outcomes, span, summary, toneCounts } from '../src/app/trace/stats';
+import { busy, costOf, outcomes, pauses, span, summary, toneCounts } from '../src/app/trace/stats';
 
 const MIN = 60e3;
 
@@ -38,6 +38,29 @@ describe('busy and span', () => {
   it('gives zero for no events', () => {
     expect(busy([])).toBe(0);
     expect(span([])).toBe(0);
+  });
+});
+
+describe('pauses', () => {
+  it('gives no pause while events overlap', () => {
+    expect(pauses([event('a', 0, 10), event('b', 5, 12)])).toEqual([]);
+  });
+
+  it('lists each stretch with nothing recorded, with the events either side', () => {
+    const a = event('a', 0, 2 * MIN);
+    const b = event('b', 5 * MIN, 6 * MIN);
+    const c = event('c', 9 * MIN, 10 * MIN);
+    expect(pauses([c, a, b])).toEqual([
+      { start: 2 * MIN, end: 5 * MIN, after: a, before: b },
+      { start: 6 * MIN, end: 9 * MIN, after: b, before: c },
+    ]);
+  });
+
+  it('takes a run as the event before a pause when another event ends at the same time', () => {
+    const run = runEvent('r', 0, 2 * MIN);
+    const plain = event('p', MIN, 2 * MIN);
+    const later = event('l', 4 * MIN, 5 * MIN);
+    expect(pauses([plain, run, later])).toEqual([{ start: 2 * MIN, end: 4 * MIN, after: run, before: later }]);
   });
 });
 
