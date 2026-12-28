@@ -1,6 +1,7 @@
 import type { TraceEvent, TraceStep } from '../../../core/trace';
 import { callsOf } from '../modelCalls';
 import { sum } from '../costRows';
+import { costOf } from '../stats';
 
 const MAX_TRIES = 4;
 const LIMIT_TOLERANCE = 0.02;
@@ -39,11 +40,11 @@ export function cutCost(events: TraceEvent[]): {
   const cutCalls = runs.flatMap((e) => (e.run ? callsOf(e.run).filter((c) => c.limited === true) : []));
   const known = cutCalls.flatMap((c) => (c.cost === undefined ? [] : [c.cost]));
   const cost = known.length === 0 ? undefined : sum(known);
-  const total = sum(events.flatMap((e) => (e.run ? callsOf(e.run).flatMap((c) => (c.cost === undefined ? [] : [c.cost])) : [])));
+  const total = costOf(events).known;
   return {
     count: cutCalls.length,
     cost,
-    share: cost === undefined || total === 0 ? undefined : cost / total,
+    share: cost === undefined || total === undefined || total === 0 ? undefined : cost / total,
     runs,
     lost: runs.filter((e) => e.failed).length,
   };

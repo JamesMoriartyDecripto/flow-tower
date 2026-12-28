@@ -66,8 +66,8 @@ describe('trace board top: the tiles of a job', () => {
   });
 
   it('shows the cut share with its loss when a limit is recorded', () => {
-    const cut = event({ run: run({ steps: [{ kind: 'call', limited: true, cost: 1 } as never] }), failed: true });
-    const plain = event({ run: run({ steps: [{ kind: 'call', limited: false, cost: 1 } as never] }) });
+    const cut = event({ run: run({ steps: [{ kind: 'call', limited: true, cost: 1 } as never], cost: 1 }), failed: true });
+    const plain = event({ run: run({ steps: [{ kind: 'call', limited: false, cost: 1 } as never], cost: 1 }) });
     const list = tiles([cut, plain], undefined, undefined);
     const spent = tile(list, 'Spent on answers cut short');
     expect(spent.line).toBe('1 cut, 1 run lost for good');

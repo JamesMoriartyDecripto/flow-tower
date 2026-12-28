@@ -48,14 +48,22 @@ describe('cut runs', () => {
 
 describe('cut cost', () => {
   it('sums the known cost of cut calls and their share of all run cost', () => {
-    const cut = runEvent('a', 0, run('coder', [call(0, { limited: true, cost: 0.3 }), call(1000, { cost: 0.1 })]));
-    const other = runEvent('b', 0, run('tester', [call(0, { cost: 0.6 })]));
+    const cut = runEvent('a', 0, { ...run('coder', [call(0, { limited: true, cost: 0.3 }), call(1000, { cost: 0.1 })]), cost: 0.4 });
+    const other = runEvent('b', 0, { ...run('tester', [call(0, { cost: 0.6 })]), cost: 0.6 });
     const result = cutCost([cut, other]);
     expect(result.count).toBe(1);
     expect(result.cost).toBeCloseTo(0.3);
     expect(result.share).toBeCloseTo(0.3);
     expect(result.runs).toEqual([cut]);
     expect(result.lost).toBe(0);
+  });
+
+  it('takes the share over the run cost, counting a run with a cost and no calls', () => {
+    const cut = runEvent('a', 0, { ...run('coder', [call(0, { limited: true, cost: 0.3 })]), cost: 0.3 });
+    const noCalls = runEvent('b', 0, { ...run('tester', []), cost: 0.6 });
+    const result = cutCost([cut, noCalls]);
+    expect(result.cost).toBeCloseTo(0.3);
+    expect(result.share).toBeCloseTo(1 / 3);
   });
 
   it('has no cost when no cut call has a known cost', () => {
