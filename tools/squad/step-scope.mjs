@@ -93,9 +93,7 @@ export function keptOut(files, foreign) {
 
 // Every path git reports as changed, tracked or untracked. Porcelain -z gives a rename as "XY new\0old\0", so the
 // old name is skipped: only the path that exists now counts.
-function statusPaths(repo) {
-  const out = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
-    { cwd: repo, encoding: 'utf8', maxBuffer: 20e6 });
+export function pathsOfStatus(out) {
   const tokens = out.split('\0');
   const paths = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -105,6 +103,11 @@ function statusPaths(repo) {
     if (/[RC]/.test(t.slice(0, 2))) i++;
   }
   return [...new Set(paths)];
+}
+
+function statusPaths(repo) {
+  return pathsOfStatus(execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
+    { cwd: repo, encoding: 'utf8', maxBuffer: 20e6 }));
 }
 
 // Hashes of many paths in one git call. A missing path gets "-" and is not sent to git, which would fail on it.

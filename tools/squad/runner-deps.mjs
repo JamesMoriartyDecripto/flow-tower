@@ -2,7 +2,7 @@
 // this file makes them real. Short calls go through one injected exec(cmd, args, opts) -> { status, stdout, stderr };
 // long stages (role runs, steps.sh, the reviewer run) go through stage, the same shape but async, so a deadline can stop
 // them. The tests run the whole set with fakes and never reach git, gh or OpenRouter.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import { env } from 'node:process';
@@ -10,10 +10,13 @@ import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
 import { ROLES } from './roles.mjs';
 import { slugOf } from './runner-plan.mjs';
+import { lastLines } from './runner-rules.mjs';
+import { pathsOfStatus } from './step-scope.mjs';
 import { ledgerPath, projectOf, readRuns, summarize } from './ledger.mjs';
 import { openTrace, towerName } from './trace.mjs';
 
 const TASK_NAME = /^[\w.-]+$/;
+const RED_LINE = /^RED after step ([^:]+): (.*)$/;
 
 // A failed git or push call stops the issue, so the error names the command and carries its first stderr line.
 const must = (r, what) => {
@@ -60,6 +63,22 @@ export function envWithoutKey() {
   const copy = { ...env };
   delete copy.OPENROUTER_API_KEY;
   return copy;
+}
+
+// The red step steps.sh names on its last RED line, or null when that line is not "RED after step". Its check log, when
+// the line names one for this step and issue, adds the log's last 60 lines: a log that cannot be read adds nothing.
+function redOf(tail, issue) {
+  const line = tail.split('\n').filter((l) => l.startsWith('RED')).pop() ?? '';
+  const m = RED_LINE.exec(line);
+  if (!m) return null;
+  const [, step, why] = m;
+  const log = /^see (.+)$/.exec(why)?.[1];
+  const ownLog = log && basename(log) === `check-${step}.log` && basename(dirname(log)).startsWith(`squad-${issue}-`);
+  let text = '';
+  if (ownLog) {
+    try { text = `\n${lastLines(readFileSync(log, 'utf8'), 60)}`; } catch { text = ''; }
+  }
+  return { step, failure: `${line}${text}` };
 }
 
 // gh is the GitHub adapter from runner-gh.mjs; it is passed in so the runner builds it once and the core reads it here.
@@ -126,13 +145,31 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   // steps.sh is the one place that runs the repo's checks and commits each step. Its output is the evidence on a red run.
   // It comes from the runner folder, never the worktree: the coder may edit the worktree's copy on its branch, and that
   // copy would then run for the next steps. The worktree is only the folder the script works in (REPO).
-  async function steps(path, dir, issue) {
+  // adopt lists the leftover paths a red step left, so the next run may commit them (SQUAD_ADOPT).
+  async function steps(path, dir, issue, adopt = []) {
     const coder = modelFor(loadConfig(repo), 'coder');
+    const stepEnv = { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder };
+    delete stepEnv.SQUAD_ADOPT;
+    if (adopt.length) stepEnv.SQUAD_ADOPT = adopt.join(',');
     const r = await stage('bash', [join(runner, 'steps.sh'), String(issue.number), dir, '', `squad #${issue.number}`],
-      { env: { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder } });
+      { env: stepEnv });
     const ok = r.status === 0;
     const commit = ok ? String(git(['-C', path, 'rev-parse', 'HEAD']).stdout ?? '').trim() || null : null;
-    return { ok, tail: `${r.stdout ?? ''}${r.stderr ?? ''}`, commit };
+    const tail = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+    return { ok, tail, commit, red: ok ? null : redOf(tail, issue.number) };
+  }
+
+  // The changed paths a red step left in the worktree. Task files are the runner's own, and a name with a comma cannot
+  // be named in SQUAD_ADOPT, so both are left out.
+  function leftovers(path) {
+    const out = String(must(git(['-C', path, 'status', '--porcelain=v1', '-z', '--untracked-files=all']), 'git status').stdout);
+    return pathsOfStatus(out).filter((p) => !p.startsWith('tools/squad/tasks/') && !p.includes(','));
+  }
+
+  // Drops every tracked change and every untracked file in the worktree. Ignored files stay, so node_modules is kept.
+  function discard(path) {
+    must(git(['-C', path, 'reset', '--hard', 'HEAD']), 'git reset');
+    must(git(['-C', path, 'clean', '-fd']), 'git clean');
   }
 
   // The lead's decisions on the review findings go to the trace store as 'decision' events. Off tracing records
@@ -223,5 +260,5 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return summarize(readRuns(ledgerPath({ ...env, FLOW_TOWER_HOME: home })), n).total.cost;
   }
 
-  return { gh, role, worktree, writeTasks, steps, quality, push, gate, spent, decide, now };
+  return { gh, role, worktree, writeTasks, steps, leftovers, discard, quality, push, gate, spent, decide, now };
 }
