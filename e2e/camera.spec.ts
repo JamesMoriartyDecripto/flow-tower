@@ -27,7 +27,7 @@ const goalTarget = (page: Page) => page.evaluate(() => {
 });
 
 /**
- * Waits until the camera has stopped gliding (three reads 250 ms apart agree on distance and x) and returns it.
+ * Waits until the camera has stopped gliding (three reads 250 ms apart agree on distance and target) and returns it.
  * The camera eases for well over a second after a key, so a fixed wait can read it mid-glide.
  */
 async function settledCamera(page: Page) {
@@ -44,6 +44,8 @@ async function settledCamera(page: Page) {
       return Math.max(
         spread(reads.map((r) => r.distance)),
         spread(reads.map((r) => r.x)),
+        spread(reads.map((r) => r.y)),
+        spread(reads.map((r) => r.z)),
       );
     })
     .toBeLessThan(0.02);
