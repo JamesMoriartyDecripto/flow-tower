@@ -40,6 +40,7 @@ function fakeDeps(over: Record<string, any> = {}, answers: Record<string, string
       return '/wt/tasks';
     },
     steps: async () => { calls.push('steps'); return { ok: true, tail: '' }; },
+    changed: () => [],
     quality: async () => { calls.push('quality'); return qs.shift() ?? { ok: true, review: { findings: [] }, security: { findings: [] } }; },
     push: async () => { calls.push('push'); },
     decide: async () => {},

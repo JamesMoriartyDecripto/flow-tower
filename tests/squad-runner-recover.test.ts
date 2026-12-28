@@ -64,6 +64,7 @@ function harness(steps: any[], over: Record<string, any> = {}) {
       return queue.shift() ?? GREEN;
     },
     leftovers: () => ['src/badge.ts'],
+    changed: () => [],
     quality: async () => ({ ok: true, review: { findings: [] }, security: { findings: [] } }),
     push: async () => {},
     decide: async () => {},
@@ -245,5 +246,98 @@ describe('a red step after its repair gets one new plan for the remaining work',
     expect(asked.filter((a) => a.name === 'architect')).toHaveLength(1);
     expect(log).not.toContain('discard');
     expect(calls.some((c) => c.startsWith('fail:a step went red') && c.includes('fix second'))).toBe(true);
+  });
+});
+
+// Role answers from queues: each role gives its next answer, and the verifier gives `verifier` in order.
+function queued(queues: Record<string, { ok: boolean; text: string }[]>) {
+  const left = Object.fromEntries(Object.entries(queues).map(([k, v]) => [k, [...v]]));
+  return async (name: string, _prompt?: string, _cwd?: string, _issue?: number) => {
+    const next = left[name]?.shift();
+    if (next) return next;
+    const text = name === 'triage' ? triageFull : name === 'architect' ? fence(PLAN) : 'PASS';
+    return { ok: true, text };
+  };
+}
+const answer = (text: string, ok = true) => ({ ok, text });
+const FIX_NAME = '99-verifier-fixes.md';
+const fixTexts = (written: { name: string; text: string }[][]) =>
+  written.flat().filter((f) => f.name === FIX_NAME).map((f) => f.text);
+
+describe('a verifier HOLD becomes one fix step', () => {
+  it('opens the pull request after HOLD then PASS, with one more review between the two verifier calls', async () => {
+    const { deps, calls } = harness([GREEN, GREEN], {
+      role: queued({ verifier: [answer('HOLD: the card does not show it'), answer('PASS')] }),
+      quality: async () => { calls.push('quality'); return { ok: true, review: { findings: [] }, security: { findings: [] } }; },
+    });
+    const role = deps.role;
+    const logged = async (name: string) => {
+      calls.push(`role:${name}`);
+      return role(name);
+    };
+    expect(await workIssue(ISSUE, { ...deps, role: logged }, LIMITS)).toBe('pr');
+    expect(calls.filter((c) => c === 'quality' || c === 'role:verifier')).toEqual([
+      'quality', 'role:verifier', 'quality', 'role:verifier',
+    ]);
+    expect(calls).toContain('draftPr');
+  });
+
+  it('stops with the second verdict when the verifier holds twice', async () => {
+    const { deps, calls } = harness([GREEN, GREEN], {
+      role: queued({ verifier: [answer('HOLD: first'), answer('HOLD: second')] }),
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(calls.some((c) => c.startsWith('fail:verifier held the change') && c.includes('HOLD: second'))).toBe(true);
+    expect(calls).not.toContain('draftPr');
+  });
+
+  it('opens the pull request after an unfinished run then PASS, with no fix step', async () => {
+    const { deps, calls, written } = harness([GREEN], {
+      role: queued({ verifier: [answer('', false), answer('PASS')] }),
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(fixTexts(written)).toEqual([]);
+    expect(calls.filter((c) => c === 'steps')).toHaveLength(1);
+  });
+
+  it('stops when two verifier runs do not finish', async () => {
+    const { deps, calls } = harness([GREEN], {
+      role: queued({ verifier: [answer('', false), answer('PASS', false)] }),
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(calls.some((c) => c.startsWith('fail:verifier held the change'))).toBe(true);
+    expect(calls).not.toContain('draftPr');
+  });
+
+  it('stops with the sensitive reason and writes no fix task when the HOLD names an authentication problem', async () => {
+    const { deps, calls, written } = harness([GREEN], {
+      role: queued({ verifier: [answer('HOLD: the auth check is missing')] }),
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(calls).toContain('fail:sensitive area in a fix round: a person must lead this issue');
+    expect(fixTexts(written)).toEqual([]);
+  });
+
+  it('lists the files of the plan and of the branch in the fix task, each optional and once', async () => {
+    const { deps, written } = harness([GREEN, GREEN], {
+      role: queued({ architect: [answer(fence(PLAN_TWO))], verifier: [answer('HOLD: card misses the badge'), answer('PASS')] }),
+      changed: () => ['src/card.ts', 'src/extra.ts', 'tools/squad/tasks/91/01-x.md'],
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(fixTexts(written)).toEqual([expect.stringContaining(
+      'Files: src/badge.ts (optional), src/card.ts (optional), src/extra.ts (optional)\n',
+    )]);
+  });
+
+  it('keeps a finding open after the HOLD fix when the review fix rounds are used up, with no second review fix', async () => {
+    const { deps, calls, written } = harness([GREEN, GREEN, GREEN], {
+      role: queued({ 'lead-judge': [answer(KEEP), answer(KEEP), answer(KEEP)], verifier: [answer('HOLD: fix it'), answer('PASS')] }),
+      quality: async () => { calls.push('quality'); return REVIEW_ONE; },
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    const reviewFixes = written.flat().filter((f) => /review-fixes/.test(f.name));
+    expect(reviewFixes.map((f) => f.name)).toEqual(['91-review-fixes.md']);
+    const body = written.flat().find((f) => f.name === 'PR_BODY.md')?.text ?? '';
+    expect(body).toContain('Open findings (after the last fix round):\n- R1 (`src/a.ts:3`): bug');
   });
 });

@@ -3,7 +3,7 @@ import { fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement } from '
 import { SENSITIVE, controlEntry, isNotRegular, stop } from './runner-rules.mjs';
 import { findingId } from './trace.mjs';
 
-const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead this issue';
+export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead this issue';
 const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
 
 // Keep or drop for each numbered finding. A bad answer is asked for once more, then the issue stops.

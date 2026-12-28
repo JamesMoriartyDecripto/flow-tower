@@ -127,6 +127,21 @@ describe('leftovers', () => {
   });
 });
 
+describe('changed', () => {
+  it('splits the NUL-separated names git gives, diffed against origin/main...HEAD', () => {
+    const execCalls: Call[] = [];
+    const deps = makeDeps({
+      repo: '/repo', home: tmp(), runner: '/runner', gh: FAKE_GH, stage: async () => ({ status: 0 }),
+      exec: (cmd: string, args: string[]) => {
+        execCalls.push({ cmd, args });
+        return { status: 0, stdout: 'src/a.ts\0docs/a,b.md\0', stderr: '' };
+      },
+    });
+    expect(deps.changed('/wt/7')).toEqual(['src/a.ts', 'docs/a,b.md']);
+    expect(execCalls[0].args).toEqual(['-C', '/wt/7', 'diff', '-z', '--name-only', 'origin/main...HEAD']);
+  });
+});
+
 describe('discard', () => {
   it('runs reset --hard before clean -fd, and never passes -x', () => {
     const { deps, execCalls } = setup({ status: 0 });
