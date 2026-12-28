@@ -1,4 +1,5 @@
 import { emit, expect, openProject, state, test, tower, ws } from './fixtures.ts';
+import { workspaces } from './trace-helpers.ts';
 
 /** Live events: a mapped event lands on its node, an unmatched one is flagged, clicking a row selects the node. */
 test('live feed: mapped, error and unmapped events', async ({ page }) => {
@@ -31,6 +32,40 @@ test('live feed: mapped, error and unmapped events', async ({ page }) => {
   await page.locator('.feed-row:not(.unmapped)', { hasText: 'mapped error' }).first().click();
   await expect.poll(async () => (await state(page)).selected).toBe(node.key);
   await emit('live.events', 'tool.end', 'feed ok', 'ok');
+});
+
+test('the Live panel looks the same after Trace and Analysis were open', async ({ page }) => {
+  const id = ws.projects.find((p) => p.startsWith('sre-incident/'))!;
+  const t = tower(id);
+  const node = t.layers[1].nodes.find((n) => n.type === 'agent') ?? t.layers[1].nodes[0];
+  await openProject(page, id);
+  await page.keyboard.press('f');
+  const panel = page.locator('.livefeed');
+  await expect(panel).toBeVisible();
+
+  const tag = `e2e-${Date.now()}`;
+  const body = (message: string) => ({ kind: 'tool.start', source: tag, node: node.key, tower: t.id, message, call: tag });
+  await Promise.all([
+    page.request.post('/api/events', { data: body('short') }),
+    page.request.post('/api/events', { data: body('long '.repeat(60)) }),
+  ]);
+  const row = panel.locator('.feed-row').first();
+  await expect(row).toBeVisible();
+  const look = async () => ({
+    height: (await row.boundingBox())!.height,
+    who: await row.locator('.who').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { color: s.color, textTransform: s.textTransform, background: s.backgroundColor };
+    }),
+  });
+  const before = await look();
+
+  for (const name of ['Trace', 'Analysis', 'Tower']) {
+    await workspaces(page).getByRole('button', { name, exact: true }).click();
+  }
+  if (!(await panel.isVisible())) await page.keyboard.press('f');
+  await expect(panel).toBeVisible();
+  expect(await look()).toEqual(before);
 });
 
 test('events endpoint rejects malformed bodies without crashing', async ({ request }) => {

@@ -139,11 +139,11 @@
 }
 
 .lanes-ruler > span,
-.who {
+.trace-time .who {
   flex: 0 0 122px;
 }
 
-.who {
+.trace-time .who {
   position: sticky;
   left: 0;
   z-index: 2;
@@ -156,7 +156,7 @@
   background: var(--bg);
 }
 
-.who[aria-pressed='false'] {
+.trace-time .who[aria-pressed='false'] {
   color: var(--dim);
 }
 
@@ -206,7 +206,7 @@
   overflow: hidden;
 }
 
-.layer {
+.trace-time .layer {
   position: absolute;
   inset: 0 auto 0 0;
   will-change: transform;
