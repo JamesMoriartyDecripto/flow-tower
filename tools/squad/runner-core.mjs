@@ -90,9 +90,6 @@ async function makePlan(deps, issue, path, extra = []) {
   return p.plan;
 }
 
-// Runs the steps and returns the HEAD commit after them. A red step is run once more with its task repaired (the failure
-// is given back to it). A second red of the same step gives the plan one replan, when one is passed: the replan returns
-// the tasks of the remaining work. Any other red, or a red after the replan, stops the issue with the end of its output.
 async function runSteps(deps, run, path, taskDir, issue, tasks, replan) {
   const repaired = new Set();
   let list = tasks;
@@ -188,7 +185,7 @@ async function verify(ctx, state, plans) {
   if (first.verdict !== 'HOLD') return first;
   await run.guard();
   const files = holdFiles(deps, path, plans);
-  if (SENSITIVE.test(first.text) || files.some(controlEntry)) stop(FIX_SENSITIVE);
+  if (SENSITIVE.test([first.text, ...files].join('\n')) || files.some(controlEntry)) stop(FIX_SENSITIVE);
   const fix = holdTask(first.text, { issue: issue.number, files, rules: limits.rules });
   if (!fix) stop(`verifier held the change\n${first.text}`);
   await run.gh.comment(issue.number, `Verifier held the change, one fix step follows:\n${first.text}`);

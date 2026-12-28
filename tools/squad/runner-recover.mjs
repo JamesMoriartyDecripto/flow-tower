@@ -1,5 +1,3 @@
-// The recovery of a red step (#559): the task is given back with the scrubbed failure, so the next run continues the edits
-// the red run left in the worktree instead of starting the step again. Pure: it returns the repaired task.
 import { VERIFY, stripFence } from './runner-judge.mjs';
 import { scrub } from './runner-rules.mjs';
 
@@ -23,7 +21,7 @@ export function repairTask(task, failure) {
 }
 
 /**
- * The fix task for a verifier HOLD (#559). It names the files the verdict may touch and nothing else; each is optional,
+ * The fix task for a verifier HOLD. It names the files the verdict may touch and nothing else; each is optional,
  * as in a review fix round. Returns null when no file is left.
  * @param {string} verdict the verifier's text, HOLD on its first line
  * @param {{ issue: string | number, files: string[], rules: string }} options

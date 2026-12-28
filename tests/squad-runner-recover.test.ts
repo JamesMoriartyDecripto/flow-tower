@@ -366,6 +366,16 @@ describe('a verifier HOLD becomes one fix step', () => {
     expect(fixTexts(written)).toEqual([]);
   });
 
+  it('stops with the sensitive reason and writes no fix task when a harmless HOLD changed an auth file', async () => {
+    const { deps, calls, written } = harness([GREEN], {
+      role: queued({ verifier: [answer('HOLD: the card does not show it')] }),
+      changed: () => ['src/auth/login.ts'],
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(calls).toContain('fail:sensitive area in a fix round: a person must lead this issue');
+    expect(fixTexts(written)).toEqual([]);
+  });
+
   it('lists the files of the plan and of the branch in the fix task, each optional and once', async () => {
     const { deps, written } = harness([GREEN, GREEN], {
       role: queued({ architect: [answer(fence(PLAN_TWO))], verifier: [answer('HOLD: card misses the badge'), answer('PASS')] }),
