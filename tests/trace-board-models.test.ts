@@ -43,6 +43,18 @@ describe('context chart', () => {
     expect(html).toContain('big run 46k');
   });
 
+  it('writes the name of the largest run above its line end, inside the chart', () => {
+    const big = runEvent('big', 'big run', run('coder', [1000, 2000, 46000].map((n, i) => call(i, i + 1, { inputTokens: n }))));
+    const more = runEvent('more', 'more', run('coder', [1, 2, 3].map((n, i) => call(i, i + 1, { inputTokens: n }))));
+    const html = renderToStaticMarkup(createElement(ContextChart, { events: [more, big], hues, onPick: noop }));
+    const lineEnd = Number(html.match(/<polyline points="[^"]*? [^ ,"]*,([\d.]+)"/)?.[1]);
+    const labelY = Number(html.match(/<text x="[^"]*" y="([\d.]+)"[^>]*>big run 46k<\/text>/)?.[1]);
+    expect(labelY).not.toBe(lineEnd);
+    expect(labelY).toBeLessThan(lineEnd);
+    expect(labelY).toBeGreaterThanOrEqual(0);
+    expect(labelY).toBeLessThanOrEqual(270);
+  });
+
   it('shows only the 40 largest runs when there are more than 40', () => {
     const events = Array.from({ length: 41 }, (_, k) =>
       runEvent(`r${k}`, `run ${k}`, run('coder', [1, 2, 3].map((n, i) => call(i, i + 1, { inputTokens: n * (k + 1) })))),

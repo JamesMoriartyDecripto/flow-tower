@@ -42,6 +42,7 @@ export function ContextChart({
           const plotW = width - LEFT - 12;
           const x = (i: number) => LEFT + (i / (calls - 1)) * plotW;
           const y = (v: number) => BOTTOM - (v / top) * (BOTTOM - TOP);
+          const labelY = (lineY: number) => (lineY - 10 >= TOP ? lineY - 10 : lineY + 14);
           return (
             <>
               {[0, top / 2, top].map((v) => (
@@ -75,9 +76,12 @@ export function ContextChart({
                     />
                     <polyline points={path} fill="none" stroke="transparent" strokeWidth={10} />
                     {k === 0 && (
-                      <text x={inside ? endX - 6 : endX + 6} y={y(lastOf(line)) + 4} textAnchor={inside ? 'end' : 'start'} fill={hue}>
-                        {`${line.event.title} ${tokens(lastOf(line))}`}
-                      </text>
+                      <Label
+                        x={inside ? endX - 6 : endX + 6}
+                        y={labelY(y(lastOf(line)))}
+                        text={`${line.event.title} ${tokens(lastOf(line))}`}
+                        anchor={inside ? 'end' : 'start'}
+                      />
                     )}
                   </Mark>
                 );
