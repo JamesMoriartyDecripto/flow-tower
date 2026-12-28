@@ -1,0 +1,148 @@
+import type { FileCell, FileRow, FileTable } from '../workRows';
+import type { TraceEvent } from '../../../core/trace';
+import { Card, Legend } from '../chartParts';
+import { fit } from '../../exportSvg';
+import { Chart, Label, Mark, fitText } from './Chart';
+
+const ROW = 29;
+const LABEL_MAX = 220;
+const CELL_MIN = 34;
+const GAP = 2;
+const RING = 12;
+const TEXT_MIN = 70;
+const EDIT_BLUE = '#78a5e1';
+
+function tail(file: string): string {
+  return file.split('/').slice(-2).join('/');
+}
+
+function fill(cell: FileCell): string {
+  const n = Math.min(88, 20 + 17 * (cell.runs.length - 1));
+  return `color-mix(in srgb, ${EDIT_BLUE} ${n}%, transparent)`;
+}
+
+function note(table: FileTable): string {
+  const parts = ['First the files edited again later, then those with most objections.'];
+  if (table.rows.length < table.files) parts.push(`The ${table.rows.length} first of ${table.files} files.`);
+  if (table.hiddenPhases > 0) parts.push(`${table.hiddenPhases} earlier phases are not shown.`);
+  return parts.join(' ');
+}
+
+function Objections({ cell, x, y, width }: { cell: FileCell; x: number; y: number; width: number }) {
+  if (cell.objections * RING > width - 8) {
+    return (
+      <text x={x + width - 4} y={y + 14} textAnchor="end" fill="var(--warn)">
+        {`×${cell.objections}`}
+      </text>
+    );
+  }
+  return (
+    <>
+      {Array.from({ length: cell.objections }, (_, k) => (
+        <circle key={k} cx={x + width - 8 - k * RING} cy={y + 12.5} r={5} fill="none" stroke="var(--warn)" strokeWidth={2.5} />
+      ))}
+    </>
+  );
+}
+
+function Cell({ file, phase, cell, x, y, width, onPick }: {
+  file: string;
+  phase: string;
+  cell: FileCell;
+  x: number;
+  y: number;
+  width: number;
+  onPick: (runs: TraceEvent[]) => void;
+}) {
+  const height = ROW - 4;
+  if (cell.runs.length === 0) {
+    return <rect x={x} y={y} width={width} height={height} fill="var(--line-soft)" opacity={0.35} />;
+  }
+  const tip = `${file}, ${phase}: edited by ${cell.edits} runs, ${cell.objections} objections`;
+  return (
+    <Mark tip={tip} onPick={() => onPick(cell.runs)}>
+      <rect x={x} y={y} width={width} height={height} style={{ fill: fill(cell) }} />
+      {width >= TEXT_MIN ? (
+        <Label x={x + 4} y={y + 14} text={`${cell.edits} edits`} />
+      ) : (
+        <Label x={x + 4} y={y + 14} text={`${cell.edits}`} />
+      )}
+      <Objections cell={cell} x={x} y={y} width={width} />
+    </Mark>
+  );
+}
+
+function Row({ row, names, cellsX, cellWidth, width, onPick, onFile }: {
+  row: FileRow;
+  names: string[];
+  cellsX: number;
+  cellWidth: number;
+  width: number;
+  onPick: (runs: TraceEvent[]) => void;
+  onFile: (file: string) => void;
+}) {
+  return (
+    <g>
+      <Mark tip={row.file} onPick={() => onFile(row.file)}>
+        <Label x={0} y={18} text={fit(tail(row.file), Math.min(LABEL_MAX, 0.3 * width), 6.6)} />
+      </Mark>
+      {row.cells.map((cell, i) => (
+        <Cell
+          key={names[i]}
+          file={row.file}
+          phase={names[i]}
+          cell={cell}
+          x={cellsX + i * (cellWidth + GAP)}
+          y={0}
+          width={cellWidth}
+          onPick={onPick}
+        />
+      ))}
+    </g>
+  );
+}
+
+/** The files by phase: a row per file, a cell per phase, the files edited again first. */
+export function FilesChart({ phases, onPick, onFile }: {
+  phases: FileTable;
+  onPick: (runs: TraceEvent[]) => void;
+  onFile: (file: string) => void;
+}) {
+  if (phases.rows.length === 0) return null;
+  const labelWidth = (width: number) => Math.min(LABEL_MAX, 0.3 * width);
+  const cellsX = (width: number) => labelWidth(width) + 8;
+  const columns = (width: number) => Math.max(0, Math.floor((width - cellsX(width) - 4 + GAP) / (CELL_MIN + GAP)));
+  return (
+    <Card wide title="Which files kept coming back?" note={note(phases)}>
+      <Chart label="Files by phase" height={18 + ROW * phases.rows.length + 4}>
+        {(width) => {
+          const drawn = Math.min(columns(width), phases.phases.length);
+          const shown = phases.phases.slice(phases.phases.length - drawn);
+          const start = cellsX(width);
+          const cellWidth = drawn === 0 ? 0 : (width - start - 4 - (drawn - 1) * GAP) / drawn;
+          return (
+            <>
+              {shown.map((name, i) => (
+                <Label key={name} x={start + i * (cellWidth + GAP) + cellWidth / 2} y={12} anchor="middle" text={fitText(name, cellWidth)} />
+              ))}
+              {phases.rows.map((row, r) => (
+                <g key={row.file} transform={`translate(0, ${18 + r * ROW})`}>
+                  <Row
+                    row={{ ...row, cells: row.cells.slice(row.cells.length - drawn) }}
+                    names={shown}
+                    cellsX={start}
+                    cellWidth={cellWidth}
+                    width={width}
+                    onPick={onPick}
+                    onFile={onFile}
+                  />
+                </g>
+              ))}
+            </>
+          );
+        }}
+      </Chart>
+      <Legend items={[[EDIT_BLUE, 'runs that edited it'], ['var(--warn)', 'one objection']]} />
+    </Card>
+  );
+}

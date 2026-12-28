@@ -1,12 +1,14 @@
 import type { TraceEvent, TracePhase, TraceRun, TraceStep } from '../../core/trace';
 import { checkFate } from './stats';
 
-const FILE_ROWS = 16;
+const FILE_ROWS = 12;
+const PHASE_COLUMNS = 8;
 const TOOL_ROWS = 10;
 
 export interface FileCell {
   edits: number;
   objections: number;
+  runs: TraceEvent[];
 }
 
 export interface FileRow {
@@ -18,6 +20,7 @@ export interface FileTable {
   phases: string[];
   rows: FileRow[];
   files: number;
+  hiddenPhases: number;
 }
 
 export interface Tally {
@@ -60,28 +63,48 @@ function withoutLine(fileRef: string): string {
   return fileRef.replace(/:\d+(-\d+)?$/, '');
 }
 
-/** Per file, each phase: the runs that edited it and the objections that name it. Files come first by runs that edited them, then by phases that touched them, then by objections. */
+/**
+ * Per file, each phase: the runs that edited it, the objections that name it and the runs behind them.
+ * Files come first by the phases after their first edit that edited them again, then by objections, then by runs that edited them.
+ * At most 12 files; with more than 8 phases, only those where a listed file was touched, the last 8 of them.
+ */
 export function fileTable(phases: TracePhase[]): FileTable {
   const byFile = new Map<string, FileCell[]>();
   const cell = (file: string, i: number): FileCell => {
-    const cells = byFile.get(file) ?? phases.map(() => ({ edits: 0, objections: 0 }));
+    const cells = byFile.get(file) ?? phases.map(() => ({ edits: 0, objections: 0, runs: [] }));
     byFile.set(file, cells);
     return cells[i];
   };
   phases.forEach((phase, i) => {
-    for (const run of runsIn(phase.events)) {
-      for (const file of new Set(run.files)) cell(file, i).edits++;
-      for (const f of run.findings) if (f.file !== undefined) cell(withoutLine(f.file), i).objections++;
+    for (const event of phase.events) {
+      if (!event.run) continue;
+      const { files, findings } = event.run;
+      const named = findings.flatMap((f) => (f.file === undefined ? [] : [withoutLine(f.file)]));
+      for (const file of new Set(files)) cell(file, i).edits++;
+      for (const file of named) cell(file, i).objections++;
+      for (const file of new Set([...files, ...named])) {
+        const c = cell(file, i);
+        c.runs = addRun(c.runs, event);
+      }
     }
   });
-  const touched = (cells: FileCell[]) => cells.filter((c) => c.edits + c.objections > 0).length;
-  const edits = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.edits, 0);
+  const editedIn = (cells: FileCell[]) => cells.filter((c) => c.edits > 0).length;
+  const again = (cells: FileCell[]) => Math.max(0, editedIn(cells) - 1);
   const objections = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.objections, 0);
-  const rows = [...byFile]
-    .sort(([, a], [, b]) => edits(b) - edits(a) || touched(b) - touched(a) || objections(b) - objections(a))
-    .slice(0, FILE_ROWS)
-    .map(([file, cells]) => ({ file, cells }));
-  return { phases: phases.map((p) => p.name), rows, files: byFile.size };
+  const editRuns = (cells: FileCell[]) => cells.reduce((sum, c) => sum + c.runs.length, 0);
+  const listed = [...byFile]
+    .sort(([, a], [, b]) => again(b) - again(a) || objections(b) - objections(a) || editRuns(b) - editRuns(a))
+    .slice(0, FILE_ROWS);
+  const touched = (i: number) => listed.some(([, cells]) => cells[i].edits + cells[i].objections > 0);
+  const all = phases.map((_, i) => i);
+  const shown = phases.length > PHASE_COLUMNS ? all.filter(touched).slice(-PHASE_COLUMNS) : all;
+  const rows = listed.map(([file, cells]) => ({ file, cells: shown.map((i) => cells[i]) }));
+  return {
+    phases: shown.map((i) => phases[i].name),
+    rows,
+    files: byFile.size,
+    hiddenPhases: phases.length - shown.length,
+  };
 }
 
 /** Tool calls and failed calls per agent and model, the most calls first. */
