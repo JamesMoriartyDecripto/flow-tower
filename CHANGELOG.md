@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-28
+
 ### Added
 
 - Dev squad run records, off by default (#525): with `"tracing": true` in the user folder's `config.json`, each role run writes its inputs, model calls, tool calls, report and objections, and each step its check and commit, to a private `runs.db` on this machine. Texts expire after 14 days. The tables are neutral (`source`, `job`, `phase`, `agent`, `parent_id`), so other systems can write them.
@@ -17,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - Replay plays what is selected and stops at its end: an event, a phase, or several events without the time between them. The line that says where it starts can be dragged (#531).
 - The time bar of Trace and Analysis scrolls and zooms without losing frames: the lanes slide instead of being redrawn, and the panels follow when the gesture ends (#533).
 - `tools/squad/decide.mjs` records what became of a review objection: fixed, dropped or postponed, with the reason (#525).
+- The skills say how to set up Trace and Analysis (#525): `flow-tower-squad` turns the recording on and links jobs to their tower, `flow-tower-optimize` uses the figures of Analysis as evidence. Reinstall them with `flow-tower install-skill`.
 
 ### Changed
 
@@ -750,7 +753,8 @@ First release.
 - Live mode update loop (useSyncExternalStore tearing on an in-place-mutated store) and a dashed line that recompiled its shader on every render.
 - Inspector and HUD text overlaps: chips under the close button, long table keys, validation panel over the inspector, layer list over the legend.
 
-[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.19.0...v0.20.0
