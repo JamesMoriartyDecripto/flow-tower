@@ -640,7 +640,7 @@ layers:
         type: process
         label: Forward to chat
         runtime: server
-        description: "One agent step, forwarded to OpenRouter with max_tokens 500 (a caller may ask up to 1200), the reasoning effort, and ZDR-only routing that requires tool support. The last step sends tool_choice none, or auto for a model that refuses none. The reply is streamed through as it arrives, and cancelled upstream when the page leaves. Messages, tools and max_tokens are capped (60, 20, 1200) and checked first."
+        description: "One agent step, forwarded to OpenRouter with max_tokens 500 (up to 2400 on request), the reasoning effort, and ZDR-only routing that requires tool support. The last step sends tool_choice none, or auto for a model that refuses none. The reply is streamed through as it arrives, and cancelled upstream when the page leaves. Messages, tools and max_tokens are capped (60, 20, 2400) and checked first."
         credentials: service
         limits: { timeout: 30s }
         files: [src/server/voice.ts]
