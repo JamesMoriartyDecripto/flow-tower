@@ -246,16 +246,21 @@ Per issue it:
    `package.json`, the files that run CI or the runner itself);
 3. makes a worktree `<repo>-squad/<n>` beside the repo on a fresh branch `squad/<n>-<slug>` from `origin/main`, and runs `commands.setup` there (#462);
 4. plans as JSON, writes the task files and posts the plan on the issue;
-5. runs `steps.sh`;
+5. runs `steps.sh`. A red step runs once more, on the edits it left and with the end of its failure in the task. Still red,
+   the leftovers are discarded and the architect plans the remaining work, once per issue: the green commits stay, and
+   the new plan passes the same sensitive-area and control-file checks (#559);
 6. runs reviewer and security, has the lead-judge keep or drop each finding against the original issue and the plan,
    and turns the kept ones into fix steps (at most `runner.fixRounds`, 2; findings still kept after the last round are listed
    in the draft PR, except a security finding whose severity is not clearly `medium` or `low`, which stops the issue). A kept finding may name up to 5
    `supportingFiles` the fix must also edit; every path on the fix step's `Files:` line must be a concrete relative
    file (no secrets, directories or links), or the issue stops. A refused judge answer is asked once more, with the reason;
-7. runs the verifier;
+7. runs the verifier, which gives its evidence for each criterion. A HOLD becomes one fix step, limited to the files of the
+   plan and of the branch, then review, security and verifier run again; the fix rounds already used still count. A run
+   that ends with no verdict is asked once more (#559);
 8. pushes, opens a **draft** PR, runs the gate and comments the result; the label becomes `squad:review`.
 
-Any stop comments the reason and labels `squad:failed`; the worktree stays for inspection, and labelling the issue
+Each recovery is posted on the issue and stays inside its budget and minutes. A fix step that is red twice, a second red
+after the new plan or a second HOLD stops the issue. Any stop comments the reason and labels `squad:failed`; the worktree stays for inspection, and labelling the issue
 `squad:go` again starts over.
 
 A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not release a sensitive fix round.
