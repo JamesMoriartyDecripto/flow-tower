@@ -189,34 +189,40 @@ const diffHead = '## Diff\n\nTests are not included (git diff '
 const diffTail = '\n```\n';
 
 const files = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];
-const fileSection = files.length
-  ? `## Files\n\n${fileBlocks(files).join('\n')}`
-  : '';
+const blocks = fileBlocks(files);
+const order = blocks.map((_, i) => i);
+const filesPart = (chosen, left) => {
+  if (blocks.length === 0) return '';
+  const note = left.length ? `\nLeft out to fit --max-kb: ${left.map((i) => files[i]).join(', ')}\n` : '';
+  return `\n## Files\n\n${chosen.map((i) => blocks[i]).join('\n')}${note}`;
+};
 
 const limit = Math.floor(maxKb * 1024);
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
 const fixed = bytes(head) + bytes(diffHead) + bytes(diffTail);
+const withDiff = fixed + bytes(diffRaw);
 
 let out;
 let warned = false;
-const full = fixed + bytes(diffRaw) + bytes(fileSection);
-if (full <= limit) {
-  out = head + diffHead + diffRaw + diffTail + (fileSection ? `\n${fileSection}` : '');
-} else {
-  // Full files go first: the diff is what the reviewer must read; the files are context.
-  warned = true;
-  const withDiff = fixed + bytes(diffRaw);
-  const dropped = fileSection ? '\n## Files\n\n[full files left out to fit --max-kb; read the diff]\n' : '';
-  if (withDiff + bytes(dropped) <= limit) {
-    out = head + diffHead + diffRaw + diffTail + dropped;
-  } else {
-    // Cut the diff at the byte budget; the marker says how much was left out.
-    const budget = limit - fixed - bytes(`\n[… cut 999999 KB]\n`);
-    let kept = diffRaw;
-    while (bytes(kept) > budget && kept.length > 0) kept = kept.slice(0, Math.max(0, kept.length - Math.max(1, Math.ceil((bytes(kept) - budget) / 4))));
-    const cutKb = Math.ceil((bytes(diffRaw) - bytes(kept)) / 1024);
-    out = head + diffHead + kept + `\n[… cut ${cutKb} KB]\n` + diffTail;
+if (withDiff + bytes(filesPart(order, [])) <= limit) {
+  out = head + diffHead + diffRaw + diffTail + filesPart(order, []);
+} else if (withDiff + bytes(filesPart([], order)) <= limit) {
+  const chosen = [];
+  for (const i of order) {
+    const others = order.filter((j) => j !== i && !chosen.includes(j));
+    if (withDiff + bytes(filesPart([...chosen, i], others)) <= limit) chosen.push(i);
   }
+  const left = order.filter((i) => !chosen.includes(i));
+  warned = left.length > 0;
+  out = head + diffHead + diffRaw + diffTail + filesPart(chosen, left);
+} else {
+  // Cut the diff at the byte budget; the marker says how much was left out.
+  warned = true;
+  const budget = limit - fixed - bytes(`\n[… cut 999999 KB]\n`);
+  let kept = diffRaw;
+  while (bytes(kept) > budget && kept.length > 0) kept = kept.slice(0, Math.max(0, kept.length - Math.max(1, Math.ceil((bytes(kept) - budget) / 4))));
+  const cutKb = Math.ceil((bytes(diffRaw) - bytes(kept)) / 1024);
+  out = head + diffHead + kept + `\n[… cut ${cutKb} KB]\n` + diffTail;
 }
 
 if (warned) stderr.write(`pack: output over ${maxKb} KB; trimmed to fit (see the markers in the task)\n`);
