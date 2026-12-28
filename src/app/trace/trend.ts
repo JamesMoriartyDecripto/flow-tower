@@ -13,6 +13,8 @@ export interface TrendPoint {
 export interface Trend {
   name: string;
   text: (value: number) => string;
+  /** The job the trend is about. */
+  now: TraceJobSummary;
   /** How many jobs the trend covers, this one included. */
   jobs: number;
   /** The jobs whose value is known, in order of start. */
@@ -39,6 +41,7 @@ export function trend(job: TraceJobSummary, jobs: TraceJobSummary[]): Trend[] | 
   return FIGURES.map((figure) => ({
     name: figure.name,
     text: figure.text,
+    now: job,
     jobs: shown.length,
     points: shown.flatMap((j): TrendPoint[] => {
       const value = figure.value(j);

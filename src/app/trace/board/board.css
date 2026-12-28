@@ -62,3 +62,71 @@
 .trace-charts .board .bar-track i {
   min-width: 4px;
 }
+
+.trace-charts .head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  font-size: 13px;
+}
+
+@container analysis (min-width: 900px) {
+  .trace-charts .head {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.trace-charts .head .answer {
+  font-size: 15px;
+}
+
+.trace-charts .answer-word.good {
+  color: var(--live-done);
+}
+
+.trace-charts .answer-word.warn {
+  color: var(--warn);
+}
+
+.trace-charts .answer-word.bad {
+  color: var(--error);
+}
+
+.trace-charts .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.trace-charts .tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.trace-charts .tile-value {
+  font-weight: 600;
+  font-size: 32px;
+}
+
+.trace-charts .tile-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+}
+
+.trace-charts .tile-line.good {
+  color: var(--live-done);
+}
+
+.trace-charts .tile-line.bad {
+  color: var(--error);
+}
+
+.trace-charts .tile-drawing {
+  flex: none;
+  overflow: visible;
+}
