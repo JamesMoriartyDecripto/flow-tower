@@ -1,21 +1,19 @@
 import { create } from 'zustand';
 import { usePrefs } from '../settings';
 import { useStore } from '../store';
-import { useTrace } from '../trace/store';
-import { isFixed, parseCommand, type VoiceAction } from './commands';
-import { decide, decideTrace, rememberReply, type Verdict } from './decide';
-import { pickOf } from './pick';
+import { type VoiceAction } from './commands';
+import { rememberReply, type Verdict } from './decide';
+import { askDecision, parseNow, routeOf } from './route';
 import { followSentence } from './follow';
 import { execute, NOT_UNDERSTOOD } from './actions';
 import { openMic, type Mic } from './mic';
 import { ackLanguage, armAck, warmAck } from './ack';
-import { drained, firstAnswerAudio, firstAudio, holdSpeaking, isSpeaking, newReply, onPlaybackBlocked, resumeSpeaking, say, stopSpeaking, wantsAgent } from './agent';
+import { drained, firstAnswerAudio, firstAudio, holdSpeaking, isSpeaking, newReply, onPlaybackBlocked, resumeSpeaking, say, stopSpeaking } from './agent';
 import { converse, forget } from './turn';
 import { narrateLayer } from './narrate';
 import { narrateTower } from './narrate-tower';
 import { isTouring, stopTour, tourControl, type TourDeps } from './tour';
 import { clearAgentSearch } from './tools';
-import { workspace } from './toolset';
 import { voiceUnavailable } from './unavailable';
 import { keepClip, playedDuring } from './duplex';
 import { createInterrupter } from './interrupt';
@@ -82,23 +80,6 @@ const interrupting = () => usePrefs.getState().voiceInterrupt && interrupter.ena
 /** The early copy of the phrase being spoken: its text serves for the clip when the phrase ends there (#553). */
 const early = createEarly();
 
-/**
- * The parser action for a transcript, from the store as it is now: a pending choice answers it, otherwise
- * the command parser reads it. One place builds the context for both run() and handle()'s routing.
- * Undefined when no workspace is loaded: there is nothing to act on.
- */
-function parseNow(text: string): VoiceAction | undefined {
-  const s = useStore.getState();
-  const ws = s.workspace;
-  if (!ws) return undefined;
-  const options = useVoice.getState().options;
-  const pick = options && pickOf(text);
-  if (pick !== undefined && options![pick]) return options![pick].action;
-  const trace = useTrace.getState();
-  const traces = trace.job !== undefined || trace.opened.length > 0 || trace.jobs.length > 0;
-  return parseCommand(text, { ws, tower: ws.towers[s.stack[s.stack.length - 1]], library: s.library, space: workspace(), traces });
-}
-
 /** What the guided tour (#275) needs from the session: the same speech, narration and caption as the rest. */
 const tourDeps: TourDeps = {
   narrate: narrateLayer,
@@ -141,7 +122,7 @@ export const useVoice = create<VoiceState>((set, get) => ({
     void start();
   },
   run(text) {
-    const action = parseNow(text);
+    const action = parseNow(text, get().options);
     if (!action) return '';
     return act(text, action);
   },
@@ -257,7 +238,7 @@ async function start() {
           live: () => mine === session,
           interrupting,
           settle: interrupter.settle,
-          parse: parseNow,
+          parse: (text) => parseNow(text, useVoice.getState().options),
           cutReply,
           stopped: () => useVoice.setState({ did: 'Stopped' }),
           flash,
@@ -351,25 +332,19 @@ async function handle(heard: string, mine: number, stt: Heard = {}, endOfSpeech?
     ...(stt.sttMs !== undefined && { sttModel: models.stt }),
   };
   const { agent, options, decideAt } = useVoice.getState();
-  // A numbered choice is waiting: "il primo" / "the second" answer it, not the agent.
-  const picking = !!options && pickOf(text) !== undefined;
-  // A whole fixed phrase the parser knows ("chiudi il file") is a command, not a question: it must stay
-  // on the instant, free parser route even with an agent configured (#128).
-  const fixed = !picking && isFixed(parseNow(text) ?? { kind: 'unknown' });
-  if (!agent || picking || fixed || !wantsAgent(text)) {
+  const route = routeOf(text, { agent, options });
+  if (route !== 'agent') {
     const did = useVoice.getState().run(text);
-    if (did !== NOT_UNDERSTOOD || !agent) record({ ...context, route: picking ? 'pick' : 'parser', did, outcome: did === NOT_UNDERSTOOD ? 'not_understood' : 'done' });
+    if (did !== NOT_UNDERSTOOD || !agent) record({ ...context, route: route === 'pick' ? 'pick' : 'parser', did, outcome: did === NOT_UNDERSTOOD ? 'not_understood' : 'done' });
     if (did !== NOT_UNDERSTOOD) return armIdle();
     if (!agent) return;
   }
   // The decision model (#518) settles what the parser left open: a sure action runs, a sure "ignore" is dropped.
-  const inTower = workspace() === 'tower';
-  const onScreen = inTower && tower ? s.workspace?.towers[tower] : undefined;
-  const job = inTower ? undefined : useTrace.getState().job;
   let verdict: Verdict | undefined;
-  if (decideAt !== undefined && !picking && (job || onScreen)) {
+  const asked = decideAt !== undefined && route !== 'pick' ? askDecision(text, decideAt) : undefined;
+  if (asked) {
     useVoice.setState({ heard: text, did: 'Thinking…', options: undefined });
-    verdict = (job ? await decideTrace(text, job, decideAt) : onScreen && (await decide(text, onScreen, decideAt))) ?? {};
+    verdict = await asked;
     if (mine !== session) return;
     if (verdict.ignore) {
       useVoice.setState({ did: 'Not for me, I think: say it again if it was' });
