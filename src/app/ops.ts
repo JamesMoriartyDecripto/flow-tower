@@ -1,3 +1,4 @@
+import { count } from '../core/numbers';
 import type { BudgetItem, LimitsDef, OpsDef } from '../core/schema';
 
 /** Short, uppercase markers for a node subtitle, most important first. */
@@ -22,7 +23,7 @@ export function money(b: BudgetItem): string | undefined {
   if (amount === undefined) return undefined;
   const code = b.usd !== undefined ? 'USD' : (b.currency ?? 'USD');
   const per = b.per && b.per !== 'call' && b.per !== 'run' ? `/${b.per}` : '';
-  return `${SYMBOL[code] ?? `${code} `}${amount.toLocaleString()}${per}`;
+  return `${SYMBOL[code] ?? `${code} `}${count(amount)}${per}`;
 }
 
 /** Fan-out first (it changes the shape of the flow), then data sensitivity, trigger, deadlines, money, guarantees. */
@@ -42,7 +43,7 @@ const show = (v: unknown) => (v === undefined || v === '' ? undefined : String(v
 const join = (parts: unknown[], sep = ' ') => parts.filter((p) => p !== undefined && p !== false && p !== '').join(sep) || undefined;
 
 function budgetText(b: BudgetItem, brief = false) {
-  return join([b.for && `${b.for}:`, money(b), b.tokens && `${b.tokens.toLocaleString()} tokens`, b.turns && `${b.turns} turns`,
+  return join([b.for && `${b.for}:`, money(b), b.tokens && `${count(b.tokens)} tokens`, b.turns && `${b.turns} turns`,
     b.per === 'run' && !brief && 'per run', !brief && b.rate && `(${b.rate})`, !brief && b.on_exceed && `→ ${b.on_exceed}`, !brief && b.description && `— ${b.description}`]);
 }
 

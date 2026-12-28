@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { count as formatCount } from '../../core/numbers';
 import type { ResolvedTower } from '../../core/types';
 import { hostsLabel, LIBRARY_FILTER_EVENT, projectMatches, projectStats, recentHosts, sharedLabel, shareNameOf, sourceChip, sourceOf, unsentLabel, type LibraryFilter, type Stats } from '../library';
 import { formatUsage, subtreeState, useLive, usageOf, type LiveState } from '../live';
@@ -330,7 +331,7 @@ export function Library() {
         <div>
           <div className="title">Tower library</div>
           <h1>
-            {cards.length} {cards.length === 1 ? 'project' : 'projects'} <span className="dim">· {total.toLocaleString()} nodes</span>
+            {cards.length} {cards.length === 1 ? 'project' : 'projects'} <span className="dim">· {formatCount(total)} nodes</span>
             {liveNow > 0 && <span className="lib-livecount"> · {liveNow} live</span>}
           </h1>
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dollars } from '../src/core/numbers';
+import { count, dollars } from '../src/core/numbers';
 
 describe('dollars', () => {
   it('shows amounts from 0.1 up with two decimals', () => {
@@ -27,5 +27,12 @@ describe('dollars', () => {
 
   it('rounds an amount that reaches 0.1 at four decimals to two', () => {
     expect(dollars(0.09999)).toBe('$0.10');
+  });
+});
+
+describe('count', () => {
+  it('shows a whole number with a comma between thousands', () => {
+    expect(count(999)).toBe('999');
+    expect(count(12345)).toBe('12,345');
   });
 });

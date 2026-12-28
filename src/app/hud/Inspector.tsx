@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { count as formatCount } from '../../core/numbers';
 import type { ResolvedNode, ResolvedPrompt, ResolvedTower } from '../../core/types';
 import { Connections } from './Connections';
 import { OpsInfo } from './OpsInfo';
@@ -156,7 +157,7 @@ function Prompt({ prompt, tower }: { prompt: ResolvedPrompt; tower: string }) {
     <>
       <Section title="Prompt">
         <div className="chips" style={{ marginBottom: 10 }}>
-          <span className="chip">~{prompt.tokens.toLocaleString()} tokens</span>
+          <span className="chip">~{formatCount(prompt.tokens)} tokens</span>
           {prompt.id && <span className="chip">registry: {prompt.id}</span>}
           {prompt.source && (
             <button className="chip clickable" onClick={() => useStore.getState().openFile({ tower, files: [prompt.source!], index: 0 })} title="Open the prompt file">

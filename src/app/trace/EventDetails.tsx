@@ -1,3 +1,4 @@
+import { count } from '../../core/numbers';
 import type { TraceEvent, TraceFinding, TraceRun, TraceStep } from '../../core/trace';
 import { findNode, useStore, useTower } from '../store';
 import { RawEvent } from './RawEvent';
@@ -21,7 +22,7 @@ function RunFigures({ event, run }: { event: TraceEvent; run: TraceRun }) {
     ['Duration', duration(event.end - event.start)],
     ['Cost', usd(run.cost)],
     ['Model calls', String(run.calls)],
-    ['Input tokens', run.inputTokens?.toLocaleString('en') ?? 'unknown'],
+    ['Input tokens', run.inputTokens === undefined ? 'unknown' : count(run.inputTokens)],
     ['Input cached', cached],
   ];
   return (

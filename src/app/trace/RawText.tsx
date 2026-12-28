@@ -1,4 +1,5 @@
 import { useState, type SyntheticEvent } from 'react';
+import { count } from '../../core/numbers';
 import { MarkdownView } from '../hud/MarkdownView';
 import { openedOf } from './opened';
 import { useTrace } from './store';
@@ -38,7 +39,7 @@ export function RawText({ label, hash, bytes, format, open }: { label: string; h
 
   return (
     <details className="raw-text" open={open} onToggle={onToggle}>
-      <summary>{bytes === undefined ? label : `${label} · ${bytes.toLocaleString('en-GB')} bytes`}</summary>
+      <summary>{bytes === undefined ? label : `${label} · ${count(bytes)} bytes`}</summary>
       {loaded === 'failed' && <p>The text could not be loaded.</p>}
       {loaded && loaded !== 'failed' && (loaded.text === undefined ? <p>{fromFile ? 'Left out when this timeline was saved.' : 'Prompts and results are kept for 14 days. This one is gone.'}</p> : <Body text={loaded.text} format={format} exact={exact} onExact={() => setExact(true)} />)}
     </details>

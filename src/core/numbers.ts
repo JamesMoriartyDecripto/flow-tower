@@ -9,3 +9,8 @@ export function dollars(n: number): string {
   const small = n > 0 && Number(n.toFixed(4)) < 0.1;
   return small ? usdFormat(4).format(n) : usdFormat(2).format(n);
 }
+
+/** A whole count for people to read, with a comma between thousands ("12,345"), the same on every machine. */
+export function count(n: number): string {
+  return n.toLocaleString('en-US');
+}
