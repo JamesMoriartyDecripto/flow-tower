@@ -1,5 +1,6 @@
 import type { ResolvedLayer, ResolvedNode, ResolvedTower } from '../../core/types';
 import { flowOrder } from '../keynav';
+import { voiceHeaders } from './request';
 import type { ToolDef } from './tools';
 
 /**
@@ -183,10 +184,10 @@ export async function askTool<T>(
     if (attempt > 0) await pause(RETRY_WAIT_MS, signal);
     let retry = true;
     try {
-      // Its own request, not agent.ts's post(): that one drops the status, and the retry depends on it.
+      // Its own request, not turn.ts's post(): that one drops the status, and the retry depends on it.
       const r = await fetch('/api/voice/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-flow-tower-voice': '1' },
+        headers: voiceHeaders,
         body: JSON.stringify({ messages, tools: [tool], max_tokens: maxTokens }),
         signal,
       });

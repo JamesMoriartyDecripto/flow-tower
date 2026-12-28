@@ -4,7 +4,7 @@ import type { TraceJob } from '../src/core/trace';
 
 /** The voice agent in Trace and Analysis (#529): the tools and the prompt follow the space on screen. */
 describe('voice agent in Trace and Analysis (#529)', () => {
-  let converse: typeof import('../src/app/voice/agent').converse;
+  let converse: typeof import('../src/app/voice/turn').converse;
   let followSentence: typeof import('../src/app/voice/follow').followSentence;
   let runAny: typeof import('../src/app/voice/toolset').runAny;
   let useStore: typeof import('../src/app/store').useStore;
@@ -26,7 +26,7 @@ describe('voice agent in Trace and Analysis (#529)', () => {
     vi.stubGlobal('window', new EventTarget());
     ({ useStore } = await import('../src/app/store'));
     ({ useTrace } = await import('../src/app/trace/store'));
-    ({ converse } = await import('../src/app/voice/agent'));
+    ({ converse } = await import('../src/app/voice/turn'));
     ({ followSentence } = await import('../src/app/voice/follow'));
     ({ runAny } = await import('../src/app/voice/toolset'));
     const { workspace } = await loadLibrary(['examples/dev-squad']);

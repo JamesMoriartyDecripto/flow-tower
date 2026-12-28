@@ -6,9 +6,8 @@ import { nodeTypeOf, norm, type VoiceAction } from './commands';
 import type { TraceVoice } from './trace-commands';
 import type { Turn } from './journal';
 import { eventsOf, tracksOf } from '../trace/view';
+import { voiceHeaders } from './request';
 
-/** Proves a request comes from this page: src/server/voice.ts refuses POSTs without it. */
-const VOICE_HEADER = 'x-flow-tower-voice';
 /** An "ignore" is only trusted at this probability or more, whatever the threshold says. */
 export const IGNORE_MIN = 0.9;
 export const DECIDE_TIMEOUT_MS = 2500;
@@ -166,7 +165,7 @@ async function ask(
   try {
     const r = await fetch('/api/voice/decide', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', [VOICE_HEADER]: '1' },
+      headers: voiceHeaders,
       body: JSON.stringify({ heard: text.slice(0, MAX_HEARD), targets, last, space }),
       signal: abort,
     });

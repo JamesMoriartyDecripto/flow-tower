@@ -14,7 +14,7 @@ import { installEmbed } from './embed';
 import { EMBED } from './staticData';
 import { useStore } from './store';
 import { useVoice } from './voice/voice';
-import { converse } from './voice/agent';
+import { converse } from './voice/turn';
 
 /** The 3D app. Loaded only when the URL has no `?doc=`, so the document page never pulls it in. */
 export function mountApp(root: HTMLElement) {

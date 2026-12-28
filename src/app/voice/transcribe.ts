@@ -1,7 +1,5 @@
 import { usePrefs } from '../settings';
-
-/** Proves a request comes from this page: src/server/voice.ts refuses POSTs without it. */
-const VOICE_HEADER = 'x-flow-tower-voice';
+import { voiceHeaders } from './request';
 
 /** What the server returns for one clip. Throws with the server's message when the upload fails. */
 export interface Transcript { text: string; ms?: number; cost?: number; language?: string }
@@ -18,7 +16,7 @@ export async function transcribe(audio: Blob, format: string, signal?: AbortSign
   const language = usePrefs.getState().voiceLanguage;
   const r = await fetch('/api/voice', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', [VOICE_HEADER]: '1' },
+    headers: voiceHeaders,
     signal,
     // A hint helps short commands.
     body: JSON.stringify({ audio: await base64(audio), format, ...(language !== 'auto' && { language }) }),

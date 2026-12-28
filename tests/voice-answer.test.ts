@@ -3,8 +3,8 @@ import { loadLibrary } from '../src/core/loader';
 
 /** A turn always ends with an answer: the step cap asks for one, and no turn ends on a silent placeholder (#518). */
 describe('voice turn answers (#518)', () => {
-  let converse: typeof import('../src/app/voice/agent').converse;
-  let forget: typeof import('../src/app/voice/agent').forget;
+  let converse: typeof import('../src/app/voice/turn').converse;
+  let forget: typeof import('../src/app/voice/turn').forget;
   let posts: { messages: { role: string; content?: string; tool_call_id?: string }[]; tools: unknown[]; answer: boolean }[] = [];
   let script: (step: number) => { content?: string; tool?: string };
 
@@ -17,7 +17,7 @@ describe('voice turn answers (#518)', () => {
     vi.stubGlobal('location', { search: '' });
     vi.stubGlobal('window', new EventTarget());
     const store = await import('../src/app/store');
-    ({ converse, forget } = await import('../src/app/voice/agent'));
+    ({ converse, forget } = await import('../src/app/voice/turn'));
     const { workspace } = await loadLibrary(['examples/dev-squad']);
     store.useStore.getState().setWorkspace(workspace);
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {

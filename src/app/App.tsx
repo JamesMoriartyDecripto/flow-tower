@@ -19,7 +19,7 @@ import { NodeList } from './hud/NodeList';
 import { TowerInfo } from './hud/TowerInfo';
 import { VoiceCaption } from './hud/Voice';
 import { useVoice } from './voice/voice';
-import { converse } from './voice/agent';
+import { converse } from './voice/turn';
 import { CHROME, STATIC } from './staticData';
 import { chooseView, usePrefs, viewFor } from './settings';
 import { useLive, useLiveSync } from './live';
