@@ -145,8 +145,11 @@ describe('trace report answers', () => {
     expect(report.went_wrong.items).toEqual(['1 serious objection was right or is still open.']);
   });
 
-  it('has no improvement to propose on a small job', () => {
-    expect(overview(view()).to_improve).toEqual({ items: [], more: 0 });
+  it('says what to improve, with the wait the job spent doing nothing', () => {
+    expect(overview(view()).to_improve).toEqual({
+      items: [{ text: 'Start the next step sooner.', why: 'Nothing was running for 10 min of 40 min, 10 min of them at once.' }],
+      more: 0,
+    });
   });
 
   it('compares with earlier jobs only when the job has a listed summary', () => {

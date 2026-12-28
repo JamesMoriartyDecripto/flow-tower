@@ -47,6 +47,12 @@ describe('nodeRows', () => {
     });
   });
 
+  it('names each proposal by its kind, not by its text', () => {
+    const events = [...runsOf('writer', 2, 3, 'truncated-answer'), ...runsOf('gate', 2, 3, 'no-verdict')];
+    const kinds = proposals(nodeRows(events)).map((p) => p.kind);
+    expect(kinds).toEqual(['cut', 'silent']);
+  });
+
   it('lists the models of a node once each', () => {
     const events = [
       ev('a', { node: 'review', model: 'opus' }),

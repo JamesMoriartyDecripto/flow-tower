@@ -1,0 +1,124 @@
+import type { TraceEvent, TracePhase } from '../../../core/trace';
+import { cutAnswers } from '../modelCalls';
+import { reviewRounds, type ReviewRound } from '../chartRows';
+import { nodeRows, proposals, type NodeRow } from '../nodeRows';
+import { percent } from '../normal';
+import { pauses, type Pause } from '../stats';
+import { duration, usd } from '../time';
+import { countOf } from '../words';
+import { timeShares } from './timeModel';
+import { cutCost } from './tries';
+
+export interface Improvement {
+  text: string;
+  why: string;
+  events: TraceEvent[];
+  node?: string;
+}
+
+const MIN = 60e3;
+const MIN_WAIT_SHARE = 0.15;
+const MIN_WAIT = 2 * MIN;
+
+type Cut = ReturnType<typeof cutCost>;
+
+function cutOf(events: TraceEvent[]): Cut | undefined {
+  const cut = cutCost(events);
+  return cut.count >= 2 || (cut.count === 1 && cut.lost > 0) ? cut : undefined;
+}
+
+function joinNames(names: string[]): string {
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+function cutImprovement(events: TraceEvent[], cut: Cut): Improvement {
+  const agents = cutAnswers(events)
+    .filter((a) => a.cut > 0)
+    .map((a) => a.agent);
+  const one = agents.length === 1;
+  const who = one ? 'it' : joinNames(agents);
+  const cost = cut.cost !== undefined && cut.cost > 0 ? usd(cut.cost) : undefined;
+  const share = cost && cut.share ? `${percent(cut.share)} of the cost` : undefined;
+  const costParts = [cost, share].filter((p): p is string => p !== undefined);
+  const costNote = costParts.length > 0 ? `: ${costParts.join(', ')}` : '';
+  const lostNote = cut.lost > 0 ? ` ${countOf(cut.lost, 'run was lost for good', 'runs were lost for good')}.` : '';
+  return {
+    text: `Raise the answer limit of ${who}, or give ${one ? 'it' : 'them'} less to read.`,
+    why: `${countOf(cut.count, 'answer was cut short', 'answers were cut short')}${costNote}.${lostNote}`,
+    events: cut.runs,
+  };
+}
+
+function lookText(row: NodeRow, look: string): string {
+  const name = row.node ?? row.agent;
+  return look.startsWith('its') ? `Look at the ${name}'s${look.slice(3)}.` : `Look at ${look}.`;
+}
+
+function proposalImprovements(events: TraceEvent[], cutCounted: boolean): Improvement[] {
+  return proposals(nodeRows(events))
+    .filter((p) => !(cutCounted && p.kind === 'cut'))
+    .map((p) => ({ text: lookText(p.row, p.look), why: p.text, events: p.events, node: p.row.node }));
+}
+
+function lateRoundNames(count: number): string {
+  if (count === 1) return 'review 2 is needed';
+  if (count === 2) return 'reviews 2 and 3 are needed';
+  return 'the reviews after the first are needed';
+}
+
+function lateImprovement(phases: TracePhase[]): Improvement[] {
+  const rounds = reviewRounds(phases);
+  if (rounds.length < 2) return [];
+  const later: ReviewRound[] = rounds.slice(1);
+  const objections = later.flatMap((r) => r.objections);
+  const kept = objections.some((o) => o.finding.outcome === 'fixed' || o.finding.outcome === 'postponed');
+  const unrecorded = objections.some((o) => o.finding.outcome === undefined);
+  if (objections.length === 0 || kept || unrecorded) return [];
+  const many = later.length > 1;
+  const cost = later.reduce((sum, r) => sum + (r.cost.known ?? 0), 0);
+  const lost = later.reduce((sum, r) => sum + r.lost, 0);
+  const answers = later.reduce((sum, r) => sum + r.runs.length + r.lost, 0);
+  const lostNote = lost > 0 ? ` ${lost} of ${many ? 'their' : 'its'} ${answers} answers ${lost === 1 ? 'was' : 'were'} lost.` : '';
+  return [
+    {
+      text: `Check whether ${lateRoundNames(later.length)}.`,
+      why: `${many ? 'They' : 'It'} cost ${usd(cost)} and none of ${many ? 'their' : 'its'} objections was fixed.${lostNote}`,
+      events: later.flatMap((r) => r.runs),
+    },
+  ];
+}
+
+function longestWait(events: TraceEvent[]): Pause | undefined {
+  return pauses(events).reduce<Pause | undefined>((best, p) => (!best || p.end - p.start > best.end - best.start ? p : best), undefined);
+}
+
+function waitLength(ms: number): string {
+  const min = ms / MIN;
+  return `${min < 10 ? min.toFixed(1) : Math.round(min)} min`;
+}
+
+function waitImprovement(events: TraceEvent[]): Improvement[] {
+  const shares = timeShares(events);
+  if (shares.waiting < MIN_WAIT || shares.waiting < shares.all * MIN_WAIT_SHARE) return [];
+  const longest = longestWait(events);
+  if (!longest) return [];
+  return [
+    {
+      text: longest.after.failed ? 'Restart sooner when a run is lost.' : 'Start the next step sooner.',
+      why: `Nothing was running for ${duration(shares.waiting)} of ${duration(shares.all)}, ${waitLength(longest.end - longest.start)} of them at once.`,
+      events: [longest.after, longest.before],
+    },
+  ];
+}
+
+/** What to improve in the job, in order: answers cut at their limit, the node proposals, late review rounds, then waits. */
+export function improvements(phases: TracePhase[]): Improvement[] {
+  const events = phases.flatMap((p) => p.events);
+  const cut = cutOf(events);
+  return [
+    ...(cut ? [cutImprovement(events, cut)] : []),
+    ...proposalImprovements(events, cut !== undefined),
+    ...lateImprovement(phases),
+    ...waitImprovement(events),
+  ];
+}
