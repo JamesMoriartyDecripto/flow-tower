@@ -13,6 +13,23 @@ const fence = (v: unknown) => '```json\n' + JSON.stringify(v) + '\n```';
 const triageFull = fence({ route: 'full', areas: ['ui'], questions: [], rationale: 'ok' });
 const RED = (step: string, failure: string) => ({ ok: false, tail: failure, commit: null, red: { step, failure } });
 const GREEN = { ok: true, tail: '', commit: 'abc123', red: null };
+const NEW_PLAN = { criteria: ['other criterion'], steps: [{ title: 'Finish badge', items: ['finish it'], files: ['src/card.ts'] }] };
+const SIGN_OFF = 'sensitive area in the plan: a person must lead this issue (plan sign-off)';
+const KEEP = fence({ R1: { decision: 'keep', reason: 'real' } });
+
+// Role answers: the architect gives `architect` plans in order, the other roles give `extra` or PASS. Each call goes to
+// `log` by name and its prompt to `asked`, so a test can check the order and read any prompt.
+function roleAnswers(log: string[], asked: { name: string; prompt: string }[], architect: unknown[], extra: Record<string, string> = {}) {
+  const plans = [...architect];
+  return async (name: string, prompt: string) => {
+    log.push(`role:${name}`);
+    asked.push({ name, prompt });
+    const text = name === 'triage' ? triageFull : name === 'architect' ? fence(plans.shift()) : (extra[name] ?? 'PASS');
+    return { ok: true, text };
+  };
+}
+
+const REVIEW_ONE = { ok: true, review: { findings: [{ file: 'src/a.ts:3', what: 'bug', why: 'x', fix: 'y' }] }, security: { findings: [] } };
 
 // Fakes for workIssue: the roles answer from `answers`, `steps` returns the next result, and every call is recorded.
 // The steps fake keeps its adopt argument, and writeTasks keeps the task files it is given.
@@ -30,6 +47,7 @@ function harness(steps: any[], over: Record<string, any> = {}) {
       release: async () => { calls.push('release'); },
       draftPr: async () => { calls.push('draftPr'); return 'https://pr/1'; },
     },
+    discard: async () => { calls.push('discard'); },
     role: async (name: string) => {
       calls.push(`role:${name}`);
       const text = name === 'triage' ? triageFull : name === 'architect' ? fence(PLAN) : 'PASS';
@@ -105,14 +123,16 @@ describe('a red step is run once more', () => {
     expect(text).not.toContain('sk-or-v1-');
   });
 
-  it('stops with the second output when the same step goes red twice', async () => {
+  it('replans once, then stops with the output of the new plan\'s red step', async () => {
     const { deps, calls } = harness([
       RED('01-add-badge', 'first failure'),
       { ok: false, tail: 'second failure', commit: null, red: { step: '01-add-badge', failure: 'second failure' } },
+      RED('01-add-badge', 'third failure'),
+      { ok: false, tail: 'fourth failure', commit: null, red: { step: '01-add-badge', failure: 'fourth failure' } },
     ]);
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
-    expect(calls.filter((c) => c === 'steps')).toHaveLength(2);
-    expect(calls.some((c) => c.startsWith('fail:a step went red') && c.includes('second failure'))).toBe(true);
+    expect(calls.filter((c) => c === 'steps')).toHaveLength(4);
+    expect(calls.some((c) => c.startsWith('fail:a step went red') && c.includes('fourth failure'))).toBe(true);
   });
 
   it('repairs two different steps that each go red once', async () => {
@@ -146,5 +166,84 @@ describe('a red step is run once more', () => {
     expect(calls).toContain('fail:over budget: $9 of $5');
     expect(calls.filter((c) => c === 'steps')).toHaveLength(1);
     expect(calls.some((c) => c.startsWith('comment:Step '))).toBe(false);
+  });
+});
+
+describe('a red step after its repair gets one new plan for the remaining work', () => {
+  // Step 1 is green in the first run; step 2 goes red and is repaired, then red again: the new plan starts at 02.
+  const redTwice = [RED('02-wire-badge', 'first'), RED('02-wire-badge', 'second')];
+
+  it('writes the new plan from the next number, asks the architect with the done step and the failure, and opens the PR', async () => {
+    const log: string[] = [];
+    const asked: { name: string; prompt: string }[] = [];
+    const { deps, calls, written } = harness([...redTwice, GREEN], {
+      role: roleAnswers(log, asked, [PLAN_TWO, NEW_PLAN]),
+      discard: async () => { log.push('discard'); },
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(log.indexOf('discard')).toBeLessThan(log.lastIndexOf('role:architect'));
+    const second = asked.filter((a) => a.name === 'architect')[1].prompt;
+    expect(second).toContain('- Add badge');
+    expect(second).toContain('Went red: Wire badge');
+    expect(second).toContain('<finding-data>\nsecond\n</finding-data>');
+    expect(written.flat().some((f) => f.name === '02-finish-badge.md')).toBe(true);
+    expect(calls).toContain('draftPr');
+  });
+
+  it('gives the verifier the criteria of the first plan', async () => {
+    const log: string[] = [];
+    const asked: { name: string; prompt: string }[] = [];
+    const { deps } = harness([...redTwice, GREEN], {
+      role: roleAnswers(log, asked, [PLAN_TWO, NEW_PLAN]),
+      discard: async () => {},
+    });
+    await workIssue(ISSUE, deps, LIMITS);
+    const verifier = asked.find((a) => a.name === 'verifier')?.prompt ?? '';
+    expect(verifier).toContain('badge shows');
+    expect(verifier).not.toContain('other criterion');
+  });
+
+  it('stops when the new plan goes red twice, with its step output', async () => {
+    const { deps, calls } = harness([
+      ...redTwice,
+      RED('02-finish-badge', 'third'),
+      RED('02-finish-badge', 'fourth'),
+    ], {
+      role: roleAnswers([], [], [PLAN_TWO, NEW_PLAN]),
+      discard: async () => {},
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(calls.filter((c) => c === 'steps')).toHaveLength(4);
+    expect(calls.some((c) => c.startsWith('fail:a step went red') && c.includes('fourth'))).toBe(true);
+    expect(calls).not.toContain('draftPr');
+  });
+
+  it('stops with the sign-off reason when the new plan names a control file', async () => {
+    const onControl = { ...NEW_PLAN, steps: [{ title: 'Finish badge', items: ['finish it'], files: ['.github/x'] }] };
+    const { deps, calls } = harness([...redTwice, GREEN], {
+      role: roleAnswers([], [], [PLAN_TWO, onControl]),
+      discard: async () => {},
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(calls).toContain(`fail:${SIGN_OFF}`);
+    expect(calls).not.toContain('draftPr');
+  });
+
+  it('never replans a fix step: a fix step red twice stops with no architect call', async () => {
+    const log: string[] = [];
+    const asked: { name: string; prompt: string }[] = [];
+    const { deps, calls } = harness([
+      GREEN,
+      RED('91-review-fixes', 'fix first'),
+      RED('91-review-fixes', 'fix second'),
+    ], {
+      role: roleAnswers(log, asked, [PLAN], { 'lead-judge': KEEP }),
+      discard: async () => { log.push('discard'); },
+      quality: async () => REVIEW_ONE,
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
+    expect(asked.filter((a) => a.name === 'architect')).toHaveLength(1);
+    expect(log).not.toContain('discard');
+    expect(calls.some((c) => c.startsWith('fail:a step went red') && c.includes('fix second'))).toBe(true);
   });
 });
