@@ -20,7 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Changed
 
-- Analysis answers first: did it work, what went well or wrong, what to improve, is it normal, and how each node did, by fixed rules. New: time inside the runs, files read again, who was right in the reviews, cut answers, model speed, context growth, the last jobs side by side, and a table of every event with CSV download (#534).
+- Analysis is one page of charts, all open (#551). At the top: how the job ended, what to improve first and what it cost, five figures against the usual ones. Then what happened and what held it up, where the money went, why answers were cut short, whether the reviews helped, the dearest runs, the files that kept coming back, the tools, the context and the speed of the models. A click selects the events in the time bar; every event, call and part of the tower is in a table with CSV download (#534).
 - Analysis follows the browser's zoom and the width of its panel, so its text stays readable on a small screen (#534).
 - Header: YAML checks, microphone, LIVE and settings stay at the right edge at every width; on a small window they get shorter instead of scrolling away (#547).
 - The Layers panel grows down to the node types below it, and the layer in focus is always in view (#547).

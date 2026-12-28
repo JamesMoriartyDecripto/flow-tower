@@ -26,27 +26,25 @@ The range, the hidden roles and the search apply everywhere: the tower, the deta
 
 ## Analysis
 
-The page answers first and shows the figures after. Every answer comes from fixed rules over the records.
+One page of charts, all open. Each has a question as its title, and answers it for the events in view. Every figure and every sentence comes from fixed rules over the records, with no model involved.
 
-- **Did it work?** Yes, not yet, no, or not recorded, with the reason in one line and what is still open.
-- **What went well, and what went wrong?** One line per finding. **show** selects its events in the time bar; the page stays as it is, with a line at the top to open one of them, see them in Trace, or clear the selection.
-- **What to improve in the tower?** The nodes to look at, and what to look at: prompt, model or script.
-- **Is this normal?** Time, cost, runs and unfinished runs against the middle value of the earlier jobs of the same tower.
-- **How did each part of the tower do?** One row per node: model, runs, cost, money lost, failed calls, objections raised and right. A name opens the node in the tower.
+**At the top**, how the job ended: *Delivered* when a merge is recorded, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then five figures against the usual ones: the middle value of the earlier jobs of the same tower.
 
-Then the sections, closed until you open one or use the buttons at the top:
-
-| Section | What it shows |
+| Section | Questions |
 |---|---|
-| Time | Time per phase, and what each agent spent on its model and on its tools |
-| Reviews | Objections in each review, how serious ones ended, how often each agent was right |
-| Work | Files that kept coming back, files read by several runs, tools, checks |
-| Models | Answers cut at the output limit, speed, how the context grew |
-| Cost | By phase, role and model; the slow or expensive runs |
-| Jobs | This job among the last ones of the tower |
-| All the data | Every event, or every call and tool, to sort, search and download as CSV with raw values |
+| Time | What happened, and what held it up? One lane per agent, the automatic checks, the time with nothing running, the money spent so far |
+| Money | Where did the money go? From the agent to the phase to how the run ended. Why were answers cut short? Each try against its limit |
+| Reviews | Did the reviews help? Who raised each objection, how serious it was, how it ended. What did each round give, and for how much? |
+| Work | The runs that cost the most, the tools and their failures, the files that kept coming back |
+| Models | How the context grew, how fast each model wrote |
+| After them | Where the time of the runs went, what was read again, what went well and wrong |
+| All the data | Every event, every call and tool, or the parts of the tower, to sort; the first two can be searched and saved as CSV with raw values |
 
-The cards follow the range, the hidden roles and the search of the time bar. The page follows the browser's zoom, and goes from three columns to one as its frame gets narrower.
+The buttons at the top go to a section. A chart with nothing to show is not there. An agent keeps its colour in the whole page.
+
+**Click** a bar, a band, a circle or a line of text to select its events in the time bar: the page stays as it is, with a line at the top to open one of them, see them in Trace, or clear the selection. The name of a file searches for it, the name of a node opens it in the tower.
+
+The page follows the range, the hidden roles and the search of the time bar, except how the job ended, which speaks of the whole job. It follows the browser's zoom, and goes from two columns to one as its frame gets narrower.
 
 ## Keys
 
