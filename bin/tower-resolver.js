@@ -6,7 +6,7 @@ import { TS_COMMANDS } from './commands.js';
 import { libraryPaths } from './config-file.js';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PLAIN_JS_COMMANDS = ['emit', 'init', 'serve', 'guide', 'install-skill'];
+export const PLAIN_JS_COMMANDS = ['emit', 'init', 'serve', 'guide', 'install-skill'];
 const COMMANDS = new Set([...TS_COMMANDS.map((c) => c.name), ...PLAIN_JS_COMMANDS]);
 
 const towerName = (path) => basename(path).replace(/\.tower\.yaml$/, '').toLowerCase();

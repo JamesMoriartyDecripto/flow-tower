@@ -7,6 +7,7 @@ import { towerMatches } from './tower-resolver.js';
 
 const HELP_FLAGS = ['--help', '-h'];
 const CLOSE_EDITS = 2;
+const REPO = 'https://github.com/JamesMoriartyDecripto/flow-tower';
 
 /** True when `name` is a command of the table (subcommands are named inside their command's summary). */
 export function isCommand(name) {
@@ -22,7 +23,6 @@ export function typedCommand(args) {
   return positionalsOf(args)[0];
 }
 
-/** Levenshtein distance: the fewest single-character insertions, deletions and substitutions between two strings. */
 function editDistance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -98,8 +98,10 @@ export function overview({ stream = process.stdout, env = process.env } = {}) {
     '  A path that exists always wins over a name.',
     '',
     heading('Further help'),
-    '  docs/ in this checkout (docs/realtime.md for live events)',
-    '  issues: https://github.com/JamesMoriartyDecripto/flow-tower/issues',
+    '  flow-tower help            the full manual',
+    '  flow-tower help <command>  the page of one command',
+    `  docs: ${REPO}/tree/main/docs`,
+    `  issues: ${REPO}/issues`,
   ].join('\n');
 }
 
@@ -119,7 +121,7 @@ export function commandPage(name, { stream = process.stdout, env = process.env }
     ...section('Examples', command.examples.map((e) => `    ${e}`)),
     ...section('Parameters', params),
     '',
-    `  Docs: ${command.docs}`,
+    `  Docs: ${REPO}/blob/main/${command.docs}`,
   ].join('\n');
 }
 

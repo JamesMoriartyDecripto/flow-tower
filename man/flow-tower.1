@@ -54,7 +54,9 @@ Tower names
   A path that exists always wins over a name.
 
 Further help
-  docs/ in this checkout (docs/realtime.md for live events)
+  flow-tower help            the full manual
+  flow-tower help <command>  the page of one command
+  docs: https://github.com/JamesMoriartyDecripto/flow-tower/tree/main/docs
   issues: https://github.com/JamesMoriartyDecripto/flow-tower/issues
 
 flow-tower serve
@@ -76,7 +78,7 @@ flow-tower serve
     --ingest-only          accept events only, serve no UI
     --no-update-check      do not check for a newer version
 
-  Docs: docs/getting-started.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 
 flow-tower library
   Serve: your towers: library add|list|remove; --with-examples
@@ -90,7 +92,7 @@ flow-tower library
   Parameters
     --with-examples  also list the example towers
 
-  Docs: docs/getting-started.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 
 flow-tower validate
   Towers: check tower files; --json for machine output
@@ -104,7 +106,7 @@ flow-tower validate
   Parameters
     --json  print the result as JSON
 
-  Docs: docs/schema.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/schema.md
 
 flow-tower audit
   Towers: lint towers and print findings; --json for machine output
@@ -118,7 +120,7 @@ flow-tower audit
   Parameters
     --json  print the findings as JSON
 
-  Docs: docs/schema.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/schema.md
 
 flow-tower copy
   Towers: copy an example tower into a new folder
@@ -132,7 +134,7 @@ flow-tower copy
   Parameters
     --list  list the example towers you can copy
 
-  Docs: docs/getting-started.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 
 flow-tower check-example
   Towers: pre-flight an example folder before proposing it
@@ -146,7 +148,7 @@ flow-tower check-example
   Parameters
     --json  print the findings as JSON
 
-  Docs: docs/best-practices.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/best-practices.md
 
 flow-tower export
   Towers: a tower document as PDF (headless Chromium)
@@ -163,7 +165,7 @@ flow-tower export
     --out <file.pdf>  the PDF file to write (default named after the tower)
     --port <n>        port the document server listens on
 
-  Docs: docs/reports.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/reports.md
 
 flow-tower report
   Towers: a report as PDF or HTML from a model-free input
@@ -182,7 +184,7 @@ flow-tower report
     --html <file.html>  write the report as HTML
     --list              list the report types
 
-  Docs: docs/reports.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/reports.md
 
 flow-tower emit
   Agents: send one event to the running server
@@ -211,7 +213,7 @@ flow-tower emit
     --session <id>         the session the event belongs to
     --project-name <name>  the project the event belongs to
 
-  Docs: docs/realtime.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/realtime.md
 
 flow-tower hooks
   Agents: wire coding agents to send events here
@@ -229,7 +231,7 @@ flow-tower hooks
     --port <n>    port the hooks post to (default the running library, else 5317)
     --dry-run     print what would change and write nothing
 
-  Docs: docs/getting-started.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 
 flow-tower connect
   Hub: make this machine a satellite of a hub
@@ -248,7 +250,7 @@ flow-tower connect
     --machine <name>  the name this machine has on the hub
     --user <name>     the user the machine acts for
 
-  Docs: docs/hub-reference.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/hub-reference.md
 
 flow-tower share
   Hub: give a tower folder to the hub
@@ -266,7 +268,7 @@ flow-tower share
     --name <name>  the name the folder has on the hub
     --list         list the folders shared with the hub
 
-  Docs: docs/hub-reference.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/hub-reference.md
 
 flow-tower unshare
   Hub: take a shared folder back from the hub
@@ -280,7 +282,7 @@ flow-tower unshare
   Parameters
     --force  unshare even when the hub is offline
 
-  Docs: docs/hub-reference.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/hub-reference.md
 
 flow-tower token
   Hub: per-sender hub tokens: add, list, revoke, pause, resume
@@ -294,7 +296,7 @@ flow-tower token
   Parameters
     <id>  the sender the token is for
 
-  Docs: docs/hub-reference.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/hub-reference.md
 
 flow-tower history
   Hub: content-free usage events: export, delete, info
@@ -308,7 +310,7 @@ flow-tower history
   Parameters
     --user <u>  only the events of this user
 
-  Docs: docs/hub-reference.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/hub-reference.md
 
 flow-tower service
   Hub: run the library as a user service
@@ -322,7 +324,7 @@ flow-tower service
   Parameters
     --port <n>  port the library listens on (default the recorded library port, else 5317)
 
-  Docs: docs/hub-reference.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/hub-reference.md
 
 flow-tower init
   Setup: write a starter tower file
@@ -336,7 +338,7 @@ flow-tower init
   Parameters
     [file]  the tower file to write (default agent.tower.yaml)
 
-  Docs: docs/generate-a-tower.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/generate-a-tower.md
 
 flow-tower guide
   Setup: print the procedure to generate a tower from code
@@ -346,7 +348,7 @@ flow-tower guide
   Examples
     flow-tower guide
 
-  Docs: docs/generate-a-tower.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/generate-a-tower.md
 
 flow-tower install-skill
   Setup: install the skills for your coding agent
@@ -361,7 +363,7 @@ flow-tower install-skill
     --target <t>  claude, codex, pi, hermes, cursor or agents (default claude)
     --project     install into this folder, not the user folder
 
-  Docs: docs/getting-started.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 
 flow-tower squad
   Setup: set up and check a dev squad in a git repo
@@ -376,7 +378,7 @@ flow-tower squad
     --check <command>  the check the squad runs
     --force            overwrite an existing setup
 
-  Docs: docs/dev-squad-harness-trial.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/dev-squad-harness-trial.md
 
 flow-tower help
   Setup: the full manual, or the page of one command
@@ -387,7 +389,7 @@ flow-tower help
     flow-tower help
     flow-tower help serve
 
-  Docs: docs/getting-started.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 
 flow-tower config
   Setup: the config files in use and the effective settings
@@ -398,5 +400,5 @@ flow-tower config
     flow-tower config show
     flow-tower config path
 
-  Docs: docs/getting-started.md
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 .fi

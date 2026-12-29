@@ -1,17 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { TS_COMMANDS } from '../bin/commands.js';
+import { PLAIN_JS_COMMANDS } from '../bin/tower-resolver.js';
 import { cleanEnv } from './fixtures/clean-env';
 
 const CLI = resolve('bin/flow-tower.js');
 const OPTIONS_SOURCE = resolve('bin/options.js');
-// Every command the CLI takes: the plain-JS ones (serve, init, emit, guide, install-skill) and the TypeScript ones.
-const COMMAND_NAMES = [
-  'serve', 'library', 'validate', 'audit', 'copy', 'check-example', 'export', 'report', 'emit', 'hooks', 'connect',
-  'share', 'unshare', 'token', 'history', 'service', 'init', 'guide', 'install-skill', 'squad', 'config',
-];
+// Every command the CLI takes: the plain-JS ones, the TypeScript ones, and help itself.
+const COMMAND_NAMES = [...PLAIN_JS_COMMANDS, ...TS_COMMANDS.map((c) => c.name), 'help'];
 const root = mkdtempSync(join(tmpdir(), 'flow-tower-help-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -63,9 +62,18 @@ describe('cli help (#563): command pages', () => {
       expect(viaHelp.stdout).toContain(`flow-tower ${name}\n  `);
       expect(viaHelp.stderr).toBe('');
 
+      if (name === 'help') continue;
       const viaFlag = flow(name, '--help');
       expect(viaFlag.status).toBe(0);
       expect(viaFlag.stdout).toBe(viaHelp.stdout);
+    }
+  });
+
+  it('prints a web address for the docs page of each command, and that docs file exists', { timeout: 120_000 }, () => {
+    for (const name of COMMAND_NAMES) {
+      const url = flow('help', name).stdout.match(/^  Docs: (\S+)$/m)?.[1] ?? '';
+      expect(url).toMatch(/^https:\/\//);
+      expect(existsSync(resolve(url.split('/blob/main/')[1]))).toBe(true);
     }
   });
 
