@@ -20,7 +20,7 @@ import { parseVerdict } from './gate.mjs';
 import { skillsFor } from './skills.mjs';
 import { pickMode } from './mode.mjs';
 import { pruneLogs } from './log-prune.mjs';
-import { ONESHOT_TIMEOUT_MS, budgetCut, emptyReport, httpFailure, loopBody, oneshotBody, oneshotSystem, withBudget } from './oneshot.mjs';
+import { MODEL_TIMEOUT_MS, budgetCut, emptyReport, httpFailure, loopBody, oneshotBody, oneshotSystem, withBudget } from './oneshot.mjs';
 import { STEP_DEFAULT, appendReminder, incompleteText, parseSteps } from './step-limit.mjs';
 import { toolSchema } from './tool-schema.mjs';
 import { callData, configHash, findingId, openTrace, towerName } from './trace.mjs';
@@ -356,7 +356,7 @@ async function oneshotCall(body) {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower dev-squad' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(ONESHOT_TIMEOUT_MS),
+    signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
   }).catch((e) => { traceCall(started, 'error', { error: errorText(e) }); throw e; });
   if (!r.ok) { const f = await httpFailure(r); traceCall(started, 'error', { error: f.slice(0, 300) }); note(f); record('http-error', 0); console.log(f); exit(1); }
   const out = await r.json().catch((e) => { traceCall(started, 'error', { error: errorText(e) }); throw e; });
@@ -448,22 +448,25 @@ let lastText = '';
 for (let step = 0; step < maxSteps; step++) {
   // The reminder is for the last two calls only; appendReminder keeps the tool results paired and the roles alternating.
   appendReminder(messages, maxSteps - step);
-  // A call stuck for minutes (GLM once sat 7 min on one) is retried once, then the run stops.
+  // A call stuck for minutes, or whose answer is cut off while it is read, is retried once, then the run stops.
   // Each attempt is its own call event, so a retried request shows both.
   let callStart;
-  const ask = () => {
+  const ask = async () => {
     callStart = Date.now();
-    return fetch(chatUrl(), {
+    const r = await fetch(chatUrl(), {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Flow Tower dev-squad' },
       body: JSON.stringify(loopBody({ model, messages, tools: TOOLS, session })),
-      signal: AbortSignal.timeout(180_000),
+      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
     }).catch((e) => { traceCall(callStart, 'error', { error: errorText(e) }); throw e; });
+    if (!r.ok) return { r };
+    const out = await r.json().catch((e) => { traceCall(callStart, 'error', { error: errorText(e) }); throw e; });
+    return { r, out };
   };
-  let r;
-  try { r = await ask(); } catch { emit('log', node, `step ${step + 1}: no answer in 3 min, retrying`, 'error'); r = await ask(); }
+  let res;
+  try { res = await ask(); } catch { emit('log', node, `step ${step + 1}: the call failed, retrying`, 'error'); res = await ask(); }
+  const { r, out } = res;
   if (!r.ok) { const f = await httpFailure(r); traceCall(callStart, 'error', { error: f.slice(0, 300) }); note(f); record('http-error', step); console.log(f); exit(1); }
-  const out = await r.json().catch((e) => { traceCall(callStart, 'error', { error: errorText(e) }); throw e; });
   traceCall(callStart, 'ok', callData(out), out.choices?.[0]?.message?.content);
   stepsDone++;
   // A call with no usage.cost makes the run's cost unknown, the same as a batch answer: never a false 0.
