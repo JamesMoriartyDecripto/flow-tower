@@ -15,7 +15,8 @@ import { clipIdentity, identityDefaults } from './identity.js';
 import { cliName, shellPath } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
 import { resolveTowerArgs } from './tower-resolver.js';
-import { helpFor, overview } from './help.js';
+import { helpFor, isCommand, mistypedCommand, overview } from './help.js';
+import { usageOf } from './help-table.js';
 import { serveConfig } from './vite-config.js';
 
 // Agent Skills folders (SKILL.md standard, agentskills.io), verified against each harness's docs.
@@ -57,12 +58,21 @@ if (helpText !== undefined) {
   process.exit(0);
 }
 
+// A close typo of a command is named before any tower resolution or option parsing.
+const typo = mistypedCommand(process.argv.slice(2));
+if (typo) {
+  console.error(typo);
+  process.exit(1);
+}
+
 // A mistyped option is a user error: one line and exit 1, not Node's stack trace.
 function parseOrExit(config) {
   try {
     return parseArgs(config);
   } catch (err) {
-    process.stderr.write(`flow-tower: ${err.message} (flow-tower --help lists the options)\n`);
+    const typed = process.argv[2];
+    const helpHint = isCommand(typed) ? `flow-tower ${typed} --help` : 'flow-tower --help';
+    process.stderr.write(`flow-tower: ${err.message} (${helpHint} lists the options)\n`);
     process.exit(1);
   }
 }
@@ -279,6 +289,8 @@ async function emit() {
     await post([withIdentity({ ...identity, kind, source, agent, tool, node, tower, status, message, call })]);
   } else if (!process.stdin.isTTY) {
     await streamStdin(values.source, (events) => post(events.map(withIdentity)));
+  } else {
+    console.error(usageOf('emit', cliName()));
   }
 }
 

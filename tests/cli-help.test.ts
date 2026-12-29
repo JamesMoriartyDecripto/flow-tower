@@ -119,6 +119,34 @@ describe('cli help (#563): usage errors from the table', () => {
   });
 });
 
+describe('cli help (#563): mistyped commands', () => {
+  it('suggests the one close command for a typo, on stderr with exit 1', { timeout: 30_000 }, () => {
+    const r = flow('serv');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('unknown command "serv": did you mean "serve"?\n');
+    expect(r.stdout).toBe('');
+  });
+
+  it('suggests a close command after help as well', { timeout: 30_000 }, () => {
+    const r = flow('help', 'valdate');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('unknown command "valdate": did you mean "validate"?\n');
+  });
+
+  it('gives no suggestion for an unrelated name, which goes on to tower resolution', { timeout: 30_000 }, () => {
+    const r = flow('zzqx');
+    expect(r.status).toBe(1);
+    expect(r.stderr).not.toContain('did you mean');
+    expect(r.stderr).toMatch(/not found: .*zzqx\n/);
+  });
+
+  it('points an unknown option at the typed command help', { timeout: 30_000 }, () => {
+    const r = flow('validate', '--bogus');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('(flow-tower validate --help lists the options)');
+  });
+});
+
 describe('cli help (#563): the table covers every TypeScript command', () => {
   it('gives each TypeScript command a table usage line that starts with its own name', () => {
     for (const command of TS_COMMANDS) {

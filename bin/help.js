@@ -1,6 +1,38 @@
+import { existsSync } from 'node:fs';
 import { COMMANDS, GROUPS } from './help-table.js';
 
 const HELP_FLAGS = ['--help', '-h'];
+const CLOSE_EDITS = 2;
+
+/** True when `name` is a command of the table (subcommands are named inside their command's summary). */
+export function isCommand(name) {
+  return COMMANDS.some((c) => c.name === name);
+}
+
+/** Levenshtein distance: the fewest single-character insertions, deletions and substitutions between two strings. */
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+/**
+ * The stderr line for a mistyped command word, or undefined. Only a word that is not a command, not a path that
+ * exists and has exactly one command within two edits is a typo; anything else is left to tower resolution.
+ */
+export function mistypedCommand(args) {
+  const word = args[0] === 'help' ? args[1] : args[0];
+  if (!word || word.startsWith('-') || isCommand(word) || existsSync(word)) return undefined;
+  const close = COMMANDS.filter((c) => editDistance(word, c.name) <= CLOSE_EDITS);
+  if (close.length !== 1) return undefined;
+  return `unknown command "${word}": did you mean "${close[0].name}"?`;
+}
 
 const BOLD = '\x1b[1m';
 const RESET = '\x1b[0m';
@@ -69,8 +101,10 @@ export function commandPage(name, { stream = process.stdout, env = process.env }
  */
 export function helpFor(args, options) {
   const [first, second] = args;
-  const isCommand = (name) => COMMANDS.some((c) => c.name === name);
-  if (first === 'help') return isCommand(second) ? commandPage(second, options) : overview(options);
+  if (first === 'help') {
+    if (mistypedCommand(args)) return undefined;
+    return isCommand(second) ? commandPage(second, options) : overview(options);
+  }
   if (!args.some((a) => HELP_FLAGS.includes(a))) return undefined;
   return isCommand(first) ? commandPage(first, options) : overview(options);
 }

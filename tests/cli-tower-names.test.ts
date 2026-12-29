@@ -149,6 +149,15 @@ describe('cli tower names (#562): arguments and command boundaries', () => {
   });
 });
 
+describe('cli tower names (#563): a close name that is a path', () => {
+  it('resolves an existing folder near a command name as a path, with no suggestion', { timeout: 30_000 }, () => {
+    const { cwd, flow } = sandbox('serv-folder');
+    towerFolder(cwd, 'serv');
+    const r = flow('serv', '--json');
+    expect(r.stderr).not.toContain('did you mean');
+  });
+});
+
 describe('cli tower names (#562): help', () => {
   it('prints which commands take a tower name, and that a path wins over one', { timeout: 30_000 }, () => {
     const { flow } = sandbox('help');
