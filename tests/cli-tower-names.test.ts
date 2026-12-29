@@ -154,7 +154,8 @@ describe('cli tower names (#562): help', () => {
     const { flow } = sandbox('help');
     const r = flow('--help');
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain('Bare tower arguments, serve, validate, audit and export --pdf also take a name (case-insensitive)');
+    expect(r.stdout).toContain('Bare tower arguments, serve, validate, audit and export --pdf also take');
+    expect(r.stdout).toContain('a name (case-insensitive)');
     expect(r.stdout).toContain('A path that exists always wins over a name.');
   });
 });

@@ -15,99 +15,8 @@ import { clipIdentity, identityDefaults } from './identity.js';
 import { cliName, shellPath } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
 import { resolveTowerArgs } from './tower-resolver.js';
+import { overview } from './help.js';
 import { serveConfig } from './vite-config.js';
-
-const HELP = `flow-tower — 3D tower visualizer for agentic systems
-
-Usage
-  flow-tower <file.tower.yaml | dir> [more files or dirs...] [--port 5317] [--no-open | --browser <app>]
-  flow-tower serve [...] [--hub] [--host <addr>] [--allowed-host <name>] [--ingest-only]
-  flow-tower init [file.tower.yaml]
-  flow-tower emit --source <claude-code|codex|pi|hermes> [--tower t] < payload.json  (hooks; JSONL streams live)
-  flow-tower emit --kind <kind> [--agent a] [--tool t] [--node layer.node] [--tower t] [--status ok|error] [-m text] [--call id]
-                     [--user u] [--machine m] [--runtime r] [--session s] [--project-name p]
-  flow-tower validate <file.tower.yaml | dir>... [--json]
-  flow-tower copy <example> [dest] | --list          copy an examples/ tower into a new folder (default ./<name>) and validate it
-  flow-tower check-example <dir> [--json]            pre-flight an example folder before proposing it: validate
-                                                        clean, self-contained, README with Sources, no personal data
-  flow-tower token add <id> | list | revoke <id> | pause <id> | resume <id>
-                                                        per-sender hub tokens stored under the user folder
-  flow-tower config path | show                         the config files in use, and the effective settings
-                                                        (hub + emit in one config.json under the user folder)
-  flow-tower library add <path>... | list | remove <path>
-                                                        your own towers: a list of paths in the user folder's
-                                                        config.json, outside the flow-tower checkout
-  flow-tower library [--with-examples] [--port N]       serve your library, plus the checkout's examples
-                                                        with --with-examples (other serve flags apply too)
-  flow-tower connect <hub-url> [--token <t>] [--machine <name>] [--user <name>]
-                                                        make this machine a satellite: writes role satellite into
-                                                        the user folder's config.json, then sends one heartbeat
-  flow-tower share <dir> [--files] [--name <name>] | --list
-                                                        give a tower folder to the hub (satellite): YAML only, or with
-                                                        --files also the files the towers reference; --list shows them
-  flow-tower unshare <name|dir> [--force]               take a shared folder back from the hub; --force drops it from
-                                                        config only when the hub cannot be reached
-  flow-tower history export [--user <u>] | delete --user <u> | info
-                                                        content-free events and totals in the user folder:
-                                                        export prints JSONL, delete erases one user's rows
-  flow-tower export <file.tower.yaml | dir> --pdf [--level 1|2|3|4] [--out <file.pdf>] [--port N]
-                                                        the tower's document as a PDF, from headless Chromium;
-                                                        every check must pass or no file is written (needs a browser:
-                                                        npx playwright install chromium)
-  flow-tower report <type> <input.yaml|json> [--source <file>]... [--drafts <drafts.json>] [--out <file.pdf>] [--html <file.html>]
-                                                        a report (security-assessment, project-status, postmortem,
-                                                        cost-review) as a PDF from headless Chromium; every blocking
-                                                        check must pass or no file is written. --html alone needs no
-                                                        browser (a PDF needs: npx playwright install chromium).
-                                                        --list prints the types and their required sections
-  flow-tower squad init <dir> [--check "<command>"] [--force]
-                                                        set the dev squad up in a git repo: the runner in tools/squad/,
-                                                        squad.json (detected check command), the task template and the tower
-  flow-tower squad doctor <dir>                         check the squad's files, git, Node and the OpenRouter key, with no paid or model call
-  flow-tower squad key [status]                         store the squad's OpenRouter key in the user folder; status says whether one is set
-  flow-tower guide                                      print the procedure to generate a tower from a codebase
-  flow-tower install-skill [--target <t>] [--project]   install the skills for your coding agent
-                                                        <t>: claude (default), codex, pi, hermes, cursor, agents
-  flow-tower hooks install [--target <t>] [--project] [--port N] [--dry-run]
-                                                        wire the coding agents on this machine to send events here
-                                                        (claude-code, codex, pi, hermes, or all; no --target: every one found)
-  flow-tower hooks status
-                                                        show where the hooks are wired, every harness, user and project level
-  flow-tower hooks uninstall [--target <t>] [--project] [--dry-run]
-                                                        remove only flow-tower's entries
-  flow-tower service install | status | uninstall [--port N]
-                                                        run the library as a user service (systemd on Linux, launchd on
-                                                        macOS) so hooks always reach it and no event is lost
-
-  Directories are scanned recursively for *.tower.yaml. Several projects open as a library.
-  Bare tower arguments, serve, validate, audit and export --pdf also take a name (case-insensitive): an example (flow-tower copy --list),
-  a library folder or a tower file (flow-tower library list). A path that exists always wins over a name.
-  Live events: POST JSON to http://127.0.0.1:<port>/api/events (see docs/realtime.md).
-
-Options
-  -p, --port     Port to listen on (default 5317)
-      --no-open  Do not open the browser
-      --browser  Open this browser instead of the default (firefox, "google chrome", safari...; also $BROWSER)
-      --hub      Hub mode: a shared server (also FLOW_TOWER_HUB=1). Remote requests may only ingest events
-                 with a per-sender token (flow-tower token add <id>); the UI needs a listed viewer.
-      --host     Bind address (default 127.0.0.1). A non-loopback address requires --hub.
-      --ingest-only  Serve nothing but the ingest routes, even locally (also FLOW_TOWER_INGEST_ONLY=1);
-                 every request needs a token like --hub (the command exits 1 without one)
-      --allowed-host Name the Vite server accepts in Host, e.g. hub.tailnet-xyz.ts.net (repeatable; needed
-                 when tailscale serve or a proxy forwards with its own Host; also FLOW_TOWER_ALLOWED_HOSTS, comma list).
-                 Reaching the server through a proxy means hub mode: requires --hub
-      --no-update-check  Do not ask GitHub once a day whether a newer release exists
-                 (also FLOW_TOWER_NO_UPDATE_CHECK=1; always off in CI)
-      --url      emit: server URL (default: the local server this user folder started, else http://127.0.0.1:5317;
-                 a satellite with no live local server posts to its hub url instead, never to 5317);
-                 a second server runs on another --port
-                 user and machine are added by default only for a loopback URL (127.0.0.1, ::1, localhost):
-                 to any other host they are sent only when given explicitly (--user/--machine, or
-                 FLOW_TOWER_USER / FLOW_TOWER_MACHINE set to a non-empty value). FLOW_TOWER_USER=''
-                 disables the user default everywhere.
-      --tower    emit: only match towers whose id or name contains this (two versions in one library)
-  -h, --help     Show this help
-  -v, --version  Print the version and exit`;
 
 // Agent Skills folders (SKILL.md standard, agentskills.io), verified against each harness's docs.
 // user = under $HOME, project = under the current directory.
@@ -219,7 +128,7 @@ if (values.version) {
 }
 
 if (values.help || typedPositionals.length === 0) {
-  console.log(HELP);
+  console.log(overview());
   process.exit(values.help ? 0 : 1);
 }
 

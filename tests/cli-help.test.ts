@@ -1,0 +1,53 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { COMMANDS } from '../bin/help-table.js';
+import { TS_COMMANDS } from '../bin/commands.js';
+import { cleanEnv } from './fixtures/clean-env';
+
+const CLI = resolve('bin/flow-tower.js');
+const root = mkdtempSync(join(tmpdir(), 'flow-tower-help-'));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+/** Runs the CLI from a fresh folder with a fresh user folder, with no stdin to read. */
+function flow(...args: string[]) {
+  const home = join(root, `home-${args.join('_').replace(/\W/g, '')}`);
+  return spawnSync(process.execPath, [CLI, ...args], {
+    cwd: root, encoding: 'utf8', timeout: 20_000, input: '', env: cleanEnv({ FLOW_TOWER_HOME: home }),
+  });
+}
+
+describe('cli help (#563): the overview', () => {
+  it('prints the grouped overview to stdout and exits 0 for --help and -h', { timeout: 30_000 }, () => {
+    for (const flag of ['--help', '-h']) {
+      const r = flow(flag);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('Commands');
+      expect(r.stdout).toContain('Further help');
+    }
+  });
+
+  it('prints the overview to stdout, nothing to stderr, and exits 1 with no arguments', { timeout: 30_000 }, () => {
+    const r = flow();
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('Commands');
+    expect(r.stderr).toBe('');
+  });
+
+  it('keeps every line within 80 columns', { timeout: 30_000 }, () => {
+    const lines = flow('--help').stdout.split('\n');
+    expect(Math.max(...lines.map((l) => l.length))).toBeLessThanOrEqual(80);
+  });
+
+  it('lists every table command and every TypeScript command', { timeout: 30_000 }, () => {
+    const out = flow('--help').stdout;
+    const names = [...COMMANDS.map((c) => c.name), ...TS_COMMANDS.map((c) => c.name)];
+    for (const name of new Set(names)) expect(out).toMatch(new RegExp(`^ {4}${name}\\b`, 'm'));
+  });
+
+  it('writes no escape sequences when stdout is a pipe', { timeout: 30_000 }, () => {
+    expect(flow('--help').stdout).not.toContain('\x1b[');
+  });
+});
