@@ -6,6 +6,12 @@ What is in flight and what comes next. Where code lives: [docs/architecture.md](
 
 - **#11**: publish every release on npm too, with the same version. The plan is on the issue. npm holds only a placeholder (`0.0.1`) until then.
 
+## v0.24.0 — 2026-12-29
+
+- [Release report](examples/release-auditor/reports/v0.24.0.md). One command from any folder (#562), help for every command and a manual (#563), `flow-tower ps` and `stop` (#565), macOS fixes (#573), and an unattended squad runner that recovers from more problems by itself (#559).
+- **After updating a checkout, restart every server** and run `npm link` once. `flow-tower stop` leaves alone a server started by an older version: close that one by hand.
+- **Next:** what the first unattended runs showed (#559, the cost of the judge first), then #574 (a PDF of Analysis).
+
 ## v0.23.0 — 2026-12-28
 
 - [Release report](examples/release-auditor/reports/v0.23.0.md). **Trace** and **Analysis** (#525): what a recorded job of the dev squad did, whether it worked and what to improve. How to turn it on and read it: [docs/trace.md](docs/trace.md). The voice acts and answers sooner (#553).
