@@ -48,6 +48,10 @@ describe('cli manual (#563): generated manual', () => {
     expect(manualEnv({ LANG: '' }, 'darwin')).toEqual({ LANG: 'en_US.UTF-8' });
   });
 
+  it('gives man a UTF-8 locale on darwin when only LC_CTYPE is set, and keeps LC_CTYPE', () => {
+    expect(manualEnv({ LC_CTYPE: 'UTF-8' }, 'darwin')).toEqual({ LC_CTYPE: 'UTF-8', LANG: 'en_US.UTF-8' });
+  });
+
   it('keeps LANG on darwin when LANG is set', () => {
     const env = { LANG: 'de_DE.UTF-8' };
     expect(manualEnv(env, 'darwin')).toBe(env);
