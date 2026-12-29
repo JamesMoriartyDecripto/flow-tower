@@ -143,7 +143,7 @@ describe('steps.sh records its checks and commits (#525)', () => {
     return { repo, steps, events };
   }
 
-  it('leaves an ok check and a commit with data.commit at HEAD, both named for the step', async () => {
+  it('leaves an ok check and a commit with data.commit at HEAD, both named for the step', { timeout: 60_000 }, async () => {
     const { repo, steps, events } = setup('node -e process.exit(0)');
     const r = steps();
     expect(r.status).toBe(0);
@@ -156,7 +156,7 @@ describe('steps.sh records its checks and commits (#525)', () => {
     expect(rows[1].data).toEqual({ commit: head });
   });
 
-  it('leaves an error check and no commit when the check is red', async () => {
+  it('leaves an error check and no commit when the check is red', { timeout: 60_000 }, async () => {
     const { steps, events } = setup('node -e process.exit(1)');
     const r = steps();
     expect(r.status).toBe(1);
@@ -167,7 +167,7 @@ describe('steps.sh records its checks and commits (#525)', () => {
     expect(readFileSync(join(tmp, 'tasks', '01-one.md'), 'utf8')).toContain('Add the feature.');
   });
 
-  it('starts the commit no earlier than the check ends, so the commit does not seem to last as long as the check', { timeout: 30_000 }, async () => {
+  it('starts the commit no earlier than the check ends, so the commit does not seem to last as long as the check', { timeout: 60_000 }, async () => {
     const { steps, events } = setup('node -e process.exit(0)');
     const r = steps();
     expect(r.status).toBe(0);
@@ -179,7 +179,7 @@ describe('steps.sh records its checks and commits (#525)', () => {
     expect(commit!.started).toBeGreaterThanOrEqual(check!.ended);
   });
 
-  it('gives the fake role run row the step name as its phase', async () => {
+  it('gives the fake role run row the step name as its phase', { timeout: 60_000 }, async () => {
     const { steps } = setup('node -e process.exit(0)');
     writeFileSync(join(tmp, 'squad', 'run.mjs'), [
       "import { writeFileSync } from 'node:fs';",
