@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 - The unattended squad runner recovers instead of stopping at the first problem (#559). A red step runs once more with its failure in the task; still red, the architect plans the remaining work once. A verifier HOLD becomes one fix step, then review, security and verifier run again. The limits on cost and time are the same.
 - The squad's verifier gives its evidence for each criterion, and a criterion without evidence is a HOLD (#559).
+- The unattended runner's reviewers see the whole change, each changed file in full and the local files it imports; before, they saw only the diff of the `review` folders (#559). `pack.mjs --context` does the same by hand.
+- A review finding needs a proof and must come from the change. The runner gives the reviewers and the judge the findings dropped in earlier rounds, so one comes back only with new evidence (#559).
+- A review pack over its size limit leaves out only the files that do not fit, and names them, instead of dropping every full file (#559).
 
 ## [0.23.0] - 2026-12-28
 

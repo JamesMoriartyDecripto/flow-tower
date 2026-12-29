@@ -134,8 +134,8 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
 9. **Review and security**, one request each with the code packed, **started together**: they are independent and
    read-only, so you wait for the slower one, not for both in a row. Each run has its own log and ledger line.
    ```bash
-   node tools/squad/pack.mjs --role reviewer --issue <n> --repo ../wt-<n> --files <changed files> > /tmp/<n>-review.md
-   node tools/squad/pack.mjs --role security --issue <n> --repo ../wt-<n> --files <changed files>,<guards it relies on> > /tmp/<n>-security.md
+   node tools/squad/pack.mjs --role reviewer --issue <n> --repo ../wt-<n> --context > /tmp/<n>-review.md
+   node tools/squad/pack.mjs --role security --issue <n> --repo ../wt-<n> --context --files <guards it relies on> > /tmp/<n>-security.md
    node tools/squad/run.mjs --model <reviewer> --role reviewer --node quality.reviewer --task /tmp/<n>-review.md --issue <n> --repo ../wt-<n> > /tmp/<n>-review.out 2> /tmp/<n>-review.err &
    node tools/squad/run.mjs --model <security> --role security --node quality.security --task /tmp/<n>-security.md --issue <n> --repo ../wt-<n> > /tmp/<n>-security.out 2> /tmp/<n>-security.err &
    wait
