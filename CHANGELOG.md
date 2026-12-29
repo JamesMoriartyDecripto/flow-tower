@@ -33,7 +33,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Fixed
 
-- Analysis works on disks that ignore case, the default on macOS and Windows: two of its files had names that differed only in the first letter, so its figures could fail to load (#573). A test now refuses such names.
+- Trace and Analysis open on macOS (#573). In v0.23.0 they gave an empty page there: two files had names that differed only in the first letter, and the disk of a Mac ignores case by default. Windows ignores case too, but was not tried. A test now refuses such names.
 - The full check passes on macOS: the squad scripts run when their path goes through a link, as in the macOS temp folder, `flow-tower help` prints no locale warning, and a roadmap is counted once (#573).
 - The PDF counts as agents the nodes of type `agent`, like the rest of the app. The summary, the cover and the facts of each layer counted only the nodes linked to the `agents:` section, so a tower without one showed 0 (#567).
 
