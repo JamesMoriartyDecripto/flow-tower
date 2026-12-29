@@ -80,7 +80,7 @@ Usage
                                                         macOS) so hooks always reach it and no event is lost
 
   Directories are scanned recursively for *.tower.yaml. Several projects open as a library.
-  serve, validate, audit and export --pdf also take a name (case-insensitive): an example (flow-tower copy --list),
+  Bare tower arguments, serve, validate, audit and export --pdf also take a name (case-insensitive): an example (flow-tower copy --list),
   a library folder or a tower file (flow-tower library list). A path that exists always wins over a name.
   Live events: POST JSON to http://127.0.0.1:<port>/api/events (see docs/realtime.md).
 
