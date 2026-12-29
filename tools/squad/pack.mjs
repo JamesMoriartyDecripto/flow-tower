@@ -119,22 +119,17 @@ function fileBlocks(list) {
   });
 }
 
-// A file --context adds must be a regular file of the repo that reads as text; any other is skipped, not an error.
 function contextFile(p) {
-  let abs;
-  let rel;
   try {
     if (!lstatSync(join(REPO, p)).isFile()) return null;
-    ({ abs, rel } = inRepo(p));
+    const { abs, rel } = inRepo(p);
+    const text = readFileSync(abs, 'utf8');
+    return text.includes('\0') ? null : { rel, text };
   } catch {
     return null;
   }
-  const text = readFileSync(abs, 'utf8');
-  return text.includes('\0') ? null : { rel, text };
 }
 
-// --context: the --files, then the changed files that still exist, then the local files those import (one step).
-// Each group is smallest first and each path is listed once.
 function contextPaths(requested, changed) {
   const tracked = new Set(git('ls-files', '-z').split('\0'));
   const named = [...new Set(requested.map((p) => inRepo(p).rel))];
@@ -248,19 +243,30 @@ const bytes = (s) => Buffer.byteLength(s, 'utf8');
 const fixed = bytes(head) + bytes(diffHead) + bytes(diffTail);
 const withDiff = fixed + bytes(diffRaw);
 
+const wholeDiff = head + diffHead + diffRaw + diffTail;
+const reserve = bytes(filesPart([], order));
 let out;
 let warned = false;
 if (withDiff + bytes(filesPart(order, [])) <= limit) {
-  out = head + diffHead + diffRaw + diffTail + filesPart(order, []);
-} else if (withDiff <= limit) {
+  out = wholeDiff + filesPart(order, []);
+} else if (withDiff + reserve <= limit) {
+  // The reserve counts every name in the Left out line, so the output stays under the limit once files are taken.
+  const room = limit - withDiff - reserve;
   const chosen = [];
+  let used = 0;
   for (const i of order) {
-    const others = order.filter((j) => j !== i && !chosen.includes(j));
-    if (withDiff + bytes(filesPart([...chosen, i], others)) <= limit) chosen.push(i);
+    const size = bytes(blocks[i]) + 1;
+    if (size <= room - used) {
+      chosen.push(i);
+      used += size;
+    }
   }
   const left = order.filter((i) => !chosen.includes(i));
   warned = left.length > 0;
-  out = head + diffHead + diffRaw + diffTail + filesPart(chosen, left);
+  out = wholeDiff + filesPart(chosen, left);
+} else if (withDiff <= limit) {
+  warned = true;
+  out = wholeDiff;
 } else {
   // Cut the diff at the byte budget; the marker says how much was left out.
   warned = true;

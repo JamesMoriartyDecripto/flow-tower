@@ -151,6 +151,8 @@ describe('squad pack (#169)', () => {
     expect(r.stdout).toContain('+export const b = 3;');
     expect(r.stdout).not.toContain('[… cut');
     expect(r.stdout).not.toContain('### src/a.ts');
+    expect(r.stdout).not.toContain('## Files');
+    expect(Buffer.byteLength(r.stdout, 'utf8')).toBeLessThanOrEqual(smallestKb * 1024);
     expect(r.stderr).toContain('trimmed to fit');
   });
 });
