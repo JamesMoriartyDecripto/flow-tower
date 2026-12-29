@@ -69,7 +69,7 @@ agents:
     model: google/gemini-4-carbon
     harness: { provider: openrouter, runner: run.mjs, mode: loop, read_only: true }
     files: [roles/lead-judge.md]
-    meta: { why: "18/18 keep/drop decisions on real review findings in the #447 benchmark (Sonnet 5.5: 15/18, one critical finding dropped), about 5 cents per round" }
+    meta: { why: "18/18 keep/drop decisions on real review findings in the #447 benchmark (Sonnet 5.5: 15/18, one critical finding dropped); in the unattended runner a round costs about 40 cents, since it reads the code in 6 to 14 steps (13 real runs, 0.21 to 0.77 USD, #559)" }
   researcher:
     runtime: laptop
     name: Researcher
