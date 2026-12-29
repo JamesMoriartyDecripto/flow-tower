@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -38,6 +38,12 @@ describe('local server record (#187)', () => {
     writeLocalServer({ home, url: 'http://127.0.0.1:5434', pid: process.pid });
     expect(localServerUrl({ env: {}, home })).toBe('http://127.0.0.1:5434');
     expect(JSON.parse(readFileSync(join(home, 'local-servers', '5434.json'), 'utf8'))).toMatchObject({ url: 'http://127.0.0.1:5434', pid: process.pid });
+  });
+
+  it.skipIf(process.platform === 'win32')('keeps the records folder owner only (0700)', () => {
+    const home = newHome();
+    writeLocalServer({ home, url: 'http://127.0.0.1:5434', pid: process.pid });
+    expect(statSync(join(home, 'local-servers')).mode & 0o777).toBe(0o700);
   });
 
   it('reads undefined when the recorded pid is dead', async () => {

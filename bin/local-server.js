@@ -81,7 +81,8 @@ export function portAnswers(url) {
 /** Records the url, pid and served entries of a server this process runs, in its own file for its port. Never throws. */
 export function writeLocalServer({ home = userHome(process.env), url, pid, instance, entries = [], service = false }) {
   try {
-    mkdirSync(recordsDir(home), { recursive: true });
+    // Owner only: `stop` trusts the records, so no other account may list or add one.
+    mkdirSync(recordsDir(home), { recursive: true, mode: 0o700 });
     // The file names a local port and a pid, nothing secret, but it is still the user's own: owner only.
     writeFileSync(join(recordsDir(home), `${new URL(url).port}.json`), JSON.stringify({ url, pid, instance, service, startedAt: new Date().toISOString(), entries }), { mode: 0o600 });
   } catch { /* read-only home: emit falls back to the default url */ }

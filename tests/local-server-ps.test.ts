@@ -157,7 +157,7 @@ describe('ps command (#565)', () => {
     const table = await ps(home);
     expect(table.status).toBe(0);
     expect(table.stdout).toBe('');
-    expect(table.stderr).toBe(`port ${new URL(url).port} is in use, but cannot be checked: a server started by an older flow-tower, or another program\n`);
+    expect(table.stderr).toBe(`port ${new URL(url).port} is in use, but cannot be checked: a server started by an older flow-tower, with --ingest-only or on a network address, or another program\n`);
 
     const json = await ps(home, '--json');
     expect(JSON.parse(json.stdout)).toEqual([]);

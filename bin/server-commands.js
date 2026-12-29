@@ -13,7 +13,7 @@ function printTable(rows) {
   console.log(['PORT'.padEnd(7) + 'STARTED'.padEnd(26) + 'ENTRIES', ...rows.map((s) => s.port.padEnd(7) + s.startedAt.padEnd(26) + s.entries.join(' '))].join('\n'));
 }
 
-const uncheckedPhrase = (port) => `port ${port} is in use, but cannot be checked: a server started by an older flow-tower, or another program`;
+const uncheckedPhrase = (port) => `port ${port} is in use, but cannot be checked: a server started by an older flow-tower, with --ingest-only or on a network address, or another program`;
 
 /**
  * `flow-tower ps`: the servers this user folder records and that answer as recorded (#565). Prints a table,
