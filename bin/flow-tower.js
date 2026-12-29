@@ -424,7 +424,7 @@ try {
   throw err;
 }
 // Record where this server listens (#187), so emit and simulate in this user folder find it without --url.
-recordLocalServer({ env, bindHost, port: values.port });
+recordLocalServer({ env, bindHost, port: values.port, entries });
 // Show the URL in the banner too: with strictPort it is always the port the user asked for.
-console.log(`\n  FLOW//TOWER  http://${bindHost}:${values.port}  ${entries.join('  ')}${hub ? '  [hub]' : ''}${ingestOnly ? '  [ingest-only]' : ''}\n`);
+console.log(`\n  FLOW//TOWER  http://${bindHost}:${values.port}  ${entries.join('  ')}${hub ? '  [hub]' : ''}${ingestOnly ? '  [ingest-only]' : ''}\n  stop this server: ${cliName()} stop ${values.port}\n`);
 server.printUrls();
