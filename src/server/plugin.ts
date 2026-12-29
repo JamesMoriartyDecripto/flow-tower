@@ -11,6 +11,7 @@ import { createEventHub, EVENTS_EVENT } from './events.ts';
 import { createSatellites } from './satellites.ts';
 import { checkForUpdate, updateCheckDisabled, versionPayload, UPDATE_COMMAND, type UpdateInfo } from './update.ts';
 import { versionCheckHandler } from './version-check.ts';
+import { identityHandler } from './identity.ts';
 import { VOICE_DEFAULTS, voiceHandler } from './voice.ts';
 import { voiceStore } from './voice-memory.ts';
 import { userHome, warnIfInRepo } from './home.ts';
@@ -282,6 +283,7 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
         set: (u) => { update = u; },
       });
       server.middlewares.use('/api/version/check', versionCheck);
+      server.middlewares.use('/api/identity', identityHandler({ hub: hubOpts.hub, pid: process.pid, instance: () => env.FLOW_TOWER_INSTANCE }));
       server.middlewares.use('/api/version', (req, res) => {
         if (crossSite(req)) return send(res, 403, { error: 'cross-site requests are refused' });
         // The update command embeds this checkout's absolute path: a remote viewer has no use for it.

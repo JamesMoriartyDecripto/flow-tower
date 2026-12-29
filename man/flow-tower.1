@@ -10,6 +10,8 @@ Commands
   Serve
     serve          serve towers in the browser (bare paths work too)
     library        your towers: library add|list|remove; --with-examples
+    ps             list the running servers; --json for machine output
+    stop           stop a running server: the only one, a port, or --all
   Towers
     validate       check tower files; --json for machine output
     audit          lint towers and print findings; --json for machine output
@@ -91,6 +93,36 @@ flow-tower library
 
   Parameters
     --with-examples  also list the example towers
+
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
+
+flow-tower ps
+  Serve: list the running servers; --json for machine output
+
+  usage: flow-tower ps [--json]
+
+  Examples
+    flow-tower ps
+    flow-tower ps --json
+
+  Parameters
+    --json  print the servers as JSON
+
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
+
+flow-tower stop
+  Serve: stop a running server: the only one, a port, or --all
+
+  usage: flow-tower stop [<port> | --all]
+
+  Examples
+    flow-tower stop
+    flow-tower stop 5318
+    flow-tower stop --all
+
+  Parameters
+    <port>  stop the server on this port
+    --all   stop every recorded server
 
   Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 

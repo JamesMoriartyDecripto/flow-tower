@@ -30,6 +30,20 @@ export const COMMANDS = [
     docs: 'docs/getting-started.md',
   },
   {
+    name: 'ps', group: 'Serve', summary: 'list the running servers; --json for machine output',
+    usage: 'usage: flow-tower ps [--json]',
+    examples: ['flow-tower ps', 'flow-tower ps --json'],
+    params: [['--json', 'print the servers as JSON']],
+    docs: 'docs/getting-started.md',
+  },
+  {
+    name: 'stop', group: 'Serve', summary: 'stop a running server: the only one, a port, or --all',
+    usage: 'usage: flow-tower stop [<port> | --all]',
+    examples: ['flow-tower stop', 'flow-tower stop 5318', 'flow-tower stop --all'],
+    params: [['<port>', 'stop the server on this port'], ['--all', 'stop every recorded server']],
+    docs: 'docs/getting-started.md',
+  },
+  {
     name: 'validate', group: 'Towers', summary: 'check tower files; --json for machine output',
     usage: 'usage: flow-tower validate <file.tower.yaml | dir>... [--json]',
     examples: ['flow-tower validate dev-squad --json', 'flow-tower validate ./my.tower.yaml'],

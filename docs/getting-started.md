@@ -34,6 +34,24 @@ name, and two towers of your library with the same name are printed, never guess
 `flow-tower --help` lists the commands, `flow-tower <command> --help` shows the examples and parameters of one, and
 `flow-tower help` opens the full manual.
 
+### Running servers
+
+A tower stays open until you press Ctrl+C in its terminal. From any other one:
+
+```bash
+flow-tower ps              # port, start time and towers of each running server (--json for scripts)
+flow-tower stop            # the only one; with more than one it stops none and lists them
+flow-tower stop 5318       # the one on this port
+flow-tower stop --all      # all of them
+```
+
+`stop` ends a server only after the server itself has confirmed who it is. One it cannot check is named and left
+alone, and `stop` exits 1 when that is the one you asked for: another program on that port, a server started before
+this version, or one that runs with `--ingest-only` or on a network address. Stop those from their own terminal.
+A server kept running by `flow-tower service` may be started again by the system: `flow-tower service uninstall` ends it.
+
+### If the command does not work
+
 - **`EACCES` on `npm link`:** your Node belongs to the system. Do not use `sudo`: install Node with a version
   manager, or give npm a folder of yours ([npm's guide](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally)).
 - **`flow-tower` not found after `npm link`:** the folder printed by `npm prefix -g` (its `bin` folder on Linux

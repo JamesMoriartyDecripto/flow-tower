@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 - A tower opens by its name from any folder (#562): `flow-tower dev-squad`, and the same for `serve`, `validate`, `audit` and `export --pdf`. Your library is searched first, then the examples; a path that exists always wins.
 - Help for every command and a manual (#563): `flow-tower <command> --help` shows that command's examples, parameters and docs page, and `flow-tower help` opens the manual. A mistyped command is answered with the close one (`Did you mean: flow-tower validate?`), and `emit` typed by hand with nothing to send prints its usage instead of ending without a word.
+- `flow-tower ps` lists the servers running on this computer and `flow-tower stop` ends the only one, the one on a port, or `--all` (#565). A server is stopped only after it confirms who it is; another program, or a server started by an older version, is named and left alone. The line printed at start says how to stop that server.
 
 ### Changed
 

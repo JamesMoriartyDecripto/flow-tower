@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import { senderConfig } from './config-file.js';
 import { withStreamSession } from './stream-context.js';
 import { localServerUrl, recordLocalServer } from './local-server.js';
+import { psCommand, stopCommand } from './server-commands.js';
 import { findTsCommand, runTsCommand } from './commands.js';
 import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
@@ -103,6 +104,15 @@ if (values.version) {
 if (typedPositionals.length === 0) {
   console.log(overview());
   process.exit(1);
+}
+
+if (typedPositionals[0] === 'ps') {
+  await psCommand({ json: values.json, env });
+  process.exit(0);
+}
+
+if (typedPositionals[0] === 'stop') {
+  process.exit(await stopCommand({ args: typedPositionals.slice(1), all: values.all, env }));
 }
 
 const { args: positionals, problems } = resolveTowerArgs(typedPositionals, { pdf: values.pdf });
@@ -424,7 +434,7 @@ try {
   throw err;
 }
 // Record where this server listens (#187), so emit and simulate in this user folder find it without --url.
-recordLocalServer({ env, bindHost, port: values.port });
+recordLocalServer({ env, bindHost, port: values.port, entries });
 // Show the URL in the banner too: with strictPort it is always the port the user asked for.
-console.log(`\n  FLOW//TOWER  http://${bindHost}:${values.port}  ${entries.join('  ')}${hub ? '  [hub]' : ''}${ingestOnly ? '  [ingest-only]' : ''}\n`);
+console.log(`\n  FLOW//TOWER  http://${bindHost}:${values.port}  ${entries.join('  ')}${hub ? '  [hub]' : ''}${ingestOnly ? '  [ingest-only]' : ''}\n  stop this server: ${cliName()} stop ${values.port}\n`);
 server.printUrls();
