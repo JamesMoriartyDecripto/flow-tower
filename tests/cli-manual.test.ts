@@ -35,7 +35,7 @@ describe('cli manual (#563): generated manual', () => {
   it('keeps the roff manual free of man warnings', { timeout: 30_000 }, () => {
     const probe = spawnSync('man', ['--version'], { encoding: 'utf8' });
     if (probe.error) return;
-    const r = spawnSync('man', ['-l', '-E', 'UTF-8', MAN], { encoding: 'utf8', env: cleanEnv({ MANWIDTH: '80' }) });
+    const r = spawnSync('man', [MAN], { encoding: 'utf8', env: cleanEnv({ MANWIDTH: '80' }) });
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
