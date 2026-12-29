@@ -2,11 +2,11 @@
 // node tools/squad/runner.mjs [--once] [--issue <n>] [--repo <path>] [--dry-run]
 // One runner per home folder: a lock file holds the pid, so two runners never claim from the same queue at once.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { env, argv, exit } from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { loadConfig, taskRules } from './config.mjs';
 import { envWithoutKey, makeDeps } from './runner-deps.mjs';
 import { makeGh } from './runner-gh.mjs';
@@ -242,6 +242,10 @@ async function main(args) {
 }
 
 // Run directly, not imported: tests import the helpers above without starting a loop.
-if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
+// The realpath check means a symlinked path to this file still counts as the script.
+const isMain = (() => {
+  try { return realpathSync(argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+})();
+if (isMain) {
   main(argv.slice(2)).then((code) => { exit(code); }, (e) => { console.error(e.message); exit(1); });
 }

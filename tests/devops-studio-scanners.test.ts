@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, chmodSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, chmodSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +20,7 @@ const reports: Record<string, unknown> = {
 const gitleaksReport = JSON.stringify([{ File: 'a.env', StartLine: 2, Line: 'LINE-VALUE', RuleID: 'aws-key', Commit: 'abc', Secret: 'SECRET-VALUE', Match: 'MATCH-VALUE' }]);
 
 function setup() {
-  const tmp = mkdtempSync(join(tmpdir(), 'scanners-'));
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'scanners-')));
   const bin = join(tmp, 'bin');
   mkdirSync(bin);
   const fake = (name: string, body: string) => {

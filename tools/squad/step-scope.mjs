@@ -3,9 +3,9 @@
 // which steps are already done, and which foreign files a step touched. The functions are pure: git runs only in the CLI.
 // node tools/squad/step-scope.mjs <subcommand> ...   (see USAGE)
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
 import { matchesEntry, parseFiles } from './files-check.mjs';
 
@@ -224,8 +224,11 @@ function main(args) {
   throw new Error(USAGE);
 }
 
-// Runs as the CLI only when executed directly, so the tests can import the functions.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Run directly, not imported: the realpath check means a symlinked path to this file still counts as the script.
+const isMain = (() => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+})();
+if (isMain) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (e) {

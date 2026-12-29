@@ -133,12 +133,23 @@ export function manual() {
 }
 
 /**
+ * The environment for man. macOS man prints a warning before the text when no locale is set, and LC_CTYPE alone
+ * does not stop it. So on darwin with LC_ALL and LANG unset or empty it adds LANG=en_US.UTF-8, and LC_CTYPE is
+ * passed on as it is. Every other case gets env unchanged.
+ */
+export function manualEnv(env, platform) {
+  const unset = (v) => v === undefined || v === '';
+  if (platform !== 'darwin' || !unset(env.LC_ALL) || !unset(env.LANG)) return env;
+  return { ...env, LANG: 'en_US.UTF-8' };
+}
+
+/**
  * Shows the roff manual with man on a terminal that takes it (not a pipe, TERM=dumb or Windows). False when
  * man could not run, so the caller prints the plain text instead.
  */
 export function openManual(manPath, { stream = process.stdout, env = process.env, platform = process.platform } = {}) {
   if (!stream.isTTY || env.TERM === 'dumb' || platform === 'win32' || !existsSync(manPath)) return false;
-  return spawnSync('man', [manPath], { stdio: 'inherit' }).status === 0;
+  return spawnSync('man', [manPath], { stdio: 'inherit', env: manualEnv(env, platform) }).status === 0;
 }
 
 /**

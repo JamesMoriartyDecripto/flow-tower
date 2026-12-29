@@ -3,8 +3,8 @@
 // the step's changes, else the step is RED with the paths that are missing.
 // node tools/squad/files-check.mjs <task.md> <base-rev> [repo]
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const USAGE = 'usage: node tools/squad/files-check.mjs <task.md> <base-rev> [repo]\n'
   + '       node tools/squad/files-check.mjs --gaps <report.txt>';
@@ -113,7 +113,10 @@ function main(args) {
   return 0;
 }
 
-// Runs as the CLI only when executed directly, so the tests can import the functions.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Run directly, not imported: the realpath check means a symlinked path to this file still counts as the script.
+const isMain = (() => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+})();
+if (isMain) {
   process.exitCode = main(process.argv.slice(2));
 }

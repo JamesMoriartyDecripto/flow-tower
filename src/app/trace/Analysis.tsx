@@ -21,7 +21,7 @@ import { agentHues, runDots } from './costRows';
 import { callRates, contextLines } from './modelCalls';
 import { Head } from './board/Head';
 import { Tiles } from './board/Tiles';
-import { tiles } from './board/tiles';
+import { tiles } from './board/tileModel';
 import { TimeChart } from './board/TimeChart';
 import { MoneyFlow } from './board/MoneyFlow';
 import { TriesChart } from './board/TriesChart';
