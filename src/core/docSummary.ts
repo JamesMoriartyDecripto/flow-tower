@@ -121,7 +121,7 @@ export function docSummary(ws: Workspace, towerId: string, depths: Map<string, n
       layers++;
       for (const n of l.nodes) {
         nodes++;
-        if (n.agent) agents++;
+        if (n.type === 'agent') agents++;
         if (n.type === 'human' || n.ops.approval) humans++;
         byType.set(n.type, (byType.get(n.type) ?? 0) + 1);
         byStatus.set(n.status, (byStatus.get(n.status) ?? 0) + 1);

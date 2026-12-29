@@ -28,6 +28,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - A review finding needs a proof and must come from the change. The runner gives the reviewers and the judge the findings dropped in earlier rounds, so one comes back only with new evidence (#559).
 - A review pack over its size limit leaves out only the files that do not fit, and names them, instead of dropping every full file (#559).
 
+### Fixed
+
+- The PDF counts as agents the nodes of type `agent`, like the rest of the app. The summary, the cover and the facts of each layer counted only the nodes linked to the `agents:` section, so a tower without one showed 0 (#567).
+
 ## [0.23.0] - 2026-12-28
 
 ### Added
