@@ -271,7 +271,7 @@ own repair each. A fix step or a step of the new plan that is red twice, or a se
 **Label the issue `squad:go` again and it goes on from its green commits** (#559). The runner keeps the plan, the tasks,
 the dropped findings and the fix rounds already used in the user folder (`squad-runner/state/`). It clears uncommitted edits,
 skips the committed steps and runs what is missing. The issue's cost so far still counts against `usdPerIssue`.
-It starts over when the title or the text of the issue changed, when no step was committed, or when you removed the worktree.
+It starts over when the title, the text or the `bug` label of the issue changed, when no step was committed, or when you removed the worktree.
 
 A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not release a sensitive fix round.
 
