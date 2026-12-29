@@ -46,7 +46,8 @@ flow-tower stop --all      # all of them
 ```
 
 `stop` ends a server only after the server itself has confirmed who it is. One it cannot check is named and left
-alone, with exit 1: another program on that port, a server started before this version, or one with `--ingest-only`.
+alone, and `stop` exits 1 when that is the one you asked for: another program on that port, a server started before
+this version, or one that runs with `--ingest-only` or on a network address. Stop those from their own terminal.
 A server kept running by `flow-tower service` may be started again by the system: `flow-tower service uninstall` ends it.
 
 ### If the command does not work
