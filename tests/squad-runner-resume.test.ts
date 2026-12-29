@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { makeDeps } from '../tools/squad/runner-deps.mjs';
+import { issueKey } from '../tools/squad/runner-recover.mjs';
 import { workIssue } from '../tools/squad/runner-core.mjs';
 
 type Call = { cmd: string; args: string[] };
@@ -11,7 +12,6 @@ const VERDICT = (v: string) => JSON.stringify({ verdict: v, findings: [] });
 const FAKE_GH = { claim() {}, comment() {}, fail() {}, done() {}, draftPr() {} };
 const tmp = () => mkdtempSync(join(tmpdir(), 'squad-resume-'));
 
-// Pack succeeds, the security pass approves, and the reviewer answers the given texts in order.
 function reviewerSetup(reviewerAnswers: string[]) {
   const home = tmp();
   const repo = tmp();
@@ -188,6 +188,57 @@ describe('resumable worktree', () => {
     const deps = makeDeps({ repo, home: tmp(), exec: live, runner: '/runner', gh: FAKE_GH });
     const wt = await deps.worktree({ number: 7, title: 'Fix the thing!' }, true);
     expect(wt.resumed).toBe(false);
+  });
+});
+
+describe('resumed worktree drops ignored task files', () => {
+  const realExec = (cmd: string, args: string[], opts?: any) => {
+    if (args.includes('fetch')) return { status: 0, stdout: '', stderr: '' };
+    try {
+      const stdout = execFileSync(cmd, args, { encoding: 'utf8', env: opts?.env, timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] });
+      return { status: 0, stdout, stderr: '' };
+    } catch (e: any) {
+      return { status: e.status ?? 1, stdout: String(e.stdout ?? ''), stderr: String(e.stderr ?? '') };
+    }
+  };
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
+
+  it('removes the ignored task folder of the issue and keeps other ignored files', { timeout: 60_000 }, async () => {
+    const repo = join(tmp(), 'flow-tower');
+    mkdirSync(repo, { recursive: true });
+    git(repo, 'init', '-q');
+    writeFileSync(join(repo, '.gitignore'), 'tools/squad/tasks/\ndeps/\n');
+    writeFileSync(join(repo, 'a.txt'), 'a');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-q', '-m', 'base');
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const path = join(dirname(repo), 'flow-tower-squad', '7');
+    git(repo, 'worktree', 'add', '-q', '-B', 'squad/7-fix-the-thing', path, 'origin/main');
+    writeFileSync(join(path, 'b.txt'), 'b');
+    git(path, 'add', '.');
+    git(path, 'commit', '-q', '-m', 'coder work');
+    mkdirSync(join(path, 'tools', 'squad', 'tasks', '7'), { recursive: true });
+    writeFileSync(join(path, 'tools', 'squad', 'tasks', '7', '91-review-fixes.md'), 'old fix');
+    mkdirSync(join(path, 'deps'));
+    writeFileSync(join(path, 'deps', 'x.txt'), 'dep');
+    const deps = makeDeps({ repo, home: tmp(), exec: realExec, runner: '/runner', gh: FAKE_GH });
+    const wt = await deps.worktree({ number: 7, title: 'Fix the thing!' }, true);
+    expect(wt.resumed).toBe(true);
+    expect(existsSync(join(path, 'tools', 'squad', 'tasks', '7', '91-review-fixes.md'))).toBe(false);
+    expect(existsSync(join(path, 'deps', 'x.txt'))).toBe(true);
+  });
+});
+
+describe('issue key', () => {
+  const issue = { title: 'Add x', body: 'Body.', labels: [] as { name: string }[] };
+
+  it('changes when the bug label is added to a title with no type', () => {
+    expect(issueKey({ ...issue, labels: [{ name: 'bug' }] })).not.toBe(issueKey(issue));
+  });
+
+  it('stays the same when an unrelated label is added', () => {
+    expect(issueKey({ ...issue, labels: [{ name: 'docs' }] })).toBe(issueKey(issue));
   });
 });
 
