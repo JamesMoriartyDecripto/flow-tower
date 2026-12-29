@@ -9,12 +9,13 @@ import { auditNesting, auditTower, inventory, type Finding, type Inventory } fro
 import { loadLibrary } from '../core/loader.ts';
 import { modelFit, type ModelFit } from '../core/roles.ts';
 import type { ResolvedTower, Workspace } from '../core/types.ts';
+import { usageOf } from '../../bin/help-table.js';
 
 const args = argv.slice(2);
 const json = args.includes('--json');
 const entries = args.filter((a) => a !== '--json');
 if (!entries.length) {
-  console.error('usage: flow-tower audit <file.tower.yaml | dir>... [--json]');
+  console.error(usageOf('audit'));
   exit(2);
 }
 

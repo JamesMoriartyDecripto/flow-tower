@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { COMMANDS, GROUPS } from './help-table.js';
+import { resolveTowerArgs } from './tower-resolver.js';
 
 const HELP_FLAGS = ['--help', '-h'];
 const CLOSE_EDITS = 2;
@@ -24,15 +25,17 @@ function editDistance(a, b) {
 }
 
 /**
- * The stderr line for a mistyped command word, or undefined. Only a word that is not a command, not a path that
- * exists and has exactly one command within two edits is a typo; anything else is left to tower resolution.
+ * The stderr line for a mistyped command word, or undefined. Only a word that is not a command and not a path that
+ * exists is a typo: with exactly one command within two edits it names that command; after `help` any other
+ * such word is an unknown command. Anything else is left to tower resolution.
  */
 export function mistypedCommand(args) {
   const word = args[0] === 'help' ? args[1] : args[0];
   if (!word || word.startsWith('-') || isCommand(word) || existsSync(word)) return undefined;
   const close = COMMANDS.filter((c) => editDistance(word, c.name) <= CLOSE_EDITS);
-  if (close.length !== 1) return undefined;
-  return `unknown command "${word}": did you mean "${close[0].name}"?`;
+  if (close.length === 1) return `unknown command "${word}": did you mean "${close[0].name}"?`;
+  const isTower = resolveTowerArgs([word]).problems.length === 0;
+  return args[0] === 'help' && !isTower ? `unknown command "${word}"` : undefined;
 }
 
 const BOLD = '\x1b[1m';

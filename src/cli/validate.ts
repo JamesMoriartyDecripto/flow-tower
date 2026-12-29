@@ -4,12 +4,13 @@
  */
 import { argv, exit } from 'node:process';
 import { loadLibrary } from '../core/loader.ts';
+import { usageOf } from '../../bin/help-table.js';
 
 const args = argv.slice(2);
 const json = args.includes('--json');
 const entries = args.filter((a) => a !== '--json');
 if (!entries.length) {
-  console.error('usage: flow-tower validate <file.tower.yaml | dir>... [--json]');
+  console.error(usageOf('validate'));
   exit(2);
 }
 
