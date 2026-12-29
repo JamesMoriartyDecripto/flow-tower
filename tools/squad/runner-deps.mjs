@@ -2,7 +2,7 @@
 // this file makes them real. Short calls go through one injected exec(cmd, args, opts) -> { status, stdout, stderr };
 // long stages (role runs, steps.sh, the reviewer run) go through stage, the same shape but async, so a deadline can stop
 // them. The tests run the whole set with fakes and never reach git, gh or OpenRouter.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -119,12 +119,26 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   // Every git call goes through here, so none of them gets the model key.
   const git = (args) => exec('git', args, { env: envWithoutKey() });
 
+  // A kept folder is resumable when it is on the issue's branch and holds at least one commit beyond origin/main.
+  // A git call that fails here means not resumable.
+  function resumable(path, branch) {
+    if (!existsSync(path)) return false;
+    const head = git(['-C', path, 'rev-parse', '--abbrev-ref', 'HEAD']);
+    if (head.status !== 0 || String(head.stdout).trim() !== branch) return false;
+    const ahead = git(['-C', path, 'rev-list', '--count', 'origin/main..HEAD']);
+    return ahead.status === 0 && Number(String(ahead.stdout).trim()) > 0;
+  }
+
   // The branch and the folder are both derived from the issue, so the same issue always names the same place.
-  function worktree(issue) {
+  function worktree(issue, resume = false) {
     const branch = `squad/${issue.number}-${slugOf(issue.title)}`;
     // Beside the repo, not under home: home holds the keys, and Flow Tower refuses to read files there.
     const parent = join(dirname(repo), `${basename(repo)}-squad`);
     const path = join(parent, String(issue.number));
+    if (resume && resumable(path, branch)) {
+      discard(path, issue.number, []);
+      return { path, branch, resumed: true };
+    }
     mkdirSync(parent, { recursive: true });
     // A failed issue keeps its worktree for inspection; a rerun is a new start, so the old folder is cleared first.
     if (existsSync(path)) git(['-C', repo, 'worktree', 'remove', '--force', path]);
@@ -133,7 +147,33 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     // A fresh worktree has no dependencies yet. The command is read from the main checkout, since the worktree's copy is the coder's to edit.
     const setup = commandArgv(loadConfig(repo).commands.setup);
     if (setup) must(exec(setup[0], setup.slice(1), { cwd: path, env: envWithoutKey(), timeout: 15 * 60 * 1000 }), 'setup');
-    return { path, branch };
+    return { path, branch, resumed: false };
+  }
+
+  // The run record lives beside the worktrees, not in them: the coder may edit the worktree. A write goes through a
+  // temporary file and a rename, so a stop mid-write never leaves half a record.
+  const stateFile = (n) => join(squadDir, 'state', `${n}.json`);
+
+  function saveRun(n, record) {
+    mkdirSync(join(squadDir, 'state'), { recursive: true });
+    const file = stateFile(n);
+    const tmpFile = `${file}.${randomUUID().slice(0, 8)}.tmp`;
+    writeFileSync(tmpFile, JSON.stringify(record));
+    renameSync(tmpFile, file);
+  }
+
+  // Null when the record is missing or is not a JSON object.
+  function savedRun(n) {
+    try {
+      const value = JSON.parse(readFileSync(stateFile(n), 'utf8'));
+      return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearRun(n) {
+    rmSync(stateFile(n), { force: true });
   }
 
   const taskFolder = (path, n) => join(path, 'tools', 'squad', 'tasks', String(n));
@@ -276,5 +316,5 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return summarize(readRuns(ledgerPath({ ...env, FLOW_TOWER_HOME: home })), n).total.cost;
   }
 
-  return { gh, role, worktree, writeTasks, steps, leftovers, changed, discard, quality, push, gate, spent, decide, now };
+  return { gh, role, worktree, saveRun, savedRun, clearRun, writeTasks, steps, leftovers, changed, discard, quality, push, gate, spent, decide, now };
 }
