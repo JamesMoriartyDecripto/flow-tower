@@ -208,6 +208,13 @@ export const COMMANDS = [
     docs: 'docs/dev-squad-harness-trial.md',
   },
   {
+    name: 'help', group: 'Setup', summary: 'the full manual, or the page of one command',
+    usage: 'usage: flow-tower help [command]',
+    examples: ['flow-tower help', 'flow-tower help serve'],
+    params: [],
+    docs: 'docs/getting-started.md',
+  },
+  {
     name: 'config', group: 'Setup', summary: 'the config files in use and the effective settings',
     usage: 'usage: flow-tower config path | show',
     examples: ['flow-tower config show', 'flow-tower config path'],
