@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { droppedList, fixTask, judgePrompt, jsonCandidates, numberFindings, parseJudgement } from '../tools/squad/runner-judge.mjs';
+import { droppedList, fixTask, fixTasks, judgePrompt, jsonCandidates, numberFindings, parseJudgement } from '../tools/squad/runner-judge.mjs';
 import { parseFiles } from '../tools/squad/files-check.mjs';
 
 const review = {
@@ -225,6 +225,48 @@ describe('fixTask', () => {
     const task = fixTask(approx, { issue: '320', round: 1 });
     if (!task) throw new Error('fixTask refused the task');
     expect(task.text.match(/^Files: .*$/m)?.[0]).toBe('Files: src/a.mjs (optional)');
+  });
+});
+
+describe('fixTasks', () => {
+  const finding = (id: string, file: string) => ({ id, file, what: `defect ${id}`, fix: 'fix it' });
+  const seven = [
+    finding('R1', 'src/a.ts:1'), finding('R2', 'src/b.ts:2'), finding('R3', 'src/a.ts:3'), finding('R4', 'src/b.ts:4'),
+    finding('R5', 'src/a.ts:5'), finding('R6', 'src/b.ts:6'), finding('R7', 'src/a.ts:7'),
+  ];
+  const filesLine = (text: string) => text.match(/^Files: .*$/m)?.[0];
+
+  it('splits seven findings on two files into three tasks, each with its own files and no finding lost', () => {
+    const tasks = fixTasks(seven, { issue: '320', round: 1, supporting: { R1: ['src/x.js'], R6: ['src/y.js'] } });
+    if (!tasks) throw new Error('fixTasks refused the round');
+    expect(tasks.map((t) => t.name)).toEqual(['91-review-fixes-1.md', '91-review-fixes-2.md', '91-review-fixes-3.md']);
+    expect(tasks.map((t) => filesLine(t.text))).toEqual([
+      'Files: src/a.ts (optional), src/x.js (optional)',
+      'Files: src/a.ts (optional), src/b.ts (optional)',
+      'Files: src/b.ts (optional), src/y.js (optional)',
+    ]);
+    const items = tasks.flatMap((t) => t.text.match(/defect R\d/g) ?? []);
+    expect(items.sort()).toEqual(seven.map((f) => f.what).sort());
+    expect(tasks[0].text).toContain('(round 1, part 1)');
+  });
+
+  it('keeps findings on one file side by side, in their given order', () => {
+    const tasks = fixTasks(seven, { issue: '320', round: 1 });
+    if (!tasks) throw new Error('fixTasks refused the round');
+    const order = tasks.flatMap((t) => t.text.match(/defect R\d/g) ?? []);
+    expect(order).toEqual(['defect R1', 'defect R3', 'defect R5', 'defect R7', 'defect R2', 'defect R4', 'defect R6']);
+  });
+
+  it('keeps the plain name for three findings, with no part in the title', () => {
+    const tasks = fixTasks(seven.slice(0, 3), { issue: '320', round: 1 });
+    if (!tasks) throw new Error('fixTasks refused the round');
+    expect(tasks.map((t) => t.name)).toEqual(['91-review-fixes.md']);
+    expect(tasks[0].text.startsWith('# 320-91: fix the kept review findings (round 1)\n')).toBe(true);
+  });
+
+  it('returns null when one finding in the last group names an unsafe file', () => {
+    const unsafe = [...seven.slice(0, 6), finding('R7', 'src/b.ts, .git/config')];
+    expect(fixTasks(unsafe, { issue: '320', round: 1 })).toBeNull();
   });
 });
 

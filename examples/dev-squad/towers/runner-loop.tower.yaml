@@ -63,8 +63,8 @@ layers:
         runtime: openrouter
         type: model
         label: Model call
-        description: "One chat completion with the role's tools, 3 minutes per call: no answer is asked once more, then the run crashes. An HTTP error ends the run. A reply with no tool call gets a nudge (use the tools, finish when done) and spends a step."
-        limits: { timeout: 3m, retries: 1 }
+        description: "One chat completion with the role's tools, 10 minutes per call, the reading of the answer included: a call that fails or runs out of time is asked once more, then the run crashes. An answer may hold 64000 tokens, which 3 minutes did not fit (#559). An HTTP error ends the run. A reply with no tool call gets a nudge (use the tools, finish when done) and spends a step."
+        limits: { timeout: 10m, retries: 1 }
         files: [squad.example.json]
       - id: tools
         runtime: laptop

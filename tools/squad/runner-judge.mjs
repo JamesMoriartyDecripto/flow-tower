@@ -1,6 +1,7 @@
 // The unattended lead's judge step (#320): numbers the reviewer's and the security auditor's findings, asks lead-judge
-// to keep or drop each one with a reason, and turns the kept ones into one fix step. These are pure functions: the
-// lead's command line does the model call and the file writes, so the same answers always give the same plan.
+// to keep or drop each one with a reason, and turns the kept ones into fix steps of at most three findings each.
+// These are pure functions: the lead's command line does the model call and the file writes, so the same answers
+// always give the same plan.
 import { taskRules } from './config.mjs';
 
 export const VERIFY = 'Verify: `run check`; `finish` with the output and a `Known gaps:` line.';
@@ -175,10 +176,10 @@ export function fixPaths(allKept, supportingFiles = []) {
 // The rules line is the project's own (rules defaults to taskRules()), the same line the planner writes.
 /**
  * @param {object[]} allKept
- * @param {{ issue: string | number, round: number, supportingFiles?: string[], rules?: string }} options
+ * @param {{ issue: string | number, round: number, part?: number, supportingFiles?: string[], rules?: string }} options
  * @returns {{ name: string, text: string } | null}
  */
-export function fixTask(allKept, { issue, round, supportingFiles = [], rules = taskRules() }) {
+export function fixTask(allKept, { issue, round, part, supportingFiles = [], rules = taskRules() }) {
   if (!Array.isArray(supportingFiles) || !supportingFiles.every(isConcreteFile)) return null;
   const inside = allKept.filter((f) => insideRepo(fileOf(f)));
   if (inside.some((f) => !isConcreteFile(fileOf(f)))) return null;
@@ -187,7 +188,7 @@ export function fixTask(allKept, { issue, round, supportingFiles = [], rules = t
   const files = fixPaths(kept, supportingFiles);
   const items = kept.map((f, i) => stripFence(`${i + 1}. ${f.file}: ${f.what} Fix: ${f.fix}${f.reason ? ` Kept because: ${f.reason}` : ''}`));
   const text = [
-    `# ${issue}-9${round}: fix the kept review findings (round ${round})`,
+    `# ${issue}-9${round}: fix the kept review findings (round ${round}${part ? `, part ${part}` : ''})`,
     '',
     rules,
     VERIFY,
@@ -204,5 +205,29 @@ export function fixTask(allKept, { issue, round, supportingFiles = [], rules = t
     `Files: ${files.map((f) => `${f} (optional)`).join(', ')}`,
     '',
   ].join('\n');
-  return { name: `9${round}-review-fixes.md`, text };
+  return { name: `9${round}-review-fixes${part ? `-${part}` : ''}.md`, text };
+}
+
+/**
+ * Groups findings by file (first appearance order), cuts them into tasks of at most three, and returns one task per group.
+ * @param {object[]} allKept
+ * @param {{ issue: string | number, round: number, supporting?: Record<string, string[]>, rules?: string }} options
+ * @returns {{ name: string, text: string }[] | null}
+ */
+export function fixTasks(allKept, { issue, round, supporting = {}, rules }) {
+  const inside = allKept.filter((f) => insideRepo(fileOf(f)));
+  if (!inside.length) return null;
+  const byFile = new Map();
+  for (const f of inside) byFile.set(fileOf(f), [...(byFile.get(fileOf(f)) ?? []), f]);
+  const ordered = [...byFile.values()].flat();
+  const groups = [];
+  for (let i = 0; i < ordered.length; i += 3) groups.push(ordered.slice(i, i + 3));
+  const tasks = groups.map((group, i) => fixTask(group, {
+    issue,
+    round,
+    part: groups.length > 1 ? i + 1 : undefined,
+    supportingFiles: group.flatMap((f) => supporting[f.id] ?? []),
+    rules,
+  }));
+  return tasks.includes(null) ? null : tasks;
 }

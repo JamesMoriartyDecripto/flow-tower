@@ -10,11 +10,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadConfig, taskRules } from './config.mjs';
 import { envWithoutKey, makeDeps } from './runner-deps.mjs';
 import { makeGh } from './runner-gh.mjs';
+import { patientGh } from './runner-gh-patient.mjs';
 import { workIssue } from './runner-core.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: node tools/squad/runner.mjs [--once] [--issue <n>] [--repo <path>] [--dry-run]';
-const ISSUE_FIELDS = 'number,title,body,labels,createdAt';
 const SIGNAL_REPORT_MS = 10000;
 // One cap for every captured stream, so a stage that prints without end cannot grow the runner's memory.
 const STAGE_MAX = 64 * 1024 * 1024;
@@ -132,8 +132,9 @@ const firstLine = (e) => String(e?.message ?? e).split('\n')[0];
 
 // The one place the deps are built: main and the tests both call it, so a dep the core needs cannot go missing here.
 // gh runs without the model key, the same as the git calls in runner-deps.mjs.
-export function buildDeps({ repo, home, exec, runner, nameWithOwner, stage }) {
-  const gh = makeGh((cmd, args, opts = {}) => exec(cmd, args, { ...opts, env: opts.env ?? envWithoutKey() }), nameWithOwner);
+export function buildDeps({ repo, home, exec, runner, nameWithOwner, stage, sleep: wait = sleep }) {
+  const plain = makeGh((cmd, args, opts = {}) => exec(cmd, args, { ...opts, env: opts.env ?? envWithoutKey() }), nameWithOwner);
+  const gh = patientGh(plain, { sleep: wait });
   return makeDeps({ repo, home, exec, runner, gh, stage });
 }
 
@@ -163,11 +164,10 @@ async function main(args) {
   const stage = (cmd, args, o = {}) => stageExec(cmd, args, { ...o, deadline, minutes: limits.minutes, onSpawn: (c) => { running = c; } });
   const deps = buildDeps({ repo, home, exec: realExec, runner: HERE, nameWithOwner, stage });
 
-  const fetchOne = (n) => JSON.parse(quietExec('gh', ['issue', 'view', String(n), '-R', nameWithOwner, '--json', ISSUE_FIELDS]).stdout);
   // --issue works an issue only when it carries squad:go, so a manual run cannot skip the queue's label rule.
   const nextIssues = () => {
     if (opts.issue === undefined) return deps.gh.queue();
-    const issue = fetchOne(opts.issue);
+    const issue = deps.gh.issue(opts.issue);
     if (!isQueued(issue.labels)) throw new Error(`#${opts.issue} is not labelled squad:go`);
     return [issue];
   };

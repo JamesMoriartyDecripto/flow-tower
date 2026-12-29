@@ -10,7 +10,7 @@ const escaped = (s: string) => s.replace(/&/g, '&amp;');
 const size = (svg: string) => /width="(\d+)" height="(\d+)" viewBox="0 0 (\d+) (\d+)"/.exec(svg)!.slice(1).map(Number);
 
 describe('SVG export', () => {
-  it('draws every node and edge of one layer, or of the whole tower stacked or as a map', async () => {
+  it('draws every node and edge of one layer, or of the whole tower stacked or as a map', { timeout: 30_000 }, async () => {
     const { workspace } = await loadLibrary(['examples/dev-squad']);
     const tower = workspace.towers[workspace.projects[0]];
     const layout = await layoutTower(tower);

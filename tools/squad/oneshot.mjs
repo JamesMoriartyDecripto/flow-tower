@@ -4,8 +4,8 @@
 
 import { DEFAULTS, styleRules, systemLine } from './config.mjs';
 
-// One long answer, not a loop: the direct call waits up to 10 min for it.
-export const ONESHOT_TIMEOUT_MS = 600_000;
+// Longest wait for one model call, its answer included: the direct call and each loop call share it.
+export const MODEL_TIMEOUT_MS = 600_000;
 
 // Prompt caching is opt-in per request and only Claude models honour it here: cache reads cost 0.1x, writes 1.25x.
 export const cacheControl = (id) => (id.startsWith('anthropic/') ? { cache_control: { type: 'ephemeral' } } : {});
