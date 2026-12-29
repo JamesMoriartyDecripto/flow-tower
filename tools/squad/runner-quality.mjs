@@ -41,9 +41,23 @@ function droppedComment(drop, byId) {
   return ['Lead judge dropped these review findings:', ...lines].join('\n');
 }
 
+// Runs the fix round saved in state.pendingFix, then records it as done. The round is saved before its steps run, so a run
+// that stops in the middle resumes with the same tasks instead of a new round with the same names.
+async function runPendingFix(ctx, state) {
+  const { deps, path, issue } = ctx;
+  const { round, tasks, decisions } = state.pendingFix;
+  const dir = await deps.writeTasks(path, issue.number, tasks);
+  const commit = await ctx.runFix(dir, tasks);
+  state.fixes = round;
+  await deps.decide(path, issue, decisions.map((d) => ({ ...d, commit })));
+  state.pendingFix = null;
+  await deps.saveRun(issue.number, state);
+}
+
 export async function qualityRounds(ctx, state) {
   const { deps, run, path, issue, limits, evidence } = ctx;
   const n = issue.number;
+  if (state.pendingFix) await runPendingFix(ctx, state);
   for (;;) {
     await run.guard();
     const brief = state.dropped.length
@@ -91,12 +105,10 @@ export async function qualityRounds(ctx, state) {
     // A finding whose files are all outside the repository leaves nothing to fix in place, so the issue stops.
     const fixes = fixTasks(kept, { issue: n, round, supporting: j.supporting, rules: limits.rules });
     if (!fixes) stop('kept findings name no safe file inside the repository');
-    const fixDir = await deps.writeTasks(path, n, fixes);
-    const commit = await ctx.runFix(fixDir, fixes);
-    state.fixes = round;
     // Only a finding inside the repository reaches the coder (fixTask leaves the others out), so only those count as fixed.
     const inRepo = kept.filter((f) => fixPaths([f]).length > 0);
-    await deps.decide(path, issue, decisionsFor(inRepo, q.runs, 'fixed', commit));
+    state.pendingFix = { round, tasks: fixes, decisions: decisionsFor(inRepo, q.runs, 'fixed') };
     await deps.saveRun(n, state);
+    await runPendingFix(ctx, state);
   }
 }
