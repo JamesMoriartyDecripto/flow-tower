@@ -11,8 +11,9 @@ import { userHome } from '../core/secrets.ts';
 import { openHistory } from '../server/history/db.ts';
 import { COLUMNS, createHistory, RETENTION, userFilter } from '../server/history/store.ts';
 import type { DatabaseSync } from 'node:sqlite';
+import { usageOf } from '../../bin/help-table.js';
 
-const USAGE = 'usage: flow-tower history export [--user <u>] | delete --user <u> | info';
+const USAGE = usageOf('history');
 
 /**
  * `--user <u>`: presence is what matters, because the empty string is a real value (rows with no user).

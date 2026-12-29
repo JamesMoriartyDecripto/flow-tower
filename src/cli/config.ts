@@ -11,8 +11,9 @@ import { existsSync } from 'node:fs';
 import { exit, env } from 'node:process';
 import { parseArgs } from 'node:util';
 import { configPaths, effective, loadConfig, placeholderHosts, type ConfigFlags, type EffectiveSettings } from '../server/config.ts';
+import { usageOf } from '../../bin/help-table.js';
 
-const USAGE = 'usage: flow-tower config path | show';
+const USAGE = usageOf('config');
 
 /** A token is never printed in full: the shape is enough to tell "there is one" from "there is none". */
 const redact = (token: string | undefined) => (token === undefined ? undefined : 'ft_…redacted');

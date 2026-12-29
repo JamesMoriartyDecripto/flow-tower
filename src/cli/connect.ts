@@ -19,15 +19,14 @@ import { writeUserConfig } from '../server/user-config.ts';
 import { wiredHarnesses } from './hooks.ts';
 import { machineId } from './machine-id.ts';
 import { cliName, OTHER_MACHINE_CLI } from '../../bin/cli-name.js';
+import { usageOf } from '../../bin/help-table.js';
 import { localServerUrl } from '../../bin/local-server.js';
 
 // Read once, the way bin/flow-tower.js and plugin.ts do: the heartbeat names the version the relay sends.
 const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const VERSION = (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version: string }).version;
 
-const USAGE = 'usage: flow-tower connect <hub-url> [--token <token>] [--machine <name>] [--user <name>]\n\n'
-  + 'Without --token, a tailnet hub mints one for an allowed viewer.\n'
-  + 'The token is written to the user folder\'s config.json and never printed.';
+const USAGE = usageOf('connect');
 /** One heartbeat, then the command is over: a hub that does not answer in 5 s counts as unreachable. */
 const TIMEOUT_MS = 5_000;
 

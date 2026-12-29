@@ -12,8 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseDocument } from 'yaml';
 import { cliName } from '../../bin/cli-name.js';
+import { usageOf } from '../../bin/help-table.js';
 
-const USAGE = 'usage: flow-tower copy <example> [dest] | --list';
+const USAGE = usageOf('copy');
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EXAMPLES = join(pkgRoot, 'examples');
 const CLI = join(pkgRoot, 'bin', 'flow-tower.js');

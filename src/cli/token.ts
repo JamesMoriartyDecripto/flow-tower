@@ -11,11 +11,12 @@ import { loadConfig } from '../server/config.ts';
 import { tokenStore } from '../server/tokens.ts';
 import { isLoopbackUrl } from '../../bin/identity.js';
 import { OTHER_MACHINE_CLI } from '../../bin/cli-name.js';
+import { usageOf } from '../../bin/help-table.js';
 
 // The port `serve` listens on by default: the config has no port key, so the printed url uses this one.
 const DEFAULT_PORT = 5317;
 
-const USAGE = 'usage: flow-tower token add <id> | list | revoke <id> | pause <id> | resume <id>';
+const USAGE = usageOf('token');
 
 const [cmd, id] = argv.slice(2);
 // One folder for the store and the audit log, so a CLI change lands in the same history as the Admin tab's.

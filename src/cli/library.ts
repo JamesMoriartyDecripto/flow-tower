@@ -10,13 +10,14 @@ import { dirname, join, resolve } from 'node:path';
 import { argv, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { cliName } from '../../bin/cli-name.js';
+import { usageOf } from '../../bin/help-table.js';
 import { realOrSelf, userHome, within } from '../core/secrets.ts';
 import { readUserConfig, writeUserConfig } from '../server/user-config.ts';
 
 /** The checkout this CLI runs from: the `examples/` refusal and the "could be committed" warning compare against it. */
 const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const USAGE = 'usage: flow-tower library add <path>... | list | remove <path>';
+const USAGE = usageOf('library');
 
 /** How deep a folder is searched for a tower: the folder itself is level 0, its own files level 1. */
 const SCAN_DEPTH = 3;

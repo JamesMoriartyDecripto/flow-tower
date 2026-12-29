@@ -13,6 +13,7 @@ import { parseArgs } from 'node:util';
 import { readObject } from '../../bin/config-file.js';
 import { localServerFile, localServerUrl } from '../../bin/local-server.js';
 import { cliName, shellQuote } from '../../bin/cli-name.js';
+import { usageOf } from '../../bin/help-table.js';
 import { libraryEntries } from '../../bin/library.js';
 import { AGENT_LABEL, plistText, unitText } from './service-files.ts';
 
@@ -22,7 +23,7 @@ export { systemdWord, xml, unitText, plistText } from './service-files.ts';
 const DEFAULT_PORT = 5317;
 const UNIT_NAME = 'flow-tower';
 const UNIT_FILE = `${UNIT_NAME}.service`;
-const USAGE = 'usage: flow-tower service install|status|uninstall [--port N]';
+const USAGE = usageOf('service');
 
 export interface RunResult { status: number | null; stdout: string; stderr: string; missing: boolean }
 /** Runs one command; `missing` is true when the program itself is not installed (no systemctl, no launchctl). */

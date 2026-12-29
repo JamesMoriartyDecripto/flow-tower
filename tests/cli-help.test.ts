@@ -91,3 +91,39 @@ describe('cli help (#563): command pages', () => {
     expect(r.stdout).toContain('flow-tower emit');
   });
 });
+
+describe('cli help (#563): usage errors from the table', () => {
+  it('prints the table usage to stderr and exits 2 for a token command with no subcommand', { timeout: 30_000 }, () => {
+    const r = flow('token');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('usage: flow-tower token add <id> | list | revoke <id> | pause <id> | resume <id>\n');
+    expect(r.stdout).toBe('');
+  });
+
+  it('prints the table usage to stderr and exits 2 for a copy with no example', { timeout: 30_000 }, () => {
+    const r = flow('copy');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('usage: flow-tower copy <example> [dest] | --list\n');
+  });
+
+  it('prints the table usage to stderr and exits 1 for a library remove with no path', { timeout: 30_000 }, () => {
+    const r = flow('library', 'remove');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('usage: flow-tower library add <path>... | list | remove <path>\n');
+  });
+
+  it('prints the squad usage with the dynamic command name to stderr and exits 1', { timeout: 30_000 }, () => {
+    const r = flow('squad', 'bogus');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/^usage: .+ squad init <dir> \[--check "<command>"\] \[--force\] \| squad doctor <dir> \| squad key \[status\]\n$/);
+  });
+});
+
+describe('cli help (#563): the table covers every TypeScript command', () => {
+  it('gives each TypeScript command a table usage line that starts with its own name', () => {
+    for (const command of TS_COMMANDS) {
+      const entry = COMMANDS.find((c) => c.name === command.name);
+      expect(entry?.usage).toMatch(new RegExp(`^usage: flow-tower ${command.name}\\b`));
+    }
+  });
+});

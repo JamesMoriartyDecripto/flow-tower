@@ -11,10 +11,9 @@ import { parseArgs } from 'node:util';
 import { userHome } from '../core/secrets.ts';
 import type { SharedFile, SkippedFile } from '../server/share-client.ts';
 import { listShares, shareFolder, unshareFolder } from '../server/share-actions.ts';
+import { usageOf } from '../../bin/help-table.js';
 
-const USAGE = 'usage: flow-tower share <dir> [--files] [--name <name>]\n'
-  + '       flow-tower share --list\n'
-  + '       flow-tower unshare <name|dir> [--force]';
+const USAGE = usageOf('share');
 
 /** How many sent paths `share` lists before it says "and K more": a big folder must not flood the terminal. */
 const SENT_LIST_CAP = 30;

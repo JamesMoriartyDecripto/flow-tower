@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { localServerUrl } from '../../bin/local-server.js';
 import { cliName, shellQuote } from '../../bin/cli-name.js';
+import { usageOf } from '../../bin/help-table.js';
 import {
   type Harness, type MergeResult, mergeHermes, mergeJsonHooks, piExtension, staleCommandPath, unmergeHermes, unmergeJsonHooks,
   wired, wiredPort,
@@ -25,7 +26,7 @@ const BACKUP_SUFFIX = '.flow-tower.bak';
 // so a Pi extension the user wrote by hand is never removed.
 const PI_MARK = '// Installed by flow-tower hooks install';
 const isPiOurs = (text: string): boolean => text.split('\n', 1)[0].startsWith(PI_MARK);
-const USAGE = 'usage: flow-tower hooks install|status|uninstall [--target claude-code|codex|pi|hermes|all] [--project] [--port N] [--dry-run]';
+const USAGE = usageOf('hooks');
 
 const DETECT_DIR: Record<Harness, string> = { 'claude-code': '.claude', codex: '.codex', pi: '.pi', hermes: '.hermes' };
 const TEMPLATE: Record<Harness, string> = {
