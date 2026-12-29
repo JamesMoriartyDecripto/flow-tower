@@ -182,7 +182,9 @@ describe('resumable worktree', () => {
     writeFileSync(join(path, 'b.txt'), 'b');
     git(path, 'add', '.');
     git(path, 'commit', '-q', '-m', 'coder work');
-    git(path, 'push', '-q', origin, 'HEAD:refs/heads/main');
+    git(seed, 'pull', '-q', path, 'squad/7-fix-the-thing');
+    git(seed, 'push', '-q', origin, 'HEAD:refs/heads/main');
+    expect(git(path, 'rev-list', '--count', 'origin/main..HEAD')).toBe('1');
     const deps = makeDeps({ repo, home: tmp(), exec: live, runner: '/runner', gh: FAKE_GH });
     const wt = await deps.worktree({ number: 7, title: 'Fix the thing!' }, true);
     expect(wt.resumed).toBe(false);
