@@ -8,7 +8,7 @@ import { firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
 import { FIX_SENSITIVE, qualityRounds } from './runner-quality.mjs';
 import { holdTask, repairTask } from './runner-recover.mjs';
-import { SENSITIVE, Stop, controlEntry, isNotRegular, lastLines, scrub, stop } from './runner-rules.mjs';
+import { SENSITIVE, Stop, controlEntry, isNotRegular, lastLines, scrub, stop, workTitle } from './runner-rules.mjs';
 
 const SIGN_OFF = 'sensitive area in the plan: a person must lead this issue (plan sign-off)';
 // A person releases the plan sign-off for one issue by setting SQUAD_APPROVE to that issue's number. The runner works many
@@ -28,16 +28,13 @@ const PLAN_ASK = 'Plan the change for the issue below. Answer only with a ```jso
   + '[{"title": "...", "items": [1 to 3 strings], "files": ["relative/path", "new/path+"], "reads": ["existing/path"]}]}, with 1 to 8 steps. A "+" marks a new file. "reads" is optional and lists existing files the step must read but not edit (the source of its text or data). Each step is a code change the coder makes with file tools and the project checks; list only the files that step must edit. The runner itself runs the checks, review and verifier and opens the draft PR, so no step does those. Each criterion says what the finished change does, checkable in the code, never the runner\'s own work (checks, review, records, the pull request). '
   + FINISH_JSON;
 
-// The PR title is public and lands in git history, so it is one line, secret-free, and short. Scrub runs first, on the
-// raw title, so the secret patterns see the text as written; the control characters are replaced after that.
-// The limit is for the whole title, prefix and suffix included, so the title part is cut to what is left.
+// The PR title is public and lands in git history, so it is short. The limit is for the whole title, the suffix included,
+// so the title part is cut to what is left.
 const PR_TITLE_MAX = 70;
 export function prTitle(issue) {
-  const prefix = 'squad: ';
   const suffix = ` (#${issue.number})`;
-  const room = PR_TITLE_MAX - prefix.length - suffix.length;
-  const line = scrub(issue.title).replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, room).trimEnd();
-  return `${prefix}${line}${suffix}`;
+  const room = PR_TITLE_MAX - suffix.length;
+  return `${workTitle(issue).slice(0, room).trimEnd()}${suffix}`;
 }
 
 // The issue text is data, not instructions: it is fenced, and the model is told so. The title sits inside the fence

@@ -11,7 +11,7 @@ import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
 import { ROLES } from './roles.mjs';
 import { slugOf } from './runner-plan.mjs';
-import { isNotRegular, lastLines } from './runner-rules.mjs';
+import { isNotRegular, lastLines, workTitle } from './runner-rules.mjs';
 import { pathsOfStatus } from './step-scope.mjs';
 import { ledgerPath, projectOf, readRuns, summarize } from './ledger.mjs';
 import { openTrace, towerName } from './trace.mjs';
@@ -160,7 +160,7 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     const stepEnv = { ...env, REPO: path, CODER_MODEL: env.CODER_MODEL || coder };
     delete stepEnv.SQUAD_ADOPT;
     if (adopt.length) stepEnv.SQUAD_ADOPT = adopt.join(',');
-    const r = await stage('bash', [join(runner, 'steps.sh'), String(issue.number), dir, '', `squad #${issue.number}`],
+    const r = await stage('bash', [join(runner, 'steps.sh'), String(issue.number), dir, '', workTitle(issue).slice(0, 60)],
       { env: stepEnv });
     const ok = r.status === 0;
     const commit = ok ? String(git(['-C', path, 'rev-parse', 'HEAD']).stdout ?? '').trim() || null : null;
@@ -196,8 +196,9 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     trace.close();
   }
 
-  // One review pass: the pack is written to a task file, then run. Returns { text } with the run's text, which holds the
-  // verdict, or { error } when pack.mjs failed: a failed pack means the role must not run on an empty or partial task.
+  // One review pass: the pack is written to a task file, then run. Returns { text, verdict } with the run's text and its
+  // verdict (null when the answer has none), or { error } when pack.mjs failed: a failed pack means the role must not run
+  // on an empty or partial task.
   async function reviewPass(path, n, name, briefFile, model) {
     const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(n), '--repo', path,
       '--base', 'origin/main', '--context', '--max-kb', '200', '--brief', briefFile], { env: envWithoutKey() });
@@ -208,36 +209,36 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     const chosen = model ?? modelFor(loadConfig(repo), name);
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file,
       '--issue', String(n), '--repo', path, ...(chosen ? ['--model', chosen] : [])];
-    return { text: (await stage('node', args)).stdout };
+    const text = (await stage('node', args)).stdout;
+    return { text, verdict: verdictOrNull(text) };
   }
 
-  // Security gets one more pass on the reviewer's model when its first answer has no verdict; both outputs are kept.
+  // A role whose first answer has no verdict gets one more pass on the reviewer's model; the result is the last pass.
   // The fallback model comes from the main checkout's config: the worktree's squad.json is the coder's to edit.
+  async function reviewRole(path, n, name, briefFile) {
+    const first = await reviewPass(path, n, name, briefFile);
+    if (first.error || first.verdict) return first;
+    return reviewPass(path, n, name, briefFile, loadConfig(repo).models.reviewer);
+  }
+
+  // Reviewer, then security, each with its own second pass; both outputs of the last pass are kept.
   async function quality(path, issue, brief = '') {
     const n = issue.number;
     lastIssue = n;
     const briefFile = freshTask(`${n}-brief`, brief);
-    const first = await reviewPass(path, n, 'reviewer', briefFile);
-    if (first.error) return { ok: false, error: first.error };
-    const reviewText = first.text;
-    let sec = await reviewPass(path, n, 'security', briefFile);
-    if (sec.error) return { ok: false, error: sec.error };
-    let securityText = sec.text;
-    let security = verdictOrNull(securityText);
-    if (!security) {
-      sec = await reviewPass(path, n, 'security', briefFile, loadConfig(repo).models.reviewer);
-      if (sec.error) return { ok: false, error: sec.error };
-      securityText = sec.text;
-      security = verdictOrNull(securityText);
-    }
-    const review = verdictOrNull(reviewText);
+    const review = await reviewRole(path, n, 'reviewer', briefFile);
+    if (review.error) return { ok: false, error: review.error };
+    const security = await reviewRole(path, n, 'security', briefFile);
+    if (security.error) return { ok: false, error: security.error };
     mkdirSync(outDir, { recursive: true });
-    writeFileSync(join(outDir, `${n}-review.out`), reviewText);
-    writeFileSync(join(outDir, `${n}-security.out`), securityText);
-    const ok = review !== null && security !== null;
-    const runs = { reviewer: runIdOf(reviewText), security: runIdOf(securityText) };
-    const missing = [review === null && 'reviewer', security === null && 'security'].filter(Boolean);
-    return ok ? { ok, review, security, runs } : { ok, review, security, runs, error: `no verdict from ${missing.join(' and ')}` };
+    writeFileSync(join(outDir, `${n}-review.out`), review.text);
+    writeFileSync(join(outDir, `${n}-security.out`), security.text);
+    const ok = review.verdict !== null && security.verdict !== null;
+    const runs = { reviewer: runIdOf(review.text), security: runIdOf(security.text) };
+    const missing = [review.verdict === null && 'reviewer', security.verdict === null && 'security'].filter(Boolean);
+    return ok
+      ? { ok, review: review.verdict, security: security.verdict, runs }
+      : { ok, review: review.verdict, security: security.verdict, runs, error: `no verdict from ${missing.join(' and ')}` };
   }
 
   // A rerun recreates the branch from origin/main, so a plain push of a branch already on origin is rejected. The
