@@ -157,15 +157,16 @@ describe('an empty answer says why and what it cost', () => {
   it('a reply cut at the budget is retried once with twice max_tokens, and the empty retry is billed and reported', SPAWN, async () => {
     const { ledger, args } = setup();
     choice = { content: '', finish_reason: 'length' };
-    chatUsage = { cost: 0.003, prompt_tokens: 100, completion_tokens: 16000, completion_tokens_details: { reasoning_tokens: 16000 } };
+    chatUsage = { cost: 0.003, prompt_tokens: 100, completion_tokens: 64000, completion_tokens_details: { reasoning_tokens: 64000 } };
     chatRequests = [];
     const r = await run([...args, '--oneshot'], {}, ledger);
     expect(r.code).toBe(1);
     expect(r.stdout).toContain('whole output budget reasoning');
     expect(r.stdout).toContain('finish_reason: length');
-    expect(r.stdout).toContain('reasoning 16000');
+    expect(r.stdout).toContain('reasoning 64000');
     expect(chatRequests).toHaveLength(2);
-    expect(chatRequests[1].max_tokens).toBe(32000);
+    expect(chatRequests[0].max_tokens).toBe(64000);
+    expect(chatRequests[1].max_tokens).toBe(128000);
     expect(lastRow(ledger)).toMatchObject({ outcome: 'empty-answer', cost: 0.006 });
   });
 
