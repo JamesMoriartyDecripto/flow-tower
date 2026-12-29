@@ -186,7 +186,6 @@ const head = [
 // inRepo check as --files; a leading '-' is refused before it reaches git, where it would read as an option.
 const pathsArg = argv.includes('--paths') ? arg('paths') : undefined;
 if (argv.includes('--paths') && pathsArg === undefined) { stderr.write(`${USAGE}\n`); exit(1); }
-// --context without --paths takes the whole change: no path argument reaches git for the name list.
 const wholeChange = context && pathsArg === undefined;
 const reviewPaths = pathsArg === undefined
   ? (wholeChange ? [] : config.review)
@@ -244,14 +243,13 @@ const fixed = bytes(head) + bytes(diffHead) + bytes(diffTail);
 const withDiff = fixed + bytes(diffRaw);
 
 const wholeDiff = head + diffHead + diffRaw + diffTail;
-const reserve = bytes(filesPart([], order));
+const everyNameLeftOut = bytes(filesPart([], order));
 let out;
 let warned = false;
 if (withDiff + bytes(filesPart(order, [])) <= limit) {
   out = wholeDiff + filesPart(order, []);
-} else if (withDiff + reserve <= limit) {
-  // The reserve counts every name in the Left out line, so the output stays under the limit once files are taken.
-  const room = limit - withDiff - reserve;
+} else if (withDiff + everyNameLeftOut <= limit) {
+  const room = limit - withDiff - everyNameLeftOut;
   const chosen = [];
   let used = 0;
   for (const i of order) {
