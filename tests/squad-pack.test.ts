@@ -141,4 +141,16 @@ describe('squad pack (#169)', () => {
     expect(Buffer.byteLength(r.stdout, 'utf8')).toBeLessThanOrEqual(4 * 1024);
     expect(r.stderr).toContain('trimmed to fit');
   });
+
+  it('keeps the whole diff when the head and diff fit --max-kb alone, and leaves the files out', () => {
+    const alone = run(['--role', 'reviewer', '--issue', '169']);
+    expect(alone.status).toBe(0);
+    const smallestKb = Buffer.byteLength(alone.stdout, 'utf8') / 1024;
+    const r = run(['--role', 'reviewer', '--issue', '169', '--max-kb', String(smallestKb), '--files', 'src/a.ts']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('+export const b = 3;');
+    expect(r.stdout).not.toContain('[… cut');
+    expect(r.stdout).not.toContain('### src/a.ts');
+    expect(r.stderr).toContain('trimmed to fit');
+  });
 });

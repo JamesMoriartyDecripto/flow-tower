@@ -252,7 +252,7 @@ let out;
 let warned = false;
 if (withDiff + bytes(filesPart(order, [])) <= limit) {
   out = head + diffHead + diffRaw + diffTail + filesPart(order, []);
-} else if (withDiff + bytes(filesPart([], order)) <= limit) {
+} else if (withDiff <= limit) {
   const chosen = [];
   for (const i of order) {
     const others = order.filter((j) => j !== i && !chosen.includes(j));

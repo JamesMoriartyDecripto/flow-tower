@@ -121,7 +121,7 @@ describe('prs.mjs --pr 7, end to end with no network', () => {
       const task = readFileSync(join(outDir(fx, caseDir, bigSha), 'reviewer.task.md'), 'utf8');
       expect(task).toContain('### src/a.ts');
       expect(task).not.toContain('### docs/big.md');
-      expect(task).not.toContain('full files left out');
+      expect(task).not.toContain('Left out to fit');
     } finally {
       git(fx.work, 'checkout', '-q', 'feature');
       git(fx.work, 'reset', '-q', '--hard', fx.sha);

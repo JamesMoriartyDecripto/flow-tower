@@ -19,8 +19,6 @@ export function numberFindings(review, security) {
   return out;
 }
 
-// The keep/drop rule is spelled out in the prompt, because the judge must apply the same line to every finding: a
-// pre-existing defect that this pull request neither introduces nor makes reachable is not the pull request's to fix.
 export function droppedList(dropped) {
   if (!dropped.length) return '';
   const lines = dropped.map((d) => stripFence(`- \`${d.file}\`: ${d.what} Dropped because: ${d.reason}`).replace(/\r?\n|\r/g, ' '));
@@ -32,6 +30,8 @@ export function droppedList(dropped) {
   ].join('\n');
 }
 
+// The keep/drop rule is spelled out in the prompt, because the judge must apply the same line to every finding: a
+// pre-existing defect that this pull request neither introduces nor makes reachable is not the pull request's to fix.
 export function judgePrompt(findings, brief, dropped = []) {
   // The findings were written by reviewer models about untrusted code, so they are fenced as data, and a tag inside
   // a finding is removed so it cannot close the fence early.
