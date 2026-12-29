@@ -276,7 +276,8 @@ It starts over when the title, the text or the `bug` label of the issue changed,
 A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not release a sensitive fix round.
 
 **When GitHub refuses a call** (rate limit, 502 to 504, no connection) the runner waits and tries again, after 5 s, 30 s, 1, 2, 5 and
-10 minutes (#559). A refused comment never stops the work: it is posted, in order, before the next one. Issues, labels, comments and
+10 minutes (#559). A refused comment never stops the work: it is posted, in order, before the next one. A refused queue read is
+not retried here: polling reads it again at the next poll, and `--issue` or `--once` ends at once. Issues, labels, comments and
 pull requests go through the REST API, whose hourly limit is apart from the GraphQL one that `gh issue` and `gh pr` use, so
 another program on the same account cannot use it up that way. The gate still reads the pull request with `gh pr`.
 
