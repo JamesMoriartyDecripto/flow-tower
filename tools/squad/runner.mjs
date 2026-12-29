@@ -14,7 +14,6 @@ import { workIssue } from './runner-core.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: node tools/squad/runner.mjs [--once] [--issue <n>] [--repo <path>] [--dry-run]';
-const ISSUE_FIELDS = 'number,title,body,labels,createdAt';
 const SIGNAL_REPORT_MS = 10000;
 // One cap for every captured stream, so a stage that prints without end cannot grow the runner's memory.
 const STAGE_MAX = 64 * 1024 * 1024;
@@ -163,11 +162,10 @@ async function main(args) {
   const stage = (cmd, args, o = {}) => stageExec(cmd, args, { ...o, deadline, minutes: limits.minutes, onSpawn: (c) => { running = c; } });
   const deps = buildDeps({ repo, home, exec: realExec, runner: HERE, nameWithOwner, stage });
 
-  const fetchOne = (n) => JSON.parse(quietExec('gh', ['issue', 'view', String(n), '-R', nameWithOwner, '--json', ISSUE_FIELDS]).stdout);
   // --issue works an issue only when it carries squad:go, so a manual run cannot skip the queue's label rule.
   const nextIssues = () => {
     if (opts.issue === undefined) return deps.gh.queue();
-    const issue = fetchOne(opts.issue);
+    const issue = deps.gh.issue(opts.issue);
     if (!isQueued(issue.labels)) throw new Error(`#${opts.issue} is not labelled squad:go`);
     return [issue];
   };
