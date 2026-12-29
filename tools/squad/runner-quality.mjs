@@ -41,8 +41,6 @@ function droppedComment(drop, byId) {
   return ['Lead judge dropped these review findings:', ...lines].join('\n');
 }
 
-// Runs the fix round saved in state.pendingFix, then records it as done. The round is saved before its steps run, so a run
-// that stops in the middle resumes with the same tasks instead of a new round with the same names.
 async function runPendingFix(ctx, state) {
   const { deps, path, issue } = ctx;
   const { round, tasks, decisions } = state.pendingFix;
@@ -57,9 +55,9 @@ async function runPendingFix(ctx, state) {
 export async function qualityRounds(ctx, state) {
   const { deps, run, path, issue, limits, evidence } = ctx;
   const n = issue.number;
-  if (state.pendingFix) await runPendingFix(ctx, state);
   for (;;) {
     await run.guard();
+    if (state.pendingFix) await runPendingFix(ctx, state);
     const brief = state.dropped.length
       ? [evidence, droppedList(state.dropped), REPEAT_RULE].join('\n\n')
       : evidence;

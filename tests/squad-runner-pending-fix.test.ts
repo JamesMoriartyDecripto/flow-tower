@@ -6,9 +6,11 @@ const finding = (file: string, what: string) => ({ file, what, why: 'it breaks',
 const issue = { number: 91, title: 'Add a badge', body: 'Show a badge.' };
 const keepBoth = { R1: { decision: 'keep', reason: 'a real defect' }, R2: { decision: 'keep', reason: 'a real defect' } };
 
-// Fakes at the system edge only: model reviews and judge, the fix steps, and the saved state. Each review gives the next
-// finding list; each saved state is copied, so a later mutation does not change what was saved.
-function fakes(reviews: unknown[][], runFix: (dir: string, tasks: unknown[]) => Promise<string>) {
+function fakes(
+  reviews: unknown[][],
+  runFix: (dir: string, tasks: unknown[]) => Promise<string>,
+  guard: () => Promise<void> = async () => {},
+) {
   const events: string[] = [];
   const saves: any[] = [];
   const decided: any[] = [];
@@ -24,7 +26,7 @@ function fakes(reviews: unknown[][], runFix: (dir: string, tasks: unknown[]) => 
   };
   const ctx = {
     deps,
-    run: { guard: async () => {}, gh: { comment: async () => {} } },
+    run: { guard, gh: { comment: async () => {} } },
     path: '/wt',
     issue,
     limits: { fixRounds: 3, rules: 'Rules.' },
@@ -65,5 +67,18 @@ describe('a fix round that stopped before it was recorded', () => {
     const { ctx, events } = fakes([[]], async () => 'unused');
     await qualityRounds(ctx, { fixes: 0, dropped: [], open: [] } as never);
     expect(events).toEqual(['review']);
+  });
+
+  it('checks the limits before a pending fix runs, and leaves the fix pending when the check fails', async () => {
+    const first = fakes([[finding('src/a.ts', 'first defect')]], async () => { throw new Error('boom'); });
+    await expect(qualityRounds(first.ctx, { fixes: 0, dropped: [], open: [] } as never)).rejects.toThrow('boom');
+    const saved = first.saves.at(-1);
+
+    const second = fakes([[]], async () => 'abc123', async () => { throw new Error('limit reached'); });
+    await expect(qualityRounds(second.ctx, saved)).rejects.toThrow('limit reached');
+
+    expect(second.events).toEqual([]);
+    expect(second.saves).toEqual([]);
+    expect(saved.pendingFix.round).toBe(1);
   });
 });
