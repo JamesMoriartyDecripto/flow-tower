@@ -29,6 +29,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "schema": "node --experimental-strip-types scripts/gen-schema.ts",
+    "man": "node scripts/gen-man.js",
     "check": "npm run typecheck && npm test",
     "stress": "node --experimental-strip-types scripts/gen-stress.ts",
     "simulate": "node --experimental-strip-types scripts/simulate.ts",
@@ -37,6 +38,7 @@
   },
   "files": [
     "bin",
+    "man",
     "src",
     "schema",
     "scripts",

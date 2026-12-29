@@ -39,6 +39,7 @@ git clone https://github.com/JamesMoriartyDecripto/flow-tower.git
 cd flow-tower && npm install
 npm link                                     # the flow-tower command, in every folder
 flow-tower dev-squad                         # opens an example by its name
+flow-tower help                              # the manual; flow-tower <command> --help for one command
 ```
 
 1. **Copy one tower and use it.** Copy an example folder into your project and open it:

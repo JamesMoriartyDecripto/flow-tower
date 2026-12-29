@@ -31,6 +31,9 @@ flow-tower validate rag-bot        # serve, validate, audit and export --pdf tak
 `flow-tower library list` and `flow-tower copy --list` show the names. A path that exists always wins over a
 name, and two towers of your library with the same name are printed, never guessed.
 
+`flow-tower --help` lists the commands, `flow-tower <command> --help` shows the examples and parameters of one, and
+`flow-tower help` opens the full manual.
+
 - **`EACCES` on `npm link`:** your Node belongs to the system. Do not use `sudo`: install Node with a version
   manager, or give npm a folder of yours ([npm's guide](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally)).
 - **`flow-tower` not found after `npm link`:** the folder printed by `npm prefix -g` (its `bin` folder on Linux

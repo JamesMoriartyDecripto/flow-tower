@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Added
 
 - A tower opens by its name from any folder (#562): `flow-tower dev-squad`, and the same for `serve`, `validate`, `audit` and `export --pdf`. Your library is searched first, then the examples; a path that exists always wins.
+- Help for every command and a manual (#563): `flow-tower <command> --help` shows that command's examples, parameters and docs page, and `flow-tower help` opens the manual. A mistyped command is answered with the close one (`Did you mean: flow-tower validate?`), and `emit` typed by hand with nothing to send prints its usage instead of ending without a word.
 
 ### Changed
 
