@@ -37,20 +37,22 @@ Requires Node 22.13 or newer. The app runs locally on `127.0.0.1`. Nothing is up
 ```bash
 git clone https://github.com/JamesMoriartyDecripto/flow-tower.git
 cd flow-tower && npm install
+npm link                                     # the flow-tower command, in every folder
+flow-tower dev-squad                         # opens an example by its name
 ```
 
 1. **Copy one tower and use it.** Copy an example folder into your project and open it:
-   `cp -R examples/starters/single-agent ~/my-project/tower && node bin/flow-tower.js ~/my-project/tower`.
+   `cp -R examples/starters/single-agent ~/my-project/tower && flow-tower ~/my-project/tower`.
    `npm run dev` opens the whole examples gallery (`npm run dev -- --port 5318` when 5317 is taken).
-   The CLI is `node bin/flow-tower.js`; `npm link` makes it a plain `flow-tower` command (the CLI's hints print whichever works on your machine).
+   `npm link` works on Linux, macOS and Windows. If it is refused, see [the flow-tower command](docs/getting-started.md#the-flow-tower-command); `node bin/flow-tower.js` always works too.
 2. **Your own towers**, from scratch or generated from your code: [docs/getting-started.md](docs/getting-started.md).
 3. **A command center** on a VPS or server that your machines report to: [docs/command-center.md](docs/command-center.md).
 
 ```bash
-node bin/flow-tower.js ~/projects            # every *.tower.yaml found, as a library
-node bin/flow-tower.js init my-agent.tower.yaml   # starter file
-node bin/flow-tower.js other.tower.yaml --port 5318  # a second server next to the first
-node bin/flow-tower.js my.tower.yaml --browser firefox   # another browser (or set $BROWSER)
+flow-tower ~/projects            # every *.tower.yaml found, as a library
+flow-tower init my-agent.tower.yaml   # starter file
+flow-tower other.tower.yaml --port 5318  # a second server next to the first
+flow-tower my.tower.yaml --browser firefox   # another browser (or set $BROWSER)
 ```
 
 ## A tower in 30 lines
