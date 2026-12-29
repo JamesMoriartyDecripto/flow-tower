@@ -48,10 +48,22 @@ layers:
         files: [bin/config-file.js]
       - id: local-server
         type: memory
-        label: Local port file
+        label: Server records
         runtime: laptop
-        description: "local-server.json (#187): the running library records its url and pid; emit and simulate post there with no --url, and simulate prints the url and why. On a satellite with no live record, emit posts straight to the hub, never to a default port (#194). A JSONL stream keeps Pi's session and Codex's thread id on every line (#196)."
+        description: "One file per port in the user folder: url, pid, a random instance code, start time and towers served (#565). emit and simulate post to the earliest live one with no --url (#187); with none, a satellite's emit goes straight to the hub (#194). A record whose process or port is gone is removed. A JSONL stream keeps Pi's session and Codex's thread id on every line (#196)."
         files: [bin/local-server.js, bin/stream-context.js, scripts/simulate.ts, scripts/simulate-target.ts]
+      - id: server-commands
+        type: tool
+        label: ps and stop
+        runtime: laptop
+        description: "flow-tower ps lists the running servers, flow-tower stop ends the only one, one port or --all (#565). Nothing is stopped unless the server itself answers with the recorded process number and instance code; a server that cannot be checked, or another program on the port, is named and left alone, with exit 1. A server run by the service gets a warning that the system may restart it."
+        files: [bin/server-commands.js]
+      - id: server-identity
+        type: guard
+        label: /api/identity
+        runtime: laptop
+        description: "Tells ps and stop which process answers on this port (#565). Local requests only: a remote viewer of a hub and a cross-site page get 403, so the instance code never leaves the machine."
+        files: [src/server/identity.ts, src/server/plugin.ts]
       - id: service-cli
         type: tool
         label: service CLI
@@ -128,6 +140,8 @@ layers:
       - "config-file -> supervisor [data]: url, token, paused"
       - "connect-cli -> config-file [data]: config.json"
       - "local-server -> hooks [data]: local port"
+      - "local-server -> server-commands [data]: records"
+      - "server-commands -> server-identity [call]: who are you?"
       - "service-cli -> supervisor: keeps the library running"
       - "service-cli -> library-watch: reloads on change"
       - "supervisor -> relay [call]: build, new credentials"
