@@ -87,15 +87,23 @@ export function overview({ stream = process.stdout, env = process.env } = {}) {
   ].join('\n');
 }
 
-/** The page for one table command: its group, summary and usage. */
+/** The page for one table command: its group, summary, usage, examples, parameters and docs page. */
 export function commandPage(name, { stream = process.stdout, env = process.env } = {}) {
   const command = COMMANDS.find((c) => c.name === name);
+  const heading = headingStyle(stream, env);
   const usage = command.usage.split('\n').map((line) => (line ? `  ${line}` : line));
+  const width = Math.max(0, ...command.params.map(([p]) => p.length)) + 2;
+  const params = command.params.map(([p, meaning, def]) => `    ${p.padEnd(width)}${meaning}${def ? ` (default ${def})` : ''}`);
+  const section = (title, lines) => (lines.length ? ['', `  ${heading(title)}`, ...lines] : []);
   return [
-    headingStyle(stream, env)(`flow-tower ${command.name}`),
+    heading(`flow-tower ${command.name}`),
     `  ${command.group}: ${command.summary}`,
     '',
     ...usage,
+    ...section('Examples', command.examples.map((e) => `    ${e}`)),
+    ...section('Parameters', params),
+    '',
+    `  Docs: ${command.docs}`,
   ].join('\n');
 }
 
@@ -127,5 +135,6 @@ export function helpFor(args, options) {
     return isCommand(second) ? commandPage(second, options) : overview(options);
   }
   if (!args.some((a) => HELP_FLAGS.includes(a))) return undefined;
+  if (mistypedCommand([first])) return undefined;
   return isCommand(first) ? commandPage(first, options) : overview(options);
 }

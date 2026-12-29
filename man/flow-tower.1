@@ -61,50 +61,174 @@ flow-tower serve
 
   usage: flow-tower <file.tower.yaml | dir> [more...] [--port 5317] [--no-open]
 
+  Examples
+    flow-tower dev-squad
+    flow-tower serve ./my.tower.yaml --port 5318 --no-open
+
+  Parameters
+    --port <n>             port to listen on (default 5317)
+    --no-open              do not open the browser
+    --browser <name>       open this browser instead of the default
+    --hub                  hub mode: a shared server (also FLOW_TOWER_HUB=1)
+    --host <addr>          bind address; not loopback needs --hub (default 127.0.0.1)
+    --allowed-host <name>  a proxy host name the server accepts (repeatable)
+    --ingest-only          accept events only, serve no UI
+    --no-update-check      do not check for a newer version
+
+  Docs: docs/getting-started.md
+
 flow-tower library
   Serve: your towers: library add|list|remove; --with-examples
 
   usage: flow-tower library add <path>... | list | remove <path>
+
+  Examples
+    flow-tower library add ./my-towers
+    flow-tower library --with-examples
+
+  Parameters
+    --with-examples  also list the example towers
+
+  Docs: docs/getting-started.md
 
 flow-tower validate
   Towers: check tower files; --json for machine output
 
   usage: flow-tower validate <file.tower.yaml | dir>... [--json]
 
+  Examples
+    flow-tower validate dev-squad --json
+    flow-tower validate ./my.tower.yaml
+
+  Parameters
+    --json  print the result as JSON
+
+  Docs: docs/schema.md
+
 flow-tower audit
   Towers: lint towers and print findings; --json for machine output
 
   usage: flow-tower audit <file.tower.yaml | dir>... [--json]
+
+  Examples
+    flow-tower audit dev-squad
+    flow-tower audit ./my.tower.yaml --json
+
+  Parameters
+    --json  print the findings as JSON
+
+  Docs: docs/schema.md
 
 flow-tower copy
   Towers: copy an example tower into a new folder
 
   usage: flow-tower copy <example> [dest] | --list
 
+  Examples
+    flow-tower copy --list
+    flow-tower copy dev-squad ./my-squad
+
+  Parameters
+    --list  list the example towers you can copy
+
+  Docs: docs/getting-started.md
+
 flow-tower check-example
   Towers: pre-flight an example folder before proposing it
 
   usage: flow-tower check-example <dir> [--json]
+
+  Examples
+    flow-tower check-example ./my-example
+    flow-tower check-example ./my-example --json
+
+  Parameters
+    --json  print the findings as JSON
+
+  Docs: docs/best-practices.md
 
 flow-tower export
   Towers: a tower document as PDF (headless Chromium)
 
   usage: flow-tower export <tower file | dir> --pdf [--level 1|2|3|4] [--out <file.pdf>] [--port N]
 
+  Examples
+    flow-tower export dev-squad --pdf
+    flow-tower export ./my.tower.yaml --pdf --level 3 --out tower.pdf
+
+  Parameters
+    --pdf             write the tower document as a PDF
+    --level <1-4>     depth of the document (default 2)
+    --out <file.pdf>  the PDF file to write (default named after the tower)
+    --port <n>        port the document server listens on
+
+  Docs: docs/reports.md
+
 flow-tower report
   Towers: a report as PDF or HTML from a model-free input
 
   usage: flow-tower report <type> <input.yaml|json> [--source file]... [--drafts drafts.json] [--out file.pdf] [--html file.html] [--list]
+
+  Examples
+    flow-tower report --list
+    flow-tower report <type> notes.yaml --out report.pdf
+
+  Parameters
+    --level <1-4>       depth of the document (default 2)
+    --source <file>     a file the report cites (repeatable)
+    --drafts <file>     drafts.json with the drafted text
+    --out <file.pdf>    write the report as a PDF
+    --html <file.html>  write the report as HTML
+    --list              list the report types
+
+  Docs: docs/reports.md
 
 flow-tower emit
   Agents: send one event to the running server
 
   usage: flow-tower emit [--kind <kind>] [--source <s>] [--url <url>] [--user <u>] [--machine <m>] [--token <t>]
 
+  Examples
+    flow-tower emit --kind tool.start --tool search --call 1
+    cat events.jsonl | flow-tower emit --source codex
+
+  Parameters
+    --kind <kind>          the event kind; without it a JSON payload is read from stdin
+    --source <s>           the agent or tool that sent the event (default custom)
+    --url <url>            the server to post to, else the running server or 5317
+    --user <u>             the user the event is for
+    --machine <m>          the machine the event is from
+    --token <t>            the token to send, else FLOW_TOWER_TOKEN or the config
+    --agent <name>         the agent the event is about
+    --tool <name>          the tool the event is about
+    --node <id>            the tower node the event is about
+    --tower <name>         the tower the event is about
+    --status <s>           the status to show for the step
+    --message, -m <text>   a message to show with the event
+    --call <id>            pairs a tool start with its tool end
+    --runtime <r>          the runtime the event came from
+    --session <id>         the session the event belongs to
+    --project-name <name>  the project the event belongs to
+
+  Docs: docs/realtime.md
+
 flow-tower hooks
   Agents: wire coding agents to send events here
 
   usage: flow-tower hooks install|status|uninstall [--target claude-code|codex|pi|hermes|all] [--project] [--port N] [--dry-run]
+
+  Examples
+    flow-tower hooks status
+    flow-tower hooks install --target claude-code --project
+    flow-tower hooks uninstall --dry-run
+
+  Parameters
+    --target <t>  claude-code, codex, pi, hermes or all (default every agent whose folder exists)
+    --project     wire the project settings, not the user settings
+    --port <n>    port the hooks post to (default the running library, else 5317)
+    --dry-run     print what would change and write nothing
+
+  Docs: docs/getting-started.md
 
 flow-tower connect
   Hub: make this machine a satellite of a hub
@@ -114,6 +238,17 @@ flow-tower connect
   Without --token, a tailnet hub mints one for an allowed viewer.
   The token is written to the user folder's config.json and never printed.
 
+  Examples
+    flow-tower connect https://hub.tailnet.ts.net
+    flow-tower connect https://hub.tailnet.ts.net --machine laptop --user alex
+
+  Parameters
+    --token <token>   the hub token; without it a tailnet hub mints one
+    --machine <name>  the name this machine has on the hub
+    --user <name>     the user the machine acts for
+
+  Docs: docs/hub-reference.md
+
 flow-tower share
   Hub: give a tower folder to the hub
 
@@ -121,48 +256,135 @@ flow-tower share
          flow-tower share --list
          flow-tower unshare <name|dir> [--force]
 
+  Examples
+    flow-tower share ./my-towers --name team
+    flow-tower share --list
+
+  Parameters
+    --files        also share the files the towers reference
+    --name <name>  the name the folder has on the hub
+    --list         list the folders shared with the hub
+
+  Docs: docs/hub-reference.md
+
 flow-tower unshare
   Hub: take a shared folder back from the hub
 
   usage: flow-tower unshare <name|dir> [--force]
+
+  Examples
+    flow-tower unshare team
+    flow-tower unshare ./my-towers --force
+
+  Parameters
+    --force  unshare even when the hub is offline
+
+  Docs: docs/hub-reference.md
 
 flow-tower token
   Hub: per-sender hub tokens: add, list, revoke, pause, resume
 
   usage: flow-tower token add <id> | list | revoke <id> | pause <id> | resume <id>
 
+  Examples
+    flow-tower token add laptop
+    flow-tower token revoke laptop
+
+  Parameters
+    <id>  the sender the token is for
+
+  Docs: docs/hub-reference.md
+
 flow-tower history
   Hub: content-free usage events: export, delete, info
 
   usage: flow-tower history export [--user <u>] | delete --user <u> | info
+
+  Examples
+    flow-tower history info
+    flow-tower history export --user alex
+
+  Parameters
+    --user <u>  only the events of this user
+
+  Docs: docs/hub-reference.md
 
 flow-tower service
   Hub: run the library as a user service
 
   usage: flow-tower service install|status|uninstall [--port N]
 
+  Examples
+    flow-tower service install
+    flow-tower service status
+
+  Parameters
+    --port <n>  port the library listens on (default the recorded library port, else 5317)
+
+  Docs: docs/hub-reference.md
+
 flow-tower init
   Setup: write a starter tower file
 
   usage: flow-tower init [file]
+
+  Examples
+    flow-tower init
+    flow-tower init my.tower.yaml
+
+  Parameters
+    [file]  the tower file to write (default agent.tower.yaml)
+
+  Docs: docs/generate-a-tower.md
 
 flow-tower guide
   Setup: print the procedure to generate a tower from code
 
   usage: flow-tower guide
 
+  Examples
+    flow-tower guide
+
+  Docs: docs/generate-a-tower.md
+
 flow-tower install-skill
   Setup: install the skills for your coding agent
 
   usage: flow-tower install-skill [--target claude|codex|pi|hermes|cursor|agents] [--project]
+
+  Examples
+    flow-tower install-skill --target codex
+    flow-tower install-skill --target claude --project
+
+  Parameters
+    --target <t>  claude, codex, pi, hermes, cursor or agents (default claude)
+    --project     install into this folder, not the user folder
+
+  Docs: docs/getting-started.md
 
 flow-tower squad
   Setup: set up and check a dev squad in a git repo
 
   usage: flow-tower squad init <dir> [--check "<command>"] [--force] | squad doctor <dir> | squad key [status]
 
+  Examples
+    flow-tower squad init ./my-repo --check "npm test"
+    flow-tower squad doctor ./my-repo
+
+  Parameters
+    --check <command>  the check the squad runs
+    --force            overwrite an existing setup
+
+  Docs: docs/dev-squad-harness-trial.md
+
 flow-tower config
   Setup: the config files in use and the effective settings
 
   usage: flow-tower config path | show
+
+  Examples
+    flow-tower config show
+    flow-tower config path
+
+  Docs: docs/getting-started.md
 .fi

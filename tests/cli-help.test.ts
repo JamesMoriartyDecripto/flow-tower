@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { manual } from '../bin/help.js';
 import { COMMANDS } from '../bin/help-table.js';
 import { TS_COMMANDS } from '../bin/commands.js';
 import { cleanEnv } from './fixtures/clean-env';
@@ -133,6 +134,13 @@ describe('cli help (#563): mistyped commands', () => {
     expect(r.stderr).toBe('unknown command "valdate": did you mean "validate"?\n');
   });
 
+  it('suggests the close command for a typo followed by --help, not the overview', { timeout: 30_000 }, () => {
+    const r = flow('validat', '--help');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe('unknown command "validat": did you mean "validate"?\n');
+    expect(r.stdout).toBe('');
+  });
+
   it('gives no suggestion for an unrelated name, which goes on to tower resolution', { timeout: 30_000 }, () => {
     const r = flow('zzqx');
     expect(r.status).toBe(1);
@@ -144,6 +152,26 @@ describe('cli help (#563): mistyped commands', () => {
     const r = flow('validate', '--bogus');
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('(flow-tower validate --help lists the options)');
+  });
+});
+
+describe('cli help (#563): the help names the options the parser takes', () => {
+  const parsed = [...readFileSync(CLI, 'utf8').matchAll(/^ {4}'?([a-z-]+)'?: \{ type:/gm)].map((m) => m[1]);
+  const helpText = manual();
+
+  it('finds the parser options (a guard on the source pattern itself)', () => {
+    expect(parsed).toContain('allowed-host');
+    expect(parsed.length).toBeGreaterThan(40);
+  });
+
+  it('names every parser option in the help', () => {
+    const missing = parsed.filter((name) => !new RegExp(`--${name}\\b`).test(helpText));
+    expect(missing).toEqual([]);
+  });
+
+  it('names no option in the table that the parser does not take', () => {
+    const named = [...new Set([...helpText.matchAll(/--([a-z][a-z-]*)/g)].map((m) => m[1]))];
+    expect(named.filter((name) => !parsed.includes(name))).toEqual([]);
   });
 });
 
