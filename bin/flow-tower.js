@@ -78,7 +78,7 @@ function parseOrExit(config) {
   try {
     return parseArgs(config);
   } catch (err) {
-    const typed = process.argv[2];
+    const typed = process.argv.slice(2).find(isCommand);
     const helpHint = isCommand(typed) ? `flow-tower ${typed} --help` : 'flow-tower --help';
     process.stderr.write(`flow-tower: ${err.message} (${helpHint} lists the options)\n`);
     process.exit(1);
