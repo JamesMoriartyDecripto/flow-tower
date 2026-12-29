@@ -253,7 +253,7 @@ Per issue it:
    why the step does not need it, and the verifier judges the criteria. Still red,
    the leftovers are discarded and the architect plans the remaining work, once per issue: the green commits stay, and
    the new plan passes the same sensitive-area and control-file checks (#559);
-6. runs reviewer and security on the whole change, with the changed files in full and the local files they import (`--context`),
+6. runs reviewer and security (an answer with no verdict is asked once more) on the whole change, with the changed files in full and the local files they import (`--context`),
    the issue, the criteria and the findings already dropped in earlier rounds, with the reason (#559). It has the lead-judge keep or drop each finding against the original issue and the plan,
    and turns the kept ones into fix steps (at most `runner.fixRounds`, 2; findings still kept after the last round are listed
    in the draft PR, except a security finding whose severity is not clearly `medium` or `low`, which stops the issue). The judge
@@ -263,11 +263,15 @@ Per issue it:
 7. runs the verifier, which gives its evidence for each criterion. A HOLD becomes one fix step, limited to the files of the
    plan and of the branch, then review, security and verifier run again; the fix rounds already used still count. A run
    that ends with no verdict is asked once more (#559);
-8. pushes, opens a **draft** PR, runs the gate and comments the result; the label becomes `squad:review`.
+8. pushes, opens a **draft** PR titled as a Conventional Commit (the issue title, with `fix: ` for a `bug` label or `feat: ` when it names no type), runs the gate and comments the result; the label becomes `squad:review`.
 
 Each recovery is posted on the issue and stays inside its budget and minutes. The steps of the new plan get their
-own repair each. A fix step or a step of the new plan that is red twice, or a second HOLD, stops the issue. Any stop comments the reason and labels `squad:failed`; the worktree stays for inspection, and labelling the issue
-`squad:go` again starts over.
+own repair each. A fix step or a step of the new plan that is red twice, or a second HOLD, stops the issue. Any stop comments the reason and labels `squad:failed`; the worktree stays for inspection.
+
+**Label the issue `squad:go` again and it goes on from its green commits** (#559). The runner keeps the plan, the tasks,
+the dropped findings and the fix rounds already used in the user folder (`squad-runner/state/`). It clears uncommitted edits,
+skips the committed steps and runs what is missing. The issue's cost so far still counts against `usdPerIssue`.
+It starts over when the title or the text of the issue changed, when no step was committed, or when you removed the worktree.
 
 A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not release a sensitive fix round.
 
