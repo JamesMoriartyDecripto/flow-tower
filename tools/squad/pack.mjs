@@ -1,23 +1,25 @@
 // Packs a review task file for --oneshot and --batch reviews (#169): those runs have no tools, so the file
 // must carry the role's instructions, the brief, the answer format, the diff and the files that matter.
-// node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--brief <file>] [--max-kb 120]
+// node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 120]
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
 import { realRelIfAllowed, relPosix } from './guard.mjs';
+import { localImports } from './pack-context.mjs';
 
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
-const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--brief <file>] [--max-kb 120]';
+const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 120]';
 if (argv.includes('--help')) { stdout.write(`${USAGE}\n`); exit(0); }
 
 const role = arg('role');
 const issue = arg('issue');
 // The issue goes into the title and the gh call: digits only, so nothing else can ride along (#169 review).
 if (!['reviewer', 'security'].includes(role) || !/^\d+$/.test(String(issue ?? ''))) { stderr.write(`${USAGE}\n`); exit(1); }
+const context = argv.includes('--context');
 const maxKb = Number(arg('max-kb', '120'));
 if (!Number.isFinite(maxKb) || maxKb <= 0) { stderr.write(`${USAGE}\n`); exit(1); }
 const REPO = resolve(arg('repo') ?? execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
@@ -69,6 +71,9 @@ const FORMAT = [
   '{"verdict":"approve"|"changes","findings":[{"severity":"critical|high|medium|low", '
     + '"file":"path:line","quote":"...","what":"...","why":"...","fix":"..."}]}',
   'verdict is "changes" when at least one finding is critical or high, and "approve" otherwise, even when there are medium or low findings: the merge gate blocks on critical and high findings and refuses a "changes" verdict without one, and the lead reads every finding either way.',
+  'why starts with the proof: the input or the sequence of steps that goes wrong, and the lines that show it. Without a proof it is not a finding.',
+  'When the proof depends on code this task does not show, why says so with "Not shown:" and the file or symbol to read.',
+  'Report only what this change introduces, or makes reachable or worse. A defect the base already has is not a finding.',
   'quote is the exact text of that line as shown in the diff or the files below, copied character by character, without the line number and without the leading + or - of a diff line. A finding whose quote is not at that line is listed as unverified, and an unverified critical, high or unknown-severity finding still blocks the merge, so never paraphrase it and never cite a line you were not shown.',
 ];
 
@@ -114,6 +119,37 @@ function fileBlocks(list) {
   });
 }
 
+function contextFile(p) {
+  try {
+    if (!lstatSync(join(REPO, p)).isFile()) return null;
+    const { abs, rel } = inRepo(p);
+    const text = readFileSync(abs, 'utf8');
+    return text.includes('\0') ? null : { rel, text };
+  } catch {
+    return null;
+  }
+}
+
+function contextPaths(requested, changed) {
+  const tracked = new Set(git('ls-files', '-z').split('\0'));
+  const named = [...new Set(requested.map((p) => inRepo(p).rel))];
+  const seen = new Set(named);
+  const take = (paths) => {
+    const picked = [];
+    for (const p of paths) {
+      if (seen.has(p)) continue;
+      const f = contextFile(p);
+      if (f === null) continue;
+      seen.add(p);
+      picked.push(f);
+    }
+    return picked.sort((a, b) => Buffer.byteLength(a.text) - Buffer.byteLength(b.text));
+  };
+  const changedFiles = take(changed);
+  const imported = take(changedFiles.flatMap((f) => localImports(f.rel, f.text, tracked)));
+  return [...named, ...changedFiles.map((f) => f.rel), ...imported.map((f) => f.rel)];
+}
+
 // The commit this task was packed from: the merge gate compares it with the pull request head, so a rerun of an
 // old task after a new commit cannot pass as a fresh review of the new code (its output file is newer, its code is not).
 // The diff is taken from the working tree, so a dirty tree would be reviewed under a commit that does not hold its edits:
@@ -150,8 +186,9 @@ const head = [
 // inRepo check as --files; a leading '-' is refused before it reaches git, where it would read as an option.
 const pathsArg = argv.includes('--paths') ? arg('paths') : undefined;
 if (argv.includes('--paths') && pathsArg === undefined) { stderr.write(`${USAGE}\n`); exit(1); }
+const wholeChange = context && pathsArg === undefined;
 const reviewPaths = pathsArg === undefined
-  ? config.review
+  ? (wholeChange ? [] : config.review)
   : pathsArg.split(',').map((s) => s.trim()).filter(Boolean);
 if (pathsArg !== undefined && reviewPaths.length === 0) { stderr.write(`${USAGE}\n`); exit(1); }
 if (pathsArg !== undefined) {
@@ -166,8 +203,9 @@ if (pathsArg !== undefined) {
 // -z keeps names raw (no C-quoting that would hide a '.pem' suffix), and -M with --name-status lists a rename as
 // old + new, so both sides are checked: a key renamed to a plain name must not ride along under its new name.
 const entries = [];
-if (reviewPaths.length) {
-  const tokens = git('--literal-pathspecs', 'diff', '-z', '-M', '--name-status', mergeBase, '--', ...reviewPaths).split('\0');
+if (wholeChange || reviewPaths.length) {
+  const scope = reviewPaths.length ? ['--', ...reviewPaths] : [];
+  const tokens = git('--literal-pathspecs', 'diff', '-z', '-M', '--name-status', mergeBase, ...scope).split('\0');
   for (let i = 0; i < tokens.length && tokens[i] !== ''; ) {
     const n = /^[RC]/.test(tokens[i]) ? 2 : 1;
     entries.push({ paths: tokens.slice(i + 1, i + 1 + n) });
@@ -184,39 +222,57 @@ for (const { paths } of entries) {
 }
 const diffRaw = kept.length ? git('--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', ...kept) : '';
 // (the -- above keeps the paths from being read as options; mergeBase is a sha from git itself)
-const diffHead = '## Diff\n\nTests are not included (git diff '
-  + `${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${reviewPaths.join(' ')}).\n\n\`\`\`diff\n`;
+const testsNote = pathsArg === undefined && !context ? 'Tests are not included ' : '';
+const scopeText = wholeChange ? '(the whole change)' : reviewPaths.join(' ');
+const diffHead = `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
 const diffTail = '\n```\n';
 
-const files = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];
-const fileSection = files.length
-  ? `## Files\n\n${fileBlocks(files).join('\n')}`
-  : '';
+const requested = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];
+const files = context ? contextPaths(requested, kept) : requested;
+const blocks = fileBlocks(files);
+const order = blocks.map((_, i) => i);
+const filesPart = (chosen, left) => {
+  if (blocks.length === 0) return '';
+  const note = left.length ? `\nLeft out to fit --max-kb: ${left.map((i) => files[i]).join(', ')}\n` : '';
+  return `\n## Files\n\n${chosen.map((i) => blocks[i]).join('\n')}${note}`;
+};
 
 const limit = Math.floor(maxKb * 1024);
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
 const fixed = bytes(head) + bytes(diffHead) + bytes(diffTail);
+const withDiff = fixed + bytes(diffRaw);
 
+const wholeDiff = head + diffHead + diffRaw + diffTail;
+const everyNameLeftOut = bytes(filesPart([], order));
 let out;
 let warned = false;
-const full = fixed + bytes(diffRaw) + bytes(fileSection);
-if (full <= limit) {
-  out = head + diffHead + diffRaw + diffTail + (fileSection ? `\n${fileSection}` : '');
-} else {
-  // Full files go first: the diff is what the reviewer must read; the files are context.
-  warned = true;
-  const withDiff = fixed + bytes(diffRaw);
-  const dropped = fileSection ? '\n## Files\n\n[full files left out to fit --max-kb; read the diff]\n' : '';
-  if (withDiff + bytes(dropped) <= limit) {
-    out = head + diffHead + diffRaw + diffTail + dropped;
-  } else {
-    // Cut the diff at the byte budget; the marker says how much was left out.
-    const budget = limit - fixed - bytes(`\n[… cut 999999 KB]\n`);
-    let kept = diffRaw;
-    while (bytes(kept) > budget && kept.length > 0) kept = kept.slice(0, Math.max(0, kept.length - Math.max(1, Math.ceil((bytes(kept) - budget) / 4))));
-    const cutKb = Math.ceil((bytes(diffRaw) - bytes(kept)) / 1024);
-    out = head + diffHead + kept + `\n[… cut ${cutKb} KB]\n` + diffTail;
+if (withDiff + bytes(filesPart(order, [])) <= limit) {
+  out = wholeDiff + filesPart(order, []);
+} else if (withDiff + everyNameLeftOut <= limit) {
+  const room = limit - withDiff - everyNameLeftOut;
+  const chosen = [];
+  let used = 0;
+  for (const i of order) {
+    const size = bytes(blocks[i]) + 1;
+    if (size <= room - used) {
+      chosen.push(i);
+      used += size;
+    }
   }
+  const left = order.filter((i) => !chosen.includes(i));
+  warned = left.length > 0;
+  out = wholeDiff + filesPart(chosen, left);
+} else if (withDiff <= limit) {
+  warned = true;
+  out = wholeDiff;
+} else {
+  // Cut the diff at the byte budget; the marker says how much was left out.
+  warned = true;
+  const budget = limit - fixed - bytes(`\n[… cut 999999 KB]\n`);
+  let kept = diffRaw;
+  while (bytes(kept) > budget && kept.length > 0) kept = kept.slice(0, Math.max(0, kept.length - Math.max(1, Math.ceil((bytes(kept) - budget) / 4))));
+  const cutKb = Math.ceil((bytes(diffRaw) - bytes(kept)) / 1024);
+  out = head + diffHead + kept + `\n[… cut ${cutKb} KB]\n` + diffTail;
 }
 
 if (warned) stderr.write(`pack: output over ${maxKb} KB; trimmed to fit (see the markers in the task)\n`);

@@ -29,7 +29,6 @@ export function repairTask(task, failure, missing = []) {
   return { name: task.name, text: [...lines.slice(0, files), ...section, filesLine, ...lines.slice(files + 1)].join('\n') };
 }
 
-// Marks each listed entry that names a missing path as optional, once. The other entries keep their text.
 function optionalOnly(filesLine, missing) {
   return `Files:${filesLine.slice('Files:'.length).split(',').map((e) => {
     const name = e.trim().replace(/\s\(optional\)$/, '').replace(/\+$/, '');

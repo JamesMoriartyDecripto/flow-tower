@@ -46,6 +46,20 @@ describe('squad pack answer format', () => {
   });
 });
 
+describe('squad pack proof rules', () => {
+  it('asks reviewers for a proof in why and says what to do when the code is not shown', { timeout: 30_000 }, () => {
+    const out = pack('reviewer');
+    expect(out).toContain('why starts with the proof: the input or the sequence of steps that goes wrong');
+    expect(out).toContain('When the proof depends on code this task does not show, why says so with "Not shown:"');
+  });
+
+  it('asks security reviewers to leave out what the base already has', { timeout: 30_000 }, () => {
+    const out = pack('security');
+    expect(out).toContain('why starts with the proof');
+    expect(out).toContain('Report only what this change introduces, or makes reachable or worse. A defect the base already has is not a finding.');
+  });
+});
+
 describe('squad pack reviewed commit', () => {
   it('omits the commit line when the tree has uncommitted changes', { timeout: 60_000 }, () => {
     // Runs on a temp repo: the repo this suite runs in may be dirty while tests run.

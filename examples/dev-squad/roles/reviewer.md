@@ -12,5 +12,8 @@ high one still does. A model from another family than the coder's, so the
 reviewer does not share the coder's blind spots. Besides correctness it flags unneeded complexity (#367): code or
 checks the brief does not ask for, a second copy of an existing mechanism, a solution bigger than the task.
 
-Run: `node tools/squad/pack.mjs --role reviewer --issue <n> --files <changed> > review.md` then
+A finding gives its proof (the input or the sequence that goes wrong, and the lines that show it) and is about something
+the change introduces, or makes reachable or worse (#559). `--context` packs the changed files in full and the local files they import.
+
+Run: `node tools/squad/pack.mjs --role reviewer --issue <n> --context > review.md` then
 `node tools/squad/run.mjs --role reviewer --node quality.reviewer --task review.md --issue <n>`

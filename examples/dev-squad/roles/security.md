@@ -9,5 +9,5 @@ Same packed, one-request form as the reviewer, with a severity on each finding a
 then the security brief goes to the reviewer's model, only when that is another model (#456): with the defaults since
 #447 both are MiniMax, so there are two tries. On the manual pack and run path, `run.mjs` alone retries an empty answer that the model cut while reasoning, once, with `max_tokens` 32000; batch has no retry. Started together with the reviewer: both are read-only.
 
-Run: `node tools/squad/pack.mjs --role security --issue <n> --files <changed> > security.md` then
+Run: `node tools/squad/pack.mjs --role security --issue <n> --context > security.md` then
 `node tools/squad/run.mjs --role security --node quality.security --task security.md --issue <n>`

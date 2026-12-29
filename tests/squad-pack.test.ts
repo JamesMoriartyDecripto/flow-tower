@@ -127,4 +127,32 @@ describe('squad pack (#169)', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('verdict is "changes" when at least one finding is critical or high');
   });
+
+  it('leaves out only the full files that do not fit --max-kb and names them', () => {
+    writeFileSync(join(repo, 'src', 'big.ts'), Array.from({ length: 400 }, (_, i) => `export const big${i} = ${i};`).join('\n') + '\n');
+    writeFileSync(join(repo, 'src', 'small.ts'), 'export const s = 1;\n');
+    const r = run(['--role', 'reviewer', '--issue', '169', '--max-kb', '4', '--files', 'src/big.ts,src/small.ts']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('### src/small.ts');
+    expect(r.stdout).toMatch(/\s1\texport const s = 1;/);
+    expect(r.stdout).not.toContain('### src/big.ts');
+    expect(r.stdout).toContain('Left out to fit --max-kb: src/big.ts\n');
+    expect(r.stdout).not.toContain('[full files left out');
+    expect(Buffer.byteLength(r.stdout, 'utf8')).toBeLessThanOrEqual(4 * 1024);
+    expect(r.stderr).toContain('trimmed to fit');
+  });
+
+  it('keeps the whole diff when the head and diff fit --max-kb alone, and leaves the files out', () => {
+    const alone = run(['--role', 'reviewer', '--issue', '169']);
+    expect(alone.status).toBe(0);
+    const smallestKb = Buffer.byteLength(alone.stdout, 'utf8') / 1024;
+    const r = run(['--role', 'reviewer', '--issue', '169', '--max-kb', String(smallestKb), '--files', 'src/a.ts']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('+export const b = 3;');
+    expect(r.stdout).not.toContain('[… cut');
+    expect(r.stdout).not.toContain('### src/a.ts');
+    expect(r.stdout).not.toContain('## Files');
+    expect(Buffer.byteLength(r.stdout, 'utf8')).toBeLessThanOrEqual(smallestKb * 1024);
+    expect(r.stderr).toContain('trimmed to fit');
+  });
 });

@@ -4,8 +4,8 @@
 
 Read-only: keep or drop each review finding; change nothing.
 
-Input: the brief (what the pull request is for and what is already decided), the packed diff, and the reviewer's and
-security auditor's findings. For each finding it answers keep or drop, with a reason:
+Input: the issue and the criteria, the reviewer's and security auditor's findings, and the ones dropped in earlier rounds
+with the reason (#559). It reads the code itself, and drops again a finding that repeats an earlier drop without new evidence. For each finding it answers keep or drop, with a reason:
 
 - **keep**: a real defect that the pull request introduces, or makes reachable or worse even on a line it does not
   touch. The kept findings of a round share one fix step, each with its reason (#462).

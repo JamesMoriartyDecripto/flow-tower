@@ -178,7 +178,9 @@ node tools/squad/run.mjs --model minimax/minimax-m3.1-flash --role reviewer --no
 
 The reviewer is read-only and answers in one request, so the task holds everything it needs: `pack.mjs` embeds the
 brief (the issue, or `--brief <file>`), the diff, the files that changed and the answer format (JSON with a `verdict`
-and a finding list, each finding `file:line`, its quote, what is wrong, why it matters, a fix). Read the log
+and a finding list, each finding `file:line`, its quote, what is wrong, why with its proof, a fix). A finding shows the input or
+the sequence that goes wrong, names the code it depends on when the task does not show it, and is about something the change
+introduces, or makes reachable or worse (#559). Read the log
 afterwards: `<role>-<ms>.log` in `squad-logs/` beside the cost ledger (`SQUAD_LOGS` overrides, #453) holds every call.
 
 ```bash
@@ -251,9 +253,11 @@ Per issue it:
    why the step does not need it, and the verifier judges the criteria. Still red,
    the leftovers are discarded and the architect plans the remaining work, once per issue: the green commits stay, and
    the new plan passes the same sensitive-area and control-file checks (#559);
-6. runs reviewer and security, has the lead-judge keep or drop each finding against the original issue and the plan,
+6. runs reviewer and security on the whole change, with the changed files in full and the local files they import (`--context`),
+   the issue, the criteria and the findings already dropped in earlier rounds, with the reason (#559). It has the lead-judge keep or drop each finding against the original issue and the plan,
    and turns the kept ones into fix steps (at most `runner.fixRounds`, 2; findings still kept after the last round are listed
-   in the draft PR, except a security finding whose severity is not clearly `medium` or `low`, which stops the issue). A kept finding may name up to 5
+   in the draft PR, except a security finding whose severity is not clearly `medium` or `low`, which stops the issue). The judge
+   reads the code a finding depends on, and drops again one that repeats an earlier drop without new evidence. A kept finding may name up to 5
    `supportingFiles` the fix must also edit; every path on the fix step's `Files:` line must be a concrete relative
    file (no secrets, directories or links), or the issue stops. A refused judge answer is asked once more, with the reason;
 7. runs the verifier, which gives its evidence for each criterion. A HOLD becomes one fix step, limited to the files of the
@@ -346,9 +350,14 @@ node tools/squad/run.mjs --model minimax/minimax-m3.1-flash --role security --no
 ```
 
 - **DeepSeek 4.1 Flash, the security default until #447, can answer empty in `--oneshot`** (2026-10-13: four of five security passes on #189-#194 returned `empty answer`). Re-run it once; if it is empty again, run the same packed task with the reviewer model and the security brief, and say so in the PR. The same day of #316 it also cut answers in the middle of the JSON: a oneshot or batch answer whose `finish_reason` is present and not `stop` now fails the run (`truncated answer`, ledger outcome `truncated-answer`) instead of passing as a normal one; treat it like an empty answer.
-- **`--paths a,b` picks what the diff covers** (default: squad.json `review`). A change under `examples/` or `docs/`
+- **`--paths a,b` picks what the diff covers** (default: squad.json `review`, or the whole change with `--context`). A change under `examples/` or `docs/`
   needs it, or the reviewer gets an empty diff. Paths are read literally (no globs, no `:(magic)`), and a changed file
   that looks like a secret (`.env*`, `*.pem`, `*.key`, `id_rsa*`...) is left out of the diff and named on stderr.
+- **`--context` packs the change with what it depends on** (#559): the diff of the whole change (or of `--paths`), each changed
+  file in full, then the tracked local files they import, one step deep. Imports are read for JavaScript and TypeScript
+  relative paths only: name any other file the review needs with `--files`. A secret path, a link or a binary file is skipped.
+- **Over `--max-kb`, only the full files that do not fit are left out** (#559), and the task names them. The diff is cut only
+  when it is too big by itself.
 - **Pack with `--base <the PR's base branch>` on a stacked PR**: against `origin/main` the diff holds the whole stack and gets cut, and the reviewer never sees the files of this PR.
 - **Not every model has a batch endpoint.** GLM 5.3 FlashX has none on OpenRouter (2026-10-12); DeepSeek 4.1 Flash does.
   `--batch` on such a model prints `has no batch endpoint: falling back to --oneshot (full price)` and runs it as a oneshot.

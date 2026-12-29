@@ -1,15 +1,16 @@
 import { join } from 'node:path';
-import { fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
+import { droppedList, fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
 import { SENSITIVE, controlEntry, isNotRegular, stop } from './runner-rules.mjs';
 import { findingId } from './trace.mjs';
 
 export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead this issue';
 const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
+const REPEAT_RULE = 'Raise one of them again only with evidence the earlier one did not have, and say in why what is new.';
 
 // Keep or drop for each numbered finding. A bad answer is asked for once more, then the issue stops.
-async function judge(deps, findings, brief, path, n) {
+async function judge(deps, findings, brief, dropped, path, n) {
   const ids = findings.map((f) => f.id);
-  const prompt = judgePrompt(findings, brief);
+  const prompt = judgePrompt(findings, brief, dropped);
   // The retry names the refusal reason (scope limits, unsafe paths), so the judge does not repeat the same mistake.
   let reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -40,22 +41,21 @@ function droppedComment(drop, byId) {
   return ['Lead judge dropped these review findings:', ...lines].join('\n');
 }
 
-// Each call reviews at least once. Kept findings become one fix step while state.fixes is under limits.fixRounds; the
-// fix task's round number is fixes + 1, so task names never repeat across calls. state is { fixes, dropped, open }, made
-// once by the caller. ctx holds deps, run ({ gh, guard }), path, issue, limits, evidence (text) and runFix(dir, tasks),
-// which runs the steps and gives the commit.
 export async function qualityRounds(ctx, state) {
   const { deps, run, path, issue, limits, evidence } = ctx;
   const n = issue.number;
   for (;;) {
     await run.guard();
-    const q = await deps.quality(path, issue);
+    const brief = state.dropped.length
+      ? [evidence, droppedList(state.dropped), REPEAT_RULE].join('\n\n')
+      : evidence;
+    const q = await deps.quality(path, issue, brief);
     if (!q.ok) stop(q.error ?? 'quality check failed');
     const findings = numberFindings(q.review, q.security);
     if (!findings.length) return;
     const byId = new Map(findings.map((f) => [f.id, f]));
-    const j = await judge(deps, findings, evidence, path, n);
-    for (const d of j.drop) state.dropped.push({ id: d.id, file: byId.get(d.id).file, reason: d.reason });
+    const j = await judge(deps, findings, evidence, state.dropped, path, n);
+    for (const d of j.drop) state.dropped.push({ id: d.id, file: byId.get(d.id).file, what: byId.get(d.id).what, reason: d.reason });
     if (j.drop.length) await run.gh.comment(n, droppedComment(j.drop, byId));
     const drops = j.drop.map((d) => ({ ...byId.get(d.id), reason: d.reason }));
     await deps.decide(path, issue, decisionsFor(drops, q.runs, 'dropped'));
