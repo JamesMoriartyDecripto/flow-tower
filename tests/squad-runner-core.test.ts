@@ -35,6 +35,9 @@ function fakeDeps(over: Record<string, any> = {}, answers: Record<string, string
       return { ok: true, text: next ?? '' };
     },
     worktree: async () => { calls.push('worktree'); return { path: '/wt', branch: 'squad/91' }; },
+    savedRun: () => null,
+    saveRun: () => {},
+    clearRun: () => {},
     writeTasks: async (_p: string, _n: number, files: { name: string }[]) => {
       calls.push(`writeTasks:${files.map((f) => f.name).join(',')}`);
       return '/wt/tasks';
@@ -346,9 +349,8 @@ describe('workIssue', () => {
     const [line] = titles;
     expect(line).not.toMatch(/[\r\n]/);
     expect(line).not.toContain('sk-or-v1-');
-    expect(line.startsWith('squad: ')).toBe(true);
+    expect(line.startsWith('feat: Add a badge key [redacted]')).toBe(true);
     expect(line.endsWith(' (#91)')).toBe(true);
-    // The limit covers the whole title, the prefix "squad: " and the suffix " (#91)" included.
     expect(line.length).toBeLessThanOrEqual(70);
   });
 
@@ -358,7 +360,7 @@ describe('workIssue', () => {
       { triage: [triageFull], architect: [fence(PLAN)], verifier: ['PASS'] });
     expect(await workIssue({ ...ISSUE, title: 'b'.repeat(200) }, deps, LIMITS)).toBe('pr');
     expect(titles[0].length).toBeLessThanOrEqual(70);
-    expect(titles[0].startsWith('squad: ')).toBe(true);
+    expect(titles[0].startsWith('feat: bbb')).toBe(true);
     expect(titles[0].endsWith(' (#91)')).toBe(true);
   });
 

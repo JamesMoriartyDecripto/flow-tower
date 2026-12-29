@@ -21,7 +21,7 @@ export function oneshotSystem(role, repo, config = DEFAULTS, skills = '') {
 // The settings both requests share (the loop's and the one-request review's), so the two cannot drift apart.
 function sharedSettings(model, session) {
   return {
-    max_tokens: 16000,
+    max_tokens: 64000,
     usage: { include: true },
     session_id: session,
     // OpenRouter caches Claude prompts only on request; the breakpoint trails the last cacheable block (https://openrouter.ai/docs/guides/best-practices/prompt-caching).

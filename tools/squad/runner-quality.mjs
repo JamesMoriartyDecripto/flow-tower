@@ -56,7 +56,10 @@ export async function qualityRounds(ctx, state) {
     const byId = new Map(findings.map((f) => [f.id, f]));
     const j = await judge(deps, findings, evidence, state.dropped, path, n);
     for (const d of j.drop) state.dropped.push({ id: d.id, file: byId.get(d.id).file, what: byId.get(d.id).what, reason: d.reason });
-    if (j.drop.length) await run.gh.comment(n, droppedComment(j.drop, byId));
+    if (j.drop.length) {
+      await run.gh.comment(n, droppedComment(j.drop, byId));
+      await deps.saveRun(n, state);
+    }
     const drops = j.drop.map((d) => ({ ...byId.get(d.id), reason: d.reason }));
     await deps.decide(path, issue, decisionsFor(drops, q.runs, 'dropped'));
     const keepReason = new Map(j.keep.map((k) => [k.id, k.reason]));
@@ -94,5 +97,6 @@ export async function qualityRounds(ctx, state) {
     // Only a finding inside the repository reaches the coder (fixTask leaves the others out), so only those count as fixed.
     const inRepo = kept.filter((f) => fixPaths([f]).length > 0);
     await deps.decide(path, issue, decisionsFor(inRepo, q.runs, 'fixed', commit));
+    await deps.saveRun(n, state);
   }
 }

@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
 import { FIX_SENSITIVE, qualityRounds } from './runner-quality.mjs';
-import { holdTask, repairTask } from './runner-recover.mjs';
-import { SENSITIVE, Stop, controlEntry, isNotRegular, lastLines, scrub, stop } from './runner-rules.mjs';
+import { holdTask, issueKey, repairTask } from './runner-recover.mjs';
+import { SENSITIVE, Stop, controlEntry, isNotRegular, lastLines, scrub, stop, workTitle } from './runner-rules.mjs';
 
 const SIGN_OFF = 'sensitive area in the plan: a person must lead this issue (plan sign-off)';
 // A person releases the plan sign-off for one issue by setting SQUAD_APPROVE to that issue's number. The runner works many
@@ -28,16 +28,11 @@ const PLAN_ASK = 'Plan the change for the issue below. Answer only with a ```jso
   + '[{"title": "...", "items": [1 to 3 strings], "files": ["relative/path", "new/path+"], "reads": ["existing/path"]}]}, with 1 to 8 steps. A "+" marks a new file. "reads" is optional and lists existing files the step must read but not edit (the source of its text or data). Each step is a code change the coder makes with file tools and the project checks; list only the files that step must edit. The runner itself runs the checks, review and verifier and opens the draft PR, so no step does those. Each criterion says what the finished change does, checkable in the code, never the runner\'s own work (checks, review, records, the pull request). '
   + FINISH_JSON;
 
-// The PR title is public and lands in git history, so it is one line, secret-free, and short. Scrub runs first, on the
-// raw title, so the secret patterns see the text as written; the control characters are replaced after that.
-// The limit is for the whole title, prefix and suffix included, so the title part is cut to what is left.
 const PR_TITLE_MAX = 70;
 export function prTitle(issue) {
-  const prefix = 'squad: ';
   const suffix = ` (#${issue.number})`;
-  const room = PR_TITLE_MAX - prefix.length - suffix.length;
-  const line = scrub(issue.title).replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, room).trimEnd();
-  return `${prefix}${line}${suffix}`;
+  const room = PR_TITLE_MAX - suffix.length;
+  return `${workTitle(issue).slice(0, room).trimEnd()}${suffix}`;
 }
 
 // The issue text is data, not instructions: it is fenced, and the model is told so. The title sits inside the fence
@@ -117,6 +112,8 @@ async function runSteps(deps, run, path, taskDir, issue, tasks, replan) {
   return r.commit;
 }
 
+const stepTitleOf = (task) => task.text.split('\n')[0].split(': ').slice(1).join(': ');
+
 const redReason = (tail) => `a step went red\n\`\`\`\n${lastLines(tail, 20)}\n\`\`\``;
 
 function remainingPart(done, redTitle, failure) {
@@ -178,19 +175,22 @@ function holdFiles(deps, path, plans) {
   return names.filter((f) => isConcreteFile(f) && !f.startsWith('tools/squad/tasks/') && !isNotRegular(join(path, f)));
 }
 
-async function verify(ctx, state, plans) {
+async function verify(ctx, state) {
   const { deps, run, path, issue, limits } = ctx;
   await run.guard();
   const first = await askVerifier(ctx);
   if (first.verdict !== 'HOLD') return first;
+  if (state.held) stop(`verifier held the change\n${first.text}`);
   await run.guard();
-  const files = holdFiles(deps, path, plans);
+  const files = holdFiles(deps, path, state.plans);
   if (SENSITIVE.test([first.text, ...files].join('\n')) || files.some(controlEntry)) stop(FIX_SENSITIVE);
   const fix = holdTask(first.text, { issue: issue.number, files, rules: limits.rules });
   if (!fix) stop(`verifier held the change\n${first.text}`);
   await run.gh.comment(issue.number, `Verifier held the change, one fix step follows:\n${first.text}`);
   const fixDir = await deps.writeTasks(path, issue.number, [fix]);
   await ctx.runFix(fixDir, [fix]);
+  state.held = true;
+  await deps.saveRun(issue.number, state);
   await qualityRounds(ctx, state);
   await run.guard();
   return askVerifier(ctx);
@@ -248,32 +248,44 @@ export async function workIssue(issue, deps, limits) {
 
     // Plan: the architect's plan becomes the task files, and the plan is posted on the issue.
     await guard();
-    const wt = await deps.worktree(issue);
-    const plan = await makePlan(deps, issue, wt.path);
-    // The plan was written by a model that read the untrusted issue, so the sensitive-area rule is checked again here.
-    const sensitive = sensitivePlan(plan);
-    if (sensitive && !approved(n)) stop(SIGN_OFF);
-    const plans = [plan];
-    await gh.comment(n, planComment(plan));
-    // A release is posted on the issue, so anyone can trace which run went past the sign-off.
-    if (sensitiveTriage || sensitive) await gh.comment(n, `Plan approved by a person (SQUAD_APPROVE=${n}): sensitive area in the plan.`);
-    const tasks = taskFiles(plan, { issue: n, title: issue.title, rules: limits.rules, testSkill: limits.testSkill });
-    const taskDir = await deps.writeTasks(wt.path, n, tasks);
+    const saved = deps.savedRun(n);
+    const wt = await deps.worktree(issue, saved !== null && saved.issue === issueKey(issue));
+    const state = wt.resumed
+      ? saved
+      : { issue: issueKey(issue), plans: [], tasks: [], fixes: 0, held: false, dropped: [], open: [] };
+    if (wt.resumed) {
+      if (state.plans.some((p) => sensitivePlan(p)) && !approved(n)) stop(SIGN_OFF);
+      await gh.comment(n, 'Resuming: the last run\'s plan and finished steps are kept.');
+    } else {
+      const plan = await makePlan(deps, issue, wt.path);
+      // The plan was written by a model that read the untrusted issue, so the sensitive-area rule is checked again here.
+      const sensitive = sensitivePlan(plan);
+      if (sensitive && !approved(n)) stop(SIGN_OFF);
+      state.plans.push(plan);
+      await gh.comment(n, planComment(plan));
+      // A release is posted on the issue, so anyone can trace which run went past the sign-off.
+      if (sensitiveTriage || sensitive) await gh.comment(n, `Plan approved by a person (SQUAD_APPROVE=${n}): sensitive area in the plan.`);
+      state.tasks = taskFiles(plan, { issue: n, title: issue.title, rules: limits.rules, testSkill: limits.testSkill });
+    }
+    const [plan] = state.plans;
+    const taskDir = await deps.writeTasks(wt.path, n, state.tasks);
+    await deps.saveRun(n, state);
     await guard();
     const replan = async (index, failure, names) => {
       await deps.discard(wt.path, n, names);
-      const done = plan.steps.slice(0, index).map((s) => s.title);
-      const next = await makePlan(deps, issue, wt.path, [remainingPart(done, plan.steps[index].title, failure)]);
+      const done = state.tasks.slice(0, index).map(stepTitleOf);
+      const next = await makePlan(deps, issue, wt.path, [remainingPart(done, stepTitleOf(state.tasks[index]), failure)]);
       if (sensitivePlan(next) && !approved(n)) stop(SIGN_OFF);
-      plans.push(next);
+      state.plans.push(next);
       await gh.comment(n, planComment(next, 'New plan for the remaining work:'));
       const newTasks = taskFiles(next, { issue: n, title: issue.title, rules: limits.rules, testSkill: limits.testSkill, from: index + 1 });
-      return { tasks: newTasks, dir: await deps.writeTasks(wt.path, n, newTasks) };
+      state.tasks = [...state.tasks.slice(0, index), ...newTasks];
+      await deps.saveRun(n, state);
+      return { tasks: state.tasks, dir: await deps.writeTasks(wt.path, n, newTasks) };
     };
-    await runSteps(deps, run, wt.path, taskDir, issue, tasks, replan);
+    await runSteps(deps, run, wt.path, taskDir, issue, state.tasks, replan);
 
     // Quality: each round the findings are judged; kept ones become one fix step, then the steps run again.
-    const state = { fixes: 0, dropped: [], open: [] };
     const ctx = {
       deps,
       run,
@@ -285,7 +297,7 @@ export async function workIssue(issue, deps, limits) {
     };
     await qualityRounds(ctx, state);
 
-    const verdict = await verify(ctx, state, plans);
+    const verdict = await verify(ctx, state);
     if (verdict.verdict !== 'PASS') stop(`verifier held the change\n${verdict.text}`);
     const { dropped, open } = state;
 
@@ -299,6 +311,7 @@ export async function workIssue(issue, deps, limits) {
     });
     const g = await deps.gate(wt.path, url);
     await gh.comment(n, `Draft PR: ${url}\n\n${g.text}`);
+    await deps.clearRun(n);
     await gh.done(n);
     return 'pr';
   } catch (e) {

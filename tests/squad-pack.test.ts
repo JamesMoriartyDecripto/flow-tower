@@ -155,4 +155,16 @@ describe('squad pack (#169)', () => {
     expect(Buffer.byteLength(r.stdout, 'utf8')).toBeLessThanOrEqual(smallestKb * 1024);
     expect(r.stderr).toContain('trimmed to fit');
   });
+
+  it('packs a 300 KB changed file in full by default, with nothing left out', () => {
+    const lines = Array.from({ length: 10000 }, (_, i) => `export const w${i} = ${i};`);
+    writeFileSync(join(repo, 'src', 'a.ts'), lines.join('\n') + '\n');
+    git(repo, 'commit', '-qam', 'large');
+    const r = run(['--role', 'reviewer', '--issue', '169', '--files', 'src/a.ts']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('### src/a.ts');
+    expect(r.stdout).toMatch(/\s10000\texport const w9999 = 9999;/);
+    expect(r.stdout).not.toContain('[… cut');
+    expect(r.stdout).not.toContain('Left out to fit');
+  });
 });

@@ -204,7 +204,7 @@ describe('quality pack call', () => {
     for (const c of packs) {
       expect(c.args).toContain('--context');
       expect(c.args[c.args.indexOf('--base') + 1]).toBe('origin/main');
-      expect(c.args[c.args.indexOf('--max-kb') + 1]).toBe('200');
+      expect(c.args).not.toContain('--max-kb');
       expect(readFileSync(c.args[c.args.indexOf('--brief') + 1], 'utf8')).toBe('the brief text');
     }
   });

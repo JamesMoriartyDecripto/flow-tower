@@ -39,6 +39,14 @@ export const isNotRegular = (p) => {
 
 export const lastLines = (text, k) => String(text ?? '').split('\n').slice(-k).join('\n');
 
+const CONVENTIONAL_TYPE = /^(feat|fix|docs|test|refactor|perf|chore|build|ci)(\([^)]*\))?!?: /;
+export function workTitle(issue) {
+  const line = scrub(issue.title).replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+  if (CONVENTIONAL_TYPE.test(line)) return line;
+  const type = (issue.labels ?? []).some((l) => l.name === 'bug') ? 'fix' : 'feat';
+  return `${type}: ${line}`;
+}
+
 // Secrets that a child process may print. Each match becomes [redacted], so a failure reason posted on the public
 // issue cannot carry a key. The patterns are the shapes of the keys this repo uses; ordinary text is left alone.
 // Matching is case-insensitive because a secret is printed in lower case as often as upper case.
