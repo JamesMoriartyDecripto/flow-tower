@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -254,6 +254,20 @@ describe('step-scope CLI in a temp repo', () => {
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
+});
+
+describe('step-scope CLI through a symlinked folder', () => {
+  it.skipIf(process.platform === 'win32')('runs the CLI and prints its usage, not silence, when the path goes through a link', () => {
+    const link = join(tmpdir(), `step-scope-link-${process.pid}`);
+    try {
+      symlinkSync(dirname(SCRIPT), link);
+      const out = spawnSync(process.execPath, [join(link, 'step-scope.mjs')], { encoding: 'utf8', env: BASE_ENV });
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('usage:');
+    } finally {
+      rmSync(link, { force: true });
     }
   }, 20_000);
 });

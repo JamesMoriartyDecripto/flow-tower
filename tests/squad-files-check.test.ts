@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
@@ -91,6 +91,20 @@ describe('squad files check (#176)', () => {
       expect(usage.stderr).toContain('usage:');
     } finally {
       rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('squad files check through a symlinked folder', () => {
+  it.skipIf(process.platform === 'win32')('runs the CLI and prints its usage, not silence, when the path goes through a link', () => {
+    const link = join(tmpdir(), `files-check-link-${process.pid}`);
+    try {
+      symlinkSync(dirname(cli), link);
+      const out = spawnSync(process.execPath, [join(link, 'files-check.mjs')], { encoding: 'utf8' });
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('usage:');
+    } finally {
+      rmSync(link, { force: true });
     }
   });
 });

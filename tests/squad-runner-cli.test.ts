@@ -1,11 +1,15 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULTS, loadConfig } from '../tools/squad/config.mjs';
 import { acquireLock, buildDeps, isQueued, nextAction, parseArgs, stageExec } from '../tools/squad/runner.mjs';
 
 // config.d.mts does not describe the runner limits, so the test reads them through this type.
+const RUNNER = fileURLToPath(new URL('../tools/squad/runner.mjs', import.meta.url));
+
 type Runner = { usdPerIssue: number; minutes: number; fixRounds: number; pollMinutes: number };
 const runnerOf = (cfg: unknown) => (cfg as { runner: Runner }).runner;
 
@@ -44,6 +48,21 @@ describe('runner.mjs nextAction', () => {
 
   it('exits a one-shot run on the same error', () => {
     expect(nextAction({ once: true, error: new Error('gh issue list failed') })).toBe('exit');
+  });
+});
+
+describe('runner.mjs through a symlinked folder', () => {
+  it.skipIf(process.platform === 'win32')('runs the CLI and prints its usage error, not silence, when the path goes through a link', () => {
+    const link = join(tmpdir(), `squad-runner-link-${process.pid}`);
+    try {
+      symlinkSync(dirname(RUNNER), link);
+      // An unknown flag ends in parseArgs, before any gh or model call.
+      const out = spawnSync(process.execPath, [join(link, 'runner.mjs'), '--loop'], { encoding: 'utf8' });
+      expect(out.status).toBe(1);
+      expect(out.stderr).toContain('unknown argument: --loop');
+    } finally {
+      rmSync(link, { force: true });
+    }
   });
 });
 
