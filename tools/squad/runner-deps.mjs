@@ -75,6 +75,10 @@ function redOf(tail, issue) {
   const m = RED_LINE.exec(line);
   if (!m) return null;
   const [, step, why] = m;
+  if (why === 'commit failed') {
+    const after = lines.slice(at + 1).join('\n').trimEnd();
+    return { step, failure: after ? `${line}\n${lastLines(after, 20)}` : line, missing: [] };
+  }
   const before = lines[at - 1] ?? '';
   const missing = why === NOT_TOUCHED ? (MISSING_LINE.exec(before)?.[1].split(', ') ?? []) : [];
   const head = missing.length ? `${before}\n` : '';
