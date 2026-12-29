@@ -13,5 +13,7 @@ Why: on #563 a call crashed the whole run twice. The time limit fired while the 
 
 Test, in tests/squad-trace-run.test.ts: a new mock mode where the first response is ok but its `json()` rejects with a `TimeoutError` DOMException and the second answers normally. The run exits 0, two requests were made, and the trace has one `call` event with status `error` and one `ok`. A second case where every `json()` rejects: exactly two requests, a non-zero exit. The first case must fail on the code before this step.
 
+Continue the edits already in the working tree, which are right. One thing is left. An answer that is not JSON is usually a cut one, so it is retried too: the existing case `an answer that is not JSON leaves its call event with status error` now expects two `call` events, both with status `error`, and its name says so. Change nothing else.
+
 Skills: tests
 Files: tools/squad/run.mjs, tools/squad/oneshot.mjs, tests/squad-trace-run.test.ts
