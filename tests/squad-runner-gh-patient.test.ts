@@ -130,6 +130,34 @@ describe('patientGh fail', () => {
   });
 });
 
+describe('patientGh end with refused comments', () => {
+  it('done swaps the labels once and does not throw when every comment stays refused', async () => {
+    const { gh, called } = fakeGh({ comment: Array(20).fill(REFUSED) });
+    const rec = recorder();
+    const patient = patientGh(gh, rec);
+    await patient.comment(1, 'stuck');
+    await expect(patient.done(1)).resolves.toBeUndefined();
+    expect(called.filter((c) => c === 'done')).toHaveLength(1);
+    expect(rec.waits).toEqual(WAITS);
+  });
+
+  it('release swaps the labels once and does not throw when every comment stays refused', async () => {
+    const { gh, called } = fakeGh({ comment: Array(20).fill(REFUSED) });
+    const patient = patientGh(gh, recorder());
+    await patient.comment(1, 'stuck');
+    await expect(patient.release(1)).resolves.toBeUndefined();
+    expect(called.filter((c) => c === 'release')).toHaveLength(1);
+  });
+});
+
+describe('isRefusal for a dropped connection', () => {
+  it('is true for a reset, a handshake timeout and an unexpected EOF', () => {
+    expect(isRefusal(new Error('read tcp 1.2.3.4: connection reset by peer'))).toBe(true);
+    expect(isRefusal(new Error('net/http: TLS handshake timeout'))).toBe(true);
+    expect(isRefusal(new Error('unexpected EOF'))).toBe(true);
+  });
+});
+
 describe('workIssue with a refused announcement', () => {
   it('ends as a pull request when the comment that announces a repair is refused once', async () => {
     const red = { ok: false, tail: 'RED after step 01-add-badge: boom', commit: null,

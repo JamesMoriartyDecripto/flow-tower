@@ -1,7 +1,6 @@
-// The GitHub calls of runner-gh.mjs with a wait on refusal: a rate limit, a gateway error or a dropped connection
-// waits and tries again, so one refused call does not fail the issue.
+// Retries the GitHub calls of runner-gh.mjs and queues their comments.
 const WAITS_MS = [5000, 30000, 60000, 120000, 300000, 600000];
-const REFUSAL = /rate limit|HTTP (?:429|502|503|504)|error connecting|dial tcp|no such host|connection refused|ETIMEDOUT/i;
+const REFUSAL = /rate limit|HTTP (?:429|502|503|504)|error connecting|dial tcp|no such host|connection refused|ETIMEDOUT|connection reset|timeout|EOF/i;
 
 const firstLine = (e) => String(e?.message ?? e).split('\n')[0];
 
@@ -10,7 +9,9 @@ export const isRefusal = (error) => REFUSAL.test(String(error?.message ?? error)
 
 /**
  * Wraps the gh adapter of runner-gh.mjs. A comment never throws: a refused one waits in a queue that is posted in order
- * before the next comment, done or fail. The other calls wait out a refusal and throw after the last wait.
+ * before the next comment, done, fail or release. The queue that still stays refused after the last wait is kept for the
+ * next call, and done, fail and release then swap their labels anyway. The other calls wait out a refusal and throw after
+ * the last wait.
  */
 export function patientGh(gh, { sleep, log = console.error }) {
   const retry = async (what, call) => {
@@ -27,7 +28,6 @@ export function patientGh(gh, { sleep, log = console.error }) {
 
   const queued = [];
 
-  // One attempt per comment, in order. A refusal throws and keeps that comment and the later ones queued.
   async function post() {
     while (queued.length) {
       const { n, body } = queued[0];
@@ -38,6 +38,14 @@ export function patientGh(gh, { sleep, log = console.error }) {
         log(`comment on #${n} dropped: ${firstLine(e)}`);
       }
       queued.shift();
+    }
+  }
+
+  async function postQueued(n) {
+    try {
+      await retry(`the comments of #${n}`, post);
+    } catch (e) {
+      log(`the comments of #${n} were not posted: ${firstLine(e)}`);
     }
   }
 
@@ -52,17 +60,12 @@ export function patientGh(gh, { sleep, log = console.error }) {
 
   async function fail(n, reason) {
     queued.push({ n, body: `Dev Squad stopped: ${reason}` });
-    try {
-      await retry(`the comments of #${n}`, post);
-    } catch (e) {
-      log(`the comments of #${n} were not posted: ${firstLine(e)}`);
-    }
+    await postQueued(n);
     await retry(`the failed label of #${n}`, () => gh.markFailed(n));
   }
 
-  // The queued comments go first, so the label never shows an end the issue's comments do not explain.
   const end = async (n, swap) => {
-    await retry(`the comments of #${n}`, post);
+    await postQueued(n);
     await retry(`the labels of #${n}`, swap);
   };
 

@@ -1,6 +1,7 @@
 // The unattended lead's judge step (#320): numbers the reviewer's and the security auditor's findings, asks lead-judge
-// to keep or drop each one with a reason, and turns the kept ones into one fix step. These are pure functions: the
-// lead's command line does the model call and the file writes, so the same answers always give the same plan.
+// to keep or drop each one with a reason, and turns the kept ones into fix steps of at most three findings each.
+// These are pure functions: the lead's command line does the model call and the file writes, so the same answers
+// always give the same plan.
 import { taskRules } from './config.mjs';
 
 export const VERIFY = 'Verify: `run check`; `finish` with the output and a `Known gaps:` line.';
