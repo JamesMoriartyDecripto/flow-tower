@@ -20,8 +20,9 @@ import { asObject, optStringList, reqString } from '../report/types/input.ts';
 import { REPORT_TYPES, type ReportType } from '../report/types/index.ts';
 import { launchChromium } from './browser.ts';
 import { isMainModule } from './main-module.ts';
+import { usageOf } from '../../bin/help-table.js';
 
-const USAGE = 'usage: flow-tower report <type> <input.yaml|json> [--source file]... [--drafts drafts.json] [--out file.pdf] [--html file.html] [--list]';
+const USAGE = usageOf('report');
 const INSTALL_HINT = 'install a browser: npx playwright install chromium';
 const PAGE_TIMEOUT_MS = 120_000;
 const DEFAULT_LEVEL = 2;

@@ -12,6 +12,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { exit, argv, env } from 'node:process';
 import { parseDocument } from 'yaml';
 import { findTowerFiles, loadLibrary } from '../core/loader.ts';
+import { usageOf } from '../../bin/help-table.js';
 
 interface Finding {
   rule: string;
@@ -23,7 +24,7 @@ interface Finding {
   text: string;
 }
 
-const USAGE = 'usage: flow-tower check-example <dir> [--json]';
+const USAGE = usageOf('check-example');
 /** Big files are pasted data or a build artifact, never part of a hand-written tower. */
 const MAX_BYTES = 1024 * 1024;
 

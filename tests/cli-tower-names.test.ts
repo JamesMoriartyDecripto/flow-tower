@@ -149,12 +149,33 @@ describe('cli tower names (#562): arguments and command boundaries', () => {
   });
 });
 
+describe('cli tower names (#563): a close name that is a path', () => {
+  it('resolves an existing folder near a command name as a path, with no suggestion', { timeout: 30_000 }, () => {
+    const { cwd, flow } = sandbox('serv-folder');
+    towerFolder(cwd, 'serv');
+    const r = flow('serv', '--json');
+    expect(r.stderr).not.toContain('did you mean');
+  });
+});
+
+describe('cli tower names (#563): a library name that is close to a command', () => {
+  it('does not suggest a command for a library folder named like one, and reaches option parsing', { timeout: 30_000 }, () => {
+    const folder = towerFolder(join(root, 'reports-library', 'towers'), 'reports');
+    const { flow } = sandbox('reports-library', [folder]);
+    const r = flow('reports', '--bogus');
+    expect(r.status).toBe(1);
+    expect(r.stderr).not.toContain('did you mean');
+    expect(r.stderr).toContain('--bogus');
+  });
+});
+
 describe('cli tower names (#562): help', () => {
   it('prints which commands take a tower name, and that a path wins over one', { timeout: 30_000 }, () => {
     const { flow } = sandbox('help');
     const r = flow('--help');
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain('Bare tower arguments, serve, validate, audit and export --pdf also take a name (case-insensitive)');
+    expect(r.stdout).toContain('Bare tower arguments, serve, validate, audit and export --pdf also take');
+    expect(r.stdout).toContain('a name (case-insensitive)');
     expect(r.stdout).toContain('A path that exists always wins over a name.');
   });
 });

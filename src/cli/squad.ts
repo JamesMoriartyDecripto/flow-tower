@@ -12,6 +12,7 @@ import { exit, stdin, stderr } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { cliName, shellPath } from '../../bin/cli-name.js';
+import { usageOf } from '../../bin/help-table.js';
 import { userHome } from '../core/secrets.ts';
 import { detectConfig } from './squad-detect.ts';
 import { doctor, unsupportedRun } from './squad-local.ts';
@@ -190,7 +191,7 @@ async function keyCommand(status: boolean): Promise<void> {
   exit(0);
 }
 
-const USAGE = `usage: ${cliName()} squad init <dir> [--check "<command>"] [--force] | squad doctor <dir> | squad key [status]`;
+const USAGE = usageOf('squad', cliName());
 
 /** Prints every doctor check and returns 0 only when all pass. No paid or model call is made. */
 function doctorCommand(dir: string): number {

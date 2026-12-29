@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import type { Browser } from '@playwright/test';
 import { coverage } from '../core/doc-check.ts';
 import { loadLibrary } from '../core/loader.ts';
+import { usageOf } from '../../bin/help-table.js';
 import { launchChromium } from './browser.ts';
 import { isMainModule } from './main-module.ts';
 import { INSTALL_HINT, pageCount, pdfFileName, printDocument, workspaceFactsOf } from './printDoc.ts';
@@ -72,7 +73,7 @@ function parseArgs(args: string[]): Options {
     else if (!opts.target) opts.target = a;
     else throw new Error(`unexpected argument: ${a}`);
   }
-  if (!opts.target) throw new Error('usage: flow-tower export <tower file | dir> --pdf [--level 1|2|3|4] [--out <file.pdf>] [--port N]');
+  if (!opts.target) throw new Error(usageOf('export'));
   if (![1, 2, 3, 4].includes(opts.level)) throw new Error('--level must be 1, 2, 3 or 4');
   return opts;
 }

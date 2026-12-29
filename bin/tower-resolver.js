@@ -6,7 +6,7 @@ import { TS_COMMANDS } from './commands.js';
 import { libraryPaths } from './config-file.js';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PLAIN_JS_COMMANDS = ['emit', 'init', 'serve', 'guide', 'install-skill'];
+export const PLAIN_JS_COMMANDS = ['emit', 'init', 'serve', 'guide', 'install-skill'];
 const COMMANDS = new Set([...TS_COMMANDS.map((c) => c.name), ...PLAIN_JS_COMMANDS]);
 
 const towerName = (path) => basename(path).replace(/\.tower\.yaml$/, '').toLowerCase();
@@ -30,6 +30,11 @@ function matchesFor(arg, { env, cwd, checkout, examples }) {
   if (inLibrary.length) return inLibrary;
   const root = join(checkout, 'examples');
   return examples.filter((dir) => key === relative(root, dir).split(sep).join('/').toLowerCase() || key === basename(dir).toLowerCase());
+}
+
+/** The paths a tower name matches: none, one, or several (ambiguous). An existing path matches itself. */
+export function towerMatches(arg, { env = process.env, cwd = process.cwd(), checkout = CHECKOUT } = {}) {
+  return matchesFor(arg, { env, cwd, checkout, examples: exampleFolders(checkout) });
 }
 
 /**
