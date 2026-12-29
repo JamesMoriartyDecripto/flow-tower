@@ -28,8 +28,6 @@ const PLAN_ASK = 'Plan the change for the issue below. Answer only with a ```jso
   + '[{"title": "...", "items": [1 to 3 strings], "files": ["relative/path", "new/path+"], "reads": ["existing/path"]}]}, with 1 to 8 steps. A "+" marks a new file. "reads" is optional and lists existing files the step must read but not edit (the source of its text or data). Each step is a code change the coder makes with file tools and the project checks; list only the files that step must edit. The runner itself runs the checks, review and verifier and opens the draft PR, so no step does those. Each criterion says what the finished change does, checkable in the code, never the runner\'s own work (checks, review, records, the pull request). '
   + FINISH_JSON;
 
-// The PR title is public and lands in git history, so it is short. The limit is for the whole title, the suffix included,
-// so the title part is cut to what is left.
 const PR_TITLE_MAX = 70;
 export function prTitle(issue) {
   const suffix = ` (#${issue.number})`;
@@ -114,8 +112,7 @@ async function runSteps(deps, run, path, taskDir, issue, tasks, replan) {
   return r.commit;
 }
 
-// The step title is the text after ": " on the first line of the task, as taskFiles writes it.
-const taskTitle = (task) => task.text.split('\n')[0].split(': ').slice(1).join(': ');
+const stepTitleOf = (task) => task.text.split('\n')[0].split(': ').slice(1).join(': ');
 
 const redReason = (tail) => `a step went red\n\`\`\`\n${lastLines(tail, 20)}\n\`\`\``;
 
@@ -276,8 +273,8 @@ export async function workIssue(issue, deps, limits) {
     await guard();
     const replan = async (index, failure, names) => {
       await deps.discard(wt.path, n, names);
-      const done = state.tasks.slice(0, index).map(taskTitle);
-      const next = await makePlan(deps, issue, wt.path, [remainingPart(done, taskTitle(state.tasks[index]), failure)]);
+      const done = state.tasks.slice(0, index).map(stepTitleOf);
+      const next = await makePlan(deps, issue, wt.path, [remainingPart(done, stepTitleOf(state.tasks[index]), failure)]);
       if (sensitivePlan(next) && !approved(n)) stop(SIGN_OFF);
       state.plans.push(next);
       await gh.comment(n, planComment(next, 'New plan for the remaining work:'));

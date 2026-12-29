@@ -119,8 +119,6 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   // Every git call goes through here, so none of them gets the model key.
   const git = (args) => exec('git', args, { env: envWithoutKey() });
 
-  // A kept folder is resumable when it is on the issue's branch and holds at least one commit beyond origin/main.
-  // A git call that fails here means not resumable.
   function resumable(path, branch) {
     if (!existsSync(path)) return false;
     const head = git(['-C', path, 'rev-parse', '--abbrev-ref', 'HEAD']);
@@ -135,6 +133,7 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     // Beside the repo, not under home: home holds the keys, and Flow Tower refuses to read files there.
     const parent = join(dirname(repo), `${basename(repo)}-squad`);
     const path = join(parent, String(issue.number));
+    must(git(['-C', repo, 'fetch', 'origin', 'main']), 'git fetch');
     if (resume && resumable(path, branch)) {
       discard(path, issue.number, []);
       return { path, branch, resumed: true };
@@ -142,7 +141,6 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     mkdirSync(parent, { recursive: true });
     // A failed issue keeps its worktree for inspection; a rerun is a new start, so the old folder is cleared first.
     if (existsSync(path)) git(['-C', repo, 'worktree', 'remove', '--force', path]);
-    must(git(['-C', repo, 'fetch', 'origin', 'main']), 'git fetch');
     must(git(['-C', repo, 'worktree', 'add', '-B', branch, path, 'origin/main']), 'git worktree add');
     // A fresh worktree has no dependencies yet. The command is read from the main checkout, since the worktree's copy is the coder's to edit.
     const setup = commandArgv(loadConfig(repo).commands.setup);
@@ -163,7 +161,6 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     renameSync(tmpFile, file);
   }
 
-  // Null when the record is missing or is not a JSON object.
   function savedRun(n) {
     try {
       const value = JSON.parse(readFileSync(stateFile(n), 'utf8'));
@@ -254,15 +251,12 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return { text, verdict: verdictOrNull(text) };
   }
 
-  // A role whose first answer has no verdict gets one more pass on the reviewer's model; the result is the last pass.
-  // The fallback model comes from the main checkout's config: the worktree's squad.json is the coder's to edit.
   async function reviewRole(path, n, name, briefFile) {
     const first = await reviewPass(path, n, name, briefFile);
     if (first.error || first.verdict) return first;
     return reviewPass(path, n, name, briefFile, loadConfig(repo).models.reviewer);
   }
 
-  // Reviewer, then security, each with its own second pass; both outputs of the last pass are kept.
   async function quality(path, issue, brief = '') {
     const n = issue.number;
     lastIssue = n;

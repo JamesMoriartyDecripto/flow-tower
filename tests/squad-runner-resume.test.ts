@@ -112,7 +112,6 @@ describe('resumable worktree', () => {
   const git = (cwd: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
 
-  // A repo with origin/main at its first commit, and the issue's worktree sitting on the squad branch.
   function kept(commitAhead: boolean) {
     const repo = join(tmp(), 'flow-tower');
     mkdirSync(repo, { recursive: true });
@@ -155,6 +154,38 @@ describe('resumable worktree', () => {
     const wt = await deps.worktree({ number: 7, title: 'Fix the thing!' });
     expect(wt.resumed).toBe(false);
     expect(git(path, 'rev-parse', 'HEAD')).not.toBe(head);
+  });
+
+  it('starts over when the kept commit has reached origin/main since the last fetch', { timeout: 60_000 }, async () => {
+    const live = (cmd: string, args: string[], opts?: any) => {
+      try {
+        const stdout = execFileSync(cmd, args, { encoding: 'utf8', env: opts?.env, timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] });
+        return { status: 0, stdout, stderr: '' };
+      } catch (e: any) {
+        return { status: e.status ?? 1, stdout: String(e.stdout ?? ''), stderr: String(e.stderr ?? '') };
+      }
+    };
+    const root = tmp();
+    const origin = join(root, 'origin.git');
+    execFileSync('git', ['init', '-q', '--bare', origin]);
+    const seed = join(root, 'seed');
+    mkdirSync(seed);
+    git(seed, 'init', '-q');
+    writeFileSync(join(seed, 'a.txt'), 'a');
+    git(seed, 'add', '.');
+    git(seed, 'commit', '-q', '-m', 'base');
+    git(seed, 'push', '-q', origin, 'HEAD:refs/heads/main');
+    const repo = join(root, 'flow-tower');
+    execFileSync('git', ['clone', '-q', origin, repo]);
+    const path = join(root, 'flow-tower-squad', '7');
+    git(repo, 'worktree', 'add', '-q', '-B', 'squad/7-fix-the-thing', path, 'origin/main');
+    writeFileSync(join(path, 'b.txt'), 'b');
+    git(path, 'add', '.');
+    git(path, 'commit', '-q', '-m', 'coder work');
+    git(path, 'push', '-q', origin, 'HEAD:refs/heads/main');
+    const deps = makeDeps({ repo, home: tmp(), exec: live, runner: '/runner', gh: FAKE_GH });
+    const wt = await deps.worktree({ number: 7, title: 'Fix the thing!' }, true);
+    expect(wt.resumed).toBe(false);
   });
 });
 
@@ -206,8 +237,6 @@ const ONE_FINDING = { ok: true, review: { findings: [{ file: 'src/c.ts:5', what:
 const GREEN_STEP = { ok: true, tail: '', commit: 'abc123', red: null };
 const json = (v: unknown) => '```json\n' + JSON.stringify(v) + '\n```';
 
-// Fakes for two workIssue calls on one run record. The store stands for the state file: a saved record is read back
-// as a copy, so a record a run changed after saving does not leak into the next run. Answers are taken in call order.
 function resumable(answers: { plans?: unknown[]; quality?: unknown[]; judge?: string[]; verifier?: string[] }) {
   const store: { record: any } = { record: null };
   const queue = {

@@ -40,7 +40,6 @@ export const isNotRegular = (p) => {
 export const lastLines = (text, k) => String(text ?? '').split('\n').slice(-k).join('\n');
 
 const CONVENTIONAL_TYPE = /^(feat|fix|docs|test|refactor|perf|chore|build|ci)(\([^)]*\))?!?: /;
-// The commit and PR title: the issue title scrubbed, on one line, with a Conventional Commits type in front.
 export function workTitle(issue) {
   const line = scrub(issue.title).replace(/[\x00-\x1f\x7f]/g, ' ').trim();
   if (CONVENTIONAL_TYPE.test(line)) return line;

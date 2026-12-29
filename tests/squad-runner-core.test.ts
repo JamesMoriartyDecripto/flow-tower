@@ -351,7 +351,6 @@ describe('workIssue', () => {
     expect(line).not.toContain('sk-or-v1-');
     expect(line.startsWith('feat: Add a badge key [redacted]')).toBe(true);
     expect(line.endsWith(' (#91)')).toBe(true);
-    // The limit covers the whole title, the type "feat: " and the suffix " (#91)" included.
     expect(line.length).toBeLessThanOrEqual(70);
   });
 
