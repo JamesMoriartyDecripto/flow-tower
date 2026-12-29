@@ -8,6 +8,9 @@ export interface CommandEntry {
   summary: string;
   /** The usage text, starting with `usage: flow-tower`. */
   usage: string;
+  examples: string[];
+  params: [string, string, string?][];
+  docs: string;
 }
 
 export declare const COMMANDS: CommandEntry[];

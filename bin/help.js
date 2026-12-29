@@ -119,7 +119,7 @@ export function manual() {
  * man could not run, so the caller prints the plain text instead.
  */
 export function openManual(manPath, { stream = process.stdout, env = process.env, platform = process.platform } = {}) {
-  if (!stream.isTTY || env.TERM === 'dumb' || platform === 'win32') return false;
+  if (!stream.isTTY || env.TERM === 'dumb' || platform === 'win32' || !existsSync(manPath)) return false;
   return spawnSync('man', ['-l', manPath], { stdio: 'inherit' }).status === 0;
 }
 

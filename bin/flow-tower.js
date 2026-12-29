@@ -53,21 +53,25 @@ function procedure() {
     .replace(/\]\((?!https?:|#|\/)([^)\s]+)\)/g, (_, rel) => `](${resolve(docs, rel)})`);
 }
 
-// Help is answered before any parsing, resolution, server start or stdin read, so it wins over other arguments.
-const helpArgs = process.argv.slice(2);
-if (helpArgs.length === 1 && helpArgs[0] === 'help' && openManual(manPage)) process.exit(0);
-const helpText = helpFor(helpArgs);
-if (helpText !== undefined) {
-  console.log(helpText);
-  process.exit(0);
+function answerHelp(args) {
+  if (args.length === 1 && args[0] === 'help' && openManual(manPage)) process.exit(0);
+  const helpText = helpFor(args);
+  if (helpText !== undefined) {
+    console.log(helpText);
+    process.exit(0);
+  }
 }
 
-// A close typo of a command is named before any tower resolution or option parsing.
-const typo = mistypedCommand(process.argv.slice(2));
-if (typo) {
-  console.error(typo);
-  process.exit(1);
+function answerMistypedCommand(args) {
+  const typo = mistypedCommand(args);
+  if (typo) {
+    console.error(typo);
+    process.exit(1);
+  }
 }
+
+answerHelp(process.argv.slice(2));
+answerMistypedCommand(process.argv.slice(2));
 
 // A mistyped option is a user error: one line and exit 1, not Node's stack trace.
 function parseOrExit(config) {
