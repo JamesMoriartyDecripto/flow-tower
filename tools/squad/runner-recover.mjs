@@ -1,5 +1,15 @@
+import { createHash } from 'node:crypto';
 import { VERIFY, stripFence } from './runner-judge.mjs';
 import { scrub } from './runner-rules.mjs';
+
+/**
+ * Identifies the issue text a run record was made from: a changed title or body means the saved run is not resumed.
+ * @param {{ title: string, body: string }} issue
+ * @returns {string}
+ */
+export function issueKey(issue) {
+  return createHash('sha256').update(`${issue.title}\n${issue.body}`).digest('hex');
+}
 
 /**
  * @param {{ name: string, text: string }} task

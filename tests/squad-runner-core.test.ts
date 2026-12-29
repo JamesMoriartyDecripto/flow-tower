@@ -35,6 +35,9 @@ function fakeDeps(over: Record<string, any> = {}, answers: Record<string, string
       return { ok: true, text: next ?? '' };
     },
     worktree: async () => { calls.push('worktree'); return { path: '/wt', branch: 'squad/91' }; },
+    savedRun: () => null,
+    saveRun: () => {},
+    clearRun: () => {},
     writeTasks: async (_p: string, _n: number, files: { name: string }[]) => {
       calls.push(`writeTasks:${files.map((f) => f.name).join(',')}`);
       return '/wt/tasks';

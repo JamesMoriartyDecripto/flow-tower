@@ -28,6 +28,9 @@ function fakeDeps(answer: (name: string) => { ok: boolean; text: string }, revie
       return answer(name);
     },
     worktree: async () => ({ path: '/wt', branch: 'squad/320' }),
+    savedRun: () => null,
+    saveRun: () => {},
+    clearRun: () => {},
     writeTasks: async () => '/wt/tasks',
     steps: async () => ({ ok: true, tail: '' }),
     quality: async () => ({ ok: true, review: review ?? { findings: [] }, security: { findings: [] } }),

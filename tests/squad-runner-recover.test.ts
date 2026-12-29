@@ -54,6 +54,9 @@ function harness(steps: any[], over: Record<string, any> = {}) {
       return { ok: true, text };
     },
     worktree: async () => ({ path: '/wt', branch: 'squad/91' }),
+    savedRun: () => null,
+    saveRun: () => {},
+    clearRun: () => {},
     writeTasks: async (_p: string, _n: number, files: { name: string; text: string }[]) => {
       written.push(files);
       return '/wt/tasks';

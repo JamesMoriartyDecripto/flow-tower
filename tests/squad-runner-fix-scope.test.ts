@@ -38,6 +38,9 @@ function fakeDeps(answers: Record<string, string[]>, review: any = REVIEW) {
       return { ok: true, text: next ?? 'PASS' };
     },
     worktree: async () => ({ path: '/wt', branch: 'squad/91' }),
+    savedRun: () => null,
+    saveRun: () => {},
+    clearRun: () => {},
     writeTasks: async (_p: string, _n: number, files: { name: string; text: string }[]) => {
       for (const f of files) { written.push(f.text); calls.push(`writeTasks:${f.name}`); }
       return '/wt/tasks';

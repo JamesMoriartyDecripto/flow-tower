@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { makeDeps } from '../tools/squad/runner-deps.mjs';
+import { workIssue } from '../tools/squad/runner-core.mjs';
 
 type Call = { cmd: string; args: string[] };
 const VERDICT = (v: string) => JSON.stringify({ verdict: v, findings: [] });
@@ -173,5 +174,138 @@ describe('step commit title', () => {
     const title = await titleFor({ title: 'Add x\ny' });
     expect(title).toBe('feat: Add x y');
     expect(title).not.toMatch(/[\r\n]/);
+  });
+});
+
+const RESUME_ISSUE = { number: 7, title: 'Add a badge', body: 'Show a badge on the card.' };
+const RESUME_LIMITS = { usdPerIssue: 5, minutes: 30, fixRounds: 1 };
+const BADGE_PLAN = { criteria: ['badge shows'], steps: [{ title: 'Add badge', items: ['render it'], files: ['src/badge.ts'] }] };
+const SENSITIVE_PLAN = { criteria: ['login works'], steps: [{ title: 'Guard login', items: ['check it'], files: ['src/auth.ts'] }] };
+const TRIAGE_OK = '```json\n' + JSON.stringify({ route: 'full', areas: ['ui'], questions: [], rationale: 'ok' }) + '\n```';
+const CLEAN = { ok: true, review: { findings: [] }, security: { findings: [] } };
+const NO_VERDICT = { ok: false, error: 'no verdict from reviewer' };
+const SIGN_OFF_REASON = 'sensitive area in the plan: a person must lead this issue (plan sign-off)';
+const TWO_FINDINGS = { ok: true, review: { findings: [
+  { file: 'src/a.ts:3', what: 'wrong', why: 'x', fix: 'y' },
+  { file: 'src/b.ts:4', what: 'odd', why: 'x', fix: 'y' },
+] }, security: { findings: [] } };
+const ONE_FINDING = { ok: true, review: { findings: [{ file: 'src/c.ts:5', what: 'bug', why: 'x', fix: 'y' }] }, security: { findings: [] } };
+const GREEN_STEP = { ok: true, tail: '', commit: 'abc123', red: null };
+const json = (v: unknown) => '```json\n' + JSON.stringify(v) + '\n```';
+
+// Fakes for two workIssue calls on one run record. The store stands for the state file: a saved record is read back
+// as a copy, so a record a run changed after saving does not leak into the next run. Answers are taken in call order.
+function resumable(answers: { plans?: unknown[]; quality?: unknown[]; judge?: string[]; verifier?: string[] }) {
+  const store: { record: any } = { record: null };
+  const queue = {
+    plans: [...(answers.plans ?? [])],
+    quality: [...(answers.quality ?? [])],
+    judge: [...(answers.judge ?? [])],
+    verifier: [...(answers.verifier ?? [])],
+  };
+  const calls: string[] = [];
+  const written: { name: string; text: string }[][] = [];
+  const briefs: string[] = [];
+  const fails: string[] = [];
+  const deps = {
+    gh: {
+      claim: async () => true,
+      comment: async () => {},
+      fail: async (_n: number, reason: string) => { fails.push(reason); },
+      done: async () => {},
+      release: async () => {},
+      draftPr: async () => 'https://pr/7',
+    },
+    discard: async () => {},
+    role: async (name: string) => {
+      calls.push(name);
+      if (name === 'triage') return { ok: true, text: TRIAGE_OK };
+      if (name === 'architect') return { ok: true, text: json(queue.plans.shift()) };
+      if (name === 'lead-judge') return { ok: true, text: queue.judge.shift() };
+      if (name === 'verifier') return { ok: true, text: queue.verifier.shift() ?? 'PASS' };
+      return { ok: true, text: 'PASS' };
+    },
+    worktree: async (_issue: unknown, resume = false) => ({ path: '/wt', branch: 'squad/7', resumed: resume }),
+    writeTasks: async (_p: string, _n: number, files: { name: string; text: string }[]) => {
+      written.push(files);
+      return '/wt/tasks';
+    },
+    steps: async () => GREEN_STEP,
+    leftovers: () => [],
+    changed: () => [],
+    quality: async (_p: string, _i: unknown, brief: string) => {
+      briefs.push(brief);
+      return queue.quality.shift();
+    },
+    push: async () => {},
+    decide: async () => {},
+    gate: async () => ({ ready: true, text: 'READY: #7' }),
+    spent: async () => 0,
+    now: () => 0,
+    savedRun: (_n: number) => (store.record === null ? null : JSON.parse(JSON.stringify(store.record))),
+    saveRun: (_n: number, record: unknown) => { store.record = JSON.parse(JSON.stringify(record)); },
+    clearRun: () => { store.record = null; },
+  };
+  return { deps, calls, written, briefs, fails, store };
+}
+
+describe('resumed run', () => {
+  it('resumes from the saved record: the architect runs once, the saved tasks are written again, and the pull request opens', async () => {
+    const r = resumable({ plans: [BADGE_PLAN], quality: [NO_VERDICT, CLEAN] });
+    expect(await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS)).toBe('failed');
+    expect(r.fails).toEqual(['no verdict from reviewer']);
+    expect(await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS)).toBe('pr');
+    expect(r.calls.filter((c) => c === 'architect')).toHaveLength(1);
+    expect(r.written.map((files) => files.map((f) => f.name))).toEqual([['01-add-badge.md'], ['01-add-badge.md'], ['PR_BODY.md']]);
+    expect(r.deps.savedRun(7)).toBeNull();
+  });
+
+  it('plans again when the issue text changed since the saved run', async () => {
+    const r = resumable({ plans: [BADGE_PLAN, BADGE_PLAN], quality: [NO_VERDICT, CLEAN] });
+    await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS);
+    const changed = { ...RESUME_ISSUE, body: 'Show a bigger badge on the card.' };
+    expect(await workIssue(changed, r.deps, RESUME_LIMITS)).toBe('pr');
+    expect(r.calls.filter((c) => c === 'architect')).toHaveLength(2);
+  });
+
+  it('keeps the drop and its reason in the review brief, and the fix round already used still counts', async () => {
+    const r = resumable({
+      plans: [BADGE_PLAN],
+      quality: [TWO_FINDINGS, NO_VERDICT, ONE_FINDING],
+      judge: [
+        json({ R1: { decision: 'drop', reason: 'not real' }, R2: { decision: 'keep', reason: 'real' } }),
+        json({ R1: { decision: 'keep', reason: 'real' } }),
+      ],
+    });
+    await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS);
+    expect(await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS)).toBe('pr');
+    expect(r.briefs[2]).toContain('not real');
+    expect(r.written.slice(2).map((files) => files.map((f) => f.name))).toEqual([['01-add-badge.md'], ['PR_BODY.md']]);
+  });
+
+  it('stops at once on a second HOLD when the saved run already had its HOLD fix', async () => {
+    const r = resumable({
+      plans: [BADGE_PLAN],
+      quality: [CLEAN, NO_VERDICT, CLEAN],
+      verifier: ['HOLD\nno test for the badge', 'HOLD\nno test for the badge'],
+    });
+    expect(await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS)).toBe('failed');
+    expect(r.store.record.held).toBe(true);
+    expect(await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS)).toBe('failed');
+    expect(r.fails[1]).toMatch(/^verifier held the change/);
+    expect(r.written.slice(2).map((files) => files.map((f) => f.name))).toEqual([['01-add-badge.md']]);
+  });
+
+  it('still stops a resumed run whose saved plan names a sensitive file, when no person approved it', async () => {
+    const r = resumable({ plans: [SENSITIVE_PLAN], quality: [NO_VERDICT] });
+    process.env.SQUAD_APPROVE = '7';
+    try {
+      expect(await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS)).toBe('failed');
+    } finally {
+      delete process.env.SQUAD_APPROVE;
+    }
+    expect(await workIssue(RESUME_ISSUE, r.deps, RESUME_LIMITS)).toBe('failed');
+    expect(r.fails[1]).toBe(SIGN_OFF_REASON);
+    expect(r.briefs).toHaveLength(1);
   });
 });
