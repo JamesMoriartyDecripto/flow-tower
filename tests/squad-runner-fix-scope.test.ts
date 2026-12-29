@@ -126,6 +126,32 @@ describe('workIssue fix scope', () => {
   });
 });
 
+describe('a fix round larger than three findings', () => {
+  it('writes two tasks in one call and still uses one fix round', async () => {
+    const review = {
+      findings: [
+        { file: 'src/a.ts:1', what: 'bug 1', why: 'x', fix: 'y' },
+        { file: 'src/b.ts:2', what: 'bug 2', why: 'x', fix: 'y' },
+        { file: 'src/a.ts:3', what: 'bug 3', why: 'x', fix: 'y' },
+        { file: 'src/b.ts:4', what: 'bug 4', why: 'x', fix: 'y' },
+      ],
+    };
+    const keepAll = fence({
+      R1: { decision: 'keep', reason: 'real' },
+      R2: { decision: 'keep', reason: 'real' },
+      R3: { decision: 'keep', reason: 'real' },
+      R4: { decision: 'keep', reason: 'real' },
+    });
+    const { deps, calls } = fakeDeps({ triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [keepAll] }, review);
+    const writes: string[][] = [];
+    const writeOnce = deps.writeTasks;
+    deps.writeTasks = async (p, n, files) => { writes.push(files.map((f) => f.name)); return writeOnce(p, n, files); };
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(writes.filter((names) => names[0].startsWith('91-review-fixes'))).toEqual([['91-review-fixes-1.md', '91-review-fixes-2.md']]);
+    expect(calls.filter((c) => c === 'quality')).toHaveLength(2);
+  });
+});
+
 describe('supporting file limits and prompt', () => {
   const five = ['src/a.js', 'src/b.js', 'src/c.js', 'src/d.js', 'src/e.js'];
 

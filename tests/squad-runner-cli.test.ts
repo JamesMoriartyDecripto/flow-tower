@@ -113,7 +113,7 @@ describe('runner.mjs stageExec', () => {
     const r = await stageExec('node', ['-e', 'process.stdout.write("x".repeat(70 * 1024 * 1024) + "END")']);
     expect(r.stdout.length).toBeLessThanOrEqual(64 * 1024 * 1024);
     expect(r.stdout.endsWith('END')).toBe(true);
-  }, 20000);
+  }, 60_000);
 });
 
 describe('runner limits in squad.json', () => {

@@ -1,5 +1,5 @@
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -181,7 +181,9 @@ globalThis.fetch = async (url, init) => {
   const file = process.env.SQUAD_MOCK_REQUESTS;
   const n = existsSync(file) ? readFileSync(file, 'utf8').split('\\n').filter(Boolean).length : 0;
   appendFileSync(file, JSON.stringify({ messages: JSON.parse(init.body).messages }) + '\\n');
-  if (process.env.SQUAD_MOCK_MODE === 'http') return new Response(JSON.stringify({ error: { message: 'refused' } }), { status: 402, headers: { 'Content-Type': 'application/json' } });
+  const mode = process.env.SQUAD_MOCK_MODE;
+  if (mode === 'http') return new Response(JSON.stringify({ error: { message: 'refused' } }), { status: 402, headers: { 'Content-Type': 'application/json' } });
+  if (mode === 'json-always' || (mode === 'json-once' && n === 0)) return new Response(new ReadableStream({ start(c) { c.error(new DOMException('The operation timed out.', 'TimeoutError')); } }), { status: 200 });
   const replies = JSON.parse(process.env.SQUAD_MOCK_REPLIES);
   const usage = { cost: 0.002, prompt_tokens: 100, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 40 } };
   return new Response(JSON.stringify({ choices: [{ message: replies[Math.min(n, replies.length - 1)], finish_reason: 'stop' }], usage }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -340,6 +342,23 @@ describe('a reviewer verdict records one finding event per objection', () => {
   });
 });
 
+describe('a model call cut off while its answer is read is retried once', () => {
+  it('an answer that times out while read is asked again, and the second answer finishes the run', SPAWN, async () => {
+    const t = setup('finish', true);
+    const r = await runSeq(t, [FINISH_REPLY], 'json-once', loopArgs(t)).done;
+    expect(r.code).toBe(0);
+    expect(readFileSync(t.requests, 'utf8').trim().split('\n')).toHaveLength(2);
+    expect(eventsOf(t).filter((e) => e.kind === 'call').map((e) => e.status)).toEqual(['error', 'ok']);
+  });
+
+  it('an answer that times out while read on both asks ends the run after two requests', SPAWN, async () => {
+    const t = setup('finish', true);
+    const r = await runSeq(t, [FINISH_REPLY], 'json-always', loopArgs(t)).done;
+    expect(r.code).not.toBe(0);
+    expect(readFileSync(t.requests, 'utf8').trim().split('\n')).toHaveLength(2);
+  });
+});
+
 describe('a finished run records its report as one event after its last call', () => {
   it('a coder loop that finishes leaves one report event with the finish text, after the last call', SPAWN, async () => {
     const t = setup('finish', true);
@@ -436,10 +455,10 @@ function runRaw(t: Setup, env: Record<string, string>): Promise<Result> {
 }
 
 describe('a model answer the run cannot use is still recorded', () => {
-  it('an answer that is not JSON leaves its call event with status error', SPAWN, async () => {
+  it('an answer that is not JSON is asked again, and both call events leave status error', SPAWN, async () => {
     const t = setup('finish', true);
     await runRaw(t, { SQUAD_MOCK_BODY: 'not json at all' });
-    expect(eventsOf(t).filter((e) => e.kind === 'call')).toMatchObject([{ status: 'error' }]);
+    expect(eventsOf(t).filter((e) => e.kind === 'call')).toMatchObject([{ status: 'error' }, { status: 'error' }]);
   });
 
   it('an answer without usage.cost leaves cost NULL in the run row', SPAWN, async () => {

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { droppedList, fixPaths, fixTask, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
+import { droppedList, fixPaths, fixTasks, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
 import { SENSITIVE, controlEntry, isNotRegular, stop } from './runner-rules.mjs';
 import { findingId } from './trace.mjs';
 
@@ -89,10 +89,10 @@ export async function qualityRounds(ctx, state) {
     const keptText = [...kept.flatMap((f) => [f.file, f.what, f.why, f.fix, f.reason]), ...supportingFiles].join('\n');
     if (SENSITIVE.test(keptText) || filePaths.some(controlEntry)) stop(FIX_SENSITIVE);
     // A finding whose files are all outside the repository leaves nothing to fix in place, so the issue stops.
-    const fix = fixTask(kept, { issue: n, round, supportingFiles: [...new Set(supportingFiles)], rules: limits.rules });
-    if (!fix) stop('kept findings name no safe file inside the repository');
-    const fixDir = await deps.writeTasks(path, n, [fix]);
-    const commit = await ctx.runFix(fixDir, [fix]);
+    const fixes = fixTasks(kept, { issue: n, round, supporting: j.supporting, rules: limits.rules });
+    if (!fixes) stop('kept findings name no safe file inside the repository');
+    const fixDir = await deps.writeTasks(path, n, fixes);
+    const commit = await ctx.runFix(fixDir, fixes);
     state.fixes = round;
     // Only a finding inside the repository reaches the coder (fixTask leaves the others out), so only those count as fixed.
     const inRepo = kept.filter((f) => fixPaths([f]).length > 0);
