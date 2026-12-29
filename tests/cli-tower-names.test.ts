@@ -68,7 +68,7 @@ describe('cli tower names (#562): resolution from another folder', () => {
     const { flow } = sandbox('no-recursion', [join(lib, 'outer')]);
     const r = flow('validate', 'deep');
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('not found: deep');
+    expect(r.stderr).toMatch(/not found: .*deep\n/);
   });
 });
 
@@ -111,7 +111,7 @@ describe('cli tower names (#562): ambiguity and errors', () => {
     const { flow } = sandbox('unknown');
     const r = flow('validate', 'no-such-tower');
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('not found: no-such-tower');
+    expect(r.stderr).toMatch(/not found: .*no-such-tower\n/);
     expect(r.stderr).toContain('copy --list');
     expect(r.stderr).toContain('library list');
   });
@@ -122,7 +122,7 @@ describe('cli tower names (#562): arguments and command boundaries', () => {
     const { flow } = sandbox('bare');
     const r = flow('no-such-bare-tower');
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('not found: no-such-bare-tower');
+    expect(r.stderr).toMatch(/not found: .*no-such-bare-tower\n/);
   });
 
   it('resolves several arguments, a name next to a path', { timeout: 30_000 }, () => {

@@ -1,14 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cliName } from './cli-name.js';
+import { TS_COMMANDS } from './commands.js';
 import { libraryPaths } from './config-file.js';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const COMMANDS = new Set([
-  'emit', 'init', 'serve', 'validate', 'audit', 'copy', 'check-example', 'token', 'config', 'library', 'connect', 'share',
-  'unshare', 'history', 'export', 'report', 'squad', 'guide', 'install-skill', 'hooks', 'service',
-]);
+const PLAIN_JS_COMMANDS = ['emit', 'init', 'serve', 'guide', 'install-skill'];
+const COMMANDS = new Set([...TS_COMMANDS.map((c) => c.name), ...PLAIN_JS_COMMANDS]);
 
 const towerName = (path) => basename(path).replace(/\.tower\.yaml$/, '').toLowerCase();
 
@@ -26,11 +25,11 @@ function matchesFor(arg, { env, cwd, checkout, examples }) {
   const abs = resolve(cwd, arg);
   if (existsSync(abs)) return [abs];
   const key = arg.toLowerCase();
-  const inLibrary = [...new Set(libraryPaths({ env }).map((p) => resolve(p)))]
+  const inLibrary = [...new Set(libraryPaths({ env }).map((p) => resolve(cwd, p)))]
     .filter((p) => existsSync(p) && towerName(p) === key);
   if (inLibrary.length) return inLibrary;
   const root = join(checkout, 'examples');
-  return examples.filter((dir) => key === relative(root, dir).toLowerCase() || key === basename(dir).toLowerCase());
+  return examples.filter((dir) => key === relative(root, dir).split(sep).join('/').toLowerCase() || key === basename(dir).toLowerCase());
 }
 
 /**
@@ -53,7 +52,7 @@ export function resolveTowerArgs(positionals, { pdf = false, env = process.env, 
     else if (matches.length > 1) problems.push(`ambiguous name "${arg}" matches ${matches.join(', ')}: pass a path`);
     else {
       const cli = cliName({ env, checkout });
-      problems.push(`not found: ${arg}`, `  list the examples: ${cli} copy --list`, `  list your library: ${cli} library list`);
+      problems.push(`not found: ${resolve(cwd, arg)}`, `  list the examples: ${cli} copy --list; list your library: ${cli} library list`);
     }
   }
   return { args: bare ? args : [head, ...args], problems };

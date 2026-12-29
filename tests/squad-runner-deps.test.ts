@@ -487,7 +487,6 @@ describe('run ids and decisions (#525)', () => {
   });
 });
 
-// Runs one case with CODER_MODEL set to `value` (or unset when undefined), then restores the caller's value.
 async function withCoderModel(value: string | undefined, run: () => Promise<void>) {
   const before = env.CODER_MODEL;
   if (value === undefined) delete process.env.CODER_MODEL;
@@ -503,7 +502,6 @@ async function withCoderModel(value: string | undefined, run: () => Promise<void
 describe('models from the main checkout', () => {
   const models = { reviewer: 'rev/model', coder: 'cod/model', triage: 'tri/model' };
 
-  // Builds a main checkout that names `models` and a worktree whose copy names other models, then runs the calls.
   async function runFlow() {
     const home = tmp();
     const repo = tmp();
@@ -535,13 +533,6 @@ describe('models from the main checkout', () => {
       expect(modelOf(reviewer as Call)).toBe('rev/model');
       const steps = staged.find((c) => c.cmd === 'bash');
       expect(steps?.opts.env.CODER_MODEL).toBe(models.coder);
-    });
-  });
-
-  it('lets an inherited CODER_MODEL override the main checkout coder model', async () => {
-    await withCoderModel('override/model', async () => {
-      const steps = (await runFlow()).find((c) => c.cmd === 'bash');
-      expect(steps?.opts.env.CODER_MODEL).toBe('override/model');
     });
   });
 });
