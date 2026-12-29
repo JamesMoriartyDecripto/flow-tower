@@ -56,7 +56,6 @@ describe('runner.mjs through a symlinked folder', () => {
     const link = join(tmpdir(), `squad-runner-link-${process.pid}`);
     try {
       symlinkSync(dirname(RUNNER), link);
-      // An unknown flag ends in parseArgs, before any gh or model call.
       const out = spawnSync(process.execPath, [join(link, 'runner.mjs'), '--loop'], { encoding: 'utf8' });
       expect(out.status).toBe(1);
       expect(out.stderr).toContain('unknown argument: --loop');

@@ -6,10 +6,6 @@ import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { cleanEnv } from './fixtures/clean-env';
 
-/**
- * `stop` against a real `serve` (#565): the server records itself, answers and ends on stop. Unlike the stand-in
- * servers in local-server-stop.test.ts, nothing here is faked. The server runs on a free port with its own temp user folder.
- */
 const CLI = resolve('bin/flow-tower.js');
 const EXAMPLE = resolve('examples/starters/single-agent');
 const home = mkdtempSync(join(tmpdir(), 'flow-tower-real-'));

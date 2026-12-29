@@ -27,7 +27,6 @@ function fixture(dir, name, kind) {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
 }
 
-/** Roadmap files named by their real names from the folder listing, so a case-insensitive disk lists each once. */
 function roadmapsIn(root) {
   const listing = (dir) => (existsSync(dir) ? readdirSync(dir) : []);
   const rootFiles = listing(root).filter((f) => /^roadmap\.md$/i.test(f));
