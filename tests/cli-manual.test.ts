@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { roffManual } from '../scripts/gen-man.js';
-import { manual } from '../bin/help.js';
+import { manual, manualEnv } from '../bin/help.js';
 import { cleanEnv } from './fixtures/clean-env';
 
 const CLI = resolve('bin/flow-tower.js');
@@ -35,8 +35,31 @@ describe('cli manual (#563): generated manual', () => {
   it('keeps the roff manual free of man warnings', { timeout: 30_000 }, () => {
     const probe = spawnSync('man', ['--version'], { encoding: 'utf8' });
     if (probe.error) return;
-    const r = spawnSync('man', [MAN], { encoding: 'utf8', env: cleanEnv({ MANWIDTH: '80' }) });
+    const r = spawnSync('man', [MAN], { encoding: 'utf8', env: manualEnv(cleanEnv({ MANWIDTH: '80' }), process.platform) });
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
+  });
+
+  it('gives man a UTF-8 locale on darwin when no locale is set', () => {
+    expect(manualEnv({ PATH: '/bin' }, 'darwin')).toEqual({ PATH: '/bin', LANG: 'en_US.UTF-8' });
+  });
+
+  it('gives man a UTF-8 locale on darwin when LANG is empty', () => {
+    expect(manualEnv({ LANG: '' }, 'darwin')).toEqual({ LANG: 'en_US.UTF-8' });
+  });
+
+  it('keeps LANG on darwin when LANG is set', () => {
+    const env = { LANG: 'de_DE.UTF-8' };
+    expect(manualEnv(env, 'darwin')).toBe(env);
+  });
+
+  it('keeps the locale on darwin when LC_ALL is set', () => {
+    const env = { LC_ALL: 'C' };
+    expect(manualEnv(env, 'darwin')).toBe(env);
+  });
+
+  it('leaves the environment alone on linux with no locale set', () => {
+    const env = { PATH: '/bin' };
+    expect(manualEnv(env, 'linux')).toBe(env);
   });
 });
