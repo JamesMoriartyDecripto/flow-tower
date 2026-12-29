@@ -11,8 +11,31 @@ placeholder for now: you run Flow Tower from your clone.
 ```bash
 git clone https://github.com/JamesMoriartyDecripto/flow-tower.git
 cd flow-tower && npm install
+npm link               # the flow-tower command, in every folder
 npm run dev            # the examples gallery on http://127.0.0.1:5317
 ```
+
+### The flow-tower command
+
+`npm link` puts `flow-tower` on your `PATH` on Linux, macOS and Windows. It points at this clone, so an
+update of the clone updates the command. `npm unlink -g flow-tower` removes it.
+
+A tower opens by path or by name, from any folder:
+
+```bash
+flow-tower ~/my-project/tower      # a path: a file, or a folder with towers
+flow-tower dev-squad               # a name: your library first, then the examples
+flow-tower validate rag-bot        # serve, validate, audit and export --pdf take names too
+```
+
+`flow-tower library list` and `flow-tower copy --list` show the names. A path that exists always wins over a
+name, and two towers of your library with the same name are printed, never guessed.
+
+- **`EACCES` on `npm link`:** your Node belongs to the system. Do not use `sudo`: install Node with a version
+  manager, or give npm a folder of yours ([npm's guide](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally)).
+- **`flow-tower` not found after `npm link`:** the folder printed by `npm prefix -g` (its `bin` folder on Linux
+  and macOS) is not on your `PATH`. With a version manager, run `npm link` again after you change Node version.
+- Without the command, `node <clone>/bin/flow-tower.js` takes the same arguments.
 
 ## 1. Copy one tower and use it
 
@@ -21,14 +44,11 @@ The quickest path: take one example, put it in your own project, open it.
 ```bash
 FT=~/flow-tower                                   # where you cloned it
 cp -R $FT/examples/starters/single-agent ~/my-project/tower   # copy the whole folder, not only the YAML
-node $FT/bin/flow-tower.js validate ~/my-project/tower        # 0 errors, 0 warnings
-node $FT/bin/flow-tower.js ~/my-project/tower                 # opens it in the browser
+flow-tower validate ~/my-project/tower                        # 0 errors, 0 warnings
+flow-tower ~/my-project/tower                                 # opens it in the browser
 ```
 
-Or `node $FT/bin/flow-tower.js copy <example> [dest]` (`copy --list` lists them): it copies the folder, validates it and prints the next steps; the [use-example skill](../skills/flow-tower-use-example/SKILL.md) walks an agent through it.
-
-Optional: `npm link` inside the clone puts `flow-tower` on your `PATH` (it is the package's `bin`), so
-`flow-tower ~/my-project/tower` works from anywhere. Claude Code's SessionStart hook needs it.
+Or `flow-tower copy <example> [dest]` (`copy --list` lists them): it copies the folder, validates it and prints the next steps; the [use-example skill](../skills/flow-tower-use-example/SKILL.md) walks an agent through it.
 
 **Best ones to copy:** the [starters](../examples/starters) (one short file each: `single-agent`,
 `rag-bot`, `pr-reviewer`, `voice-assistant`), or the preset in [examples/README.md](../examples/README.md)
@@ -146,12 +166,12 @@ Your towers live in your own projects, never inside the flow-tower checkout or u
 server warns, `copy` warns). Keep their paths in one list, `library` in your user folder's `config.json`:
 
 ```bash
-node $FT/bin/flow-tower.js library add ~/my-project/tower   # a *.tower.yaml or a folder
-node $FT/bin/flow-tower.js library list                     # `remove <path>` drops one
-node $FT/bin/flow-tower.js library                          # serve your towers: MINE badges; --with-examples adds EXAMPLE ones
+flow-tower library add ~/my-project/tower   # a *.tower.yaml or a folder
+flow-tower library list                     # `remove <path>` drops one
+flow-tower library                          # serve your towers: MINE badges; --with-examples adds EXAMPLE ones
 ```
 
-With `npm link` (above), `flow-tower library …` is the same command.
+A tower in your library also opens by its folder or file name: `flow-tower tower`.
 
 Contributing a tower back goes through the [contribute skill](../skills/flow-tower-contribute/SKILL.md).
 

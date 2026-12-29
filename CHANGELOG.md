@@ -5,8 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+
+- A tower opens by its name from any folder (#562): `flow-tower dev-squad`, and the same for `serve`, `validate`, `audit` and `export --pdf`. Your library is searched first, then the examples; a path that exists always wins.
+
 ### Changed
 
+- `npm link` is a step of the install, so `flow-tower` works from every folder on Linux, macOS and Windows. CI checks it on the three systems (#562).
 - The unattended squad runner recovers instead of stopping at the first problem (#559). A red step runs once more with its failure in the task; still red, the architect plans the remaining work once. A verifier HOLD becomes one fix step, then review, security and verifier run again. The limits on cost and time are the same.
 - The squad's verifier gives its evidence for each criterion, and a criterion without evidence is a HOLD (#559).
 - The unattended runner's reviewers see the whole change, each changed file in full and the local files it imports; before, they saw only the diff of the `review` folders (#559). `pack.mjs --context` does the same by hand.

@@ -36,6 +36,30 @@ jobs:
             node bin/flow-tower.js check-example "examples/$d" || status=1
           done < <(git diff --name-only "$BASE"...HEAD -- examples/ | cut -d/ -f2 | sort -u)
           exit $status
+  # The command a user gets from npm link, in each system's own shell and from a folder outside the checkout.
+  command:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm link
+      - name: npm link leaves the checkout clean
+        run: git diff --exit-code
+      - run: flow-tower --version
+        working-directory: ${{ runner.temp }}
+      - run: flow-tower validate dev-squad
+        working-directory: ${{ runner.temp }}
+      - run: flow-tower validate starters/rag-bot
+        working-directory: ${{ runner.temp }}
   dco:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

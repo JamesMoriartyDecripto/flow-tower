@@ -16,7 +16,7 @@ Commands below are written as `node <flow-tower>/bin/flow-tower.js …`, where `
 4. Otherwise ask the user where their checkout is, or set one up once (Node >= 22.13, check with `node --version`):
 
    ```bash
-   git clone https://github.com/JamesMoriartyDecripto/flow-tower.git && cd flow-tower && npm install
+   git clone https://github.com/JamesMoriartyDecripto/flow-tower.git && cd flow-tower && npm install && npm link
    ```
 
 `node <flow-tower>/bin/flow-tower.js guide` prints this procedure. Schema details: [reference.md](../skills/flow-tower/reference.md) (cheat sheet, layer playbook, framework signals) and [schema.md](schema.md) (full reference).
