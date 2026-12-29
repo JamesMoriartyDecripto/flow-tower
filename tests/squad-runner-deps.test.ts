@@ -487,12 +487,27 @@ describe('run ids and decisions (#525)', () => {
   });
 });
 
+// Runs one case with CODER_MODEL set to `value` (or unset when undefined), then restores the caller's value.
+async function withCoderModel(value: string | undefined, run: () => Promise<void>) {
+  const before = env.CODER_MODEL;
+  if (value === undefined) delete process.env.CODER_MODEL;
+  else process.env.CODER_MODEL = value;
+  try {
+    await run();
+  } finally {
+    if (before === undefined) delete process.env.CODER_MODEL;
+    else process.env.CODER_MODEL = before;
+  }
+}
+
 describe('models from the main checkout', () => {
-  it('takes the role, reviewer and coder models from the main checkout, not the worktree copy', async () => {
+  const models = { reviewer: 'rev/model', coder: 'cod/model', triage: 'tri/model' };
+
+  // Builds a main checkout that names `models` and a worktree whose copy names other models, then runs the calls.
+  async function runFlow() {
     const home = tmp();
     const repo = tmp();
     const wt = tmp();
-    const models = { reviewer: 'rev/model', coder: 'cod/model', triage: 'tri/model' };
     mkdirSync(join(repo, 'tools', 'squad'), { recursive: true });
     writeFileSync(join(repo, 'tools', 'squad', 'squad.json'), JSON.stringify({ models }));
     mkdirSync(join(wt, 'tools', 'squad'), { recursive: true });
@@ -508,11 +523,25 @@ describe('models from the main checkout', () => {
     await deps.role('triage', 'Classify this', wt);
     await deps.steps(wt, '/tasks/7', { number: 7 });
     await deps.quality(wt, { number: 7 });
-    const modelOf = (c: Call) => c.args[c.args.indexOf('--model') + 1];
-    expect(modelOf(staged[0])).toBe('tri/model');
-    const reviewer = staged.find((c) => c.args[c.args.indexOf('--role') + 1] === 'reviewer');
-    expect(modelOf(reviewer as Call)).toBe('rev/model');
-    const steps = staged.find((c) => c.cmd === 'bash');
-    expect(steps?.opts.env.CODER_MODEL).toBe(models.coder);
+    return staged;
+  }
+
+  it('takes the role, reviewer and coder models from the main checkout, not the worktree copy', async () => {
+    await withCoderModel(undefined, async () => {
+      const staged = await runFlow();
+      const modelOf = (c: Call) => c.args[c.args.indexOf('--model') + 1];
+      expect(modelOf(staged[0])).toBe('tri/model');
+      const reviewer = staged.find((c) => c.args[c.args.indexOf('--role') + 1] === 'reviewer');
+      expect(modelOf(reviewer as Call)).toBe('rev/model');
+      const steps = staged.find((c) => c.cmd === 'bash');
+      expect(steps?.opts.env.CODER_MODEL).toBe(models.coder);
+    });
+  });
+
+  it('lets an inherited CODER_MODEL override the main checkout coder model', async () => {
+    await withCoderModel('override/model', async () => {
+      const steps = (await runFlow()).find((c) => c.cmd === 'bash');
+      expect(steps?.opts.env.CODER_MODEL).toBe('override/model');
+    });
   });
 });
