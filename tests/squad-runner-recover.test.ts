@@ -437,6 +437,44 @@ describe('a verifier HOLD becomes one fix step', () => {
   });
 });
 
+describe('a finding dropped in an earlier review round is given to the next round', () => {
+  const TWO = { ok: true, review: { findings: [
+    { file: 'src/a.ts:3', what: 'bug', why: 'x', fix: 'y' },
+    { file: 'src/b.ts:5', what: 'other bug', why: 'x', fix: 'y' },
+  ] }, security: { findings: [] } };
+  const DROP_ONE_KEEP_TWO = fence({ R1: { decision: 'drop', reason: 'harmless here' }, R2: { decision: 'keep', reason: 'real' } });
+  const DROP_ONE = fence({ R1: { decision: 'drop', reason: 'still harmless' } });
+  const EVIDENCE_RULE = 'Raise one of them again only with evidence the earlier one did not have';
+
+  it('gives the next review its brief with the dropped finding and its reason, and the second judge too', async () => {
+    const log: string[] = [];
+    const asked: { name: string; prompt: string }[] = [];
+    const briefs: string[] = [];
+    const reviews = [TWO, REVIEW_ONE];
+    const judge = queued({ 'lead-judge': [answer(DROP_ONE_KEEP_TWO), answer(DROP_ONE)] });
+    const { deps } = harness([GREEN, GREEN], {
+      role: async (name: string, prompt?: string, cwd?: string, issue?: number) => {
+        if (name === 'lead-judge') asked.push({ name, prompt: prompt ?? '' });
+        return judge(name, prompt, cwd, issue);
+      },
+      quality: async (_p: string, _i: unknown, brief: string) => {
+        briefs.push(brief);
+        return reviews.shift();
+      },
+      discard: async () => { log.push('discard'); },
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(briefs).toHaveLength(2);
+    expect(briefs[0]).not.toContain(EVIDENCE_RULE);
+    expect(briefs[1]).toContain('harmless here');
+    expect(briefs[1]).toContain('bug');
+    expect(briefs[1]).toContain(EVIDENCE_RULE);
+    const [first, second] = asked.map((a) => a.prompt);
+    expect(first).not.toContain('Dropped because:');
+    expect(second).toContain('Dropped because: harmless here');
+  });
+});
+
 describe('a step red only for a missing listed file is run once more with that file optional', () => {
   it('opens the pull request after the green second run, with no new plan', async () => {
     const missingRed = {

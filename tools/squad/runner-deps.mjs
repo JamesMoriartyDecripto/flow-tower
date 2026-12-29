@@ -68,7 +68,6 @@ export function envWithoutKey() {
   return copy;
 }
 
-// files-check.mjs prints the missing paths on the line just before steps.sh's RED line, joined with ', '.
 function redOf(tail, issue) {
   const lines = tail.split('\n');
   const at = lines.findLastIndex((l) => l.startsWith('RED'));
@@ -199,9 +198,9 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
 
   // One review pass: the pack is written to a task file, then run. Returns { text } with the run's text, which holds the
   // verdict, or { error } when pack.mjs failed: a failed pack means the role must not run on an empty or partial task.
-  async function reviewPass(path, n, name, model) {
-    const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(n), '--repo', path],
-      { env: envWithoutKey() });
+  async function reviewPass(path, n, name, briefFile, model) {
+    const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(n), '--repo', path,
+      '--base', 'origin/main', '--context', '--max-kb', '200', '--brief', briefFile], { env: envWithoutKey() });
     if (packed.status !== 0) {
       return { error: `pack failed for ${name}: ${String(packed.stderr ?? '').split('\n')[0]}` };
     }
@@ -214,18 +213,19 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
 
   // Security gets one more pass on the reviewer's model when its first answer has no verdict; both outputs are kept.
   // The fallback model comes from the main checkout's config: the worktree's squad.json is the coder's to edit.
-  async function quality(path, issue) {
+  async function quality(path, issue, brief = '') {
     const n = issue.number;
     lastIssue = n;
-    const first = await reviewPass(path, n, 'reviewer');
+    const briefFile = freshTask(`${n}-brief`, brief);
+    const first = await reviewPass(path, n, 'reviewer', briefFile);
     if (first.error) return { ok: false, error: first.error };
     const reviewText = first.text;
-    let sec = await reviewPass(path, n, 'security');
+    let sec = await reviewPass(path, n, 'security', briefFile);
     if (sec.error) return { ok: false, error: sec.error };
     let securityText = sec.text;
     let security = verdictOrNull(securityText);
     if (!security) {
-      sec = await reviewPass(path, n, 'security', loadConfig(repo).models.reviewer);
+      sec = await reviewPass(path, n, 'security', briefFile, loadConfig(repo).models.reviewer);
       if (sec.error) return { ok: false, error: sec.error };
       securityText = sec.text;
       security = verdictOrNull(securityText);

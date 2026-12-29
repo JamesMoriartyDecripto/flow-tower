@@ -195,6 +195,21 @@ describe('quality', () => {
   });
 });
 
+describe('quality pack call', () => {
+  it('packs both roles with the context, the origin main base and the given brief file', async () => {
+    const { deps, calls } = setup((c) => (c.args[0].endsWith('pack.mjs') ? { status: 0, stdout: 'packed' } : { status: 0, stdout: VERDICT('approve') }));
+    await deps.quality('/repo', { number: 7 }, 'the brief text');
+    const packs = calls.filter((c) => c.args[0].endsWith('pack.mjs'));
+    expect(packs.map((c) => c.args[c.args.indexOf('--role') + 1])).toEqual(['reviewer', 'security']);
+    for (const c of packs) {
+      expect(c.args).toContain('--context');
+      expect(c.args[c.args.indexOf('--base') + 1]).toBe('origin/main');
+      expect(c.args[c.args.indexOf('--max-kb') + 1]).toBe('200');
+      expect(readFileSync(c.args[c.args.indexOf('--brief') + 1], 'utf8')).toBe('the brief text');
+    }
+  });
+});
+
 describe('push', () => {
   it('force-with-leases only a squad/ branch, so a rerun can replace its own pushed branch', () => {
     const { deps, calls, repo } = setup();
