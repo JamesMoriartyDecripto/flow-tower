@@ -25,7 +25,6 @@ afterAll(() => homes.forEach((d) => rmSync(d, { recursive: true, force: true }))
 const servers: Server[] = [];
 afterEach(() => { servers.splice(0).forEach((s) => s.close()); });
 
-/** A loopback server that answers /api/identity with the given pid and instance, like a running flow-tower. */
 async function identityServer(identity: { pid: number; instance: string | null }): Promise<string> {
   const server = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
@@ -36,7 +35,6 @@ async function identityServer(identity: { pid: number; instance: string | null }
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-/** A pid that is certainly dead: a child that has exited and been reaped. */
 function deadPid() {
   return new Promise<number>((resolvePid) => {
     const child = spawn(process.execPath, ['-e', '']);
@@ -44,7 +42,6 @@ function deadPid() {
   });
 }
 
-/** Runs `flow-tower ps` with the given args in a fresh folder, returning its exit status and output. */
 function ps(home: string, ...args: string[]) {
   return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolveRun) => {
     const child = spawn(process.execPath, [CLI, 'ps', ...args], { env: cleanEnv({ FLOW_TOWER_HOME: home }) });
@@ -75,6 +72,33 @@ describe('local server list (#565): verified by identity', () => {
     writeLocalServer({ home, url: 'http://127.0.0.1:5434', pid: await deadPid(), instance: 'gone' });
     expect(await listLocalServers({ home })).toEqual([]);
     expect(existsSync(join(home, 'local-servers', '5434.json'))).toBe(false);
+  });
+
+  it('removes a record whose pid is alive but whose port is closed, and lists nothing for it', { timeout: 20_000 }, async () => {
+    const home = newHome();
+    const closed = createServer();
+    await new Promise<void>((r) => closed.listen(0, '127.0.0.1', r));
+    const port = (closed.address() as AddressInfo).port;
+    await new Promise<void>((r) => closed.close(() => r()));
+    writeLocalServer({ home, url: `http://127.0.0.1:${port}`, pid: process.pid, instance: 'reused' });
+    expect(await listLocalServers({ home })).toEqual([]);
+    expect(existsSync(join(home, 'local-servers', `${port}.json`))).toBe(false);
+  });
+
+  it('lists a record with no start time with an empty one, and ignores a record whose url is not a url', { timeout: 20_000 }, async () => {
+    const home = newHome();
+    const url = await identityServer({ pid: process.pid, instance: 'nostart' });
+    writeLocalServer({ home, url, pid: process.pid, instance: 'nostart' });
+    const file = join(home, 'local-servers', `${new URL(url).port}.json`);
+    const record = JSON.parse(readFileSync(file, 'utf8'));
+    delete record.startedAt;
+    writeFileSync(file, JSON.stringify(record));
+    writeFileSync(join(home, 'local-servers', 'bad.json'), JSON.stringify({ url: 'not a url', pid: process.pid }));
+
+    const r = await ps(home, '--json');
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual([expect.objectContaining({ url, startedAt: '' })]);
+    expect((await ps(home)).status).toBe(0);
   });
 
   it('does not list a live pid whose server answers with another instance', { timeout: 20_000 }, async () => {

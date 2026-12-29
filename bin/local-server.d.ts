@@ -16,6 +16,7 @@ export interface Identity {
   instance: string | null;
 }
 export function writeLocalServer(options: { home?: string; url: string; pid: number; instance?: string; entries?: string[]; service?: boolean }): void;
+export function portAnswers(url: string): Promise<boolean>;
 export function identityAt(url: string): Promise<Identity | undefined>;
 export function answersAs(record: LocalServerRecord): Promise<boolean>;
 export function localServerStatus(options?: { env?: Record<string, string | undefined>; home?: string }): Promise<LocalServerStatus[]>;

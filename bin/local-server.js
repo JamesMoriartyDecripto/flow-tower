@@ -9,6 +9,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { readObject } from './config-file.js';
@@ -23,34 +24,58 @@ const recordsDir = (home) => join(home, 'local-servers');
 
 const userHome = (env) => env.FLOW_TOWER_HOME || join(homedir(), '.config', 'flow-tower');
 
-/** Whether a pid names a process that exists. EPERM means it exists under another user: alive for us. */
 function isAlive(pid) {
   try {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    return err?.code === 'EPERM';
+    return err?.code === 'EPERM'; // the pid exists under another user: alive for us
   }
 }
 
-/** Every well-formed record in the user folder, earliest start first. Each keeps the file it was read from. */
+function portOf(url) {
+  try {
+    return new URL(url).port || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function readRecords(home) {
   let names = [];
   try { names = readdirSync(recordsDir(home)).filter((n) => n.endsWith('.json')); } catch { /* no records yet */ }
   const files = [...names.map((n) => join(recordsDir(home), n)), localServerFile(home)];
   return files
     .map((file) => ({ file, ...readObject(file) }))
-    .filter((r) => typeof r.url === 'string' && r.url.trim() && Number.isInteger(r.pid))
+    .filter((r) => typeof r.url === 'string' && r.url.trim() && Number.isInteger(r.pid) && portOf(r.url.trim()))
     .map((r) => ({
       file: r.file,
       url: r.url.trim(),
       pid: r.pid,
       instance: r.instance,
       service: r.service === true,
-      startedAt: r.startedAt,
-      entries: Array.isArray(r.entries) ? r.entries : [],
+      startedAt: typeof r.startedAt === 'string' ? r.startedAt : '',
+      entries: Array.isArray(r.entries) ? r.entries.filter((e) => typeof e === 'string') : [],
     }))
     .sort((a, b) => (Date.parse(a.startedAt) || 0) - (Date.parse(b.startedAt) || 0));
+}
+
+/** Whether a TCP connection to the host and port of a url opens within 1.5 s. Never throws. */
+export function portAnswers(url) {
+  return new Promise((resolve) => {
+    let socket;
+    try {
+      const { hostname, port } = new URL(url);
+      socket = connect({ host: hostname.replace(/^\[(.*)\]$/, '$1'), port: Number(port) });
+    } catch {
+      resolve(false);
+      return;
+    }
+    const done = (open) => { socket.destroy(); resolve(open); };
+    socket.setTimeout(1500, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+  });
 }
 
 /** Records the url, pid and served entries of a server this process runs, in its own file for its port. Never throws. */
@@ -89,16 +114,18 @@ export async function answersAs(record) {
 }
 
 /**
- * Every recorded server whose pid is alive, earliest first, each with `verified`: whether it answers as recorded (#565).
- * A record whose pid is gone is removed. A live pid that does not answer as recorded is kept, unverified: a reused
- * pid proves nothing about which server it is.
+ * Every recorded server whose pid is alive and whose port answers, earliest first, each with `verified`: whether it
+ * answers as recorded (#565). A record whose pid is gone, or whose port does not answer (the pid was reused), is
+ * removed. A live port that does not answer as recorded is kept, unverified: it proves nothing about which server it is.
  */
 export async function localServerStatus({ env = process.env, home = userHome(env) } = {}) {
   const records = readRecords(home);
-  for (const record of records.filter((r) => !isAlive(r.pid))) {
+  const candidates = records.filter((r) => isAlive(r.pid));
+  const answering = await Promise.all(candidates.map((r) => portAnswers(r.url)));
+  const alive = candidates.filter((_, i) => answering[i]);
+  for (const record of records.filter((r) => !alive.includes(r))) {
     try { rmSync(record.file, { force: true }); } catch { /* already gone or read-only: listed as dead next time */ }
   }
-  const alive = records.filter((r) => isAlive(r.pid));
   const verified = await Promise.all(alive.map((r) => answersAs(r)));
   return alive.map((r, i) => ({ ...r, verified: verified[i] }));
 }
