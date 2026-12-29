@@ -1,11 +1,10 @@
 import { cliName } from './cli-name.js';
 import { usageOf } from './help-table.js';
-import { answersAs, identityAt, listLocalServers, localServerStatus } from './local-server.js';
+import { answersAs, localServerStatus, portAnswers } from './local-server.js';
 
 const WAIT_MS = 5000;
 const POLL_MS = 100;
 
-/** The fields `ps` and `stop` show for one recorded server. The port is a string, as the url names it. */
 function toRow(r) {
   return { port: new URL(r.url).port, url: r.url, pid: r.pid, startedAt: r.startedAt, entries: r.entries };
 }
@@ -14,39 +13,38 @@ function printTable(rows) {
   console.log(['PORT'.padEnd(7) + 'STARTED'.padEnd(26) + 'ENTRIES', ...rows.map((s) => s.port.padEnd(7) + s.startedAt.padEnd(26) + s.entries.join(' '))].join('\n'));
 }
 
+const uncheckedPhrase = (port) => `port ${port} is in use, but cannot be checked: a server started by an older flow-tower, or another program`;
+
 /**
  * `flow-tower ps`: the servers this user folder records and that answer as recorded (#565). Prints a table,
- * or the same list as JSON with `json`. Nothing running is not an error.
+ * or the same list as JSON with `json`. A port in use that cannot be checked is named on stderr. Nothing running is not an error.
  */
 export async function psCommand({ json, env = process.env }) {
-  const servers = (await listLocalServers({ env })).map(toRow);
+  const statuses = await localServerStatus({ env });
+  for (const r of statuses.filter((s) => !s.verified)) console.error(uncheckedPhrase(toRow(r).port));
+  const servers = statuses.filter((s) => s.verified).map(toRow);
   if (json) {
     console.log(JSON.stringify(servers, null, 2));
     return;
   }
-  if (!servers.length) {
+  if (!statuses.length) {
     console.log('no flow-tower server is running');
     return;
   }
-  printTable(servers);
+  if (servers.length) printTable(servers);
 }
 
 const isPort = (text) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= 65535;
 
-/** Polls until nothing answers at the url, or the five-second wait runs out. */
 async function waitForFree(url) {
   const deadline = Date.now() + WAIT_MS;
-  while (await identityAt(url) !== undefined) {
+  while (await portAnswers(url)) {
     if (Date.now() >= deadline) return false;
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
   return true;
 }
 
-/**
- * Stops one verified server: the identity is checked again right before the signal, so a pid reused since the
- * listing is never signalled. A service-managed server gets a warning, since its manager may restart it.
- */
 async function stopOne(record, env) {
   const { port } = toRow(record);
   if (!(await answersAs(record))) {
@@ -76,7 +74,7 @@ async function stopOne(record, env) {
 /**
  * `flow-tower stop [<port> | --all]` (#565): stops the sole recorded server, the one on a port, or every one.
  * Exits 0 when nothing is left running, 1 when the selection is ambiguous or a server could not be stopped,
- * and 2 for a bad argument. A listener with no record, or whose identity does not match its record, is named and left alone.
+ * and 2 for a bad argument. A port in use that cannot be checked is named and never signalled.
  */
 export async function stopCommand({ args, all = false, env = process.env }) {
   const [port, ...extra] = args;
@@ -86,24 +84,24 @@ export async function stopCommand({ args, all = false, env = process.env }) {
   }
   const wanted = port === undefined ? undefined : String(Number(port));
   const onPort = (r) => wanted === undefined || toRow(r).port === wanted;
-  const servers = (await localServerStatus({ env })).filter(onPort);
-  const live = servers.filter((r) => r.verified);
+  const found = (await localServerStatus({ env })).filter(onPort);
+  const live = found.filter((r) => r.verified);
+  const unchecked = found.filter((r) => !r.verified);
+  for (const r of unchecked) console.error(`not stopped: ${uncheckedPhrase(toRow(r).port)}. Stop it from its own terminal`);
   if (wanted === undefined && !all && live.length > 1) {
     console.error('more than one flow-tower server runs: name a port, or stop --all');
     printTable(live.map(toRow));
     return 1;
   }
-  for (const r of servers.filter((s) => !s.verified)) {
-    console.error(`not stopped: port ${toRow(r).port} answers as another server than pid ${r.pid} was recorded with, or not at all`);
-  }
-  if (!live.length) {
-    if (wanted !== undefined && await identityAt(`http://127.0.0.1:${wanted}`) !== undefined) {
-      console.error(`not stopped: port ${wanted} has a server with no record, so it is not one this user folder started`);
+  if (!found.length) {
+    if (wanted !== undefined && (await Promise.all([portAnswers(`http://127.0.0.1:${wanted}`), portAnswers(`http://[::1]:${wanted}`)])).some(Boolean)) {
+      console.error(`not stopped: port ${wanted} is in use by a program flow-tower did not record`);
       return 1;
     }
     console.log(wanted === undefined ? 'no flow-tower server is running' : `no flow-tower server is running on port ${wanted}`);
     return 0;
   }
+  const uncheckedSelected = unchecked.length > 0 && (wanted !== undefined || all || !live.length);
   const results = await Promise.all(live.map((r) => stopOne(r, env)));
-  return results.every(Boolean) ? 0 : 1;
+  return results.every(Boolean) && !uncheckedSelected ? 0 : 1;
 }

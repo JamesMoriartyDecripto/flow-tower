@@ -149,6 +149,21 @@ describe('ps command (#565)', () => {
     expect(r.stderr).toBe('');
   });
 
+  it('names an unchecked record on stderr and does not say nothing is running', { timeout: 20_000 }, async () => {
+    const home = newHome();
+    const url = await identityServer({ pid: process.pid, instance: 'someone-else' });
+    writeLocalServer({ home, url, pid: process.pid, instance: 'recorded' });
+
+    const table = await ps(home);
+    expect(table.status).toBe(0);
+    expect(table.stdout).toBe('');
+    expect(table.stderr).toBe(`port ${new URL(url).port} is in use, but cannot be checked: a server started by an older flow-tower, or another program\n`);
+
+    const json = await ps(home, '--json');
+    expect(JSON.parse(json.stdout)).toEqual([]);
+    expect(json.stderr).toContain(`port ${new URL(url).port} is in use, but cannot be checked`);
+  });
+
   it('prints an empty JSON list when no server runs', async () => {
     const r = await ps(newHome(), '--json');
     expect(r.status).toBe(0);

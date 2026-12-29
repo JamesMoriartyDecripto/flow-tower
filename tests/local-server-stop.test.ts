@@ -1,11 +1,11 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { identityAt, writeLocalServer } from '../bin/local-server.js';
+import { identityAt, portAnswers, writeLocalServer } from '../bin/local-server.js';
 import { plistText, SERVICE_ENV, unitText } from '../src/cli/service-files.ts';
 import { cleanEnv } from './fixtures/clean-env';
 
@@ -45,7 +45,6 @@ afterAll(() => {
 
 interface Started { child: ChildProcess; pid: number; port: number; url: string }
 
-/** Starts a stand-in server and resolves once it listens. */
 async function startServer(instance: string, mode = ''): Promise<Started> {
   const child = spawn(process.execPath, ['-e', CHILD, instance, mode], { stdio: ['ignore', 'pipe', 'inherit'] });
   children.push(child);
@@ -55,7 +54,6 @@ async function startServer(instance: string, mode = ''): Promise<Started> {
   return { child, pid: child.pid as number, port, url: `http://127.0.0.1:${port}` };
 }
 
-/** Records a started server in a home, as `serve` would. */
 function record(home: string, s: Started, { instance, service = false }: { instance: string; service?: boolean }) {
   writeLocalServer({ home, url: s.url, pid: s.pid, instance, entries: ['/towers/stop'], service });
 }
@@ -74,7 +72,6 @@ function alive(pid: number) {
   }
 }
 
-/** Runs `flow-tower stop` with the given args in the home, returning its exit status and output. */
 function stop(home: string, ...args: string[]) {
   return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolveRun) => {
     const child = spawn(process.execPath, [CLI, 'stop', ...args], { env: cleanEnv({ FLOW_TOWER_HOME: home }) });
@@ -164,7 +161,7 @@ describe('stop verifies identity before it signals (#565)', () => {
     record(home, reused, { instance: 'recorded' });
 
     const r = await stop(home);
-    expect(r.stderr).toContain(`port ${reused.port} answers as another server than pid ${reused.pid} was recorded with`);
+    expect(r.stderr).toContain(`port ${reused.port} is in use, but cannot be checked`);
     expect(alive(reused.pid)).toBe(true);
     expect(await identityAt(reused.url)).toEqual({ pid: reused.pid, instance: 'someone-else' });
   });
@@ -181,8 +178,52 @@ describe('stop verifies identity before it signals (#565)', () => {
 
     const r = await stop(home, String(port));
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain(`port ${port} has a server with no record`);
+    expect(r.stderr).toContain(`port ${port} is in use by a program flow-tower did not record`);
     expect(await identityAt(`http://127.0.0.1:${port}`)).toBeDefined();
+  });
+
+  it('names a plain TCP listener with no record and leaves it running', { timeout: 30_000 }, async () => {
+    const home = newHome();
+    const tcp = createNetServer((socket) => socket.end());
+    await new Promise<void>((r) => tcp.listen(0, '127.0.0.1', r));
+    const port = (tcp.address() as AddressInfo).port;
+    try {
+      const r = await stop(home, String(port));
+      expect(r.status).toBe(1);
+      expect(r.stderr).toBe(`not stopped: port ${port} is in use by a program flow-tower did not record\n`);
+      expect(await portAnswers(`http://127.0.0.1:${port}`)).toBe(true);
+    } finally {
+      await new Promise<void>((r) => tcp.close(() => r()));
+    }
+  });
+
+  it('leaves an unchecked server running and exits 1 for stop, stop <port> and stop --all', { timeout: 30_000 }, async () => {
+    const home = newHome();
+    const other = await startServer('someone-else');
+    record(home, other, { instance: 'recorded' });
+
+    for (const args of [[], [String(other.port)], ['--all']]) {
+      const r = await stop(home, ...args);
+      expect(r.status).toBe(1);
+      expect(r.stdout).not.toContain('no flow-tower server is running');
+      expect(r.stderr).toContain(`port ${other.port} is in use, but cannot be checked`);
+      expect(alive(other.pid)).toBe(true);
+    }
+  });
+
+  it('stops the verified server, leaves the unchecked one, and exits 0', { timeout: 30_000 }, async () => {
+    const home = newHome();
+    const verified = await startServer('verified');
+    const other = await startServer('someone-else');
+    record(home, verified, { instance: 'verified' });
+    record(home, other, { instance: 'recorded' });
+
+    const r = await stop(home);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(`stopped the server on port ${verified.port}`);
+    expect(r.stderr).toContain(`port ${other.port} is in use, but cannot be checked`);
+    await exited(verified.child);
+    expect(alive(other.pid)).toBe(true);
   });
 
   it('a stopped server whose port stays busy after the wait is reported, not hidden', { timeout: 30_000 }, async () => {
