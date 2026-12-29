@@ -239,7 +239,7 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   // on an empty or partial task.
   async function reviewPass(path, n, name, briefFile, model) {
     const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(n), '--repo', path,
-      '--base', 'origin/main', '--context', '--max-kb', '200', '--brief', briefFile], { env: envWithoutKey() });
+      '--base', 'origin/main', '--context', '--brief', briefFile], { env: envWithoutKey() });
     if (packed.status !== 0) {
       return { error: `pack failed for ${name}: ${String(packed.stderr ?? '').split('\n')[0]}` };
     }

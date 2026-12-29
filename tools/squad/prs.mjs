@@ -292,7 +292,7 @@ async function runPasses(repo, config, v, wt, dir, tag) {
   const roles = ['reviewer', 'security'];
   for (const role of roles) {
     // --base and --paths are always given: without them pack reads the PR worktree's squad.json.
-    const args = ['--role', role, '--issue', tag, '--repo', wt, '--base', base, '--paths', paths.join(','), '--brief', brief, '--max-kb', '200'];
+    const args = ['--role', role, '--issue', tag, '--repo', wt, '--base', base, '--paths', paths.join(','), '--brief', brief];
     if (small.length) args.push('--files', small.join(','));
     writeFileSync(join(dir, `${role}.task.md`), execFileSync('node', [join(HERE, 'pack.mjs'), ...args], { encoding: 'utf8' }));
   }
