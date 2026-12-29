@@ -30,6 +30,13 @@ export const COMMANDS = [
     docs: 'docs/getting-started.md',
   },
   {
+    name: 'ps', group: 'Serve', summary: 'list the running servers; --json for machine output',
+    usage: 'usage: flow-tower ps [--json]',
+    examples: ['flow-tower ps', 'flow-tower ps --json'],
+    params: [['--json', 'print the servers as JSON']],
+    docs: 'docs/getting-started.md',
+  },
+  {
     name: 'validate', group: 'Towers', summary: 'check tower files; --json for machine output',
     usage: 'usage: flow-tower validate <file.tower.yaml | dir>... [--json]',
     examples: ['flow-tower validate dev-squad --json', 'flow-tower validate ./my.tower.yaml'],

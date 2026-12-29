@@ -282,6 +282,10 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
         set: (u) => { update = u; },
       });
       server.middlewares.use('/api/version/check', versionCheck);
+      server.middlewares.use('/api/identity', (req, res) => {
+        if (crossSite(req)) return send(res, 403, { error: 'cross-site requests are refused' });
+        send(res, 200, { pid: process.pid, instance: env.FLOW_TOWER_INSTANCE ?? null });
+      });
       server.middlewares.use('/api/version', (req, res) => {
         if (crossSite(req)) return send(res, 403, { error: 'cross-site requests are refused' });
         // The update command embeds this checkout's absolute path: a remote viewer has no use for it.
