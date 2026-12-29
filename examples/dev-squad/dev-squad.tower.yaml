@@ -651,7 +651,7 @@ links:
   - "quality.gate -> runner.gate_script [call]"
   - "quality.pack -> runner.run [data]: task file"
   - "intake.lead -> runner.steward [call]: open PRs"
-  - "runner.steward -> quality.pack [call]: each role, --max-kb 200"
+  - "runner.steward -> quality.pack [call]: each role, up to 800 KB"
   - "autopilot.driver -> intake.triage [spawn]: issue text"
   - "autopilot.driver -> intake.needs_info [data]: reject or needs_info"
   - "autopilot.driver -> intake.issue [data]: plan, approval, dropped findings"

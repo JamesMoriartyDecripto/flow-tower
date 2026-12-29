@@ -361,6 +361,7 @@ node tools/squad/run.mjs --model minimax/minimax-m3.1-flash --role security --no
 - **`--context` packs the change with what it depends on** (#559): the diff of the whole change (or of `--paths`), each changed
   file in full, then the tracked local files they import, one step deep. Imports are read for JavaScript and TypeScript
   relative paths only: name any other file the review needs with `--files`. A secret path, a link or a binary file is skipped.
+- **A pack holds up to 800 KB** (`--max-kb`, the default in `pack.mjs`, #559): the squad's models read a million tokens. At 200 KB about one recorded review in eleven missed files or part of the diff.
 - **Over `--max-kb`, only the full files that do not fit are left out** (#559), and the task names them. The diff is cut only
   when it is too big by itself.
 - **Pack with `--base <the PR's base branch>` on a stacked PR**: against `origin/main` the diff holds the whole stack and gets cut, and the reviewer never sees the files of this PR.

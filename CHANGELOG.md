@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - `npm link` is a step of the install, so `flow-tower` works from every folder on Linux, macOS and Windows. CI checks it on the three systems (#562).
 - The unattended squad runner recovers instead of stopping at the first problem (#559). A red step runs once more with its failure in the task; still red, the architect plans the remaining work once. A verifier HOLD becomes one fix step, then review, security and verifier run again. The limits on cost and time are the same.
 - A stopped issue goes on from its green commits when it is labelled `squad:go` again, with the same plan, dropped findings and fix rounds; before, it started over (#559). A changed issue text still starts over.
+- A squad review reads up to 800 KB of diff and files instead of 200, so a big change is no longer judged without its own files (#559).
 - A squad role can answer with up to 64000 tokens, reasoning included, instead of 16000: every cut review in the recorded runs had stopped at that limit of ours (#559).
 - The unattended runner asks a reviewer answer with no verdict once more, as it did for security, and its commits and pull requests have Conventional Commits titles (#559).
 - The squad's verifier gives its evidence for each criterion, and a criterion without evidence is a HOLD (#559).
