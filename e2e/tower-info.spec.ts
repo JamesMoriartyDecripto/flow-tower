@@ -156,7 +156,7 @@ test('reducing the card re-frames the scene', async ({ page }) => {
 
   await toggle.click();
   await expect
-    .poll(async () => Math.abs((await offsetX(page)) - open), { message: 'offset returns when the card reopens' })
+    .poll(async () => Math.abs((await settledOffset(page)) - open), { message: 'offset returns when the card reopens' })
     .toBeLessThanOrEqual(20);
 });
 
