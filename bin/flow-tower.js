@@ -15,7 +15,7 @@ import { clipIdentity, identityDefaults } from './identity.js';
 import { cliName, shellPath } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
 import { resolveTowerArgs } from './tower-resolver.js';
-import { overview } from './help.js';
+import { helpFor, overview } from './help.js';
 import { serveConfig } from './vite-config.js';
 
 // Agent Skills folders (SKILL.md standard, agentskills.io), verified against each harness's docs.
@@ -48,6 +48,13 @@ function procedure() {
     // placeholder to fill again: say which checkout the commands use instead.
     .replace(/Commands below are written as `node [^`]*`, where `[^`]*` is the absolute path of a flow-tower checkout\./, () => `Commands below use this checkout: node ${shellPath(join(pkgRoot, 'bin', 'flow-tower.js'))}.`)
     .replace(/\]\((?!https?:|#|\/)([^)\s]+)\)/g, (_, rel) => `](${resolve(docs, rel)})`);
+}
+
+// Help is answered before any parsing, resolution, server start or stdin read, so it wins over other arguments.
+const helpText = helpFor(process.argv.slice(2));
+if (helpText !== undefined) {
+  console.log(helpText);
+  process.exit(0);
 }
 
 // A mistyped option is a user error: one line and exit 1, not Node's stack trace.
@@ -127,9 +134,9 @@ if (values.version) {
   process.exit(0);
 }
 
-if (values.help || typedPositionals.length === 0) {
+if (typedPositionals.length === 0) {
   console.log(overview());
-  process.exit(values.help ? 0 : 1);
+  process.exit(1);
 }
 
 const { args: positionals, problems } = resolveTowerArgs(typedPositionals, { pdf: values.pdf });

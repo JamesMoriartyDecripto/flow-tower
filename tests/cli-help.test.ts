@@ -51,3 +51,43 @@ describe('cli help (#563): the overview', () => {
     expect(flow('--help').stdout).not.toContain('\x1b[');
   });
 });
+
+describe('cli help (#563): command pages', () => {
+  it('prints each table command page for help <command> and <command> --help, exit 0', { timeout: 120_000 }, () => {
+    for (const command of COMMANDS) {
+      const viaHelp = flow('help', command.name);
+      expect(viaHelp.status).toBe(0);
+      expect(viaHelp.stdout).toContain(`flow-tower ${command.name}\n  ${command.group}: ${command.summary}`);
+      expect(viaHelp.stderr).toBe('');
+
+      const viaFlag = flow(command.name, '--help');
+      expect(viaFlag.status).toBe(0);
+      expect(viaFlag.stdout).toBe(viaHelp.stdout);
+    }
+  });
+
+  it('answers -h after a command the same as --help', { timeout: 30_000 }, () => {
+    expect(flow('serve', '-h').stdout).toBe(flow('help', 'serve').stdout);
+  });
+
+  it('prints the overview for help with no command name, exit 0', { timeout: 30_000 }, () => {
+    const r = flow('help');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('Commands');
+  });
+
+  it('gives help precedence over other arguments, with exit 0 and no stderr', { timeout: 30_000 }, () => {
+    const r = flow('--help', 'not-a-tower.tower.yaml', '--bogus-option');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('Commands');
+    expect(r.stderr).toBe('');
+  });
+
+  it('answers help for a command before any stdin is read', { timeout: 30_000 }, () => {
+    const r = spawnSync(process.execPath, [CLI, 'emit', '--help'], {
+      cwd: root, encoding: 'utf8', timeout: 20_000, input: '', env: cleanEnv({ FLOW_TOWER_HOME: join(root, 'home-emit-help') }),
+    });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('flow-tower emit');
+  });
+});

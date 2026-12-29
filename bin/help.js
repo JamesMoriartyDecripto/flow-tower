@@ -1,5 +1,7 @@
 import { COMMANDS, GROUPS } from './help-table.js';
 
+const HELP_FLAGS = ['--help', '-h'];
+
 const BOLD = '\x1b[1m';
 const RESET = '\x1b[0m';
 
@@ -50,4 +52,25 @@ export function overview({ stream = process.stdout, env = process.env } = {}) {
     '  docs/ in this checkout (docs/realtime.md for live events)',
     '  issues: https://github.com/JamesMoriartyDecripto/flow-tower/issues',
   ].join('\n');
+}
+
+/** The page for one table command: its group and summary. */
+export function commandPage(name, { stream = process.stdout, env = process.env } = {}) {
+  const command = COMMANDS.find((c) => c.name === name);
+  return [
+    headingStyle(stream, env)(`flow-tower ${command.name}`),
+    `  ${command.group}: ${command.summary}`,
+  ].join('\n');
+}
+
+/**
+ * The help text these arguments ask for, or undefined when they ask for none. `help <command>` and
+ * `<command> --help` (or -h) print that command's page; any other help request prints the overview.
+ */
+export function helpFor(args, options) {
+  const [first, second] = args;
+  const isCommand = (name) => COMMANDS.some((c) => c.name === name);
+  if (first === 'help') return isCommand(second) ? commandPage(second, options) : overview(options);
+  if (!args.some((a) => HELP_FLAGS.includes(a))) return undefined;
+  return isCommand(first) ? commandPage(first, options) : overview(options);
 }
