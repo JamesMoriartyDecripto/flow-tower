@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { COMMANDS, GROUPS } from './help-table.js';
 
@@ -86,23 +87,43 @@ export function overview({ stream = process.stdout, env = process.env } = {}) {
   ].join('\n');
 }
 
-/** The page for one table command: its group and summary. */
+/** The page for one table command: its group, summary and usage. */
 export function commandPage(name, { stream = process.stdout, env = process.env } = {}) {
   const command = COMMANDS.find((c) => c.name === name);
+  const usage = command.usage.split('\n').map((line) => (line ? `  ${line}` : line));
   return [
     headingStyle(stream, env)(`flow-tower ${command.name}`),
     `  ${command.group}: ${command.summary}`,
+    '',
+    ...usage,
   ].join('\n');
 }
 
+const PLAIN = { stream: { isTTY: false }, env: {} };
+
+/** The full plain-text manual: the overview, then every command page. The roff manual is generated from it. */
+export function manual() {
+  return [overview(PLAIN), ...COMMANDS.map((c) => commandPage(c.name, PLAIN))].join('\n\n');
+}
+
 /**
- * The help text these arguments ask for, or undefined when they ask for none. `help <command>` and
- * `<command> --help` (or -h) print that command's page; any other help request prints the overview.
+ * Shows the roff manual with man on a terminal that takes it (not a pipe, TERM=dumb or Windows). False when
+ * man could not run, so the caller prints the plain text instead.
+ */
+export function openManual(manPath, { stream = process.stdout, env = process.env, platform = process.platform } = {}) {
+  if (!stream.isTTY || env.TERM === 'dumb' || platform === 'win32') return false;
+  return spawnSync('man', ['-l', manPath], { stdio: 'inherit' }).status === 0;
+}
+
+/**
+ * The help text these arguments ask for, or undefined when they ask for none. `help` alone prints the full
+ * manual, `help <command>` and `<command> --help` (or -h) print that command's page; other help requests print the overview.
  */
 export function helpFor(args, options) {
   const [first, second] = args;
   if (first === 'help') {
     if (mistypedCommand(args)) return undefined;
+    if (second === undefined) return manual();
     return isCommand(second) ? commandPage(second, options) : overview(options);
   }
   if (!args.some((a) => HELP_FLAGS.includes(a))) return undefined;

@@ -15,9 +15,11 @@ import { clipIdentity, identityDefaults } from './identity.js';
 import { cliName, shellPath } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
 import { resolveTowerArgs } from './tower-resolver.js';
-import { helpFor, isCommand, mistypedCommand, overview } from './help.js';
+import { helpFor, isCommand, mistypedCommand, openManual, overview } from './help.js';
 import { usageOf } from './help-table.js';
 import { serveConfig } from './vite-config.js';
+
+const manPage = join(dirname(fileURLToPath(import.meta.url)), '..', 'man', 'flow-tower.1');
 
 // Agent Skills folders (SKILL.md standard, agentskills.io), verified against each harness's docs.
 // user = under $HOME, project = under the current directory.
@@ -52,7 +54,9 @@ function procedure() {
 }
 
 // Help is answered before any parsing, resolution, server start or stdin read, so it wins over other arguments.
-const helpText = helpFor(process.argv.slice(2));
+const helpArgs = process.argv.slice(2);
+if (helpArgs.length === 1 && helpArgs[0] === 'help' && openManual(manPage)) process.exit(0);
+const helpText = helpFor(helpArgs);
 if (helpText !== undefined) {
   console.log(helpText);
   process.exit(0);

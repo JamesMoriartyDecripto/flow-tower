@@ -1,0 +1,168 @@
+.TH FLOW-TOWER 1
+.nf
+flow-tower — 3D tower visualizer for agentic systems
+
+Usage
+  flow-tower <file.tower.yaml | dir> [more...] [--port 5317] [--no-open]
+  flow-tower <command> [options]
+
+Commands
+  Serve
+    serve          serve towers in the browser (bare paths work too)
+    library        your towers: library add|list|remove; --with-examples
+  Towers
+    validate       check tower files; --json for machine output
+    audit          lint towers and print findings; --json for machine output
+    copy           copy an example tower into a new folder
+    check-example  pre-flight an example folder before proposing it
+    export         a tower document as PDF (headless Chromium)
+    report         a report as PDF or HTML from a model-free input
+  Agents
+    emit           send one event to the running server
+    hooks          wire coding agents to send events here
+  Hub
+    connect        make this machine a satellite of a hub
+    share          give a tower folder to the hub
+    unshare        take a shared folder back from the hub
+    token          per-sender hub tokens: add, list, revoke, pause, resume
+    history        content-free usage events: export, delete, info
+    service        run the library as a user service
+  Setup
+    init           write a starter tower file
+    guide          print the procedure to generate a tower from code
+    install-skill  install the skills for your coding agent
+    squad          set up and check a dev squad in a git repo
+    config         the config files in use and the effective settings
+
+Examples
+  flow-tower dev-squad                 open the example tower dev-squad
+  flow-tower validate dev-squad --json check it and print JSON
+
+Options
+  -p, --port <n>   port to listen on (default 5317)
+      --no-open    do not open the browser
+      --browser    open this browser instead of the default
+      --hub        hub mode: a shared server (also FLOW_TOWER_HUB=1)
+      --host       bind address (default 127.0.0.1); not loopback needs --hub
+  -h, --help       show this help
+  -v, --version    print the version and exit
+
+Tower names
+  Bare tower arguments, serve, validate, audit and export --pdf also take
+  a name (case-insensitive): an example, a library folder or a tower file.
+  A path that exists always wins over a name.
+
+Further help
+  docs/ in this checkout (docs/realtime.md for live events)
+  issues: https://github.com/JamesMoriartyDecripto/flow-tower/issues
+
+flow-tower serve
+  Serve: serve towers in the browser (bare paths work too)
+
+  usage: flow-tower <file.tower.yaml | dir> [more...] [--port 5317] [--no-open]
+
+flow-tower library
+  Serve: your towers: library add|list|remove; --with-examples
+
+  usage: flow-tower library add <path>... | list | remove <path>
+
+flow-tower validate
+  Towers: check tower files; --json for machine output
+
+  usage: flow-tower validate <file.tower.yaml | dir>... [--json]
+
+flow-tower audit
+  Towers: lint towers and print findings; --json for machine output
+
+  usage: flow-tower audit <file.tower.yaml | dir>... [--json]
+
+flow-tower copy
+  Towers: copy an example tower into a new folder
+
+  usage: flow-tower copy <example> [dest] | --list
+
+flow-tower check-example
+  Towers: pre-flight an example folder before proposing it
+
+  usage: flow-tower check-example <dir> [--json]
+
+flow-tower export
+  Towers: a tower document as PDF (headless Chromium)
+
+  usage: flow-tower export <tower file | dir> --pdf [--level 1|2|3|4] [--out <file.pdf>] [--port N]
+
+flow-tower report
+  Towers: a report as PDF or HTML from a model-free input
+
+  usage: flow-tower report <type> <input.yaml|json> [--source file]... [--drafts drafts.json] [--out file.pdf] [--html file.html] [--list]
+
+flow-tower emit
+  Agents: send one event to the running server
+
+  usage: flow-tower emit [--kind <kind>] [--source <s>] [--url <url>] [--user <u>] [--machine <m>] [--token <t>]
+
+flow-tower hooks
+  Agents: wire coding agents to send events here
+
+  usage: flow-tower hooks install|status|uninstall [--target claude-code|codex|pi|hermes|all] [--project] [--port N] [--dry-run]
+
+flow-tower connect
+  Hub: make this machine a satellite of a hub
+
+  usage: flow-tower connect <hub-url> [--token <token>] [--machine <name>] [--user <name>]
+
+  Without --token, a tailnet hub mints one for an allowed viewer.
+  The token is written to the user folder's config.json and never printed.
+
+flow-tower share
+  Hub: give a tower folder to the hub
+
+  usage: flow-tower share <dir> [--files] [--name <name>]
+         flow-tower share --list
+         flow-tower unshare <name|dir> [--force]
+
+flow-tower unshare
+  Hub: take a shared folder back from the hub
+
+  usage: flow-tower unshare <name|dir> [--force]
+
+flow-tower token
+  Hub: per-sender hub tokens: add, list, revoke, pause, resume
+
+  usage: flow-tower token add <id> | list | revoke <id> | pause <id> | resume <id>
+
+flow-tower history
+  Hub: content-free usage events: export, delete, info
+
+  usage: flow-tower history export [--user <u>] | delete --user <u> | info
+
+flow-tower service
+  Hub: run the library as a user service
+
+  usage: flow-tower service install|status|uninstall [--port N]
+
+flow-tower init
+  Setup: write a starter tower file
+
+  usage: flow-tower init [file]
+
+flow-tower guide
+  Setup: print the procedure to generate a tower from code
+
+  usage: flow-tower guide
+
+flow-tower install-skill
+  Setup: install the skills for your coding agent
+
+  usage: flow-tower install-skill [--target claude|codex|pi|hermes|cursor|agents] [--project]
+
+flow-tower squad
+  Setup: set up and check a dev squad in a git repo
+
+  usage: flow-tower squad init <dir> [--check "<command>"] [--force] | squad doctor <dir> | squad key [status]
+
+flow-tower config
+  Setup: the config files in use and the effective settings
+
+  usage: flow-tower config path | show
+.fi
