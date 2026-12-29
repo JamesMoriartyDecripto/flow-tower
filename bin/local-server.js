@@ -46,6 +46,7 @@ function readRecords(home) {
       url: r.url.trim(),
       pid: r.pid,
       instance: r.instance,
+      service: r.service === true,
       startedAt: r.startedAt,
       entries: Array.isArray(r.entries) ? r.entries : [],
     }))
@@ -53,11 +54,11 @@ function readRecords(home) {
 }
 
 /** Records the url, pid and served entries of a server this process runs, in its own file for its port. Never throws. */
-export function writeLocalServer({ home = userHome(process.env), url, pid, instance, entries = [] }) {
+export function writeLocalServer({ home = userHome(process.env), url, pid, instance, entries = [], service = false }) {
   try {
     mkdirSync(recordsDir(home), { recursive: true });
     // The file names a local port and a pid, nothing secret, but it is still the user's own: owner only.
-    writeFileSync(join(recordsDir(home), `${new URL(url).port}.json`), JSON.stringify({ url, pid, instance, startedAt: new Date().toISOString(), entries }), { mode: 0o600 });
+    writeFileSync(join(recordsDir(home), `${new URL(url).port}.json`), JSON.stringify({ url, pid, instance, service, startedAt: new Date().toISOString(), entries }), { mode: 0o600 });
   } catch { /* read-only home: emit falls back to the default url */ }
 }
 
@@ -70,31 +71,41 @@ export function clearLocalServer({ home = userHome(process.env), pid }) {
   } catch { /* nothing to clear */ }
 }
 
-/** Whether the server at a record's url answers /api/identity with that record's pid and instance. Never throws. */
-async function answersAs(record) {
-  if (typeof record.instance !== 'string') return false;
+/** The identity /api/identity returns at a url ({ pid, instance }), or undefined when nothing answers there. Never throws. */
+export async function identityAt(url) {
   try {
-    const res = await fetch(`${record.url}/api/identity`, { signal: AbortSignal.timeout(1500) });
-    const identity = await res.json();
-    return res.ok && identity.pid === record.pid && identity.instance === record.instance;
+    const res = await fetch(`${url}/api/identity`, { signal: AbortSignal.timeout(1500) });
+    return res.ok ? await res.json() : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
+/** Whether the server at a record's url answers /api/identity with that record's pid and instance. Never throws. */
+export async function answersAs(record) {
+  if (typeof record.instance !== 'string') return false;
+  const identity = await identityAt(record.url);
+  return identity?.pid === record.pid && identity?.instance === record.instance;
+}
+
 /**
- * The recorded servers that answer as their record says, earliest first (#565). A record whose pid is gone is
- * removed. A record whose pid is alive but does not answer as recorded is kept and not listed: a reused pid
- * proves nothing about which server it is.
+ * Every recorded server whose pid is alive, earliest first, each with `verified`: whether it answers as recorded (#565).
+ * A record whose pid is gone is removed. A live pid that does not answer as recorded is kept, unverified: a reused
+ * pid proves nothing about which server it is.
  */
-export async function listLocalServers({ env = process.env, home = userHome(env) } = {}) {
+export async function localServerStatus({ env = process.env, home = userHome(env) } = {}) {
   const records = readRecords(home);
   for (const record of records.filter((r) => !isAlive(r.pid))) {
     try { rmSync(record.file, { force: true }); } catch { /* already gone or read-only: listed as dead next time */ }
   }
   const alive = records.filter((r) => isAlive(r.pid));
-  const verified = await Promise.all(alive.map(answersAs));
-  return alive.filter((_, i) => verified[i]);
+  const verified = await Promise.all(alive.map((r) => answersAs(r)));
+  return alive.map((r, i) => ({ ...r, verified: verified[i] }));
+}
+
+/** The recorded servers that answer as their record says, earliest first (#565). */
+export async function listLocalServers(options) {
+  return (await localServerStatus(options)).filter((r) => r.verified);
 }
 
 /**
@@ -115,7 +126,7 @@ export function recordLocalServer({ env, bindHost, port, entries }) {
   const recordHost = bindHost === '0.0.0.0' || bindHost === '::' ? '127.0.0.1' : bindHost.includes(':') ? `[${bindHost}]` : bindHost;
   const instance = randomUUID();
   env.FLOW_TOWER_INSTANCE = instance;
-  writeLocalServer({ home, url: `http://${recordHost}:${port}`, pid: process.pid, instance, entries });
+  writeLocalServer({ home, url: `http://${recordHost}:${port}`, pid: process.pid, instance, entries, service: env.FLOW_TOWER_SERVICE === '1' });
   // Clearing on exit keeps the record from naming a dead port; the signal handlers only add the clear, then exit
   // with the conventional code (Node's default for these signals, which a handler would otherwise replace).
   process.on('exit', () => clearLocalServer({ home, pid: process.pid }));

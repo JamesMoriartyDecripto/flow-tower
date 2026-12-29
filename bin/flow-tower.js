@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { senderConfig } from './config-file.js';
 import { withStreamSession } from './stream-context.js';
 import { localServerUrl, recordLocalServer } from './local-server.js';
-import { psCommand } from './server-commands.js';
+import { psCommand, stopCommand } from './server-commands.js';
 import { findTsCommand, runTsCommand } from './commands.js';
 import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
@@ -109,6 +109,10 @@ if (typedPositionals.length === 0) {
 if (typedPositionals[0] === 'ps') {
   await psCommand({ json: values.json, env });
   process.exit(0);
+}
+
+if (typedPositionals[0] === 'stop') {
+  process.exit(await stopCommand({ args: typedPositionals.slice(1), all: values.all, env }));
 }
 
 const { args: positionals, problems } = resolveTowerArgs(typedPositionals, { pdf: values.pdf });

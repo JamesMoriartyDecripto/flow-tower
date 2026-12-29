@@ -52,4 +52,5 @@ export const OPTIONS = {
   check: { type: 'string' },
   // hooks (src/cli/hooks.ts): --dry-run writes nothing; --target, --project and --port are re-appended in commands.js.
   'dry-run': { type: 'boolean', default: false },
+  all: { type: 'boolean', default: false },
 };

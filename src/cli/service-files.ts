@@ -39,6 +39,12 @@ export function xml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
+/**
+ * The variable a generated service sets on its library, so `ps` and `stop` know the server is service-managed
+ * (a restart manager may bring it back). Read by bin/local-server.js.
+ */
+export const SERVICE_ENV = 'FLOW_TOWER_SERVICE';
+
 /** The library's argv after the Node binary and the CLI script: the same command the hooks rely on. */
 function libraryArgs(cli: string, port: number): string[] {
   return [cli, 'library', '--no-open', '--port', String(port)];
@@ -47,7 +53,7 @@ function libraryArgs(cli: string, port: number): string[] {
 /** The systemd user unit. Restart=on-failure brings the library back after a crash, not after a clean stop. */
 export function unitText({ node, cli, port, home }: { node: string; cli: string; port: number; home?: string }): string {
   const exec = [node, ...libraryArgs(cli, port)].map(systemdWord).join(' ');
-  const env = home ? `Environment=${systemdWord(`FLOW_TOWER_HOME=${home}`)}\n` : '';
+  const env = `Environment=${systemdWord(`${SERVICE_ENV}=1`)}\n` + (home ? `Environment=${systemdWord(`FLOW_TOWER_HOME=${home}`)}\n` : '');
   return `[Unit]
 Description=flow-tower library
 After=network.target
@@ -70,9 +76,8 @@ WantedBy=default.target
  */
 export function plistText({ node, cli, port, home, logFile }: { node: string; cli: string; port: number; home?: string; logFile: string }): string {
   const args = [node, ...libraryArgs(cli, port)].map((a) => `    <string>${xml(a)}</string>`).join('\n');
-  const env = home
-    ? `  <key>EnvironmentVariables</key>\n  <dict>\n    <key>FLOW_TOWER_HOME</key>\n    <string>${xml(home)}</string>\n  </dict>\n`
-    : '';
+  const homeVar = home ? `    <key>FLOW_TOWER_HOME</key>\n    <string>${xml(home)}</string>\n` : '';
+  const env = `  <key>EnvironmentVariables</key>\n  <dict>\n    <key>${SERVICE_ENV}</key>\n    <string>1</string>\n${homeVar}  </dict>\n`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
