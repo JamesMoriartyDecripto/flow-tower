@@ -158,6 +158,17 @@ describe('cli tower names (#563): a close name that is a path', () => {
   });
 });
 
+describe('cli tower names (#563): a library name that is close to a command', () => {
+  it('does not suggest a command for a library folder named like one, and reaches option parsing', { timeout: 30_000 }, () => {
+    const folder = towerFolder(join(root, 'reports-library', 'towers'), 'reports');
+    const { flow } = sandbox('reports-library', [folder]);
+    const r = flow('reports', '--bogus');
+    expect(r.status).toBe(1);
+    expect(r.stderr).not.toContain('did you mean');
+    expect(r.stderr).toContain('--bogus');
+  });
+});
+
 describe('cli tower names (#562): help', () => {
   it('prints which commands take a tower name, and that a path wins over one', { timeout: 30_000 }, () => {
     const { flow } = sandbox('help');

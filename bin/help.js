@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { COMMANDS, GROUPS } from './help-table.js';
-import { resolveTowerArgs } from './tower-resolver.js';
+import { OPTIONS } from './options.js';
+import { towerMatches } from './tower-resolver.js';
 
 const HELP_FLAGS = ['--help', '-h'];
 const CLOSE_EDITS = 2;
@@ -9,6 +11,15 @@ const CLOSE_EDITS = 2;
 /** True when `name` is a command of the table (subcommands are named inside their command's summary). */
 export function isCommand(name) {
   return COMMANDS.some((c) => c.name === name);
+}
+
+function positionalsOf(args) {
+  return parseArgs({ args, options: OPTIONS, allowPositionals: true, strict: false }).positionals;
+}
+
+/** The first positional of the line: an option's value is never taken for a command (`--port 5399 serve` names serve). */
+export function typedCommand(args) {
+  return positionalsOf(args)[0];
 }
 
 /** Levenshtein distance: the fewest single-character insertions, deletions and substitutions between two strings. */
@@ -25,17 +36,19 @@ function editDistance(a, b) {
 }
 
 /**
- * The stderr line for a mistyped command word, or undefined. Only a word that is not a command and not a path that
- * exists is a typo: with exactly one command within two edits it names that command; after `help` any other
- * such word is an unknown command. Anything else is left to tower resolution.
+ * The stderr line for a mistyped command word, or undefined. A word that names a tower (a path, a library entry,
+ * an example, or several of them) is never a typo. Any other word that is not a command is: with exactly one
+ * command within two edits it names that command; after `help` any other such word is an unknown command.
+ * Anything else is left to tower resolution.
  */
 export function mistypedCommand(args) {
-  const word = args[0] === 'help' ? args[1] : args[0];
-  if (!word || word.startsWith('-') || isCommand(word) || existsSync(word)) return undefined;
+  const [first, second] = positionalsOf(args);
+  const isHelp = first === 'help';
+  const word = isHelp ? second : first;
+  if (!word || isCommand(word) || towerMatches(word).length > 0) return undefined;
   const close = COMMANDS.filter((c) => editDistance(word, c.name) <= CLOSE_EDITS);
-  if (close.length === 1) return `unknown command "${word}": did you mean "${close[0].name}"?`;
-  const isTower = resolveTowerArgs([word]).problems.length === 0;
-  return args[0] === 'help' && !isTower ? `unknown command "${word}"` : undefined;
+  if (close.length === 1) return `unknown command "${word}". Did you mean: flow-tower ${close[0].name}?`;
+  return isHelp ? `unknown command "${word}"` : undefined;
 }
 
 const BOLD = '\x1b[1m';
@@ -131,13 +144,13 @@ export function openManual(manPath, { stream = process.stdout, env = process.env
  * manual, `help <command>` and `<command> --help` (or -h) print that command's page; other help requests print the overview.
  */
 export function helpFor(args, options) {
-  const [first, second] = args;
+  const [first, second] = positionalsOf(args);
   if (first === 'help') {
     if (mistypedCommand(args)) return undefined;
     if (second === undefined) return manual();
     return isCommand(second) ? commandPage(second, options) : overview(options);
   }
   if (!args.some((a) => HELP_FLAGS.includes(a))) return undefined;
-  if (mistypedCommand([first])) return undefined;
+  if (mistypedCommand(args)) return undefined;
   return isCommand(first) ? commandPage(first, options) : overview(options);
 }

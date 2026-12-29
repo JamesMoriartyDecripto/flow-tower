@@ -32,6 +32,11 @@ function matchesFor(arg, { env, cwd, checkout, examples }) {
   return examples.filter((dir) => key === relative(root, dir).split(sep).join('/').toLowerCase() || key === basename(dir).toLowerCase());
 }
 
+/** The paths a tower name matches: none, one, or several (ambiguous). An existing path matches itself. */
+export function towerMatches(arg, { env = process.env, cwd = process.cwd(), checkout = CHECKOUT } = {}) {
+  return matchesFor(arg, { env, cwd, checkout, examples: exampleFolders(checkout) });
+}
+
 /**
  * Replaces each tower name among the positionals with its path. A bare first word that is not a command is
  * a tower argument; serve, validate, audit and export --pdf resolve their arguments; every other command

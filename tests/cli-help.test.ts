@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { cleanEnv } from './fixtures/clean-env';
 
 const CLI = resolve('bin/flow-tower.js');
+const OPTIONS_SOURCE = resolve('bin/options.js');
 // Every command the CLI takes: the plain-JS ones (serve, init, emit, guide, install-skill) and the TypeScript ones.
 const COMMAND_NAMES = [
   'serve', 'library', 'validate', 'audit', 'copy', 'check-example', 'export', 'report', 'emit', 'hooks', 'connect',
@@ -125,20 +126,20 @@ describe('cli help (#563): mistyped commands', () => {
   it('suggests the one close command for a typo, on stderr with exit 1', { timeout: 30_000 }, () => {
     const r = flow('serv');
     expect(r.status).toBe(1);
-    expect(r.stderr).toBe('unknown command "serv": did you mean "serve"?\n');
+    expect(r.stderr).toBe('unknown command "serv". Did you mean: flow-tower serve?\n');
     expect(r.stdout).toBe('');
   });
 
   it('suggests a close command after help as well', { timeout: 30_000 }, () => {
     const r = flow('help', 'valdate');
     expect(r.status).toBe(1);
-    expect(r.stderr).toBe('unknown command "valdate": did you mean "validate"?\n');
+    expect(r.stderr).toBe('unknown command "valdate". Did you mean: flow-tower validate?\n');
   });
 
   it('suggests the close command for a typo followed by --help, not the overview', { timeout: 30_000 }, () => {
     const r = flow('validat', '--help');
     expect(r.status).toBe(1);
-    expect(r.stderr).toBe('unknown command "validat": did you mean "validate"?\n');
+    expect(r.stderr).toBe('unknown command "validat". Did you mean: flow-tower validate?\n');
     expect(r.stdout).toBe('');
   });
 
@@ -157,7 +158,7 @@ describe('cli help (#563): mistyped commands', () => {
 });
 
 describe('cli help (#563): the help names the options the parser takes', () => {
-  const parsed = [...readFileSync(CLI, 'utf8').matchAll(/^ {4}'?([a-z-]+)'?: \{ type:/gm)].map((m) => m[1]);
+  const parsed = [...readFileSync(OPTIONS_SOURCE, 'utf8').matchAll(/^ {2}'?([a-z-]+)'?: \{ type:/gm)].map((m) => m[1]);
   const helpText = flow('help').stdout;
 
   it('finds the parser options (a guard on the source pattern itself)', () => {
@@ -181,5 +182,19 @@ describe('cli help (#563): the table covers every command', () => {
     for (const name of COMMAND_NAMES) {
       expect(flow(name, '--help').stdout).toMatch(new RegExp(`^flow-tower ${name}$`, 'm'));
     }
+  });
+});
+
+describe('cli help (#563): an option before the command', () => {
+  it('prints the command page when a value-taking option comes first', { timeout: 30_000 }, () => {
+    expect(flow('--json', 'validate', '--help').stdout).toBe(flow('validate', '--help').stdout);
+    expect(flow('--port', '5399', 'serve', '--help').stdout).toBe(flow('serve', '--help').stdout);
+  });
+
+  it('does not name a command that is only the value of an option in the unknown-option hint', { timeout: 30_000 }, () => {
+    const r = flow('--port', 'serve', '--nope');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('(flow-tower --help lists the options)');
+    expect(r.stderr).not.toContain('flow-tower serve --help');
   });
 });
