@@ -56,7 +56,7 @@ describe('run record', () => {
   const idle = () => ({ status: 0, stdout: '', stderr: '' });
   const deps = () => {
     const home = tmp();
-    return { home, ...makeDeps({ repo: tmp(), home, exec: idle, runner: '/runner', gh: FAKE_GH }) };
+    return { home, ...makeDeps({ repo: join(tmp(), 'flow-tower'), home, exec: idle, runner: '/runner', gh: FAKE_GH }) };
   };
 
   it('gives back the record that was saved, and null when none was saved', () => {
@@ -69,11 +69,24 @@ describe('run record', () => {
   it('gives back null for a record file that is not a JSON object', () => {
     const d = deps();
     d.saveRun(7, { step: 1 });
-    const file = join(d.home, 'squad-runner', 'state', '7.json');
+    const file = join(d.home, 'squad-runner', 'state', 'flow-tower-7.json');
     writeFileSync(file, '{broken');
     expect(d.savedRun(7)).toBeNull();
     writeFileSync(file, '[1, 2]');
     expect(d.savedRun(7)).toBeNull();
+  });
+
+  it('keeps the records of two projects apart when both use the same issue number', () => {
+    const home = tmp();
+    const alpha = makeDeps({ repo: join(tmp(), 'alpha'), home, exec: idle, runner: '/runner', gh: FAKE_GH });
+    const beta = makeDeps({ repo: join(tmp(), 'beta'), home, exec: idle, runner: '/runner', gh: FAKE_GH });
+    alpha.saveRun(7, { project: 'alpha' });
+    beta.saveRun(7, { project: 'beta' });
+    expect(alpha.savedRun(7)).toEqual({ project: 'alpha' });
+    expect(beta.savedRun(7)).toEqual({ project: 'beta' });
+    alpha.clearRun(7);
+    expect(alpha.savedRun(7)).toBeNull();
+    expect(beta.savedRun(7)).toEqual({ project: 'beta' });
   });
 
   it('clears the record without throwing, also when it is already gone', () => {

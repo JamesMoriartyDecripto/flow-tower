@@ -150,9 +150,10 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return { path, branch, resumed: false };
   }
 
-  // The run record lives beside the worktrees, not in them: the coder may edit the worktree. A write goes through a
+  // The run record lives in the user folder, not in the worktrees: the coder may edit the worktree. The folder is shared
+  // by every project, so the file is named for the project too. A write goes through a
   // temporary file and a rename, so a stop mid-write never leaves half a record.
-  const stateFile = (n) => join(squadDir, 'state', `${n}.json`);
+  const stateFile = (n) => join(squadDir, 'state', `${projectOf(repo).replace(/[^A-Za-z0-9._-]/g, '-')}-${n}.json`);
 
   function saveRun(n, record) {
     mkdirSync(join(squadDir, 'state'), { recursive: true });
