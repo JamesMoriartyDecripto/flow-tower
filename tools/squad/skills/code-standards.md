@@ -21,3 +21,5 @@ issue close; this file stays under 4 KB. Task-specific know-how goes in its own 
    the problem: rename, extract a named function or use a type until it reads without one. Never narrate the next
    line, an edit history or a bare issue number. Reviewer: a comment outside the five kinds is a finding that names
    the symbol to reshape. Leave the comments on lines the task does not touch.
+8. Names in examples, tests and docs are invented (`alex`, `my-project`, `https://hub.example`). Never take one from the
+   computer you run on: no user name, home path, machine or other project (#559: a commit hook refused a real name).

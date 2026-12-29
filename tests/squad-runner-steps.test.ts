@@ -130,6 +130,43 @@ describe('steps red', () => {
   });
 });
 
+describe('steps red after a refused commit', () => {
+  it('keeps the RED line and the hook text that stands after it, from stdout and stderr', async () => {
+    const { deps } = setup({
+      status: 1,
+      stdout: 'RED after step 02-parse: commit failed\n',
+      stderr: 'hook: lint failed\nhook: 2 errors\n',
+    });
+    const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    expect(r.red?.step).toBe('02-parse');
+    expect(r.red?.failure).toBe('RED after step 02-parse: commit failed\nhook: lint failed\nhook: 2 errors');
+  });
+
+  it('gives the RED line alone when nothing stands after it', async () => {
+    const { deps } = setup({ status: 1, stdout: 'RED after step 02-parse: commit failed\n\n' });
+    const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    expect(r.red?.failure).toBe('RED after step 02-parse: commit failed');
+  });
+
+  it('keeps only the last 20 lines of the text after a refused commit', async () => {
+    const hook = Array.from({ length: 30 }, (_, i) => `hook line ${i + 1}`).join('\n');
+    const { deps } = setup({ status: 1, stdout: 'RED after step 02-parse: commit failed\n', stderr: `${hook}\n` });
+    const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    expect(r.red?.failure.split('\n')).toHaveLength(21);
+    expect(r.red?.failure.startsWith('RED after step 02-parse: commit failed\nhook line 11\n')).toBe(true);
+  });
+
+  it('leaves the text after another red reason out of the failure', async () => {
+    const { deps } = setup({
+      status: 1,
+      stdout: 'RED after step 02-parse: coder run failed (exit 1)\n',
+      stderr: 'some stderr\n',
+    });
+    const r = await deps.steps('/wt/7', '/tasks/7', { number: 7 });
+    expect(r.red?.failure).toBe('RED after step 02-parse: coder run failed (exit 1)');
+  });
+});
+
 describe('steps adopt', () => {
   it('passes the adopt paths to steps.sh as SQUAD_ADOPT, joined with commas', async () => {
     const { deps, stageCalls } = setup({ status: 0 });

@@ -21,6 +21,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - The unattended runner waits and tries again when GitHub refuses a call, and a refused comment no longer stops the issue. It uses the REST API, whose limit is apart from the one `gh issue` and `gh pr` use up (#559).
 - A squad model call has 10 minutes instead of 3, and one that is cut while its answer is read is asked once more instead of ending the run (#559).
 - The findings a review keeps become fix steps of at most three, the ones on the same file together, instead of one step with all of them (#559).
+- A stopped issue that resumes in the middle of a fix round finishes that round first. Before, a new round could reuse the names of committed fix steps, skip them and record their findings as fixed (#559).
+- When a commit hook refuses a squad step, the coder gets the hook's message in the second run. Examples and tests must use invented names (#559).
 - The squad's verifier gives its evidence for each criterion, and a criterion without evidence is a HOLD (#559).
 - The unattended runner's reviewers see the whole change, each changed file in full and the local files it imports; before, they saw only the diff of the `review` folders (#559). `pack.mjs --context` does the same by hand.
 - A review finding needs a proof and must come from the change. The runner gives the reviewers and the judge the findings dropped in earlier rounds, so one comes back only with new evidence (#559).

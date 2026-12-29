@@ -248,7 +248,7 @@ Per issue it:
    `package.json`, the files that run CI or the runner itself);
 3. makes a worktree `<repo>-squad/<n>` beside the repo on a fresh branch `squad/<n>-<slug>` from `origin/main`, and runs `commands.setup` there (#462);
 4. plans as JSON, writes the task files and posts the plan on the issue;
-5. runs `steps.sh`. A red step runs once more, on the edits it left and with the end of its failure in the task. When the
+5. runs `steps.sh`. A red step runs once more, on the edits it left and with the end of its failure in the task (the check's log, or the message of the hook that refused the commit). When the
    only failure is a listed file nobody touched, that file becomes optional in the second run: the coder changes it or says
    why the step does not need it, and the verifier judges the criteria. Still red,
    the leftovers are discarded and the architect plans the remaining work, once per issue: the green commits stay, and
@@ -270,7 +270,8 @@ own repair each. A fix step or a step of the new plan that is red twice, or a se
 
 **Label the issue `squad:go` again and it goes on from its green commits** (#559). The runner keeps the plan, the tasks,
 the dropped findings and the fix rounds already used in the user folder (`squad-runner/state/`). It clears uncommitted edits,
-skips the committed steps and runs what is missing. The issue's cost so far still counts against `usdPerIssue`.
+skips the committed steps and runs what is missing. A round of fix steps that stopped halfway is finished first, with the same
+steps, before any new review. If you commit one of them by hand, keep its step name, or the resume runs it again. The issue's cost so far still counts against `usdPerIssue`.
 It starts over when the title, the text or the `bug` label of the issue changed, when no step was committed, or when you removed the worktree.
 
 A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not release a sensitive fix round.
