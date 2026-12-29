@@ -255,7 +255,7 @@ Per issue it:
    the new plan passes the same sensitive-area and control-file checks (#559);
 6. runs reviewer and security (an answer with no verdict is asked once more) on the whole change, with the changed files in full and the local files they import (`--context`),
    the issue, the criteria and the findings already dropped in earlier rounds, with the reason (#559). It has the lead-judge keep or drop each finding against the original issue and the plan,
-   and turns the kept ones into fix steps (at most `runner.fixRounds`, 2; findings still kept after the last round are listed
+   and turns the kept ones into fix steps of at most three findings, the ones on the same file together (at most `runner.fixRounds` rounds, 2; findings still kept after the last round are listed
    in the draft PR, except a security finding whose severity is not clearly `medium` or `low`, which stops the issue). The judge
    reads the code a finding depends on, and drops again one that repeats an earlier drop without new evidence. A kept finding may name up to 5
    `supportingFiles` the fix must also edit; every path on the fix step's `Files:` line must be a concrete relative
@@ -274,6 +274,11 @@ skips the committed steps and runs what is missing. The issue's cost so far stil
 It starts over when the title, the text or the `bug` label of the issue changed, when no step was committed, or when you removed the worktree.
 
 A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not release a sensitive fix round.
+
+**When GitHub refuses a call** (rate limit, 502 to 504, no connection) the runner waits and tries again, after 5 s, 30 s, 1, 2, 5 and
+10 minutes (#559). A refused comment never stops the work: it is posted, in order, before the next one. Issues, labels, comments and
+pull requests go through the REST API, whose hourly limit is apart from the GraphQL one that `gh issue` and `gh pr` use, so
+another program on the same account cannot use it up that way. The gate still reads the pull request with `gh pr`.
 
 Limits are in `squad.json` under `runner`: `usdPerIssue` (3, summed from the ledger before each stage), `minutes` (90),
 `fixRounds` (2) and `pollMinutes` (10). A lock in the user folder keeps a second runner out. The maintainer merges.
@@ -368,7 +373,7 @@ node tools/squad/run.mjs --model minimax/minimax-m3.1-flash --role security --no
 - **Not every model has a batch endpoint.** GLM 5.3 FlashX has none on OpenRouter (2026-10-12); DeepSeek 4.1 Flash does.
   `--batch` on such a model prints `has no batch endpoint: falling back to --oneshot (full price)` and runs it as a oneshot.
 - **Pick `--oneshot` over the loop** when the diff is big: on #164 the security loop timed out three times on the 180 s
-  per-call cap as its context grew, while one request with the code embedded answered in 2.5 minutes for $0.011.
+  per-call cap it had then, as its context grew, while one request with the code embedded answered in 2.5 minutes for $0.011.
 - **A one-request review sees only what you packed.** It cannot follow a call into a file you left out, so pack every
   file the change touches and, for security, the guards it relies on. When it finds something, verify it in the code
   before acting: on #164 two of five security findings did not apply.

@@ -17,6 +17,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - A squad review reads up to 800 KB of diff and files instead of 200, so a big change is no longer judged without its own files (#559).
 - A squad role can answer with up to 64000 tokens, reasoning included, instead of 16000: every cut review in the recorded runs had stopped at that limit of ours (#559).
 - The unattended runner asks a reviewer answer with no verdict once more, as it did for security, and its commits and pull requests have Conventional Commits titles (#559).
+- The unattended runner waits and tries again when GitHub refuses a call, and a refused comment no longer stops the issue. It uses the REST API, whose limit is apart from the one `gh issue` and `gh pr` use up (#559).
+- A squad model call has 10 minutes instead of 3, and one that is cut while its answer is read is asked once more instead of ending the run (#559).
+- The findings a review keeps become fix steps of at most three, the ones on the same file together, instead of one step with all of them (#559).
 - The squad's verifier gives its evidence for each criterion, and a criterion without evidence is a HOLD (#559).
 - The unattended runner's reviewers see the whole change, each changed file in full and the local files it imports; before, they saw only the diff of the `review` folders (#559). `pack.mjs --context` does the same by hand.
 - A review finding needs a proof and must come from the change. The runner gives the reviewers and the judge the findings dropped in earlier rounds, so one comes back only with new evidence (#559).
