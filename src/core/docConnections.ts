@@ -55,7 +55,7 @@ export function layerConnections(t: ResolvedTower, pos: number): LayerConnection
   return {
     facts: {
       nodes: layer.nodes.length,
-      agents: layer.nodes.filter((n) => n.agent).length,
+      agents: layer.nodes.filter((n) => n.type === 'agent').length,
       internalEdges: layer.edges.length,
       incoming: t.links.filter((e) => !inside.has(e.from) && inside.has(e.to)).length,
       outgoing: t.links.filter((e) => inside.has(e.from) && !inside.has(e.to)).length,

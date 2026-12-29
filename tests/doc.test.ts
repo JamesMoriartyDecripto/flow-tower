@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { loadLibrary } from '../src/core/loader';
+import { buildTower, loadLibrary } from '../src/core/loader';
+import { TowerSchema } from '../src/core/schema';
+import { layerConnections } from '../src/core/docConnections';
 import { anchor, canonicalJson, classificationOf, docSummary, findingsOf, severityCounts, towerDoc, type Chapter, type TowerDoc } from '../src/core/doc';
 import { includedTowers, MAX_TOWERS, printedTowers } from '../src/core/docSummary';
 import { fileKey } from '../src/core/docFiles';
@@ -158,7 +160,7 @@ describe('docSummary', () => {
     const nodes = root.layers.flatMap((l) => l.nodes);
     expect(s.layers).toBe(root.layers.length);
     expect(s.nodes).toBe(nodes.length);
-    expect(s.agents).toBe(nodes.filter((n) => n.agent).length);
+    expect(s.agents).toBe(nodes.filter((n) => n.type === 'agent').length);
     expect(s.humans).toBe(nodes.filter((n) => n.type === 'human' || n.ops.approval).length);
   });
 
@@ -190,6 +192,33 @@ describe('docSummary', () => {
     const root = 'dev-squad.tower.yaml';
     expect(docSummary(ws, root, new Map([[root, 0]])).subTowers).toBe(0);
     expect(docSummary(ws, root, printedTowers(ws, root).depths).subTowers).toBe(towerDoc(ws, root, 3).chapters.length - 1);
+  });
+});
+
+describe('agent counts use the resolved node type', () => {
+  it('counts two unlinked agent nodes and one linked node with no type as agents, and not a linked guard', async () => {
+    const def = TowerSchema.parse({
+      name: 'counts',
+      agents: { reviewer: { name: 'reviewer' } },
+      layers: [
+        { id: 'a', title: 'A', nodes: [
+          { id: 'free1', type: 'agent' },
+          { id: 'free2', type: 'agent' },
+          { id: 'linked', agent: 'reviewer' },
+        ] },
+        { id: 'b', title: 'B', nodes: [{ id: 'gate', agent: 'reviewer', type: 'guard' }] },
+      ],
+    });
+    const tower = await buildTower(def, 'counts', { read: async () => undefined }, []);
+    const ws = { projects: ['counts'], towers: { counts: tower }, loadedAt: '' } as Workspace;
+    const types = tower.layers.flatMap((l) => l.nodes.map((n) => n.type));
+    expect(types).toEqual(['agent', 'agent', 'agent', 'guard']);
+
+    const s = docSummary(ws, 'counts', new Map([['counts', 0]]));
+    expect(s.agents).toBe(3);
+    expect(s.byType.find((t) => t.type === 'agent')?.nodes).toBe(3);
+    const layerAgents = tower.layers.map((_, pos) => layerConnections(tower, pos).facts.agents);
+    expect(layerAgents.reduce((n, x) => n + x, 0)).toBe(3);
   });
 });
 
