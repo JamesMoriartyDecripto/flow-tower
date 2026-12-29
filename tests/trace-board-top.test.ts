@@ -5,7 +5,7 @@ import type { TraceEvent, TraceJob, TracePhase, TraceRun } from '../src/core/tra
 import type { TraceJobSummary } from '../src/server/trace-db';
 import { Head } from '../src/app/trace/board/Head';
 import { Tiles } from '../src/app/trace/board/Tiles';
-import { tiles, type Tile } from '../src/app/trace/board/tiles';
+import { tiles, type Tile } from '../src/app/trace/board/tileModel';
 import { trend } from '../src/app/trace/trend';
 import { compare } from '../src/app/trace/normal';
 

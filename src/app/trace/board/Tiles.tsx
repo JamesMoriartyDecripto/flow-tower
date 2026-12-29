@@ -1,6 +1,6 @@
 import type { TraceJobSummary } from '../../../server/trace-db';
 import { Mark } from './Chart';
-import type { Tile } from './tiles';
+import type { Tile } from './tileModel';
 import './board.css';
 
 const BAR_H = 46;

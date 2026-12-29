@@ -3,7 +3,7 @@ import { Card } from '../chartParts';
 import { OTHER } from '../costRows';
 import { FlowChart } from './FlowChart';
 import type { FlowItem } from './flowModel';
-import { SEVERITIES } from './tiles';
+import { SEVERITIES } from './tileModel';
 
 const NOT_RECORDED = 'Not recorded';
 const OUTCOME_NAMES: Record<NonNullable<TraceFinding['outcome']>, string> = {
