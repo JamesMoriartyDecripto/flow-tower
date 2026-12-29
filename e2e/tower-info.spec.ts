@@ -155,9 +155,9 @@ test('reducing the card re-frames the scene', async ({ page }) => {
   expect(Math.abs(reduced - open), 'offset moves when the card is reduced').toBeGreaterThanOrEqual(50);
 
   await toggle.click();
-  await expect.poll(async () => Math.abs((await offsetX(page)) - reduced)).toBeGreaterThanOrEqual(50);
-  const back = await settledOffset(page);
-  expect(Math.abs(back - open), 'offset returns when the card reopens').toBeLessThanOrEqual(20);
+  await expect
+    .poll(async () => Math.abs((await settledOffset(page)) - open), { message: 'offset returns when the card reopens' })
+    .toBeLessThanOrEqual(20);
 });
 
 test('keyboard: Esc on the card\'s toggle returns focus to the scene', async ({ page }) => {
