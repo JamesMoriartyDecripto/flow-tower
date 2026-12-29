@@ -103,7 +103,7 @@ layers:
         runtime: openrouter
         type: model
         label: One request
-        description: "Reviewer and security: one completion with no tools and a 10 minute cap (a timeout is a crash), or one batch request. An empty oneshot answer cut at the output budget is retried once with double the budget. A cut answer (finish_reason other than stop) or one with no JSON verdict fails the run."
+        description: "Reviewer and security: one completion with no tools and a 10 minute cap (a timeout is a crash), or one batch request. The output budget is 64000 tokens, reasoning included. An empty oneshot answer cut there is retried once with double the budget. A cut answer (finish_reason other than stop) or one with no JSON verdict fails the run."
         limits: { timeout: 10m, retries: 1 }
         files: [roles/reviewer.md]
       - id: report

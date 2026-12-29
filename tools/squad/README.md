@@ -354,6 +354,7 @@ node tools/squad/run.mjs --model minimax/minimax-m3.1-flash --role security --no
 ```
 
 - **DeepSeek 4.1 Flash, the security default until #447, can answer empty in `--oneshot`** (2026-10-13: four of five security passes on #189-#194 returned `empty answer`). Re-run it once; if it is empty again, run the same packed task with the reviewer model and the security brief, and say so in the PR. The same day of #316 it also cut answers in the middle of the JSON: a oneshot or batch answer whose `finish_reason` is present and not `stop` now fails the run (`truncated answer`, ledger outcome `truncated-answer`) instead of passing as a normal one; treat it like an empty answer.
+- **The output budget is 64000 tokens, reasoning included** (`max_tokens` in `oneshot.mjs`, #559). At 16000 it cut good reviews: finished ones reach 45000. The budget retry doubles it to 128000, the most Claude models take; you pay only for the tokens written.
 - **`--paths a,b` picks what the diff covers** (default: squad.json `review`, or the whole change with `--context`). A change under `examples/` or `docs/`
   needs it, or the reviewer gets an empty diff. Paths are read literally (no globs, no `:(magic)`), and a changed file
   that looks like a secret (`.env*`, `*.pem`, `*.key`, `id_rsa*`...) is left out of the diff and named on stderr.
