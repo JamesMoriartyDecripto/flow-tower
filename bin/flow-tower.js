@@ -14,6 +14,7 @@ import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
 import { cliName, shellPath } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
+import { resolveTowerArgs } from './tower-resolver.js';
 import { serveConfig } from './vite-config.js';
 
 const HELP = `flow-tower — 3D tower visualizer for agentic systems
@@ -79,6 +80,8 @@ Usage
                                                         macOS) so hooks always reach it and no event is lost
 
   Directories are scanned recursively for *.tower.yaml. Several projects open as a library.
+  serve, validate, audit and export --pdf also take a name (case-insensitive): an example (flow-tower copy --list),
+  a library folder or a tower file (flow-tower library list). A path that exists always wins over a name.
   Live events: POST JSON to http://127.0.0.1:<port>/api/events (see docs/realtime.md).
 
 Options
@@ -148,7 +151,7 @@ function parseOrExit(config) {
   }
 }
 
-const { values, positionals } = parseOrExit({
+const { values, positionals: typedPositionals } = parseOrExit({
   allowPositionals: true,
   options: {
     port: { type: 'string', short: 'p', default: '5317' },
@@ -215,9 +218,15 @@ if (values.version) {
   process.exit(0);
 }
 
-if (values.help || positionals.length === 0) {
+if (values.help || typedPositionals.length === 0) {
   console.log(HELP);
   process.exit(values.help ? 0 : 1);
+}
+
+const { args: positionals, problems } = resolveTowerArgs(typedPositionals, { pdf: values.pdf });
+if (problems.length) {
+  console.error(problems.join('\n'));
+  process.exit(1);
 }
 
 /** Was this flag actually on the command line? parseArgs' defaults cannot tell a flag from its default. */
