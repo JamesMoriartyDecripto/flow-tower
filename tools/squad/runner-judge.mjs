@@ -41,7 +41,7 @@ export function judgePrompt(findings, brief, dropped = []) {
     const quote = f.quote ? ` Quote: ${f.quote}` : '';
     return stripFence(`- **${f.id}** (${tag}) \`${f.file}\`:${quote} ${f.what} Why: ${f.why} Fix: ${f.fix}`);
   });
-  const ids = findings.map((f) => `"${f.id}": {"decision": "keep" | "drop", "reason": "...", "supportingFiles": ["relative/file.ext"]}`);
+  const ids = findings.map((f) => `"${f.id}": {"decision": "keep" | "drop" | "open", "reason": "...", "supportingFiles": ["relative/file.ext"], "read": ["relative/file.ext"]}`);
   return [
     String(brief ?? '').trim(),
     '',
@@ -55,7 +55,8 @@ export function judgePrompt(findings, brief, dropped = []) {
       ? [droppedList(dropped), 'A finding that repeats one of them is dropped again, unless it brings evidence the earlier one did not have; the reason then names that evidence.', '']
       : []),
     'Rule: keep: a real defect this pull request introduces, or makes reachable or worse even on a line it does not touch; drop: wrong, harmless, already handled, or a pre-existing defect this pull request does not affect.',
-    'Read the code before you decide, above all where a finding says "Not shown:". A finding with no input or sequence that goes wrong, or whose claim the code contradicts, is dropped, and the reason names the file:line that shows it.',
+    'Decide from the code after these rules: you have no tools. A finding with no input or sequence that goes wrong, or whose claim the code contradicts, is dropped, and the reason names the file:line that shows it.',
+    'When a decision depends on a file that is not shown, the decision is "open" and "read" lists at most 3 relative paths that settle it. Never guess, and never ask for a file already shown.',
     '',
     // Extra files widen the fix step's write scope, so the judge names them only when a kept fix must edit them.
     'supportingFiles is optional and only for a keep: list at most 5 concrete relative paths (no spaces, commas, wildcards, line numbers or trailing slash) that the fix must actually edit, other than the finding file itself. Never list a directory, read-only dependencies, paths that only appear in prose, or the whole plan. Leave the field out when the finding file is enough.',
@@ -64,8 +65,6 @@ export function judgePrompt(findings, brief, dropped = []) {
     '```json',
     `{${ids.join(', ')}}`,
     '```',
-    // The finish report is the only text the lead gets back, so the JSON block must be in it, not summarised.
-    'Call finish with the actual ```json block as the report (not a summary of it), then a `Known gaps:` line after the block.',
   ].join('\n');
 }
 
@@ -107,21 +106,27 @@ export function isConcreteFile(p) {
 // supportingFiles has no supporting key.
 // More than 5 extra files would widen the fix step's write scope past what one finding needs, so the answer is refused.
 const MAX_SUPPORTING_FILES = 5;
-export function parseJudgement(text, ids) {
-  return firstAccepted(text, (body) => judgeBody(body, ids), (r) => r.ok);
+const MAX_READ_FILES = 3;
+// With mayOpen, an id may be "open": the judge could not decide without a file it was not shown, and the result then lists
+// the open ids and the files it asked for (read), each at most MAX_READ_FILES per id and checked like supportingFiles.
+export function parseJudgement(text, ids, { mayOpen = false } = {}) {
+  return firstAccepted(text, (body) => judgeBody(body, ids, mayOpen), (r) => r.ok);
 }
 
-function judgeBody(body, ids) {
+function judgeBody(body, ids, mayOpen) {
   let raw;
   try { raw = JSON.parse(body); } catch { return { ok: false, error: 'answer is not JSON' }; }
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'answer is not an object' };
   const keep = [];
   const drop = [];
+  const open = [];
+  const read = new Set();
   const supporting = {};
   for (const id of ids) {
     const entry = raw[id];
     if (entry === null || typeof entry !== 'object') return { ok: false, error: `${id}: no decision` };
-    if (entry.decision !== 'keep' && entry.decision !== 'drop') return { ok: false, error: `${id}: decision must be keep or drop` };
+    const decisions = mayOpen ? ['keep', 'drop', 'open'] : ['keep', 'drop'];
+    if (!decisions.includes(entry.decision)) return { ok: false, error: `${id}: decision must be keep or drop` };
     const reason = typeof entry.reason === 'string' ? entry.reason.trim() : '';
     if (!reason) return { ok: false, error: `${id}: reason is empty` };
     const files = entry.supportingFiles;
@@ -135,9 +140,17 @@ function judgeBody(body, ids) {
       if (entry.decision === 'keep' && files.length) supporting[id] = [...new Set(files)];
     }
     if (entry.decision === 'keep') keep.push({ id, reason });
-    else drop.push({ id, reason });
+    else if (entry.decision === 'drop') drop.push({ id, reason });
+    else {
+      open.push(id);
+      const asked = Array.isArray(entry.read) ? entry.read.filter(isConcreteFile).slice(0, MAX_READ_FILES) : [];
+      for (const p of asked) read.add(p);
+    }
   }
-  return Object.keys(supporting).length ? { ok: true, keep, drop, supporting } : { ok: true, keep, drop };
+  const result = { ok: true, keep, drop };
+  if (Object.keys(supporting).length) result.supporting = supporting;
+  if (open.length) Object.assign(result, { open, read: [...read] });
+  return result;
 }
 
 // The one fence rule, shared by the plan, the core and this module. The reviewer's text and the issue are both model or

@@ -7,20 +7,33 @@ export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead 
 const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
 const REPEAT_RULE = 'Raise one of them again only with evidence the earlier one did not have, and say in why what is new.';
 
-// Keep or drop for each numbered finding. A bad answer is asked for once more, then the issue stops.
+// One request to lead-judge: the prompt is the same in every request, and the pack carries the files and the `last` line.
+async function askJudge(deps, ids, prompt, path, n, pack, mayOpen) {
+  const r = await deps.role('lead-judge', prompt, path, n, pack);
+  return r.ok ? parseJudgement(r.text, ids, { mayOpen }) : { ok: false, error: 'the run failed' };
+}
+
+// Keep or drop for each numbered finding. The judge may leave a finding open and name up to 3 files that settle it: one more
+// request then shows those files after the finding files. A bad answer is asked for once more, then the issue stops.
 async function judge(deps, findings, brief, dropped, path, n) {
   const ids = findings.map((f) => f.id);
   const prompt = judgePrompt(findings, brief, dropped);
-  // The retry names the refusal reason (scope limits, unsafe paths), so the judge does not repeat the same mistake.
-  let reason = '';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const ask = attempt === 0 ? prompt : `${prompt}\n\nYour last answer was refused: ${reason}. Answer again with the json block.`;
-    const r = await deps.role('lead-judge', ask, path, n);
-    const j = r.ok ? parseJudgement(r.text, ids) : { ok: false, error: 'the run failed' };
-    if (j.ok) return j;
-    reason = j.error ?? 'the answer could not be read';
+  const base = fixPaths(findings);
+  const first = await askJudge(deps, ids, prompt, path, n, { files: base, last: '' }, true);
+  let files = base;
+  let last = '';
+  let j = first;
+  if (first.ok && first.open) {
+    files = [...base, ...first.read];
+    last = `You left these open: ${first.open.join(', ')}. The files you asked for are now shown after the others. Answer again with the json block for every id, with keep or drop only.`;
+    j = await askJudge(deps, ids, prompt, path, n, { files, last }, false);
   }
-  return stop('lead-judge gave no usable answer');
+  // The retry names the refusal reason (scope limits, unsafe paths), so the judge does not repeat the same mistake.
+  if (!j.ok) {
+    const refusal = `Your last answer was refused: ${j.error ?? 'the answer could not be read'}. Answer again with the json block.`;
+    j = await askJudge(deps, ids, prompt, path, n, { files, last: [last, refusal].filter(Boolean).join('\n\n') }, false);
+  }
+  return j.ok ? j : stop('lead-judge gave no usable answer');
 }
 
 function recordedId(f, runs) {

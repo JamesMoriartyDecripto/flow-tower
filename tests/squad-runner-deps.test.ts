@@ -132,6 +132,53 @@ describe('worktree', () => {
   });
 });
 
+describe('role with a pack', () => {
+  function packSetup(packAnswer: { status: number; stdout?: string }) {
+    const home = tmp();
+    const repo = tmp();
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    writeFileSync(join(repo, 'src', 'a.ts'), 'export const a = 1;\n');
+    const staged: Call[] = [];
+    const stage = async (cmd: string, args: string[]) => {
+      staged.push({ cmd, args });
+      return { status: 0, stdout: VERDICT('approve'), stderr: '' };
+    };
+    const fake = fakeExec((c) => (c.args[0].endsWith('pack.mjs') ? { status: packAnswer.status, stdout: packAnswer.stdout ?? '' } : { status: 0 }));
+    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', gh: FAKE_GH, stage });
+    return { deps, repo, staged, packCalls: () => fake.calls.filter((c) => c.args[0].endsWith('pack.mjs')) };
+  }
+
+  it('packs the code, then runs the role once with --oneshot, and the task holds the pack then the last line', async () => {
+    const { deps, repo, staged, packCalls } = packSetup({ status: 0, stdout: 'PACKED CODE' });
+    const r = await deps.role('lead-judge', 'Judge these', repo, 7, { files: ['src/a.ts'], last: 'You left these open: R1.' });
+    expect(r.ok).toBe(true);
+    expect(packCalls()).toHaveLength(1);
+    const pack = packCalls()[0].args;
+    expect(pack[pack.indexOf('--role') + 1]).toBe('lead-judge');
+    expect(pack[pack.indexOf('--max-kb') + 1]).toBe('200');
+    expect(pack[pack.indexOf('--files') + 1]).toBe('src/a.ts');
+    expect(readFileSync(pack[pack.indexOf('--brief') + 1], 'utf8')).toBe('Judge these');
+    expect(packCalls()[0].opts.env).not.toHaveProperty('OPENROUTER_API_KEY');
+    expect(staged).toHaveLength(1);
+    const run = staged[0].args;
+    expect(run).toContain('--oneshot');
+    expect(readFileSync(run[run.indexOf('--task') + 1], 'utf8')).toBe('PACKED CODE\n\nYou left these open: R1.');
+  });
+
+  it('leaves out a file that is missing on disk from --files', async () => {
+    const { deps, repo, packCalls } = packSetup({ status: 0, stdout: 'PACKED CODE' });
+    await deps.role('lead-judge', 'Judge these', repo, 7, { files: ['src/a.ts', 'src/gone.ts'], last: '' });
+    const pack = packCalls()[0].args;
+    expect(pack[pack.indexOf('--files') + 1]).toBe('src/a.ts');
+  });
+
+  it('gives ok false and runs no role when the pack fails', async () => {
+    const { deps, repo, staged } = packSetup({ status: 2, stdout: '' });
+    expect(await deps.role('lead-judge', 'Judge these', repo, 7, { files: [], last: '' })).toEqual({ ok: false, text: '' });
+    expect(staged).toHaveLength(0);
+  });
+});
+
 describe('writeTasks', () => {
   it('writes each file under the issue folder', () => {
     const { deps, repo } = setup();

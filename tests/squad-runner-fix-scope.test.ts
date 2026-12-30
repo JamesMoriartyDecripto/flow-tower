@@ -109,7 +109,7 @@ describe('workIssue fix scope', () => {
 
   it('tells the judge why its answer was refused on the retry', async () => {
     const six = ['src/a.js', 'src/b.js', 'src/c.js', 'src/d.js', 'src/e.js', 'src/f.js'];
-    const prompts: string[] = [];
+    const lasts: string[] = [];
     const { deps } = fakeDeps({
       triage: [triageFull],
       architect: [fence(PLAN)],
@@ -117,12 +117,12 @@ describe('workIssue fix scope', () => {
     });
     const role = deps.role as (...args: any[]) => Promise<{ ok: boolean; text: string }>;
     (deps as any).role = async (name: string, prompt: string, ...rest: any[]) => {
-      if (name === 'lead-judge') prompts.push(prompt);
+      if (name === 'lead-judge') lasts.push(rest[2]?.last ?? '');
       return role(name, prompt, ...rest);
     };
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    expect(prompts).toHaveLength(2);
-    expect(prompts[1]).toContain('supportingFiles allows at most 5 files');
+    expect(lasts).toHaveLength(2);
+    expect(lasts[1]).toContain('supportingFiles allows at most 5 files');
   });
 });
 

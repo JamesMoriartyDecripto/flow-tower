@@ -10,6 +10,7 @@ import { env } from 'node:process';
 import { commandArgv, loadConfig, modelFor } from './config.mjs';
 import { parseVerdict } from './gate.mjs';
 import { ROLES } from './roles.mjs';
+import { isConcreteFile } from './runner-judge.mjs';
 import { slugOf } from './runner-plan.mjs';
 import { isNotRegular, lastLines, workTitle } from './runner-rules.mjs';
 import { pathsOfStatus } from './step-scope.mjs';
@@ -111,11 +112,24 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
 
   // The caller names the issue, so every role run is charged to it, whatever its prompt says.
   // The models come from the main checkout's squad.json: the worktree's copy is the coder's to edit, so it never picks a model.
-  async function role(name, prompt, cwd = repo, issue) {
-    const file = freshTask(name, prompt);
+  // A pack is the code of the change in one task file (pack.mjs), with the files the caller asks for. A pack that fails
+  // gives null, so the role does not run on an empty task.
+  function packedTask(name, briefFile, cwd, issue, pack) {
+    const files = pack.files.filter((p) => isConcreteFile(p) && existsSync(join(cwd, p)) && !isNotRegular(join(cwd, p)));
+    const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(issue), '--repo', cwd,
+      '--base', 'origin/main', '--max-kb', '200', '--brief', briefFile, ...(files.length ? ['--files', files.join(',')] : [])],
+      { env: envWithoutKey() });
+    if (packed.status !== 0) return null;
+    return freshTask(name, pack.last ? `${packed.stdout}\n\n${pack.last}` : packed.stdout);
+  }
+
+  async function role(name, prompt, cwd = repo, issue, pack) {
+    const briefFile = freshTask(name, prompt);
+    const file = pack ? packedTask(name, briefFile, cwd, issue, pack) : briefFile;
+    if (file === null) return { ok: false, text: '' };
     const model = modelFor(loadConfig(repo), name);
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file, '--repo', cwd,
-      ...(issue !== undefined ? ['--issue', String(issue)] : []), ...(model ? ['--model', model] : [])];
+      ...(issue !== undefined ? ['--issue', String(issue)] : []), ...(model ? ['--model', model] : []), ...(pack ? ['--oneshot'] : [])];
     const r = await stage('node', args);
     return { ok: r.status === 0, text: reportOf(r.stdout) };
   }

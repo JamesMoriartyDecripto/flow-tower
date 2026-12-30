@@ -57,13 +57,12 @@ describe('finish report contracts', () => {
       return { ok: true, text: PASS };
     }, review);
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    for (const role of ['triage', 'architect', 'lead-judge', 'verifier']) {
+    for (const role of ['triage', 'architect', 'verifier']) {
       expect(prompts[role], role).toContain('finish');
       expect(prompts[role], role).toContain('Known gaps:');
     }
     expect(prompts.triage).toContain('actual ```json block as the report');
     expect(prompts.architect).toContain('actual ```json block as the report');
-    expect(prompts['lead-judge']).toContain('actual ```json block as the report');
     expect(prompts.verifier).toContain('same text as the report');
   });
 
