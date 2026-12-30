@@ -8,7 +8,7 @@ The tower is only useful if it is **true to the code**: every node, prompt and f
 
 ## Setup: find the flow-tower CLI
 
-Commands below are written as `node <flow-tower>/bin/flow-tower.js …`, where `<flow-tower>` is the absolute path of a flow-tower checkout or installed package. Find it in this order:
+Commands below are written as `node <flow-tower>/bin/flow-tower.js …`, where `<flow-tower>` is the absolute path of a flow-tower checkout. Find it in this order:
 
 1. You are reading this file from an installed skill or from `flow-tower guide`: the paths are already filled in.
 2. The current repo is flow-tower itself (it has `bin/flow-tower.js` and `skills/flow-tower/`): use its root.
