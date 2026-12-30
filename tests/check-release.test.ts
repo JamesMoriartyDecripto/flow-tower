@@ -69,6 +69,12 @@ describe('npm.yml (#11)', () => {
     expect(runs.some((r: string) => r.includes('${{'))).toBe(false);
   });
 
+  it('pins every action to a 40-character commit', () => {
+    const uses = job.steps.map((s: { uses?: string }) => s.uses).filter(Boolean);
+    expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) expect(u).toMatch(/@[0-9a-f]{40}$/);
+  });
+
   it('skips a prerelease', () => {
     expect(job.if).toContain('prerelease == false');
   });

@@ -83,10 +83,12 @@ async function openApp(bin, work, env) {
       page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`); });
       await page.goto(base);
       await page.waitForSelector('canvas', { timeout: 60_000 });
+      must(run(bin, ['emit', '--url', base, '--kind', 'tool.start', '--tool', 'check-pack', '--message', 'check-pack ping'], work, env), 'emit --url');
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForFunction(() => [...document.fonts].some((f) => f.status === 'loaded'));
     } finally {
       await browser.close();
     }
-    must(run(bin, ['emit', '--url', base, '--kind', 'custom', '--message', 'check-pack ping'], work, env), 'emit --url');
     const events = await fetch(`${base}/api/events`).then((r) => r.text());
     if (!events.includes('check-pack ping')) problems.push('the emitted event is not in /api/events');
     if (problems.length) throw new Error(problems.join('\n'));
@@ -162,7 +164,7 @@ async function main() {
     });
     await step('squad init in a new git repository', () => {
       must(run('git', ['init', '-q', repo], work, env), 'git init');
-      must(run(bin, ['squad', 'init', repo], work, env), 'squad init');
+      must(run(bin, ['squad', 'init', repo, '--check', 'true'], work, env), 'squad init');
       if (!existsSync(join(repo, 'tools', 'squad', 'run.mjs'))) throw new Error('tools/squad/run.mjs not written');
     });
     await step('emit to a dead url exits 0', () => {
