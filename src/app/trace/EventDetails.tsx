@@ -135,8 +135,8 @@ function CallDetails({ step }: { step: TraceStep | undefined }) {
         {clock(step.start)} · took {duration(step.end - step.start)}
       </p>
       {step.failed && <p className="err">Failed</p>}
-      {step.input && <RawText label="Sent" hash={step.input.hash} bytes={step.input.size} format="json" open />}
-      {step.output && <RawText label="Answer" hash={step.output.hash} bytes={step.output.size} format="markdown" open />}
+      {step.input && <RawText label="Sent" hash={step.input.hash} bytes={step.input.size} format="plain" open />}
+      {step.output && <RawText label="Answer" hash={step.output.hash} bytes={step.output.size} format="plain" open />}
       {!step.input && !step.output && <p>The texts of this call were not kept.</p>}
     </section>
   );

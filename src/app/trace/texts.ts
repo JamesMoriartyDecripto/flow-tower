@@ -1,4 +1,18 @@
+import { stringify } from 'yaml';
+
 const known = new Map<string, Promise<string | undefined>>();
+
+/** The readable YAML of a body that is a JSON object or array, one line per value; undefined for any other text. */
+export function asYaml(text: string): string | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== 'object' || value === null) return undefined;
+  return stringify(value, { lineWidth: 0 });
+}
 
 /**
  * The body stored under a content hash, asked of the server once and then remembered. A body the

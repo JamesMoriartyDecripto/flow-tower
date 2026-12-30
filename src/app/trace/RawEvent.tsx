@@ -2,7 +2,7 @@ import type { TraceRun, TraceText } from '../../core/trace';
 import { RawText } from './RawText';
 import { countOf } from './words';
 
-function Body({ label, text, format }: { label: string; text: TraceText; format: 'markdown' | 'json' }) {
+function Body({ label, text, format }: { label: string; text: TraceText; format: 'markdown' | 'plain' }) {
   return <RawText label={label} hash={text.hash} bytes={text.size} format={format} />;
 }
 
@@ -27,8 +27,8 @@ export function RawEvent({ run }: { run: TraceRun }) {
             </b>
             {s.failed && <span className="err"> failed</span>}
           </p>
-          {s.input && <Body label="Sent" text={s.input} format="json" />}
-          {s.output && <Body label="Answer" text={s.output} format="markdown" />}
+          {s.input && <Body label="Sent" text={s.input} format="plain" />}
+          {s.output && <Body label="Answer" text={s.output} format="plain" />}
           {s.cut && <p className="dim">This result was cut when it was logged.</p>}
         </div>
       ))}
