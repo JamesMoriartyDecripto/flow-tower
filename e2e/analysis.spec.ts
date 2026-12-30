@@ -175,6 +175,10 @@ test.describe('the analysis at 683x384, a 1366x768 screen at 200%', () => {
     expect(smallest).toBeGreaterThanOrEqual(12);
   });
 
+  test('the PDF button is whole in view beside the jump buttons', async ({ page }) => {
+    await expect(page.locator('.analysis-pdf').getByRole('button', { name: 'PDF', exact: true })).toBeInViewport({ ratio: 1 });
+  });
+
   test('the scrolling part of the page is at least 150px high without the jump row', async ({ page }) => {
     const panel = (await page.locator('.panel-scroll').boundingBox())!;
     const jump = (await page.locator('nav.jump').boundingBox())!;

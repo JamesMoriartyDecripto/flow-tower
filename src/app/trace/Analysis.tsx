@@ -72,17 +72,19 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
     <section className={picked.length > 0 ? 'panel trace-charts selecting' : 'panel trace-charts'} aria-label="Analysis">
       <div className="panel-scroll">
         <div className="jump-block">
-          <nav className="jump">
-            {sections
-              .filter(([, , shown]) => shown)
-              .map(([name, ref]) => (
-                <button key={name} className="chip clickable" onClick={() => jumpTo(ref)}>
-                  {name}
-                </button>
-              ))}
-            <span className="dim">{`${focused.length} of ${board.total} ${board.total === 1 ? 'event' : 'events'}`}</span>
+          <div className="jump-row">
+            <nav className="jump">
+              {sections
+                .filter(([, , shown]) => shown)
+                .map(([name, ref]) => (
+                  <button key={name} className="chip clickable" onClick={() => jumpTo(ref)}>
+                    {name}
+                  </button>
+                ))}
+              <span className="dim">{`${focused.length} of ${board.total} ${board.total === 1 ? 'event' : 'events'}`}</span>
+            </nav>
             {pdf && board.hasRuns && <AnalysisPdf job={job} {...pdf} />}
-          </nav>
+          </div>
           {picked.length > 0 && <Selection events={picked} onOpen={onOpen} onTrace={onTrace} onClear={onClear} />}
         </div>
         <AnalysisBoard
