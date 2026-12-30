@@ -132,6 +132,23 @@ test('the next run shows its own prompt, not the one before', async ({ page }) =
   await expect(page.getByText('Add a cart total that rounds each line to cents before summing.')).toHaveCount(0);
 });
 
+test('the next call of a run shows its own texts, with This call in view', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  const detail = page.locator('.trace-detail');
+
+  await feed.getByRole('button', { name: /read_file src\/basket\.ts/ }).click();
+  await expect(detail).toContainText('export const basket = [];');
+
+  await detail.locator('.panel-scroll').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await feed.getByRole('button', { name: /edit_file src\/cart\.ts/ }).click();
+  await expect(detail).toContainText('Edited src/cart.ts');
+  await expect(detail).not.toContainText('export const basket');
+  await expect(detail.getByRole('heading', { name: 'This call' })).toBeInViewport();
+});
+
 test('a reload of the workspace keeps the Trace tab open', async ({ page }) => {
   await openTrace(page);
   await page.waitForFunction(() => (window as unknown as { __flowTower?: unknown }).__flowTower !== undefined);
