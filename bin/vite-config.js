@@ -17,9 +17,14 @@ export function installedAssets(pkgRoot) {
 }
 
 /** What the viewer may read from disk: the asset folders and the dependency cache for an installed copy, nothing in a checkout. */
+function viteClientFolder(pkgRoot) {
+  return join(dirname(createRequire(join(pkgRoot, 'package.json')).resolve('vite/package.json')), 'dist', 'client');
+}
+
+/** What the viewer may read from disk: the asset folders, the dependency cache and Vite's client folder for an installed copy, nothing in a checkout. */
 export function viewerAssets(pkgRoot, cacheDir) {
   if (!isInstalled(pkgRoot)) return { assets: [] };
-  return { assets: installedAssets(pkgRoot), cacheDir };
+  return { assets: installedAssets(pkgRoot), cacheDir, viteClient: viteClientFolder(pkgRoot) };
 }
 
 function writable(dir) {
@@ -52,7 +57,6 @@ export async function serveConfig(pkgRoot, overrides) {
   const config = mergeConfig(loaded.config, overrides);
   const assets = installedAssets(pkgRoot);
   if (!assets.length) return { ...config, configFile: false };
-  const viteRoot = dirname(createRequire(join(pkgRoot, 'package.json')).resolve('vite/package.json'));
-  const allow = [pkgRoot, join(viteRoot, 'dist', 'client'), overrides.cacheDir, ...assets];
+  const allow = [pkgRoot, viteClientFolder(pkgRoot), overrides.cacheDir, ...assets];
   return { ...mergeConfig(config, { server: { fs: { allow } } }), configFile: false };
 }

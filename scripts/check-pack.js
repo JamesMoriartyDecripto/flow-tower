@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -62,41 +62,69 @@ function freePort() {
   });
 }
 
-async function waitForAnswer(url, ms = 60_000) {
+async function waitForAnswer(url, headers, ms = 60_000) {
   const until = Date.now() + ms;
-  while (!(await fetch(url).then((r) => r.ok, () => false))) {
+  while (!(await fetch(url, { headers }).then((r) => r.ok, () => false))) {
     if (Date.now() > until) throw new Error(`no answer from ${url}`);
     await new Promise((done) => setTimeout(done, 500));
   }
 }
 
-async function openApp(bin, work, env) {
+async function withServer(bin, args, work, env, headers, fn) {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const server = spawn(shellWord(bin), ['a.tower.yaml', '--no-open', '--port', String(port)], { cwd: work, env, shell: WINDOWS, stdio: 'ignore' });
+  const server = spawn(shellWord(bin), [...args, '--no-open', '--port', String(port)], { cwd: work, env, shell: WINDOWS, stdio: 'ignore' });
   try {
-    await waitForAnswer(`${base}/api/workspace`);
-    const problems = [];
-    const browser = await chromium.launch({ channel: 'chrome' });
-    try {
-      const page = await browser.newPage();
-      page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-      page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url()}`); });
-      page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`); });
-      await page.goto(base);
-      await page.waitForSelector('canvas', { timeout: 60_000 });
-      must(run(bin, ['emit', '--url', base, '--kind', 'tool.start', '--tool', 'check-pack', '--message', 'check-pack ping'], work, env), 'emit --url');
-      await page.evaluate(() => document.fonts.ready);
-      await page.waitForFunction(() => [...document.fonts].some((f) => f.status === 'loaded'));
-    } finally {
-      await browser.close();
-    }
-    const events = await fetch(`${base}/api/events`).then((r) => r.text());
-    if (!events.includes('check-pack ping')) problems.push('the emitted event is not in /api/events');
-    if (problems.length) throw new Error(problems.join('\n'));
+    await waitForAnswer(`${base}/api/workspace`, headers);
+    return await fn(base);
   } finally {
     server.kill();
   }
+}
+
+async function browseApp(base, headers, during = async () => {}) {
+  const problems = [];
+  const browser = await chromium.launch({ channel: 'chrome' });
+  try {
+    const page = await browser.newPage({ extraHTTPHeaders: headers });
+    page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
+    page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url()}`); });
+    page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`); });
+    await page.goto(base);
+    await page.waitForSelector('canvas', { timeout: 60_000 });
+    await during();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => [...document.fonts].some((f) => f.status === 'loaded'));
+  } finally {
+    await browser.close();
+  }
+  return problems;
+}
+
+async function openApp(bin, work, env) {
+  const problems = await withServer(bin, ['a.tower.yaml'], work, env, {}, async (base) => {
+    const found = await browseApp(base, {}, () => must(run(bin, ['emit', '--url', base, '--kind', 'tool.start', '--tool', 'check-pack', '--message', 'check-pack ping'], work, env), 'emit --url'));
+    const events = await fetch(`${base}/api/events`).then((r) => r.text());
+    if (!events.includes('check-pack ping')) found.push('the emitted event is not in /api/events');
+    return found;
+  });
+  if (problems.length) throw new Error(problems.join('\n'));
+}
+
+async function remoteViewerSeesPage(bin, work, env, tmp) {
+  const hubHome = join(tmp, 'hub folder');
+  mkdirSync(hubHome, { recursive: true });
+  writeFileSync(join(hubHome, 'config.json'), JSON.stringify({ viewers: ['viewer@example.org'] }));
+  const headers = { 'tailscale-user-login': 'viewer@example.org', 'x-forwarded-for': '192.0.2.1' };
+  const hubEnv = { ...env, FLOW_TOWER_HOME: hubHome, FLOW_TOWER_TOKEN: 'ft_pack_check_token' };
+  const problems = await withServer(bin, ['a.tower.yaml', '--hub'], work, hubEnv, headers, async (base) => {
+    const found = await browseApp(base, headers);
+    const configPath = join(hubHome, 'config.json').replaceAll('\\', '/');
+    const fs = await fetch(`${base}/@fs${configPath.startsWith('/') ? '' : '/'}${configPath}`, { headers });
+    if (fs.status !== 403) found.push(`${fs.status}: a config.json read through /@fs/ is not refused`);
+    return found;
+  });
+  if (problems.length) throw new Error(problems.join('\n'));
 }
 
 async function main() {
@@ -174,6 +202,7 @@ async function main() {
       must(run(bin, ['emit', '--kind', 'custom', '--url', 'http://127.0.0.1:1'], work, env), 'emit');
     });
     await step('the app opens and shows an emitted event', () => openApp(bin, work, env));
+    await step('a remote viewer of an installed hub sees the page', () => remoteViewerSeesPage(bin, work, env, tmp));
     if (!failures && values.out) {
       mkdirSync(resolve(values.out), { recursive: true });
       copyFileSync(tarball, join(resolve(values.out), basename(tarball)));

@@ -38,6 +38,7 @@ const endsWithAny = (path: string, exts: string[]) => exts.some((ext) => path.en
 export interface InstalledAssets {
   assets: string[];
   cacheDir?: string;
+  viteClient?: string;
 }
 const NONE: InstalledAssets = { assets: [] };
 
@@ -46,7 +47,8 @@ export function installedFromEnv(env: NodeJS.ProcessEnv = process.env): Installe
   try {
     const value = JSON.parse(env.FLOW_TOWER_INSTALLED_ASSETS ?? 'null') as InstalledAssets | null;
     if (value && Array.isArray(value.assets) && value.assets.every((f) => typeof f === 'string')
-      && (value.cacheDir === undefined || typeof value.cacheDir === 'string')) return value;
+      && (value.cacheDir === undefined || typeof value.cacheDir === 'string')
+      && (value.viteClient === undefined || typeof value.viteClient === 'string')) return value;
   } catch { /* unreadable: the same as none */ }
   return NONE;
 }
@@ -55,6 +57,12 @@ export function installedFromEnv(env: NodeJS.ProcessEnv = process.env): Installe
 function fsFolder(folder: string): string {
   const posix = folder.replaceAll('\\', '/');
   return posix.startsWith('/') ? `/@fs${posix}` : `/@fs/${posix}`;
+}
+
+function isViteClientModule(path: string, installed: InstalledAssets): boolean {
+  if (installed.viteClient === undefined) return false;
+  const prefix = `${fsFolder(installed.viteClient)}/`;
+  return path.startsWith(prefix) && !path.slice(prefix.length).includes('/') && path.endsWith('.mjs');
 }
 
 /** A style sheet or font of an installed package folder, or a file of the cache folder's deps/. */
@@ -84,6 +92,7 @@ function isAppAsset(path: string, query: URLSearchParams, installed: InstalledAs
   // The document page imports the version from package.json; a plain read of it is not an app asset.
   if (path === '/package.json') return query.has('import');
   if (isInstalledAsset(path, installed)) return true;
+  if (isViteClientModule(path, installed)) return true;
   return path.startsWith(NODE_MODULES_PREFIX) && endsWithAny(path, NODE_MODULES_ASSET_EXTS);
 }
 

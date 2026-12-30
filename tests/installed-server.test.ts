@@ -55,7 +55,11 @@ describe('installedAssets (#11: the style sheets and fonts beside an installed p
 describe('viewerAssets (#11: the files the viewer may read)', () => {
   it('gives the asset folders and the cache folder for an installed copy', () => {
     const cacheDir = join(root, 'cache', 'port-5317');
-    expect(viewerAssets(pkgRoot, cacheDir)).toEqual({ assets: ASSET_PACKAGES.map((name) => join(nodeModules, name)), cacheDir });
+    expect(viewerAssets(pkgRoot, cacheDir)).toEqual({
+      assets: ASSET_PACKAGES.map((name) => join(nodeModules, name)),
+      cacheDir,
+      viteClient: expect.stringMatching(/vite[\\/]dist[\\/]client$/),
+    });
   });
 
   it('gives no cache folder for a checkout', () => {
@@ -103,12 +107,15 @@ describe('isViewerRequest with the installed folders (#11)', () => {
   const installed = {
     assets: ['/opt/flow/node_modules/katex', '/opt/flow/node_modules/@fontsource/orbitron'],
     cacheDir: '/var/cache/flow-tower/vite/0.9.1/port-5317',
+    viteClient: '/opt/flow/node_modules/vite/dist/client',
   };
 
   it.each([
     ['/@fs/opt/flow/node_modules/katex/dist/katex.min.css'],
     ['/@fs/opt/flow/node_modules/@fontsource/orbitron/files/orbitron-latin-600-normal.woff2?url'],
     ['/@fs/var/cache/flow-tower/vite/0.9.1/port-5317/deps/react.js?v=bb39b553'],
+    ['/@fs/opt/flow/node_modules/vite/dist/client/env.mjs'],
+    ['/@fs/opt/flow/node_modules/vite/dist/client/client.mjs'],
   ])('allows %s', (url) => {
     expect(isViewerRequest(url, installed)).toBe(true);
   });
@@ -124,6 +131,10 @@ describe('isViewerRequest with the installed folders (#11)', () => {
     ['/@fs/opt/flow/node_modules/katex/dist/katex.js'],
     ['/@fs/var/cache/flow-tower/vite/0.9.1/port-5317/_metadata.json'],
     ['/@fs/opt/flow/node_modules/vite/dist/client/x.css'],
+    ['/@fs/opt/flow/node_modules/vite/dist/client/sub/x.mjs'],
+    ['/@fs/opt/flow/node_modules/vite/package.json'],
+    ['/@fs/opt/flow/node_modules/vite/dist/node/cli.js'],
+    ['/@fs/opt/flow/node_modules/vite/dist/client/env.mjs?raw'],
     ['/@fs/opt/flow/node_modules/katex/x.css?raw'],
   ])('refuses %s', (url) => {
     expect(isViewerRequest(url, installed)).toBe(false);
@@ -131,6 +142,7 @@ describe('isViewerRequest with the installed folders (#11)', () => {
 
   it('refuses the same folder when no installed folders are given', () => {
     expect(isViewerRequest('/@fs/opt/flow/node_modules/katex/dist/katex.min.css')).toBe(false);
+    expect(isViewerRequest('/@fs/opt/flow/node_modules/vite/dist/client/env.mjs')).toBe(false);
   });
 
   it('refuses the dependency cache of a checkout, as the CLI writes it', () => {
@@ -138,6 +150,7 @@ describe('isViewerRequest with the installed folders (#11)', () => {
     const cacheDir = join(checkout, 'node_modules', '.vite', 'port-5317');
     const env = { FLOW_TOWER_INSTALLED_ASSETS: JSON.stringify(viewerAssets(checkout, cacheDir)) };
     expect(isViewerRequest(`/@fs${cacheDir}/deps/react.js`, installedFromEnv(env))).toBe(false);
+    expect(isViewerRequest(`/@fs${join(checkout, 'node_modules', 'vite', 'dist', 'client', 'env.mjs')}`, installedFromEnv(env))).toBe(false);
   });
 
   it('reads no installed folders from an unreadable value', () => {
