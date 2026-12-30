@@ -1,8 +1,8 @@
-# gates.sh on 4acdf3c3 (2026-12-29T21:49Z)
+# gates.sh on 56ac9117 (2026-12-30T17:21Z)
 ok  tsc --noEmit  (3s)
-ok  vitest  (125s)
+ok  vitest  (60s)
 ok  validate examples (0 errors, 0 warnings)  (2s)
-ok  semgrep p/javascript p/typescript p/react p/nodejs p/secrets  (36s)
+ok  semgrep p/javascript p/typescript p/react p/nodejs p/secrets  (18s)
 ok  npm audit (high and critical)  (1s)
 ok  gitleaks over the whole git history  (2s)
 0 gate(s) failed
