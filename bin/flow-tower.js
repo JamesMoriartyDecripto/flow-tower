@@ -20,7 +20,7 @@ import { resolveTowerArgs } from './tower-resolver.js';
 import { helpFor, isCommand, mistypedCommand, openManual, overview, typedCommand } from './help.js';
 import { OPTIONS } from './options.js';
 import { usageOf } from './help-table.js';
-import { serveConfig } from './vite-config.js';
+import { cacheDirFor, installedAssets, serveConfig } from './vite-config.js';
 
 const manPage = join(dirname(fileURLToPath(import.meta.url)), '..', 'man', 'flow-tower.1');
 
@@ -403,12 +403,14 @@ if (ingestOnly) env.FLOW_TOWER_INGEST_ONLY = '1';
 // FLOW_TOWER_TOKEN is passed on unchanged: serve never rewrites it from the config's sender token.
 // Vite opens the page with the `open` package, which reads $BROWSER.
 if (values.browser) env.BROWSER = values.browser;
+const cacheDir = cacheDirFor(pkgRoot, values.port, env);
+env.FLOW_TOWER_INSTALLED_ASSETS = JSON.stringify({ assets: installedAssets(pkgRoot), cacheDir });
 const { createServer } = await import('vite');
 const server = await createServer(await serveConfig(pkgRoot, {
   root: pkgRoot,
   // One dependency cache per port: two servers from this checkout (a second --port, or the e2e server) would
   // otherwise re-optimize the same files under each other, and an open page fails to load renamed chunks.
-  cacheDir: join(pkgRoot, 'node_modules', '.vite', `port-${values.port}`),
+  cacheDir,
   logLevel: 'warn',
   server: {
     port: Number(values.port),

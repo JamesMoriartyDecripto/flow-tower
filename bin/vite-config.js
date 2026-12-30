@@ -1,4 +1,30 @@
-import { join } from 'node:path';
+import { accessSync, constants, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { isInstalled } from './ts-script.js';
+
+/** The style-sheet and font packages the app loads (src/app), which an installed copy keeps beside the package. */
+const INSTALLED_ASSET_PACKAGES = ['@fontsource/jetbrains-mono', '@fontsource/orbitron', '@fontsource/rajdhani', 'katex'];
+
+/** The real folders of the style-sheet and font packages the app loads, for an installed copy; none in a checkout. */
+export function installedAssets(pkgRoot) {
+  if (!isInstalled(pkgRoot)) return [];
+  const requireFromPkg = createRequire(join(pkgRoot, 'package.json'));
+  return INSTALLED_ASSET_PACKAGES.map((name) => dirname(requireFromPkg.resolve(`${name}/package.json`)));
+}
+
+function writable(dir) {
+  try { accessSync(dir, constants.W_OK); return true; } catch { return false; }
+}
+
+/** Vite's dependency cache for this port: in the package when it can be written to, else under the user's cache folder. */
+export function cacheDirFor(pkgRoot, port, env) {
+  const local = join(pkgRoot, 'node_modules', '.vite', `port-${port}`);
+  if (writable(pkgRoot)) return local;
+  const version = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8')).version;
+  return join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'flow-tower', 'vite', version, `port-${port}`);
+}
 
 /**
  * The Vite config for the CLI server, loaded once and passed inline (#99).
@@ -15,5 +41,11 @@ export async function serveConfig(pkgRoot, overrides) {
   // Vite is loaded here, not at the top of the CLI: `emit` runs on every hook call and must not pay for it.
   const { loadConfigFromFile, mergeConfig } = await import('vite');
   const loaded = await loadConfigFromFile({ command: 'serve', mode: 'development' }, join(pkgRoot, 'vite.config.ts'), pkgRoot, 'warn');
-  return { ...mergeConfig(loaded.config, overrides), configFile: false };
+  const config = mergeConfig(loaded.config, overrides);
+  const assets = installedAssets(pkgRoot);
+  if (!assets.length) return { ...config, configFile: false };
+  // An explicit allow list replaces Vite's default, so Vite's own client folder is named again next to the package.
+  const viteRoot = dirname(createRequire(join(pkgRoot, 'package.json')).resolve('vite/package.json'));
+  const allow = [pkgRoot, join(viteRoot, 'dist', 'client'), overrides.cacheDir, ...assets];
+  return { ...mergeConfig(config, { server: { fs: { allow } } }), configFile: false };
 }
