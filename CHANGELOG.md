@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+
+- The texts of a call in Trace are readable (#580). A JSON input is shown as YAML, with a document inside it line by line, and an answer keeps its line breaks and indentation. Long texts wrap and scroll inside their own block, and "Show the exact text" can be undone.
+
+### Fixed
+
+- In Trace, opening a second call of the same run shows its own texts, not those of the call before, and the details scroll to it (#580).
+
 ## [0.24.0] - 2026-12-29
 
 ### Added
