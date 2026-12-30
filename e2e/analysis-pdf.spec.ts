@@ -4,18 +4,14 @@ import { expect, test } from './fixtures.ts';
 import { BODIES, mockTraces } from './trace-data.ts';
 import { PAGE, workspaces } from './trace-helpers.ts';
 
-/** The printed Analysis of the invented job, and the PDF button of Analysis, driven by roles and what a reader sees. */
-
 const PAPER = '/?analysis=1&source=squad&project=demo-shop&job=42';
 const CARD_MAX_PX = (253 / 25.4) * 96;
 const NO_BROWSER = { error: 'this server cannot print PDFs', reason: 'no browser', fallback: 'print' };
 
-/** Counts the page objects in a PDF (`/Type /Page`, not `/Type /Pages`), as doc-pdf.spec.ts does. */
 function pageCount(pdf: Buffer): number {
   return [...pdf.toString('latin1').matchAll(/\/Type\s*\/Page[^s]/g)].length;
 }
 
-/** The figures a reader sees in a scope: the value of each tile and the title of each card, in order. */
 async function figures(scope: Locator) {
   return {
     tiles: await scope.locator('.tile dd').allTextContents(),

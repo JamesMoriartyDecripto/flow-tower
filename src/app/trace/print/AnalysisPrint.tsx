@@ -39,7 +39,6 @@ export function AnalysisPaper({ job, jobs, view, print }: PaperProps) {
   const title = job.title ?? jobLabel(job);
 
   useEffect(() => {
-    // The ready flag comes after the fonts and two frames, as the document page does, so a print or a screenshot sees the charts.
     let live = true;
     void afterPaint(document.fonts.ready, requestAnimationFrame).then(() => {
       if (!live) return;

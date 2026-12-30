@@ -1,8 +1,3 @@
-/*
- * The blocking checks of an Analysis PDF. Pure: the printer collects the facts from the printed Analysis
- * page, this file says which check failed. Same rule as doc-check.ts: every check is listed, so one run
- * shows all the problems at once.
- */
 import type { CheckResult } from './doc-check.ts';
 
 /** What the printer read from the Analysis page. */

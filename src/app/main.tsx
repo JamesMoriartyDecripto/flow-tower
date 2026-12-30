@@ -1,5 +1,5 @@
-// `?doc=` is the printable document view; everything else is the app. Each is loaded with a dynamic
-// import, so the document page never loads three.js / react-three-fiber.
+// `?doc=` and `?analysis=` are the printable views; everything else is the app. Each is loaded with a
+// dynamic import, so the printable pages never load three.js / react-three-fiber.
 const root = document.getElementById('root')!;
 const params = new URLSearchParams(location.search);
 if (params.has('doc')) {
