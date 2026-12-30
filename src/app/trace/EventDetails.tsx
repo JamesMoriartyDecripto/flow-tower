@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { count } from '../../core/numbers';
 import type { TraceEvent, TraceFinding, TraceRun, TraceStep } from '../../core/trace';
 import { findNode, useStore, useTower } from '../store';
@@ -118,9 +119,13 @@ function RunBody({ event, run }: { event: TraceEvent; run: TraceRun }) {
 }
 
 function CallDetails({ step }: { step: TraceStep | undefined }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
   if (!step) return <p>The texts of this call were not kept.</p>;
   return (
-    <section>
+    <section ref={ref}>
       <h3>This call</h3>
       <p>
         <b>{step.name}</b>
@@ -156,7 +161,7 @@ export function EventDetails({ event }: { event: TraceEvent }) {
           </a>
         </p>
       )}
-      {run && call !== undefined && <CallDetails step={run.steps[call]} />}
+      {run && call !== undefined && <CallDetails key={call} step={run.steps[call]} />}
       {run ? <RunBody event={event} run={run} /> : event.note && <p>{event.note}</p>}
       {!run && event.text && <RawText label="Output" hash={event.text.hash} bytes={event.text.size} format="plain" />}
     </>
