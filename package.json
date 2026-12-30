@@ -31,6 +31,7 @@
     "schema": "node --experimental-strip-types scripts/gen-schema.ts",
     "man": "node scripts/gen-man.js",
     "check": "npm run typecheck && npm test",
+    "check:pack": "node scripts/check-pack.js",
     "stress": "node --experimental-strip-types scripts/gen-stress.ts",
     "simulate": "node --experimental-strip-types scripts/simulate.ts",
     "e2e": "playwright test",
