@@ -74,6 +74,12 @@ describe('viewOnPaper: what the printed Analysis shows for a view', () => {
     expect(paper.scope).toBe('This PDF covers part of the job: search "tester". 1 of 4 events.');
   });
 
+  it('gives no sentence when a search keeps every event', () => {
+    const paper = viewOnPaper(fourRuns(), [], { ...WHOLE, query: 'er' });
+    expect(paper.focused).toHaveLength(4);
+    expect(paper.scope).toBeUndefined();
+  });
+
   it('gives the comparison that comparisonOf gives for the same job', () => {
     const job = fourRuns();
     const summary: TraceJobSummary = { source: 'squad', tower: null, project: 'flow-tower', job: '525', start: T0, end: T0 + 400 * SEC, runs: 4, cost: null, failed: 0 };
@@ -91,6 +97,11 @@ describe('headerOf: the line under the title of the printed Analysis', () => {
   it('writes both dates when the job runs past midnight UTC', () => {
     const job = buildJob(KEY, [run('r1', 'developer', T0, T0 + 25 * 3600 * SEC)], []);
     expect(headerOf(job)).toEqual(['4 March 2025, 09:30 to 5 March 2025, 10:30 UTC']);
+  });
+
+  it('finds the start and end of a job with 200,000 events', () => {
+    const runs = Array.from({ length: 200_000 }, (_, i) => run(`r${i}`, 'developer', T0, T0 + 60 * SEC));
+    expect(headerOf(buildJob(KEY, runs, []))).toEqual(['4 March 2025, 09:30 to 09:31 UTC']);
   });
 
   it('gives no line when the job has no events', () => {

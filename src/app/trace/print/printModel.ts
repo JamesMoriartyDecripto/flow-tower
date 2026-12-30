@@ -27,7 +27,7 @@ export function viewOnPaper(job: TraceJob, jobs: TraceJobSummary[], view: Analys
     focused,
     comparison: comparisonOf(job, jobs),
     trend: summary && trend(summary, jobs),
-    scope: names.length > 0 ? `This PDF covers part of the job: ${names.join('; ')}. ${focused.length} of ${total} events.` : undefined,
+    scope: names.length > 0 && focused.length < total ? `This PDF covers part of the job: ${names.join('; ')}. ${focused.length} of ${total} events.` : undefined,
   };
 }
 
@@ -38,8 +38,12 @@ const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit
 export function headerOf(job: TraceJob): string[] {
   const events = eventsOf(job);
   if (events.length === 0) return [];
-  const start = Math.min(...events.map((e) => e.start));
-  const end = Math.max(...events.map((e) => e.end));
+  let start = Infinity;
+  let end = -Infinity;
+  for (const e of events) {
+    if (e.start < start) start = e.start;
+    if (e.end > end) end = e.end;
+  }
   const from = `${day.format(start)}, ${clock.format(start)}`;
   const to = day.format(start) === day.format(end) ? clock.format(end) : `${day.format(end)}, ${clock.format(end)}`;
   return [`${from} to ${to} UTC`];
