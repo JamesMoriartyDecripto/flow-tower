@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { oneshotSystem } from '../tools/squad/oneshot.mjs';
+import { oneshotBody, oneshotSystem } from '../tools/squad/oneshot.mjs';
 
 const RUN = 'tools/squad/run.mjs';
 const ANSWER = '{"verdict":"approve","findings":[]}';
@@ -256,6 +256,47 @@ describe('squad --oneshot and --batch', () => {
     }
   });
 
+  it('--session and the --then follow-ups shape the one request: the session, then the answer and the ask after the task', SPAWN, async () => {
+    const { ledger, args } = setup();
+    seen = [];
+    const then = join(dirname(ledger), 'then.json');
+    writeFileSync(then, JSON.stringify([{ said: 'first answer', ask: 'first ask' }, { said: 'second answer', ask: 'second ask' }]));
+    const r = await run(['--role', 'reviewer', '--oneshot', '--session', 'judge-9-abcdef12', '--then', then, ...args], {}, ledger);
+    expect(r.code).toBe(0);
+    const chat = seen.find((s) => s.url.endsWith('/chat/completions'));
+    expect(chat?.body?.session_id).toBe('judge-9-abcdef12');
+    const messages = chat?.body?.messages as { role: string; content: string }[];
+    expect(messages.slice(2)).toEqual([
+      { role: 'assistant', content: 'first answer' },
+      { role: 'user', content: 'first ask' },
+      { role: 'assistant', content: 'second answer' },
+      { role: 'user', content: 'second ask' },
+    ]);
+    expect(messages[1].content).toBe('Review this diff: +const x = 1;');
+  });
+
+  it('--then without --oneshot is refused before any request', SPAWN, async () => {
+    const { ledger, args } = setup();
+    seen = [];
+    const then = join(dirname(ledger), 'then.json');
+    writeFileSync(then, JSON.stringify([{ said: 'a', ask: 'b' }]));
+    const r = await run(['--role', 'reviewer', '--batch', '--then', then, ...args], {}, ledger);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('--session and --then need --oneshot');
+    expect(seen).toHaveLength(0);
+  });
+
+  it('a --then file that is not a list of {said, ask} strings is refused before any request', SPAWN, async () => {
+    const { ledger, args } = setup();
+    seen = [];
+    const then = join(dirname(ledger), 'then.json');
+    writeFileSync(then, JSON.stringify([{ said: 'a', ask: '  ' }]));
+    const r = await run(['--role', 'reviewer', '--oneshot', '--then', then, ...args], {}, ledger);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('--then needs a JSON list of {said, ask} strings');
+    expect(seen).toHaveLength(0);
+  });
+
   it('the default for a reviewer is one request', SPAWN, async () => {
     const { ledger, args } = setup();
     seen = [];
@@ -264,6 +305,25 @@ describe('squad --oneshot and --batch', () => {
     const chats = seen.filter((s) => s.url.endsWith('/chat/completions'));
     expect(chats).toHaveLength(1);
     expect(chats[0].body).not.toHaveProperty('tools');
+  });
+});
+
+describe('oneshotBody follow-ups', () => {
+  it('an empty then gives the body with the system and the task only', () => {
+    const body = oneshotBody({ model: 'm', system: 'S', task: 'T', session: 'x', then: [] });
+    expect(body.messages).toEqual([{ role: 'system', content: 'S' }, { role: 'user', content: 'T' }]);
+  });
+
+  it('adds each said as an assistant message and each ask as a user message, in order, after the task', () => {
+    const body = oneshotBody({ model: 'm', system: 'S', task: 'T', session: 'x', then: [{ said: 'A1', ask: 'Q1' }, { said: 'A2', ask: 'Q2' }] });
+    expect(body.messages).toEqual([
+      { role: 'system', content: 'S' },
+      { role: 'user', content: 'T' },
+      { role: 'assistant', content: 'A1' },
+      { role: 'user', content: 'Q1' },
+      { role: 'assistant', content: 'A2' },
+      { role: 'user', content: 'Q2' },
+    ]);
   });
 });
 

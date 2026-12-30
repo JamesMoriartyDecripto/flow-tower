@@ -117,7 +117,7 @@ describe('workIssue fix scope', () => {
     });
     const role = deps.role as (...args: any[]) => Promise<{ ok: boolean; text: string }>;
     (deps as any).role = async (name: string, prompt: string, ...rest: any[]) => {
-      if (name === 'lead-judge') lasts.push(rest[2]?.last ?? '');
+      if (name === 'lead-judge') lasts.push(rest[2]?.then.at(-1)?.ask ?? '');
       return role(name, prompt, ...rest);
     };
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');

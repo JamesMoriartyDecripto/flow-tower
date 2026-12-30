@@ -13,7 +13,7 @@ import { realRelIfAllowed, relPosix } from './guard.mjs';
 import { localImports } from './pack-context.mjs';
 
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
-const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]';
+const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800] [--files-only]';
 if (argv.includes('--help')) { stdout.write(`${USAGE}\n`); exit(0); }
 
 const role = arg('role');
@@ -22,6 +22,8 @@ const issue = arg('issue');
 const judge = role === 'lead-judge';
 if (!['reviewer', 'security', 'lead-judge'].includes(role) || !/^\d+$/.test(String(issue ?? ''))) { stderr.write(`${USAGE}\n`); exit(1); }
 if (judge && arg('brief') === undefined) { stderr.write(`${USAGE}\n`); exit(1); }
+const filesOnly = argv.includes('--files-only');
+if (filesOnly && !judge) { stderr.write(`${USAGE}\n`); exit(1); }
 const context = argv.includes('--context');
 const maxKb = Number(arg('max-kb', '800'));
 if (!Number.isFinite(maxKb) || maxKb <= 0) { stderr.write(`${USAGE}\n`); exit(1); }
@@ -223,12 +225,12 @@ for (const { paths } of entries) {
   }
   kept.push(...paths);
 }
-const diffRaw = kept.length ? git('--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', ...kept) : '';
+const diffRaw = !filesOnly && kept.length ? git('--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', ...kept) : '';
 // (the -- above keeps the paths from being read as options; mergeBase is a sha from git itself)
 const testsNote = pathsArg === undefined && !context && !judge ? 'Tests are not included ' : '';
 const scopeText = wholeChange ? '(the whole change)' : reviewPaths.join(' ');
-const diffHead = `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
-const diffTail = '\n```\n';
+const diffHead = filesOnly ? '' : `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
+const diffTail = filesOnly ? '' : '\n```\n';
 
 const requested = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];
 const files = context && !judge ? contextPaths(requested, kept) : requested;

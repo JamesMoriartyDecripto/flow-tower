@@ -90,6 +90,21 @@ describe('squad pack (#169)', () => {
     expect(r.stdout).not.toContain('Reviewed commit:');
   });
 
+  it('with --files-only the lead judge gets the brief and the files, and no diff', () => {
+    const r = run(['--role', 'lead-judge', '--issue', '559', '--files', 'src/a.ts', '--files-only']);
+    expect(r.status).toBe(0);
+    expect(r.stdout.startsWith('Make a bigger.\n')).toBe(true);
+    expect(r.stdout).toMatch(/### src\/a\.ts[\s\S]*\s1\texport const a = 2;/);
+    expect(r.stdout).not.toContain('## Diff');
+    expect(r.stdout).not.toContain('+export const b = 3;');
+  });
+
+  it('refuses --files-only for a reviewer, printing the usage', () => {
+    const r = run(['--role', 'reviewer', '--issue', '559', '--files', 'src/a.ts', '--files-only']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('usage: node tools/squad/pack.mjs');
+  });
+
   it('refuses the lead judge with no --brief, printing the usage', () => {
     const r = spawnSync(process.execPath, [script, '--role', 'lead-judge', '--issue', '559', '--repo', repo, '--base', 'main'], { encoding: 'utf8', timeout: 20_000 });
     expect(r.status).toBe(1);

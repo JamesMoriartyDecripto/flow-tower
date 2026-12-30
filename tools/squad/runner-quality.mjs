@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { droppedList, fixPaths, fixTasks, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
 import { SENSITIVE, controlEntry, isNotRegular, stop } from './runner-rules.mjs';
@@ -7,31 +8,38 @@ export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead 
 const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
 const REPEAT_RULE = 'Raise one of them again only with evidence the earlier one did not have, and say in why what is new.';
 
-async function askJudge(deps, ids, prompt, path, n, pack, mayOpen) {
-  const r = await deps.role('lead-judge', prompt, path, n, pack);
-  return r.ok ? parseJudgement(r.text, ids, { mayOpen }) : { ok: false, error: 'the run failed' };
+// The answer's text comes back with its parse, so the next request can hold it as the judge's own words. An empty said means
+// no answer came back (the run failed or its text is empty), and nothing is added to the conversation then.
+async function askJudge(deps, ids, req, path, n, mayOpen) {
+  const r = await deps.role('lead-judge', req.prompt, path, n, { files: req.files, session: req.session, then: req.then });
+  return r.ok && r.text ? { ...parseJudgement(r.text, ids, { mayOpen }), said: r.text } : { ok: false, said: '', error: 'the run failed' };
 }
 
 // Keep or drop for each numbered finding. The judge may leave a finding open and name up to 3 files that settle it: one more
-// request then shows those files after the finding files. A bad answer is asked for once more, then the issue stops.
+// request in the same session then holds the answer and asks again with those files. A bad answer is asked for once more, then the issue stops.
 async function judge(deps, findings, brief, dropped, path, n) {
-  const ids = findings.map((f) => f.id);
-  const prompt = judgePrompt(findings, brief, dropped);
-  let files = fixPaths(findings);
-  let last = '';
-  let shown = false;
+  let ids = findings.map((f) => f.id);
+  const req = { prompt: judgePrompt(findings, brief, dropped), files: fixPaths(findings), session: `judge-${n}-${randomUUID().slice(0, 8)}`, then: [] };
+  const decided = { keep: [], drop: [], supporting: {} };
+  let mayOpen = true;
+  let refused = false;
   for (let attempt = 0; attempt < 3; attempt++) {
-    const j = await askJudge(deps, ids, prompt, path, n, { files, last }, !shown);
-    if (j.ok && !j.open) return j;
-    if (j.ok) {
-      files = [...fixPaths(findings), ...j.read];
-      last = `You left these open: ${j.open.join(', ')}. The files you asked for are now shown after the others. Answer again with the json block for every id, with keep or drop only.`;
-      shown = true;
-    } else {
+    const j = await askJudge(deps, ids, req, path, n, mayOpen);
+    if (!j.said) continue;
+    if (!j.ok) {
       // The retry names the refusal reason (scope limits, unsafe paths), so the judge does not repeat the same mistake.
-      const refusal = `Your last answer was refused: ${j.error ?? 'the answer could not be read'}. Answer again with the json block.`;
-      last = [last, refusal].filter(Boolean).join('\n\n');
+      if (refused) break;
+      refused = true;
+      req.then.push({ said: j.said, ask: `Your last answer was refused: ${j.error}. Answer again with the json block.`, files: [] });
+      continue;
     }
+    decided.keep.push(...j.keep);
+    decided.drop.push(...j.drop);
+    Object.assign(decided.supporting, j.supporting);
+    if (!j.open) return decided;
+    ids = j.open;
+    mayOpen = false;
+    req.then.push({ said: j.said, ask: `You left these open: ${j.open.join(', ')}. The files you asked for follow. Answer with the json block for these ids only, with keep or drop only.`, files: j.read });
   }
   return stop('lead-judge gave no usable answer');
 }

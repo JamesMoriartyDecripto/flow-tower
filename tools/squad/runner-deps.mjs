@@ -110,13 +110,27 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return file;
   }
 
+  // The files of one pack, as pack.mjs takes them: only concrete, existing, regular files inside the checkout.
+  function packArgs(name, briefFile, cwd, issue, files, extra) {
+    const kept = files.filter((p) => isConcreteFile(p) && existsSync(join(cwd, p)) && !isNotRegular(join(cwd, p)));
+    return [join(runner, 'pack.mjs'), '--role', name, '--issue', String(issue), '--repo', cwd,
+      '--base', 'origin/main', '--max-kb', '200', '--brief', briefFile, ...(kept.length ? ['--files', kept.join(',')] : []), ...extra];
+  }
+
   function packedTask(name, briefFile, cwd, issue, pack) {
-    const files = pack.files.filter((p) => isConcreteFile(p) && existsSync(join(cwd, p)) && !isNotRegular(join(cwd, p)));
-    const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(issue), '--repo', cwd,
-      '--base', 'origin/main', '--max-kb', '200', '--brief', briefFile, ...(files.length ? ['--files', files.join(',')] : [])],
-      { env: envWithoutKey() });
+    const packed = exec('node', packArgs(name, briefFile, cwd, issue, pack.files, []), { env: envWithoutKey() });
     if (packed.status !== 0) return null;
-    return freshTask(name, pack.last ? `${packed.stdout}\n\n${pack.last}` : packed.stdout);
+    return freshTask(name, packed.stdout);
+  }
+
+  // Each follow-up's ask is the ask alone when it names no usable file, else the ask with the files it names, packed the same way.
+  function followUpAsks(name, cwd, issue, then) {
+    return then.map(({ ask, files }) => {
+      if (!files.some((p) => isConcreteFile(p) && existsSync(join(cwd, p)) && !isNotRegular(join(cwd, p)))) return ask;
+      const askFile = freshTask(name, ask);
+      const packed = exec('node', packArgs(name, askFile, cwd, issue, files, ['--files-only']), { env: envWithoutKey() });
+      return packed.status === 0 ? packed.stdout : null;
+    });
   }
 
   // The caller names the issue, so every role run is charged to it, whatever its prompt says.
@@ -126,8 +140,13 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     const file = pack ? packedTask(name, briefFile, cwd, issue, pack) : briefFile;
     if (file === null) return { ok: false, text: '' };
     const model = modelFor(loadConfig(repo), name);
+    const then = pack?.then ?? [];
+    const asks = followUpAsks(name, cwd, issue, then);
+    if (asks.includes(null)) return { ok: false, text: '' };
+    const thenFile = then.length ? freshTask(name, JSON.stringify(then.map((t, i) => ({ said: t.said, ask: asks[i] })))) : null;
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file, '--repo', cwd,
-      ...(issue !== undefined ? ['--issue', String(issue)] : []), ...(model ? ['--model', model] : []), ...(pack ? ['--oneshot'] : [])];
+      ...(issue !== undefined ? ['--issue', String(issue)] : []), ...(model ? ['--model', model] : []), ...(pack ? ['--oneshot'] : []),
+      ...(pack ? ['--session', pack.session] : []), ...(thenFile ? ['--then', thenFile] : [])];
     const r = await stage('node', args);
     return { ok: r.status === 0, text: reportOf(r.stdout) };
   }
