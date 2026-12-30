@@ -16,6 +16,12 @@ export function installedAssets(pkgRoot) {
   });
 }
 
+/** What the viewer may read from disk: the asset folders and the dependency cache for an installed copy, nothing in a checkout. */
+export function viewerAssets(pkgRoot, cacheDir) {
+  if (!isInstalled(pkgRoot)) return { assets: [] };
+  return { assets: installedAssets(pkgRoot), cacheDir };
+}
+
 function writable(dir) {
   try { accessSync(dir, constants.W_OK); return true; } catch { return false; }
 }

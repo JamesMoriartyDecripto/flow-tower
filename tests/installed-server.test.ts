@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cacheDirFor, installedAssets, serveConfig } from '../bin/vite-config.js';
+import { cacheDirFor, installedAssets, serveConfig, viewerAssets } from '../bin/vite-config.js';
 import { installedFromEnv, isViewerRequest } from '../src/server/viewer-assets';
 
 /**
@@ -49,6 +49,18 @@ describe('installedAssets (#11: the style sheets and fonts beside an installed p
 
   it('lists none for a checkout', () => {
     expect(installedAssets(join(root, 'checkout', 'flow-tower'))).toEqual([]);
+  });
+});
+
+describe('viewerAssets (#11: the files the viewer may read)', () => {
+  it('gives the asset folders and the cache folder for an installed copy', () => {
+    const cacheDir = join(root, 'cache', 'port-5317');
+    expect(viewerAssets(pkgRoot, cacheDir)).toEqual({ assets: ASSET_PACKAGES.map((name) => join(nodeModules, name)), cacheDir });
+  });
+
+  it('gives no cache folder for a checkout', () => {
+    const checkout = join(root, 'checkout', 'flow-tower');
+    expect(viewerAssets(checkout, join(checkout, 'node_modules', '.vite', 'port-5317'))).toEqual({ assets: [] });
   });
 });
 
@@ -119,6 +131,13 @@ describe('isViewerRequest with the installed folders (#11)', () => {
 
   it('refuses the same folder when no installed folders are given', () => {
     expect(isViewerRequest('/@fs/opt/flow/node_modules/katex/dist/katex.min.css')).toBe(false);
+  });
+
+  it('refuses the dependency cache of a checkout, as the CLI writes it', () => {
+    const checkout = join(root, 'checkout', 'flow-tower');
+    const cacheDir = join(checkout, 'node_modules', '.vite', 'port-5317');
+    const env = { FLOW_TOWER_INSTALLED_ASSETS: JSON.stringify(viewerAssets(checkout, cacheDir)) };
+    expect(isViewerRequest(`/@fs${cacheDir}/deps/react.js`, installedFromEnv(env))).toBe(false);
   });
 
   it('reads no installed folders from an unreadable value', () => {

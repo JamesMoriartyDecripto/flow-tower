@@ -11,7 +11,7 @@ import { withStreamSession } from './stream-context.js';
 import { localServerUrl, recordLocalServer } from './local-server.js';
 import { psCommand, stopCommand } from './server-commands.js';
 import { findTsCommand, runTsCommand } from './commands.js';
-import { isInstalled, isNpxCopy, tsScript } from './ts-script.js';
+import { isNpxCopy, tsScript } from './ts-script.js';
 import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
 import { cliName, npxRefusal, shellPath } from './cli-name.js';
@@ -20,7 +20,7 @@ import { resolveTowerArgs } from './tower-resolver.js';
 import { helpFor, isCommand, mistypedCommand, openManual, overview, typedCommand } from './help.js';
 import { OPTIONS } from './options.js';
 import { usageOf } from './help-table.js';
-import { cacheDirFor, installedAssets, serveConfig } from './vite-config.js';
+import { cacheDirFor, serveConfig, viewerAssets } from './vite-config.js';
 
 const manPage = join(dirname(fileURLToPath(import.meta.url)), '..', 'man', 'flow-tower.1');
 
@@ -408,7 +408,7 @@ if (ingestOnly) env.FLOW_TOWER_INGEST_ONLY = '1';
 // Vite opens the page with the `open` package, which reads $BROWSER.
 if (values.browser) env.BROWSER = values.browser;
 const cacheDir = cacheDirFor(pkgRoot, values.port, env);
-env.FLOW_TOWER_INSTALLED_ASSETS = JSON.stringify({ assets: installedAssets(pkgRoot), cacheDir });
+env.FLOW_TOWER_INSTALLED_ASSETS = JSON.stringify(viewerAssets(pkgRoot, cacheDir));
 const { createServer } = await import('vite');
 const server = await createServer(await serveConfig(pkgRoot, {
   root: pkgRoot,
