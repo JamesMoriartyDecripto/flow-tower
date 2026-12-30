@@ -151,11 +151,15 @@
   font: 600 14px var(--ui);
 }
 
-.raw-text .md-view pre {
+.raw-text pre {
   max-height: 320px;
   overflow: auto;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font: 12px var(--mono);
+  margin: 6px 0;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--plate) 70%, transparent);
 }
 
 .trace-detail > .panel-scroll {

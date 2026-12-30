@@ -132,6 +132,43 @@ test('the next run shows its own prompt, not the one before', async ({ page }) =
   await expect(page.getByText('Add a cart total that rounds each line to cents before summing.')).toHaveCount(0);
 });
 
+test('the next call of a run shows its own texts, with This call in view', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  const detail = page.locator('.trace-detail');
+
+  await feed.getByRole('button', { name: /read_file src\/basket\.ts/ }).click();
+  await expect(detail).toContainText('export const basket = [];');
+
+  await detail.locator('.panel-scroll').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await feed.getByRole('button', { name: /edit_file src\/cart\.ts/ }).click();
+  await expect(detail).toContainText('Edited src/cart.ts');
+  await expect(detail).not.toContainText('export const basket');
+  await expect(detail.getByRole('heading', { name: 'This call' })).toBeInViewport();
+});
+
+test('a call shows its input line by line and its answer as it is, and the exact text can be undone', async ({ page }) => {
+  await openTrace(page);
+  const feed = page.getByRole('region', { name: 'Replay feed' });
+  const detail = page.locator('.trace-detail');
+
+  await feed.getByRole('button', { name: /edit_file src\/cart\.ts/ }).click();
+  const sent = detail.locator('.raw-text', { hasText: 'Sent' }).locator('pre').first();
+  await expect(sent).toContainText('content: |');
+  await expect(sent).toContainText(/^\s+export const total = 1;$/m);
+  await expect(sent).toContainText(/^\s+export const tax = 2;$/m);
+
+  const answer = detail.locator('.raw-text', { hasText: 'Answer' }).locator('pre').first();
+  await expect.poll(() => answer.textContent()).toBe('Edited src/cart.ts\n  1 line changed');
+
+  await detail.getByRole('button', { name: 'Show the exact text' }).first().click();
+  await expect(sent).toContainText('"content":"export const total = 1;\\nexport const tax = 2;\\n"');
+  await detail.getByRole('button', { name: 'Show the formatted text' }).first().click();
+  await expect(sent).toContainText('content: |');
+});
+
 test('a reload of the workspace keeps the Trace tab open', async ({ page }) => {
   await openTrace(page);
   await page.waitForFunction(() => (window as unknown as { __flowTower?: unknown }).__flowTower !== undefined);

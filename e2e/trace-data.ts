@@ -12,6 +12,10 @@ const SECOND_PROMPT = 'Fix the cart test that times out on an empty basket.';
 const BODIES = new Map([
   [HASH(1), PROMPT],
   [HASH(3), SECOND_PROMPT],
+  [HASH(5), JSON.stringify({ path: 'src/cart.ts', content: 'export const total = 1;\nexport const tax = 2;\n' })],
+  [HASH(6), 'Edited src/cart.ts\n  1 line changed'],
+  [HASH(7), JSON.stringify({ path: 'src/basket.ts' })],
+  [HASH(8), 'export const basket = [];\n  // indented line'],
 ]);
 
 function run(id: string, agent: string, startMin: number, endMin: number, extra: Partial<TraceRunRow> = {}): TraceRunRow {
@@ -85,7 +89,8 @@ export function demoJob(tower = 'Team Hub', node?: string): TraceJob {
       data: { target: 'src/cart.ts', promptTokens: 4_000, cachedTokens: 3_000, outputTokens: 300, finishReason: 'stop' },
       output: text(2),
     }),
-    row('ev-tool-1', 'tool', 6, { runId: 'run-build-1', name: 'edit_file', data: { target: 'src/cart.ts' } }),
+    row('ev-tool-1', 'tool', 6, { runId: 'run-build-1', name: 'edit_file', data: { target: 'src/cart.ts' }, input: text(5), output: text(6) }),
+    row('ev-tool-2', 'tool', 8, { runId: 'run-build-1', name: 'read_file', data: { target: 'src/basket.ts' }, input: text(7), output: text(8) }),
     row('ev-call-2', 'call', 7, {
       runId: 'run-build-1',
       name: 'read_file',
