@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // The gate's rules are plain ESM with no types, so they are imported as untyped modules here.
-import { checkFinding, parseVerdict, readiness } from '../tools/squad/gate.mjs';
+import { checkFinding, parseVerdict, readiness, untickedForPerson } from '../tools/squad/gate.mjs';
 
 const SRC = 'a\nb\nconst x = 1;\nd\ne\nf\ng\nh';
 const readA = (p: string) => (p === 'src/a.ts' ? SRC : null);
@@ -287,6 +287,47 @@ describe('checkFinding quote length', () => {
 
   it('still verifies a full line of code', () => {
     expect(check('const x = 1;').status).toBe('verified');
+  });
+});
+
+describe('readiness findings left for a person', () => {
+  const LEFT = '1 finding(s) left for a person, not ticked in the pull request';
+  const withBody = (body: string) => with_({ pr: { ...green.pr, body } });
+
+  it('one unticked line under the heading gives the reason with 1', () => {
+    const body = 'Refs #1\n\nFor a person before the merge:\n- [ ] R1 (`src/a.ts:3`): bug\n\nPlan:\n- x';
+    expect(readiness(withBody(body)).reasons).toEqual([LEFT]);
+  });
+
+  it('one unticked and one ticked line count only the unticked one', () => {
+    const body = 'For a person before the merge:\n- [ ] R1 (`src/a.ts:3`): bug\n- [x] R2 (`src/a.ts:4`): bug';
+    expect(readiness(withBody(body)).reasons).toEqual([LEFT]);
+  });
+
+  it('all lines ticked gives READY', () => {
+    const body = 'For a person before the merge:\n- [x] R1 (`src/a.ts:3`): bug\n- [X] R2 (`src/a.ts:4`): bug';
+    expect(readiness(withBody(body))).toEqual({ ready: true, reasons: [] });
+  });
+
+  it('a body with carriage returns still counts its unticked lines', () => {
+    const body = 'For a person before the merge:\r\n- [ ] R1 (`src/a.ts:3`): bug\r\n- [ ] R2 (`src/a.ts:4`): bug\r\n';
+    expect(readiness(withBody(body)).reasons).toEqual(['2 finding(s) left for a person, not ticked in the pull request']);
+  });
+
+  it('an unticked line under another heading does not count', () => {
+    const body = 'Open findings (after the last fix round):\n- [ ] R1 (`src/a.ts:3`): bug';
+    expect(readiness(withBody(body))).toEqual({ ready: true, reasons: [] });
+  });
+
+  it('a missing body gives READY', () => {
+    expect(readiness(green)).toEqual({ ready: true, reasons: [] });
+  });
+});
+
+describe('untickedForPerson section end', () => {
+  it('stops counting at the first line that is neither blank nor a checklist item', () => {
+    const body = 'For a person before the merge:\n- [ ] R1 (`a.ts:1`): bug\nPlan:\n- [ ] R2 (`a.ts:2`): bug';
+    expect(untickedForPerson(body)).toBe(1);
   });
 });
 

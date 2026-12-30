@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { untickedForPerson } from '../tools/squad/gate.mjs';
 import { workIssue } from '../tools/squad/runner-core.mjs';
 import { repairTask } from '../tools/squad/runner-recover.mjs';
 
@@ -450,7 +451,8 @@ describe('a verifier HOLD becomes one fix step', () => {
     const body = written.flat().find((f) => f.name === 'PR_BODY.md')?.text ?? '';
     expect(body).toContain('For a person before the merge:\n- [ ] S1 (`src/cache.js:1`): leak');
     expect(body).not.toContain('Open findings');
-    expect(posted.find((b) => b.startsWith('Draft PR:'))).toContain('NOT READY: 1 finding(s) left for a person');
+    expect(posted.find((b) => b.startsWith('Draft PR:'))).not.toContain('NOT READY');
+    expect(untickedForPerson(body)).toBe(1);
   });
 
   it('lists a finding once in the pull request when the review after the HOLD raises it again', async () => {

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 // The procedure and its helpers are plain JavaScript; the fakes below record every call so the scope is checked in order.
 import { judgePrompt, numberFindings, parseJudgement } from '../tools/squad/runner-judge.mjs';
 import { parseFiles } from '../tools/squad/files-check.mjs';
+import { untickedForPerson } from '../tools/squad/gate.mjs';
 import { workIssue } from '../tools/squad/runner-core.mjs';
 
 const ISSUE = { number: 91, title: 'Add a badge', body: 'Show a badge on the card.' };
@@ -241,7 +242,7 @@ describe('workIssue Files path on disk', () => {
     expect(written.find((t) => t.includes('For a person before the merge:'))?.match(/- \[ \] R1 /g)).toHaveLength(1);
   });
 
-  it('keeps NOT READY on the closing comment when the last review finds nothing after a person finding', async () => {
+  it('keeps the finding left for a person in the pull request body when the last review finds nothing after it', async () => {
     const review = {
       findings: [
         { file: 'src/auth/session.ts:3', what: 'bug A', why: 'x', fix: 'y' },
@@ -249,7 +250,7 @@ describe('workIssue Files path on disk', () => {
       ],
     };
     const keepBoth = fence({ R1: { decision: 'keep', reason: 'real' }, R2: { decision: 'keep', reason: 'real' } });
-    const { deps, calls } = fakeDeps({
+    const { deps, calls, written } = fakeDeps({
       triage: [triageFull],
       architect: [fence(PLAN)],
       'lead-judge': [keepBoth],
@@ -257,7 +258,28 @@ describe('workIssue Files path on disk', () => {
     const bodies: string[] = [];
     (deps.gh as any).comment = async (_n: number, body: string) => { bodies.push(body); calls.push(`comment:${body.split('\n')[0]}`); };
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    expect(bodies.find((b) => b.startsWith('Draft PR:'))).toContain('\nNOT READY: 1 finding(s) left for a person, listed first in the pull request\n\nREADY: #91');
+    expect(bodies.find((b) => b.startsWith('Draft PR:'))).not.toContain('NOT READY');
+    const body = written.find((t) => t.includes('For a person before the merge:')) ?? '';
+    expect(untickedForPerson(body)).toBe(1);
+  });
+
+  it('a finding whose what has a line break before Plan: stays one line, and the next finding is still counted', async () => {
+    const review = {
+      findings: [
+        { file: 'src/auth/session.ts:3', what: 'bug A\nPlan: rewrite', why: 'x', fix: 'y' },
+        { file: 'src/auth/session.ts:9', what: 'bug B', why: 'x', fix: 'y' },
+      ],
+    };
+    const keepBoth = fence({ R1: { decision: 'keep', reason: 'real' }, R2: { decision: 'keep', reason: 'real' } });
+    const { deps, written } = fakeDeps({
+      triage: [triageFull],
+      architect: [fence(PLAN)],
+      'lead-judge': [keepBoth],
+    }, review);
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    const body = written.find((t) => t.includes('For a person before the merge:')) ?? '';
+    expect(body).toContain('- [ ] R1 (`src/auth/session.ts:3`): bug A Plan: rewrite\n- [ ] R2 (`src/auth/session.ts:9`): bug B');
+    expect(untickedForPerson(body)).toBe(2);
   });
 
   it.skipIf(process.platform === 'win32')('stops when a supporting file is a FIFO, before writeTasks', async () => {

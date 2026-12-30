@@ -4,6 +4,7 @@
 // lstat of the Files paths below: it must see the worktree as it is, before any task is written, and it never writes.
 import { env } from 'node:process';
 import { join } from 'node:path';
+import { PERSON_HEADING } from './gate.mjs';
 import { firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
 import { FIX_SENSITIVE, qualityRounds } from './runner-quality.mjs';
@@ -138,12 +139,13 @@ function sensitivePlan(plan) {
 const planComment = (plan, heading = 'Plan:') => [heading, ...plan.criteria.map((c) => `- criterion: ${c}`),
   ...plan.steps.map((s, i) => `${i + 1}. ${s.title}`)].join('\n');
 
-// Open findings are the kept ones the fix rounds did not fix; the ones for a person come first, under their own heading.
+const oneLine = (s) => s.replace(/[\r\n]+/g, ' ');
+
 function prBody(issue, plan, dropped, open, spend) {
   const person = open.filter((o) => o.person);
   const others = open.filter((o) => !o.person);
   const personLines = person.length
-    ? ['', 'For a person before the merge:', ...person.map((o) => `- [ ] ${o.id} (\`${o.file}\`): ${o.what}`)]
+    ? ['', PERSON_HEADING, ...person.map((o) => oneLine(`- [ ] ${o.id} (\`${o.file}\`): ${o.what}`))]
     : [];
   const openLines = others.length
     ? ['', 'Open findings (after the last fix round):', ...others.map((o) => `- ${o.id} (\`${o.file}\`): ${o.what}`)]
@@ -315,9 +317,7 @@ export async function workIssue(issue, deps, limits) {
       branch: wt.branch, base: 'main', title: prTitle(issue), bodyFile: join(bodyDir, 'PR_BODY.md'),
     });
     const g = await deps.gate(wt.path, url);
-    const left = open.filter((o) => o.person).length;
-    const notReady = left ? [`NOT READY: ${left} finding(s) left for a person, listed first in the pull request`] : [];
-    await gh.comment(n, [`Draft PR: ${url}`, ...notReady, '', g.text].join('\n'));
+    await gh.comment(n, [`Draft PR: ${url}`, '', g.text].join('\n'));
     await deps.clearRun(n);
     await gh.done(n);
     return 'pr';

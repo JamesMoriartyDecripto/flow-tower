@@ -1,6 +1,7 @@
 import { homedir, tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 // The procedure is plain JavaScript; the fakes below record every call so each route can be checked in order.
+import { untickedForPerson } from '../tools/squad/gate.mjs';
 import { parseTriage, workIssue } from '../tools/squad/runner-core.mjs';
 import { scrub } from '../tools/squad/runner-rules.mjs';
 
@@ -381,6 +382,7 @@ describe('workIssue', () => {
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
     expect(written.some((t) => t.includes('fix the kept review findings'))).toBe(false);
     expect(written.find((t) => t.includes('For a person before the merge:'))).toContain('- [ ] R1 (`src/auth/session.ts:3`): bug');
+    expect(untickedForPerson(written.find((t) => t.includes('For a person before the merge:')))).toBe(1);
   });
 
   it('stops a plan that names a sensitive file, with the plan sign-off reason', async () => {

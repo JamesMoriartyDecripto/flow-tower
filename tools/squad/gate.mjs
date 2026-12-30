@@ -92,6 +92,21 @@ const KNOWN_SEVERITY = ['critical', 'high', 'medium', 'low'];
 // would let a pass hide a real problem behind a bad field.
 const blocks = (severity) => BLOCKING_SEVERITY.includes(severity) || !KNOWN_SEVERITY.includes(severity);
 
+export const PERSON_HEADING = 'For a person before the merge:';
+
+export function untickedForPerson(body) {
+  const lines = String(body ?? '').split('\n').map((l) => l.replace(/\r$/, ''));
+  const start = lines.indexOf(PERSON_HEADING);
+  if (start === -1) return 0;
+  let count = 0;
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === '') continue;
+    if (!line.startsWith('- [')) break;
+    if (line.startsWith('- [ ]')) count++;
+  }
+  return count;
+}
+
 // Returns the list of reasons the PR is not ready; it is ready only when that list is empty. Unverified findings below
 // high are not reasons: they are listed for the lead to check by hand, since a wrong quote should not block a good
 // change. Unverified critical and high findings do block: failing closed on the findings that matter means a real one
@@ -140,6 +155,8 @@ export function readiness(facts) {
       reasons.push(`${v.role}: changes verdict with no critical or high finding, check its findings and run the pass again`);
     }
   }
+  const left = untickedForPerson(pr.body);
+  if (left) reasons.push(`${left} finding(s) left for a person, not ticked in the pull request`);
   return { ready: reasons.length === 0, reasons };
 }
 
@@ -217,7 +234,7 @@ async function main() {
   }
   const repo = resolve(arg('repo') ?? run('git', ['rev-parse', '--show-toplevel'], process.cwd()).trim());
   const head = run('git', ['rev-parse', 'HEAD'], repo).trim();
-  const view = JSON.parse(run('gh', ['pr', 'view', n, '--json', 'mergeable,isDraft,headRefOid'], repo));
+  const view = JSON.parse(run('gh', ['pr', 'view', n, '--json', 'mergeable,isDraft,headRefOid,body'], repo));
 
   // Only tracked files count: untracked scratch files do not change what the review read from git.
   const dirty = run('git', ['status', '--porcelain', '--untracked-files=no'], repo).trim() !== '';
@@ -229,7 +246,7 @@ async function main() {
   }
   const result = readiness({
     checks: ciChecks(n, repo),
-    pr: { mergeable: view.mergeable, isDraft: view.isDraft, headRefOid: view.headRefOid },
+    pr: { mergeable: view.mergeable, isDraft: view.isDraft, headRefOid: view.headRefOid, body: view.body },
     localHead: head,
     dirty,
     verdicts,
