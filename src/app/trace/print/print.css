@@ -1,0 +1,56 @@
+.trace-charts.analysis-print {
+  --bg: #ffffff; --panel-solid: #eef1f5; --white: #111827; --dim: #4b5563; --line: #d1d5db; --line-soft: #dfe4ea;
+  --error: #c81e1e; --live-error: #c81e1e; --live-done: #15803d; --live-run: #0f7490; --warn: #b45309;
+  --amber: #111827; --orange: #c2410c; --plate: #111827;
+  --cost-orange: #b8500f; --cost-cyan: #0f7490; --cost-pink: #b03060; --cost-violet: #6d42b5; --cost-yellow: #8a6400;
+  --ui: 'Rajdhani', sans-serif; --display: 'Orbitron', sans-serif;
+  position: static; display: block; overflow: visible;
+  width: 182mm; margin: 0 auto; container: analysis / inline-size;
+  background: var(--bg); color: var(--white); font: 500 10pt/1.4 var(--ui);
+}
+
+.analysis-print * { cursor: default; }
+
+.analysis-print .mark:hover,
+.analysis-print .mark:focus-visible {
+  filter: none;
+  outline: 0;
+}
+
+.analysis-print .dim { color: var(--dim); }
+
+.analysis-print .title {
+  font: 600 11px/1 var(--display); letter-spacing: 0.22em; color: var(--orange); text-transform: uppercase;
+}
+
+.analysis-print button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left;
+}
+
+.analysis-print .row:hover,
+.analysis-print .row:focus-visible,
+.analysis-print .row:hover .show,
+.analysis-print .row:focus-visible .show {
+  background: none;
+  text-decoration: none;
+}
+
+.analysis-print .lib-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px;
+}
+
+.analysis-print .lib-stats div { min-width: 0; }
+.analysis-print .lib-stats dt { font: 600 8px var(--display); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+.analysis-print .lib-stats dd { margin: 2px 0 0; font: 700 18px var(--mono); color: var(--amber); white-space: nowrap; }
+
+.analysis-print .card,
+.analysis-print .head,
+.analysis-print .tile {
+  break-inside: avoid;
+}
+
+.analysis-print h1,
+.analysis-print h2,
+.analysis-print h3 {
+  break-after: avoid;
+}

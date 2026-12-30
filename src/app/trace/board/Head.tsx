@@ -18,15 +18,17 @@ interface HeadProps {
   onPick: (events: TraceEvent[]) => void;
   onNode: (node: string) => void;
   tower: TowerShape | undefined;
+  print?: boolean;
 }
 
 /** The head of the board: the job's verdict on the left, what to improve on the right. */
-export function Head({ job, phases, partial, comparison, onPick, onNode, tower }: HeadProps) {
+export function Head({ job, phases, partial, comparison, onPick, onNode, tower, print }: HeadProps) {
   const [more, setMore] = useState(false);
   const word = headline(job, comparison);
   const items = openItems(job);
   const improve = improvements(phases);
-  const shown = more ? improve : improve.slice(0, SHOWN);
+  const full = print || more;
+  const shown = full ? improve : improve.slice(0, SHOWN);
   const numbered = job.job !== undefined && /^\d+$/.test(job.job);
   return (
     <section className="head" aria-label="Answers">
@@ -63,14 +65,14 @@ export function Head({ job, phases, partial, comparison, onPick, onNode, tower }
                   <b>{item.text}</b>
                 )}
                 <p className="dim">{item.why}</p>
-                {item.node !== undefined && hasNode(tower, item.node) && (
+                {!print && item.node !== undefined && hasNode(tower, item.node) && (
                   <button className="link" onClick={() => onNode(item.node!)}>Open {item.node} in the tower</button>
                 )}
               </li>
             ))}
           </ol>
         )}
-        {!more && improve.length > SHOWN && <button className="link" onClick={() => setMore(true)}>Show {improve.length - SHOWN} more</button>}
+        {!full && improve.length > SHOWN && <button className="link" onClick={() => setMore(true)}>Show {improve.length - SHOWN} more</button>}
       </div>
     </section>
   );

@@ -1,11 +1,5 @@
 /* The document page: white paper, dark text, the accent for headings and rules only. Print-first; readable on screen. */
 
-:root {
-  --paper: #ffffff; --ink: #111827; --muted: #4b5563; --accent: #c2410c; --rule: #e5e7eb; --zebra: #f8fafc;
-  --sans: "Rajdhani", "Segoe UI", system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, monospace;
-}
-
 /*
  * Page frame: the running header and the footer are CSS margin boxes, which repeat on every page inside the
  * margin and never overlap the content. Chrome prints them for portrait and landscape pages alike. The
@@ -48,15 +42,6 @@
   }
   @bottom-left { content: var(--doc-footer, ""); font: 8.5pt var(--sans); color: var(--muted); }
   @bottom-right { content: counter(page) " / " counter(pages); font: 8.5pt var(--mono); color: var(--muted); }
-}
-
-html, body { background: var(--paper); color: var(--ink); margin: 0; }
-
-body {
-  font: 10pt/1.5 var(--sans);
-  font-weight: 500;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
 }
 
 .doc { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; }
