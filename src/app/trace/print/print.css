@@ -36,9 +36,12 @@
 }
 
 .analysis-print > .mark { font-size: 14pt; }
-.analysis-print > .mark .mark-icon { width: 7mm; height: 7mm; }
+.analysis-print > .mark .mark-icon { display: block; color: var(--accent); width: 7mm; height: 7mm; }
 .analysis-print .mark-word { font: 800 1em/1 var(--display); letter-spacing: 0.16em; white-space: nowrap; }
 .analysis-print .mark-word b { color: var(--accent); font-weight: 800; }
+
+main.doc-message { max-width: 880px; margin: 0 auto; padding: 48px 16px 64px; }
+@media print { main.doc-message { max-width: none; margin: 0; padding: 48px 0 0; } }
 
 .analysis-print .paper-lines p { margin: 0; }
 
