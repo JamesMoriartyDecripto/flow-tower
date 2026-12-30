@@ -2,9 +2,12 @@
 
 What is in flight and what comes next. Where code lives: [docs/architecture.md](docs/architecture.md); source of truth: **[GitHub issues](https://github.com/JamesMoriartyDecripto/flow-tower/issues)**.
 
-## Before the next release
+## v0.25.0 — 2026-12-30
 
-- **#11**: the package and its workflow are ready; v0.25.0 is the first release on npm. Once: the maintainer names the workflow `npm.yml` and the environment `npm` as trusted publisher on npmjs.com, and deprecates the placeholder `0.0.1` after the first version is public.
+- [Release report](examples/release-auditor/reports/v0.25.0.md). Flow Tower on npm (#11), the Analysis of a job as a PDF (#574), readable texts in Trace (#580), and an unattended squad runner that costs less and goes on when one finding needs a person (#559).
+- **After updating a checkout, restart every server.** Refresh the squad of other projects with `squad init <project> --force`: it keeps their skills, `squad.json`, tower and role cards.
+- **npm:** the maintainer names the workflow `npm.yml` and the environment `npm` as trusted publisher on npmjs.com, once, before the tag. After the first version is public, `0.0.1` is deprecated.
+- **Next:** what is left of #559, then #540 (every panel resizes and shrinks in the same way) and #542 (the voice reads and uses every control).
 
 ## v0.24.0 — 2026-12-29
 

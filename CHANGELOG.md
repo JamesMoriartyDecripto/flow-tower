@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-30
+
 ### Added
 
 - Flow Tower on npm (#11): `npm install -g flow-tower` gives the `flow-tower` command without a clone, and `npx flow-tower <command>` tries it without installing. The package has the examples, the skills and the squad, so `copy`, `install-skill` and `squad init` work from it. PDFs need Playwright installed beside it, and the command says so. Every GitHub release is staged on npm with the same number, from a workflow that holds no npm token, and goes public when the maintainer approves it.
@@ -800,7 +802,8 @@ First release.
 - Live mode update loop (useSyncExternalStore tearing on an in-place-mutated store) and a dashed line that recompiled its shader on every render.
 - Inspector and HUD text overlaps: chips under the close button, long table keys, validation panel over the inspector, layer list over the legend.
 
-[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.21.0...v0.22.0
