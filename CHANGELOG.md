@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+
+- The judge of the unattended squad runner costs about half (#559). It gets the change and the files the findings name in one request, instead of reading them one by one, and asks at most once for what it was not shown. Five recorded rounds went from $2.51 to about $1.21, with 35 of 41 decisions the same and five of the other six on the careful side. `pack.mjs --role lead-judge` and `run.mjs --oneshot --session --then` do the same by hand.
+
 ## [0.24.0] - 2026-12-29
 
 ### Added

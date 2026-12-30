@@ -69,7 +69,7 @@ agents:
     model: google/gemini-4-carbon
     harness: { provider: openrouter, runner: run.mjs, mode: oneshot, read_only: true }
     files: [roles/lead-judge.md]
-    meta: { why: "18/18 keep/drop decisions on real review findings in the #447 benchmark (Sonnet 5.5: 15/18, one critical finding dropped); reading the code by itself, a round cost 29 to 68 cents. It now gets the code in the request, and what it still asks for in the same conversation, so the provider reads the first part from its cache (#559)" }
+    meta: { why: "18/18 keep/drop decisions on real review findings in the #447 benchmark (Sonnet 5.5: 15/18, one critical finding dropped); reading the code by itself, a round cost 29 to 68 cents. It now gets the code in the request, and what it still asks for in the same conversation, so the provider reads the first part from its cache: five recorded rounds cost about 1.21 USD instead of 2.51, with 35 of 41 decisions the same and five of the other six from drop to keep (#559)" }
   researcher:
     runtime: laptop
     name: Researcher
