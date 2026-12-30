@@ -1,12 +1,14 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 
 const WINDOWS = process.platform === 'win32';
+const shellWord = (word) => (WINDOWS && word.includes(' ') ? `"${word}"` : word);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REQUIRED = [
   'lib/cli/validate.js',
@@ -37,7 +39,7 @@ export function shipProblems(files, tracked) {
 }
 
 function run(file, args, cwd, env) {
-  const r = spawnSync(file, args, { cwd, env, encoding: 'utf8', shell: WINDOWS, timeout: 180_000 });
+  const r = spawnSync(shellWord(file), args.map(shellWord), { cwd, env, encoding: 'utf8', shell: WINDOWS, timeout: 180_000 });
   return { status: r.status, stdout: r.stdout ?? '', text: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
 
@@ -71,7 +73,7 @@ async function waitForAnswer(url, ms = 60_000) {
 async function openApp(bin, work, env) {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const server = spawn(bin, ['a.tower.yaml', '--no-open', '--port', String(port)], { cwd: work, env, shell: WINDOWS, stdio: 'ignore' });
+  const server = spawn(shellWord(bin), ['a.tower.yaml', '--no-open', '--port', String(port)], { cwd: work, env, shell: WINDOWS, stdio: 'ignore' });
   try {
     await waitForAnswer(`${base}/api/workspace`);
     const problems = [];
@@ -98,6 +100,7 @@ async function openApp(bin, work, env) {
 }
 
 async function main() {
+  const { values } = parseArgs({ options: { out: { type: 'string' } } });
   const tmp = mkdtempSync(join(tmpdir(), 'flow tower pack '));
   const home = join(tmp, 'home folder');
   const work = join(tmp, 'work folder');
@@ -171,6 +174,10 @@ async function main() {
       must(run(bin, ['emit', '--kind', 'custom', '--url', 'http://127.0.0.1:1'], work, env), 'emit');
     });
     await step('the app opens and shows an emitted event', () => openApp(bin, work, env));
+    if (!failures && values.out) {
+      mkdirSync(resolve(values.out), { recursive: true });
+      copyFileSync(tarball, join(resolve(values.out), basename(tarball)));
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

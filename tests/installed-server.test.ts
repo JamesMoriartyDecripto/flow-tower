@@ -35,6 +35,18 @@ describe('installedAssets (#11: the style sheets and fonts beside an installed p
     expect(installedAssets(pkgRoot)).toEqual(ASSET_PACKAGES.map((name) => join(nodeModules, name)));
   });
 
+  it('leaves out an asset package that is missing', () => {
+    const lonely = mkdtempSync(join(tmpdir(), 'flow-tower-lonely-'));
+    try {
+      const lonelyPkg = join(lonely, 'node_modules', 'flow-tower');
+      writePackage(lonelyPkg, 'flow-tower', '0.9.1');
+      writePackage(join(lonely, 'node_modules', 'katex'), 'katex', '1.0.0');
+      expect(installedAssets(lonelyPkg)).toEqual([join(lonely, 'node_modules', 'katex')]);
+    } finally {
+      rmSync(lonely, { recursive: true, force: true });
+    }
+  });
+
   it('lists none for a checkout', () => {
     expect(installedAssets(join(root, 'checkout', 'flow-tower'))).toEqual([]);
   });

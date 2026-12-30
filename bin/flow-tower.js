@@ -11,7 +11,7 @@ import { withStreamSession } from './stream-context.js';
 import { localServerUrl, recordLocalServer } from './local-server.js';
 import { psCommand, stopCommand } from './server-commands.js';
 import { findTsCommand, runTsCommand } from './commands.js';
-import { isNpxCopy, tsScript } from './ts-script.js';
+import { isInstalled, isNpxCopy, tsScript } from './ts-script.js';
 import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
 import { cliName, npxRefusal, shellPath } from './cli-name.js';
@@ -167,8 +167,8 @@ or have them run "node ${join(pkgRoot, 'bin', 'flow-tower.js')} guide" and follo
   const target = join(base, ...skills, 'flow-tower');
   mkdirSync(dirname(target), { recursive: true });
   cpSync(join(pkgRoot, 'skills', 'flow-tower'), target, { recursive: true });
-  // The package is not on npm: bake the absolute CLI path into the installed skill,
-  // and ship the procedure next to it so its links work outside the repo.
+  // The absolute CLI path baked into the installed skill runs without flow-tower on PATH,
+  // and the procedure ships next to it so its links work outside the repo.
   const cli = `node ${join(pkgRoot, 'bin', 'flow-tower.js')}`;
   const skillFile = join(target, 'SKILL.md');
   writeFileSync(

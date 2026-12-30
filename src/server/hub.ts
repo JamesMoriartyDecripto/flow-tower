@@ -10,8 +10,9 @@ import { installedFromEnv, isViewerRequest } from './viewer-assets.ts';
  * tailscale serve / any proxy forwarding to it), a remote request must be checked before it reaches a
  * route: it may ingest events with a token, may read the UI (and the files of a shared library tower) only
  * when its tailnet identity is a viewer, and may touch nothing else. A viewer may load only the app's own
- * assets and the read routes (see viewer-assets.ts), not the rest of the checkout (#287). Voice and raw host
- * reads (/@fs) are refused outright; a file read is confined by serveFile to the shared library folder, secrets excluded.
+ * assets and the read routes (see viewer-assets.ts), not the rest of the checkout (#287). Voice is refused
+ * outright, and /@fs is judged by viewer-assets.ts, which allows only the style sheets, fonts and Vite cache of an
+ * installed copy. A file read is confined by serveFile to the shared library folder, secrets excluded.
  */
 export interface HubOptions {
   hub: boolean;
@@ -52,8 +53,8 @@ export function normalizePath(raw: string): string {
 const isIngest = (method: string | undefined, path: string) =>
   method === 'POST' && (path === '/api/events' || path === '/api/heartbeat' || /^\/v1\/(logs|metrics|traces)\/?$/.test(path));
 
-/** Routes a remote viewer must never reach, whatever the method: /api/voice drives the mic. /api/file is NOT here: a viewer may read a file of a shared library tower (serveFile confines
- * it to the library folder and refuses secrets), which is what the command center is for. Vite's /@fs is judged by isViewerRequest. */
+/** Routes a remote viewer must never reach, whatever the method: /api/voice drives the mic. /api/file is not here:
+ * a viewer may read a shared library file (serveFile confines it to that folder). /@fs is judged by isViewerRequest. */
 const SENSITIVE = /^\/api\/(voice)(\/|\.|$)/;
 const isSensitive = (path: string) => SENSITIVE.test(path);
 

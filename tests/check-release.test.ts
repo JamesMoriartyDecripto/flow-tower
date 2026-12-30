@@ -49,20 +49,40 @@ describe('releaseProblems (#11)', () => {
 describe('npm.yml (#11)', () => {
   const text = readFileSync(new URL('../.github/workflows/npm.yml', import.meta.url), 'utf8');
   const workflow = parse(text);
-  const job = workflow.jobs.publish;
-  const runs = job.steps.map((s: { run?: string }) => s.run ?? '');
+  const build = workflow.jobs.build;
+  const publish = workflow.jobs.publish;
+  const jobs = [build, publish];
+  const runs = jobs.flatMap((job) => job.steps.map((s: { run?: string }) => s.run ?? ''));
+  const uses = jobs.flatMap((job) => job.steps.map((s: { uses?: string }) => s.uses).filter(Boolean));
 
   it('names no secret', () => {
     expect(text).not.toContain('secrets.');
   });
 
-  it('grants only contents: read and id-token: write', () => {
-    expect(workflow.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+  it('grants only contents: read to the workflow', () => {
+    expect(workflow.permissions).toEqual({ contents: 'read' });
   });
 
-  it('publishes with npm stage, never npm publish', () => {
-    expect(runs).toContain('npm stage publish --access public');
+  it('gives id-token: write to publish alone, and publish no permission but that', () => {
+    expect(publish.permissions).toEqual({ 'id-token': 'write' });
+    expect(build.permissions).toBeUndefined();
+  });
+
+  it('publishes with npm stage from the built tarball, never npm publish', () => {
+    expect(runs).toContain('npm stage publish ./package/*.tgz --access public --ignore-scripts');
     expect(runs.some((r: string) => /\bnpm publish\b/.test(r))).toBe(false);
+  });
+
+  it('runs no checkout, npm ci or repository script in publish', () => {
+    const uses = publish.steps.map((s: { uses?: string }) => s.uses ?? '');
+    expect(uses.some((u: string) => u.startsWith('actions/checkout'))).toBe(false);
+    const runs = publish.steps.map((s: { run?: string }) => s.run ?? '');
+    expect(runs.some((r: string) => r.includes('npm ci') || r.includes('node scripts'))).toBe(false);
+  });
+
+  it('checks that the tagged commit is on main before it builds', () => {
+    const run = build.steps.map((s: { run?: string }) => s.run ?? '');
+    expect(run).toContain('git merge-base --is-ancestor HEAD origin/main');
   });
 
   it('keeps every ${{ }} out of a run line', () => {
@@ -70,12 +90,11 @@ describe('npm.yml (#11)', () => {
   });
 
   it('pins every action to a 40-character commit', () => {
-    const uses = job.steps.map((s: { uses?: string }) => s.uses).filter(Boolean);
     expect(uses.length).toBeGreaterThan(0);
     for (const u of uses) expect(u).toMatch(/@[0-9a-f]{40}$/);
   });
 
-  it('skips a prerelease', () => {
-    expect(job.if).toContain('prerelease == false');
+  it('skips a prerelease in build', () => {
+    expect(build.if).toContain('prerelease == false');
   });
 });

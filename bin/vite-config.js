@@ -11,7 +11,9 @@ const INSTALLED_ASSET_PACKAGES = ['@fontsource/jetbrains-mono', '@fontsource/orb
 export function installedAssets(pkgRoot) {
   if (!isInstalled(pkgRoot)) return [];
   const requireFromPkg = createRequire(join(pkgRoot, 'package.json'));
-  return INSTALLED_ASSET_PACKAGES.map((name) => dirname(requireFromPkg.resolve(`${name}/package.json`)));
+  return INSTALLED_ASSET_PACKAGES.flatMap((name) => {
+    try { return [dirname(requireFromPkg.resolve(`${name}/package.json`))]; } catch { return []; }
+  });
 }
 
 function writable(dir) {
