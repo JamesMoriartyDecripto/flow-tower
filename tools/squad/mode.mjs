@@ -9,8 +9,8 @@ export function pickMode({ role, flags, pace }) {
   const { oneshot, batch, loop } = flags;
   if (role !== 'reviewer' && role !== 'security' && role !== 'lead-judge' && (oneshot || batch)) {
     throw new Error(role === 'coder'
-      ? 'the coder needs tools: --oneshot/--batch are for reviewer, security and lead-judge, --batch for reviewer and security'
-      : `${role} needs tools: --oneshot/--batch are for reviewer, security and lead-judge, --batch for reviewer and security`);
+      ? 'the coder needs tools: --oneshot is for reviewer, security and lead-judge, --batch for reviewer and security'
+      : `${role} needs tools: --oneshot is for reviewer, security and lead-judge, --batch for reviewer and security`);
   }
   if ([oneshot, batch, loop].filter(Boolean).length > 1) {
     throw new Error('--oneshot, --batch and --loop are exclusive');

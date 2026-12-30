@@ -10,7 +10,7 @@ describe('pickMode', () => {
 
   it('the coder with --oneshot throws, since it needs its tools', () => {
     expect(() => pickMode({ role: 'coder', flags: { ...NONE, oneshot: true }, pace: undefined }))
-      .toThrow('the coder needs tools: --oneshot/--batch are for reviewer, security and lead-judge, --batch for reviewer and security');
+      .toThrow('the coder needs tools: --oneshot is for reviewer, security and lead-judge, --batch for reviewer and security');
   });
 
   it('the coder with --loop is accepted and is the loop', () => {

@@ -117,7 +117,7 @@ describe('squad --oneshot and --batch', () => {
     seen = [];
     const r = await run(['--role', 'coder', '--oneshot', ...args], {}, ledger);
     expect(r.code).toBe(1);
-    expect(r.stderr).toContain('the coder needs tools: --oneshot/--batch are for reviewer, security and lead-judge, --batch for reviewer and security');
+    expect(r.stderr).toContain('the coder needs tools: --oneshot is for reviewer, security and lead-judge, --batch for reviewer and security');
     expect(seen).toHaveLength(0);
   });
 
