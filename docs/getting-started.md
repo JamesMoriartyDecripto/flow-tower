@@ -12,8 +12,8 @@ npm install -g flow-tower    # the flow-tower command, in every folder
 flow-tower dev-squad         # opens an example by its name
 ```
 
-`npx flow-tower <command>` runs it without installing. That copy is temporary, so `install-skill`, `hooks install`
-and `service install`, which write files that point to Flow Tower, ask you to install it first.
+`npx flow-tower <command>` runs it without installing. That copy is temporary, so `install-skill`, `hooks install`,
+`service install` and `squad init`, which write files that point to Flow Tower, ask you to install it first.
 
 PDFs (`export --pdf`, `report`) also need Playwright and its browser:
 `npm install -g @playwright/test`, then `npx playwright install chromium`.
@@ -114,7 +114,7 @@ project). Then adapt names, layers and nodes to your system.
 **Try it live without wiring anything.** With the tower open, run the simulator against it:
 
 ```bash
-cd $FT && npm run simulate -- single-agent     # substring of the tower's name or file; Ctrl-C to stop
+cd ~/flow-tower && npm run simulate -- single-agent   # from a clone: part of the tower's name or file; Ctrl-C to stop
 # a tower on another port: npm run simulate -- single-agent --url http://127.0.0.1:5318
 ```
 
@@ -185,9 +185,9 @@ The squad that writes this repo's code (a cheap coder, a reviewer and a security
 families, your coding agent as the lead) runs on any git project with an [OpenRouter](https://openrouter.ai) key:
 
 ```bash
-node $FT/bin/flow-tower.js squad init ~/my-project     # copies the runner into tools/squad/, detects squad.json
-node $FT/bin/flow-tower.js squad key                   # your OpenRouter key, hidden input, kept in the user folder
-node $FT/bin/flow-tower.js install-skill               # the flow-tower-squad skill for your agent
+flow-tower squad init ~/my-project     # copies the runner into tools/squad/, detects squad.json
+flow-tower squad key                   # your OpenRouter key, hidden input, kept in the user folder
+flow-tower install-skill               # the flow-tower-squad skill for your agent
 git -C ~/my-project add tools/squad .gitignore && git -C ~/my-project commit -m "chore: add the dev squad"
 ```
 
