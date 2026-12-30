@@ -7,7 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Changed
 
-- The judge of the unattended squad runner costs about half (#559). It gets the change and the files the findings name in one request, instead of reading them one by one, and asks at most once for what it was not shown. Five recorded rounds went from $2.51 to about $1.21, with 35 of 41 decisions the same and five of the other six on the careful side. `pack.mjs --role lead-judge` and `run.mjs --oneshot --session --then` do the same by hand.
+- The judge of the unattended squad runner costs less (#559). It gets the change and the files the findings name in one request, instead of reading them one by one, and asks at most once for what it was not shown. Five recorded rounds, replayed once with an empty cache, cost $1.58 instead of $2.51; 36 of 41 decisions were the same, and four of the other five kept a finding that was dropped before.
+- The texts of a call in Trace are readable (#580). A JSON input is shown as YAML, with a document inside it line by line, and an answer keeps its line breaks and indentation. Long texts wrap and scroll inside their own block, and "Show the exact text" can be undone.
+
+### Fixed
+
+- In Trace, opening a second call of the same run shows its own texts, not those of the call before, and the details scroll to it (#580).
 
 ## [0.24.0] - 2026-12-29
 
