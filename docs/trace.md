@@ -46,6 +46,15 @@ The buttons at the top go to a section. A chart with nothing to show is not ther
 
 The page follows the range, the hidden roles and the search of the time bar, except how the job ended, which speaks of the whole job. It follows the browser's zoom, and goes from two columns to one as its frame gets narrower.
 
+### As a PDF
+
+**PDF**, at the top of Analysis, downloads the page on white A4 sheets, to send to someone who does not have Flow Tower. It holds the charts and figures on screen, for the same range, hidden roles and search. When that is only part of the job, the first page says which part.
+
+- **Left out**: prompts, answers, tool results, check logs and All the data. File names, reports and objections can appear, so read it before you send it outside the team.
+- **On paper a chart can hold less**: the files chart shows the last phases that fit the sheet, and says how many it leaves out.
+- **It is printed by this server**, for this machine only and one PDF at a time. It needs the browser of `npx playwright install chromium`; without one, **Print view** opens the same pages with the browser's print dialog.
+- **A job opened from a `.tower` file** always uses the print dialog, in a new tab. It passes from tab to tab inside the browser, and the server gets nothing.
+
 ## Keys
 
 | Key | Action |
