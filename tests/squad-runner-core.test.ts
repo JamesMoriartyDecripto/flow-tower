@@ -364,16 +364,23 @@ describe('workIssue', () => {
     expect(titles[0].endsWith(' (#91)')).toBe(true);
   });
 
-  it('stops a fix round whose kept finding names a sensitive file', async () => {
+  it('leaves a kept finding that names a sensitive file for a person, with no fix task for it', async () => {
     const review = { findings: [{ file: 'src/auth/session.ts:3', what: 'bug', why: 'x', fix: 'y' }] };
-    const { deps, calls } = fakeDeps({}, {
+    const written: string[] = [];
+    const { deps } = fakeDeps({
+      writeTasks: async (_p: string, _n: number, files: { name: string; text: string }[]) => {
+        for (const f of files) written.push(f.text);
+        return '/wt/tasks';
+      },
+    }, {
       triage: [triageFull],
       architect: [fence(PLAN)],
       'lead-judge': [fence({ R1: { decision: 'keep', reason: 'real' } })],
+      verifier: ['PASS'],
     }, [{ ok: true, review, security: { findings: [] } }]);
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
-    expect(calls).toContain('fail:sensitive area in a fix round: a person must lead this issue');
-    expect(calls.some((c) => c.startsWith('writeTasks:91-review-fixes'))).toBe(false);
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(written.some((t) => t.includes('fix the kept review findings'))).toBe(false);
+    expect(written.find((t) => t.includes('For a person before the merge:'))).toContain('- [ ] R1 (`src/auth/session.ts:3`): bug');
   });
 
   it('stops a plan that names a sensitive file, with the plan sign-off reason', async () => {

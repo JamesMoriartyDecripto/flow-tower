@@ -138,12 +138,17 @@ function sensitivePlan(plan) {
 const planComment = (plan, heading = 'Plan:') => [heading, ...plan.criteria.map((c) => `- criterion: ${c}`),
   ...plan.steps.map((s, i) => `${i + 1}. ${s.title}`)].join('\n');
 
-// Open findings are the kept ones left after the last fix round; the section is omitted when there are none.
+// Open findings are the kept ones the fix rounds did not fix; the ones for a person come first, under their own heading.
 function prBody(issue, plan, dropped, open, spend) {
-  const openLines = open.length
-    ? ['', 'Open findings (after the last fix round):', ...open.map((o) => `- ${o.id} (\`${o.file}\`): ${o.what}`)]
+  const person = open.filter((o) => o.person);
+  const others = open.filter((o) => !o.person);
+  const personLines = person.length
+    ? ['', 'For a person before the merge:', ...person.map((o) => `- [ ] ${o.id} (\`${o.file}\`): ${o.what}`)]
     : [];
-  return [`Refs #${issue.number}`, '', 'Plan:', ...plan.criteria.map((c) => `- ${c}`), '',
+  const openLines = others.length
+    ? ['', 'Open findings (after the last fix round):', ...others.map((o) => `- ${o.id} (\`${o.file}\`): ${o.what}`)]
+    : [];
+  return [`Refs #${issue.number}`, ...personLines, '', 'Plan:', ...plan.criteria.map((c) => `- ${c}`), '',
     'Dropped findings:', ...(dropped.length ? dropped.map((d) => `- ${d.id} (\`${d.file}\`): ${d.reason}`) : ['- none']),
     ...openLines, '', `Spend: $${spend}`, ''].join('\n');
 }
@@ -310,7 +315,9 @@ export async function workIssue(issue, deps, limits) {
       branch: wt.branch, base: 'main', title: prTitle(issue), bodyFile: join(bodyDir, 'PR_BODY.md'),
     });
     const g = await deps.gate(wt.path, url);
-    await gh.comment(n, `Draft PR: ${url}\n\n${g.text}`);
+    const left = open.filter((o) => o.person).length;
+    const notReady = left ? [`NOT READY: ${left} finding(s) left for a person, listed first in the pull request`] : [];
+    await gh.comment(n, [`Draft PR: ${url}`, ...notReady, '', g.text].join('\n'));
     await deps.clearRun(n);
     await gh.done(n);
     return 'pr';
