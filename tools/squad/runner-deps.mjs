@@ -110,26 +110,27 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
     return file;
   }
 
-  // The files of one pack, as pack.mjs takes them: only concrete, existing, regular files inside the checkout.
-  function packArgs(name, briefFile, cwd, issue, files, extra) {
-    const kept = files.filter((p) => isConcreteFile(p) && existsSync(join(cwd, p)) && !isNotRegular(join(cwd, p)));
-    return [join(runner, 'pack.mjs'), '--role', name, '--issue', String(issue), '--repo', cwd,
-      '--base', 'origin/main', '--max-kb', '200', '--brief', briefFile, ...(kept.length ? ['--files', kept.join(',')] : []), ...extra];
+  function usableFiles(cwd, files) {
+    return files.filter((p) => isConcreteFile(p) && existsSync(join(cwd, p)) && !isNotRegular(join(cwd, p)));
+  }
+
+  function packOutput(name, briefFile, cwd, issue, files, extra) {
+    const kept = usableFiles(cwd, files);
+    const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(issue), '--repo', cwd,
+      '--base', 'origin/main', '--max-kb', '200', '--brief', briefFile, ...(kept.length ? ['--files', kept.join(',')] : []), ...extra],
+    { env: envWithoutKey() });
+    return packed.status === 0 ? packed.stdout : null;
   }
 
   function packedTask(name, briefFile, cwd, issue, pack) {
-    const packed = exec('node', packArgs(name, briefFile, cwd, issue, pack.files, []), { env: envWithoutKey() });
-    if (packed.status !== 0) return null;
-    return freshTask(name, packed.stdout);
+    const packed = packOutput(name, briefFile, cwd, issue, pack.files, []);
+    return packed === null ? null : freshTask(name, packed);
   }
 
-  // Each follow-up's ask is the ask alone when it names no usable file, else the ask with the files it names, packed the same way.
   function followUpAsks(name, cwd, issue, then) {
     return then.map(({ ask, files }) => {
-      if (!files.some((p) => isConcreteFile(p) && existsSync(join(cwd, p)) && !isNotRegular(join(cwd, p)))) return ask;
-      const askFile = freshTask(name, ask);
-      const packed = exec('node', packArgs(name, askFile, cwd, issue, files, ['--files-only']), { env: envWithoutKey() });
-      return packed.status === 0 ? packed.stdout : null;
+      if (usableFiles(cwd, files).length === 0) return ask;
+      return packOutput(name, freshTask(name, ask), cwd, issue, files, ['--files-only']);
     });
   }
 

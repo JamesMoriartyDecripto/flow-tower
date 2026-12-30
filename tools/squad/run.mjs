@@ -27,7 +27,6 @@ import { callData, configHash, findingId, openTrace, towerName } from './trace.m
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
-// A --then file is a JSON list of { said, ask } with two non-empty strings each; anything else is null.
 function readFollowUps(path) {
   let list;
   try { list = JSON.parse(readFileSync(path, 'utf8')); } catch { return null; }
@@ -107,7 +106,6 @@ try {
   picked = pickMode({ role, flags: { oneshot: argv.includes('--oneshot'), batch: argv.includes('--batch'), loop: argv.includes('--loop') }, pace: env.SQUAD_PACE });
 } catch (e) { console.error(e.message); exit(1); }
 const { mode, why } = picked;
-// --session and --then shape one request, so they need --oneshot. Checked before any key is read.
 if ((argv.includes('--session') || argv.includes('--then')) && !argv.includes('--oneshot')) { console.error('--session and --then need --oneshot'); exit(1); }
 const followUps = argv.includes('--then') ? readFollowUps(arg('then')) : [];
 if (followUps === null) { console.error(`--then needs a JSON list of {said, ask} strings: ${arg('then') ?? 'no file given'}`); exit(1); }

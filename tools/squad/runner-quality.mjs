@@ -8,8 +8,6 @@ export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead 
 const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
 const REPEAT_RULE = 'Raise one of them again only with evidence the earlier one did not have, and say in why what is new.';
 
-// The answer's text comes back with its parse, so the next request can hold it as the judge's own words. An empty said means
-// no answer came back (the run failed or its text is empty), and nothing is added to the conversation then.
 async function askJudge(deps, ids, req, path, n, mayOpen) {
   const r = await deps.role('lead-judge', req.prompt, path, n, { files: req.files, session: req.session, then: req.then });
   return r.ok && r.text ? { ...parseJudgement(r.text, ids, { mayOpen }), said: r.text } : { ok: false, said: '', error: 'the run failed' };
