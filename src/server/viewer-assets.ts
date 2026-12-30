@@ -29,6 +29,7 @@ const NODE_MODULES_PREFIX = '/node_modules/';
 /** Style sheets and fonts under node_modules (@fontsource, katex): nothing else there is a viewer's business. */
 const NODE_MODULES_ASSET_EXTS = ['.css', '.woff', '.woff2', '.ttf', '.otf', '.eot'];
 const FONT_EXTS = ['.woff', '.woff2', '.ttf', '.otf', '.eot'];
+const DEPS_EXTS = ['.js', '.css', '.map'];
 /** Query keys the app itself sends: a version stamp, a hot-reload timestamp and the document page's import. */
 const ALLOWED_KEYS = new Set(['v', 't', 'import']);
 
@@ -68,7 +69,7 @@ function isViteClientModule(path: string, installed: InstalledAssets): boolean {
 function isInstalledAsset(path: string, installed: InstalledAssets): boolean {
   const inFolder = (folder: string) => path.startsWith(`${fsFolder(folder)}/`);
   if (installed.assets.some((folder) => inFolder(folder) && endsWithAny(path, NODE_MODULES_ASSET_EXTS))) return true;
-  return installed.cacheDir !== undefined && path.startsWith(`${fsFolder(installed.cacheDir)}/deps/`);
+  return installed.cacheDir !== undefined && path.startsWith(`${fsFolder(installed.cacheDir)}/deps/`) && endsWithAny(path, DEPS_EXTS);
 }
 
 /**

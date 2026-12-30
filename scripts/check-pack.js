@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -76,30 +77,52 @@ async function waitForAnswer(url, headers, ms = 60_000) {
   }
 }
 
-async function withServer(bin, args, work, env, headers, fn) {
+async function withServer(cli, args, work, env, headers, fn) {
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const server = spawn(shellWord(bin), [...args, '--no-open', '--port', String(port)], { cwd: work, env, shell: WINDOWS, stdio: 'ignore' });
+  const server = spawn(process.execPath, [cli, ...args, '--no-open', '--port', String(port)], { cwd: work, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  const keep = (chunk) => { output = `${output}${chunk}`.slice(-2000); };
+  server.stdout.on('data', keep);
+  server.stderr.on('data', keep);
   try {
     await waitForAnswer(`${base}/api/workspace`, headers);
     return await fn(base);
+  } catch (err) {
+    err.message += `\nserver output:\n${output}`;
+    throw err;
   } finally {
-    server.kill();
+    if (server.exitCode === null && server.signalCode === null) {
+      const exited = once(server, 'exit');
+      server.kill();
+      await exited;
+    }
   }
 }
 
 async function browseApp(base, headers, during = async () => {}, remote = false) {
   const problems = [];
+  const consoleErrors = [];
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
     const page = await browser.newPage({ extraHTTPHeaders: headers });
+    page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
     page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url()}`); });
     // The hub records jobs on its own machine only, so a remote viewer is refused /api/traces by design.
     const refusedByDesign = (r) => remote && r.status() === 403 && new URL(r.url()).pathname === '/api/traces';
     page.on('response', (r) => { if (r.status() >= 400 && !refusedByDesign(r)) problems.push(`${r.status()}: ${r.url()}`); });
     await page.goto(base);
-    await page.waitForSelector('canvas', { timeout: 60_000 });
+    try {
+      await page.waitForSelector('canvas', { timeout: 60_000 });
+    } catch (err) {
+      const state = await page.evaluate(() => ({
+        webgl2: !!document.createElement('canvas').getContext('webgl2'),
+        text: document.body.innerText.slice(0, 300),
+      }));
+      err.message += `\n${[...problems, ...consoleErrors.map((c) => `console error: ${c}`)].join('\n')}\nwebgl2: ${state.webgl2}\nbody text: ${state.text}`;
+      throw err;
+    }
     await during();
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => [...document.fonts].some((f) => f.status === 'loaded'));
@@ -109,8 +132,8 @@ async function browseApp(base, headers, during = async () => {}, remote = false)
   return problems;
 }
 
-async function openApp(bin, work, env) {
-  const problems = await withServer(bin, ['a.tower.yaml'], work, env, {}, async (base) => {
+async function openApp(bin, cli, work, env) {
+  const problems = await withServer(cli, ['a.tower.yaml'], work, env, {}, async (base) => {
     const found = await browseApp(base, {}, () => must(run(bin, ['emit', '--url', base, '--kind', 'tool.start', '--tool', 'check-pack', '--message', 'check-pack ping'], work, env), 'emit --url'));
     const events = await fetch(`${base}/api/events`).then((r) => r.text());
     if (!events.includes('check-pack ping')) found.push('the emitted event is not in /api/events');
@@ -119,13 +142,13 @@ async function openApp(bin, work, env) {
   if (problems.length) throw new Error(problems.join('\n'));
 }
 
-async function remoteViewerSeesPage(bin, work, env, tmp) {
+async function remoteViewerSeesPage(cli, work, env, tmp) {
   const hubHome = join(tmp, 'hub folder');
   mkdirSync(hubHome, { recursive: true });
   writeFileSync(join(hubHome, 'config.json'), JSON.stringify({ viewers: ['viewer@example.org'] }));
   const headers = { 'tailscale-user-login': 'viewer@example.org', 'x-forwarded-for': '192.0.2.1' };
   const hubEnv = { ...env, FLOW_TOWER_HOME: hubHome, FLOW_TOWER_TOKEN: 'ft_pack_check_token' };
-  const problems = await withServer(bin, ['a.tower.yaml', '--hub'], work, hubEnv, headers, async (base) => {
+  const problems = await withServer(cli, ['a.tower.yaml', '--hub'], work, hubEnv, headers, async (base) => {
     const found = await browseApp(base, headers, undefined, true);
     const configPath = join(hubHome, 'config.json').replaceAll('\\', '/');
     const fs = await fetch(`${base}/@fs${configPath.startsWith('/') ? '' : '/'}${configPath}`, { headers });
@@ -137,13 +160,14 @@ async function remoteViewerSeesPage(bin, work, env, tmp) {
 
 async function main() {
   const { values } = parseArgs({ options: { out: { type: 'string' } } });
-  const tmp = mkdtempSync(join(tmpdir(), 'flow tower pack '));
+  const tmp = realpathSync.native(mkdtempSync(join(tmpdir(), 'flow tower pack ')));
   const home = join(tmp, 'home folder');
   const work = join(tmp, 'work folder');
   const repo = join(tmp, 'repo folder');
   const packDir = join(tmp, 'pack folder');
   const installDir = join(tmp, 'install folder');
   const bin = join(installDir, 'node_modules', '.bin', WINDOWS ? 'flow-tower.cmd' : 'flow-tower');
+  const cli = join(installDir, 'node_modules', 'flow-tower', 'bin', 'flow-tower.js');
   const env = {
     ...process.env,
     HOME: home,
@@ -215,14 +239,14 @@ async function main() {
     await step('emit to a dead url exits 0', () => {
       must(run(bin, ['emit', '--kind', 'custom', '--url', 'http://127.0.0.1:1'], work, env), 'emit');
     });
-    await step('the app opens and shows an emitted event', () => openApp(bin, work, env));
-    await step('a remote viewer of an installed hub sees the page', () => remoteViewerSeesPage(bin, work, env, tmp));
+    await step('the app opens and shows an emitted event', () => openApp(bin, cli, work, env));
+    await step('a remote viewer of an installed hub sees the page', () => remoteViewerSeesPage(cli, work, env, tmp));
     if (!failures && values.out) {
       mkdirSync(resolve(values.out), { recursive: true });
       copyFileSync(tarball, join(resolve(values.out), basename(tarball)));
     }
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
   process.exitCode = failures ? 1 : 0;
 }

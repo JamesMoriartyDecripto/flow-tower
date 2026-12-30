@@ -114,6 +114,7 @@ describe('isViewerRequest with the installed folders (#11)', () => {
     ['/@fs/opt/flow/node_modules/katex/dist/katex.min.css'],
     ['/@fs/opt/flow/node_modules/@fontsource/orbitron/files/orbitron-latin-600-normal.woff2?url'],
     ['/@fs/var/cache/flow-tower/vite/0.9.1/port-5317/deps/react.js?v=bb39b553'],
+    ['/@fs/var/cache/flow-tower/vite/0.9.1/port-5317/deps/react.js.map'],
     ['/@fs/opt/flow/node_modules/vite/dist/client/env.mjs'],
     ['/@fs/opt/flow/node_modules/vite/dist/client/client.mjs'],
   ])('allows %s', (url) => {
@@ -130,6 +131,7 @@ describe('isViewerRequest with the installed folders (#11)', () => {
     ['/@fs/opt/flow/node_modules/katex/../../../etc/passwd.css'],
     ['/@fs/opt/flow/node_modules/katex/dist/katex.js'],
     ['/@fs/var/cache/flow-tower/vite/0.9.1/port-5317/_metadata.json'],
+    ['/@fs/var/cache/flow-tower/vite/0.9.1/port-5317/deps/_metadata.json'],
     ['/@fs/opt/flow/node_modules/vite/dist/client/x.css'],
     ['/@fs/opt/flow/node_modules/vite/dist/client/sub/x.mjs'],
     ['/@fs/opt/flow/node_modules/vite/package.json'],
