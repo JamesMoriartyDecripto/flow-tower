@@ -6,7 +6,7 @@ import { usePdfDownload } from '../hud/usePdfDownload';
 import { STATIC } from '../staticData';
 import { openWithJob } from './print/handover';
 
-const TITLE = 'Download this Analysis as a PDF. No prompts, answers or tool results; file names, reports and objections can appear.';
+const TITLE = 'Download this Analysis as a PDF. No prompts, answers or tool results; file names, reports, objections and the text of your search can appear.';
 const BLOCKED = 'The browser blocked the new tab. Allow pop-ups for this page and try again.';
 
 /** What the PDF button of Analysis needs from the screen besides the job. */

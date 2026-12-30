@@ -81,6 +81,13 @@ test('nothing is cut on the printed page', async ({ page }) => {
 
   const svgOutside = await main.locator('svg text').evaluateAll((els, mainRight) => els.filter((el) => el.getBoundingClientRect().right > mainRight + 1).map((el) => el.textContent), x + width);
   expect(svgOutside, 'svg text that ends past main').toEqual([]);
+
+  const icon = await page.locator('main > .mark .mark-icon').boundingBox();
+  const word = await page.locator('main > .mark .mark-word').boundingBox();
+  expect(icon && word, 'the icon and the word of the letterhead are drawn').toBeTruthy();
+  const centre = (b: { y: number; height: number }) => b.y + b.height / 2;
+  expect(Math.abs(centre(icon!) - centre(word!)), 'icon and word share a line').toBeLessThan(4);
+  expect(icon!.x + icon!.width, 'the icon ends before the word starts').toBeLessThanOrEqual(word!.x);
 });
 
 test('the printed page is a PDF of two pages or more, with its text in fonts', async ({ page, browserName }) => {

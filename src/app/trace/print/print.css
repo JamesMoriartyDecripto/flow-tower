@@ -35,7 +35,7 @@
   text-decoration: none;
 }
 
-.analysis-print > .mark { font-size: 14pt; }
+.analysis-print > .mark { font-size: 14pt; display: inline-flex; align-items: center; gap: 0.45em; }
 .analysis-print > .mark .mark-icon { display: block; color: var(--accent); width: 7mm; height: 7mm; }
 .analysis-print .mark-word { font: 800 1em/1 var(--display); letter-spacing: 0.16em; white-space: nowrap; }
 .analysis-print .mark-word b { color: var(--accent); font-weight: 800; }
