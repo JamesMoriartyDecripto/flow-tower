@@ -258,7 +258,8 @@ Per issue it:
    and turns the kept ones into fix steps of at most three findings, the ones on the same file together (at most `runner.fixRounds` rounds, 2; findings still kept after the last round are listed
    in the draft PR). A finding the squad must not fix is left for a person while the others are fixed: its words name a sensitive area, its fix edits
    `.github/`, `tools/squad/` or `package.json`, or it is a security one whose severity is not clearly `medium` or `low` after the last round. It is posted on
-   the issue and comes first in the draft PR with a box to tick; `gate.mjs` answers NOT READY until a person has ticked every box (#559). The judge
+   the issue and comes first in the draft PR with a box to tick; `gate.mjs` answers NOT READY until a person has ticked every box (#559). The box is a reminder for whoever merges, not a permission:
+   the author of the pull request and anyone with write access can tick it, so who may merge stays with the branch protection of the repository. The judge
    gets the whole diff and the files the findings name, and answers in one request with no tools. A finding that depends on code
    it was not shown stays open and names up to 3 files: the runner shows them in the same conversation, so the first part is read
    from the provider's cache, and asks once more about the open ones only. It drops again one that repeats an earlier drop without new evidence. A kept finding may name up to 5
