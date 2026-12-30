@@ -80,6 +80,10 @@ describe('npm.yml (#11)', () => {
     expect(runs.some((r: string) => r.includes('npm ci') || r.includes('node scripts'))).toBe(false);
   });
 
+  it('installs with --ignore-scripts so a dependency install script cannot change the packed files', () => {
+    expect(runs).toContain('npm ci --ignore-scripts');
+  });
+
   it('checks that the tagged commit is on main before it builds', () => {
     const run = build.steps.map((s: { run?: string }) => s.run ?? '');
     expect(run).toContain('git merge-base --is-ancestor HEAD origin/main');

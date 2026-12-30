@@ -107,7 +107,7 @@ async function main() {
   const repo = join(tmp, 'repo folder');
   const packDir = join(tmp, 'pack folder');
   const installDir = join(tmp, 'install folder');
-  const bin = join(installDir, 'node_modules', '.bin', 'flow-tower');
+  const bin = join(installDir, 'node_modules', '.bin', WINDOWS ? 'flow-tower.cmd' : 'flow-tower');
   const env = {
     ...process.env,
     HOME: home,

@@ -37,7 +37,11 @@ jobs:
           done < <(git diff --name-only "$BASE"...HEAD -- examples/ | cut -d/ -f2 | sort -u)
           exit $status
   package:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

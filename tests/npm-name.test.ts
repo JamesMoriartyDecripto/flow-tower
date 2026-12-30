@@ -17,7 +17,6 @@ const scope = [
   ':!examples/release-auditor/reports',
   'README.md',
 ];
-// The package name an npx run or an npm install/exec names: the token after the command and its flags.
 const installedName = /\b(?:npx|npm\s+(?:i|install|exec))(?:\s+-\S+)*\s+([^\s`'"|;&)]+)/g;
 const exactName = /^flow-tower(@[^\s@]+)?$/;
 

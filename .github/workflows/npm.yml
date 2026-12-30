@@ -27,7 +27,7 @@ jobs:
           package-manager-cache: false
       - name: The tagged commit is on main
         run: git merge-base --is-ancestor HEAD origin/main
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: The tag is the package version and is not on npm yet
         env:
           TAG: ${{ github.event.release.tag_name }}

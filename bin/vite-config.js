@@ -52,7 +52,6 @@ export async function serveConfig(pkgRoot, overrides) {
   const config = mergeConfig(loaded.config, overrides);
   const assets = installedAssets(pkgRoot);
   if (!assets.length) return { ...config, configFile: false };
-  // An explicit allow list replaces Vite's default, so Vite's own client folder is named again next to the package.
   const viteRoot = dirname(createRequire(join(pkgRoot, 'package.json')).resolve('vite/package.json'));
   const allow = [pkgRoot, join(viteRoot, 'dist', 'client'), overrides.cacheDir, ...assets];
   return { ...mergeConfig(config, { server: { fs: { allow } } }), configFile: false };
