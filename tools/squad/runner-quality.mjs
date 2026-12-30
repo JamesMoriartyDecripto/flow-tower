@@ -7,7 +7,6 @@ export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead 
 const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
 const REPEAT_RULE = 'Raise one of them again only with evidence the earlier one did not have, and say in why what is new.';
 
-// One request to lead-judge: the prompt is the same in every request, and the pack carries the files and the `last` line.
 async function askJudge(deps, ids, prompt, path, n, pack, mayOpen) {
   const r = await deps.role('lead-judge', prompt, path, n, pack);
   return r.ok ? parseJudgement(r.text, ids, { mayOpen }) : { ok: false, error: 'the run failed' };
@@ -18,22 +17,23 @@ async function askJudge(deps, ids, prompt, path, n, pack, mayOpen) {
 async function judge(deps, findings, brief, dropped, path, n) {
   const ids = findings.map((f) => f.id);
   const prompt = judgePrompt(findings, brief, dropped);
-  const base = fixPaths(findings);
-  const first = await askJudge(deps, ids, prompt, path, n, { files: base, last: '' }, true);
-  let files = base;
+  let files = fixPaths(findings);
   let last = '';
-  let j = first;
-  if (first.ok && first.open) {
-    files = [...base, ...first.read];
-    last = `You left these open: ${first.open.join(', ')}. The files you asked for are now shown after the others. Answer again with the json block for every id, with keep or drop only.`;
-    j = await askJudge(deps, ids, prompt, path, n, { files, last }, false);
+  let shown = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const j = await askJudge(deps, ids, prompt, path, n, { files, last }, !shown);
+    if (j.ok && !j.open) return j;
+    if (j.ok) {
+      files = [...fixPaths(findings), ...j.read];
+      last = `You left these open: ${j.open.join(', ')}. The files you asked for are now shown after the others. Answer again with the json block for every id, with keep or drop only.`;
+      shown = true;
+    } else {
+      // The retry names the refusal reason (scope limits, unsafe paths), so the judge does not repeat the same mistake.
+      const refusal = `Your last answer was refused: ${j.error ?? 'the answer could not be read'}. Answer again with the json block.`;
+      last = [last, refusal].filter(Boolean).join('\n\n');
+    }
   }
-  // The retry names the refusal reason (scope limits, unsafe paths), so the judge does not repeat the same mistake.
-  if (!j.ok) {
-    const refusal = `Your last answer was refused: ${j.error ?? 'the answer could not be read'}. Answer again with the json block.`;
-    j = await askJudge(deps, ids, prompt, path, n, { files, last: [last, refusal].filter(Boolean).join('\n\n') }, false);
-  }
-  return j.ok ? j : stop('lead-judge gave no usable answer');
+  return stop('lead-judge gave no usable answer');
 }
 
 function recordedId(f, runs) {

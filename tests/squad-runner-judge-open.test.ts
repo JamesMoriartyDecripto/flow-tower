@@ -61,6 +61,17 @@ describe('the judge leaves a finding open and asks for the files it names', () =
     expect(state.fixes).toBe(1);
   });
 
+  it('allows an open answer in the retry after a refused first answer, and reads the named file then', async () => {
+    const { ctx, asks, state } = fakes(['not json', OPEN, KEEP]);
+    await qualityRounds(ctx, state);
+    expect(asks).toHaveLength(3);
+    expect(asks[1].files).toEqual(['src/a.ts']);
+    expect(asks[1].last.startsWith('Your last answer was refused: ')).toBe(true);
+    expect(asks[2].files).toEqual(['src/a.ts', 'src/c.ts']);
+    expect(asks[2].last).toContain('R1');
+    expect(state.fixes).toBe(1);
+  });
+
   it('refuses an answer that is still open, asks once more, then stops when that one is bad too', async () => {
     const { ctx, asks, state } = fakes([OPEN, OPEN_AGAIN, OPEN_AGAIN]);
     await expect(qualityRounds(ctx, state)).rejects.toThrow('lead-judge gave no usable answer');

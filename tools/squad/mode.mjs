@@ -7,7 +7,7 @@ const PACES = ['now', 'relaxed', 'overnight'];
 
 export function pickMode({ role, flags, pace }) {
   const { oneshot, batch, loop } = flags;
-  // Only the verdict roles have a one-request path; every other role (coder and the new roles) needs its tools.
+  // Only the verdict roles and the lead judge have a one-request path; every other role (coder and the new roles) needs its tools.
   if (role !== 'reviewer' && role !== 'security' && role !== 'lead-judge' && (oneshot || batch)) {
     throw new Error(role === 'coder'
       ? 'the coder needs tools: --oneshot/--batch are for reviewer and security'
