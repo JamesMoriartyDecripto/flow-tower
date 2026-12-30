@@ -15,6 +15,8 @@ import { useStore, useTower } from '../store';
 import type { TraceJobSummary } from '../../server/trace-db';
 import { eventsOf } from './view';
 import { AnalysisBoard, boardOf, type BoardRefs } from './AnalysisBoard';
+import { AnalysisPdf, type PdfView } from './AnalysisPdf';
+import { openedOf } from './opened';
 
 const NONE = new Set<string>();
 const refs: BoardRefs = {
@@ -50,10 +52,11 @@ interface PanelProps {
   onClear: () => void;
   tower: TowerShape | undefined;
   onNode: (node: string) => void;
+  pdf?: PdfView;
 }
 
 /** The analysis cards for the events in range; `focused` is what the time bar and the search leave in scope. */
-export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen, onPick, onFile, onTrace, onClear, tower, onNode }: PanelProps) {
+export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen, onPick, onFile, onTrace, onClear, tower, onNode, pdf }: PanelProps) {
   const board = boardOf(job, focused);
   const sections: [string, RefObject<HTMLElement | null>, boolean][] = [
     ['Answers', refs.answers, board.hasRuns],
@@ -78,6 +81,7 @@ export function AnalysisPanel({ job, focused, picked, comparison, trend, onOpen,
                 </button>
               ))}
             <span className="dim">{`${focused.length} of ${board.total} ${board.total === 1 ? 'event' : 'events'}`}</span>
+            {pdf && board.hasRuns && <AnalysisPdf job={job} {...pdf} />}
           </nav>
           {picked.length > 0 && <Selection events={picked} onOpen={onOpen} onTrace={onTrace} onClear={onClear} />}
         </div>
@@ -115,10 +119,11 @@ function trendOf(now: TraceJobSummary | undefined, jobs: TraceJobSummary[], onJo
 
 /** The analysis space: reads the time bar's range from the store and draws the cards for it. */
 export function Analysis() {
-  const { job, jobs, range, hidden, picked, query, pick, openEvent, open, goTo, refresh, search } = useTrace(
+  const { job, jobs, opened, range, hidden, picked, query, pick, openEvent, open, goTo, refresh, search } = useTrace(
     useShallow((s) => ({
       job: s.job,
       jobs: s.jobs,
+      opened: s.opened,
       range: s.settled,
       hidden: s.hidden,
       picked: s.picked,
@@ -161,6 +166,7 @@ export function Analysis() {
         void goTo('tower');
         if (hasNode(tower, node)) select(node);
       }}
+      pdf={{ jobs, range, hidden, query, fromFile: openedOf(opened, job) !== undefined }}
     />
   );
 }

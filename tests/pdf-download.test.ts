@@ -32,7 +32,7 @@ describe('jobAfter', () => {
   it('names the reason of a 501 that has no browser', () => {
     expect(jobAfter(2, 501, { error: 'this server cannot print PDFs', reason: 'no browser', fallback: 'print' })).toEqual({
       kind: 'fallback',
-      level: 2,
+      target: 2,
       message: 'This server cannot print PDFs (no browser). Open the print view and save it from the print dialog.',
     });
   });
@@ -40,34 +40,34 @@ describe('jobAfter', () => {
   it('falls back to the print view on a 503 that carries fallback print', () => {
     expect(jobAfter(1, 503, { reason: 'chromium crashed', fallback: 'print' })).toEqual({
       kind: 'fallback',
-      level: 1,
+      target: 1,
       message: 'This server cannot print PDFs (chromium crashed). Open the print view and save it from the print dialog.',
     });
   });
 
   it('lists the names of the checks that failed on a 422', () => {
     const body = { error: 'the document failed its checks', failed: [{ name: 'links', detail: 'a' }, { name: 'pages', detail: 'b' }] };
-    expect(jobAfter(3, 422, body)).toEqual({ kind: 'failed', level: 3, message: 'The document failed its checks: links, pages.' });
+    expect(jobAfter(3, 422, body)).toEqual({ kind: 'failed', target: 3, message: 'The document failed its checks: links, pages.' });
   });
 
   it('asks the reader to try again on a 429', () => {
     expect(jobAfter(2, 429, { error: 'busy' })).toEqual({
       kind: 'failed',
-      level: 2,
+      target: 2,
       message: 'A PDF is already being printed. Try again in a moment.',
     });
   });
 
   it('falls back to the print view when the route is missing (404) or the network failed (0)', () => {
     const message = 'The server could not print this PDF. Open the print view and save it from the print dialog.';
-    expect(jobAfter(2, 404, undefined)).toEqual({ kind: 'fallback', level: 2, message });
-    expect(jobAfter(2, 0, undefined)).toEqual({ kind: 'fallback', level: 2, message });
+    expect(jobAfter(2, 404, undefined)).toEqual({ kind: 'fallback', target: 2, message });
+    expect(jobAfter(2, 0, undefined)).toEqual({ kind: 'fallback', target: 2, message });
   });
 
   it('says the hub prints for its own machine only when a remote viewer gets a 403', () => {
     expect(jobAfter(3, 403, { error: 'PDF printing is for this machine only', reason: 'remote viewer', fallback: 'print' })).toEqual({
       kind: 'fallback',
-      level: 3,
+      target: 3,
       message: 'This hub prints PDFs for its own machine only. Open the print view and save it from the print dialog.',
     });
   });

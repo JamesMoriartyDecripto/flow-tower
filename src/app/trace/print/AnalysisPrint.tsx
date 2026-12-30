@@ -13,6 +13,7 @@ import '../charts.css';
 import { AnalysisBoard, boardOf } from '../AnalysisBoard';
 import { jobLabel } from '../words';
 import { headerOf, viewOnPaper } from './printModel';
+import { receiveJob } from './handover';
 import './print.css';
 
 interface PaperProps {
@@ -90,12 +91,19 @@ function fail(root: HTMLElement, text: string) {
   );
 }
 
-/** Entry point of the printed Analysis (called by main.tsx for `?analysis=1`): reads the view and draws its job. */
+/** Entry point of the printed Analysis (called by main.tsx for `?analysis=1` or `?analysis=file`): reads the view and draws its job. */
 export function mountAnalysis(root: HTMLElement) {
   const q = new URLSearchParams(location.search);
+  const print = q.get('print') === '1';
+  if (q.get('analysis') === 'file') {
+    void receiveJob().then(
+      ({ job, jobs, view }) => createRoot(root).render(<AnalysisPaper job={job} jobs={jobs} view={view} print={print} />),
+      (error: Error) => fail(root, error.message),
+    );
+    return;
+  }
   const view = parseAnalysisQuery(q);
   if (!view) return fail(root, 'This address names no Analysis: it needs a source.');
-  const print = q.get('print') === '1';
   void Promise.all([getJson<TraceJob>(jobUrl(view)), getJson<{ jobs: TraceJobSummary[] }>('/api/traces')]).then(([job, list]) => {
     if (!job) return fail(root, 'This job is not recorded on this server.');
     createRoot(root).render(<AnalysisPaper job={job} jobs={list?.jobs ?? []} view={view} print={print} />);
