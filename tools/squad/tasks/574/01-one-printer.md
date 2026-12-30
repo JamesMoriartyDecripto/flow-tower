@@ -1,0 +1,24 @@
+# 574 01: one printer for the tower document and for Analysis
+
+Rules: English only; edit only the files named below; TypeScript strict; no new comment except a one-line doc comment on an exported function. Files under src/server, src/cli and src/core import each other with the `.ts` extension.
+Read src/cli/printDoc.ts, src/server/pdf.ts, src/core/doc-check.ts, src/cli/export.ts lines 85-130, tests/print-doc.test.ts, tests/pdf-route.test.ts.
+Verify: `run typecheck`, `run test tests/print-doc.test.ts`, `run test tests/pdf-route.test.ts`, `run test tests/analysis-query.test.ts`, `run test tests/analysis-check.test.ts`; `finish` with the output and a `Known gaps:` line.
+Skills: tests
+
+Why (#574): the Analysis of one recorded job will be printed by the same browser, the same route and the same "one print at a time" rule as the tower document. This step makes the printer accept either page. The page itself comes in step 02.
+
+1. New src/core/analysis-query.ts, pure, used by the server and by the app:
+   - `interface AnalysisView { source: string; project: string | null; job: string | null; range: [number, number]; hidden: string[]; query: string }`
+   - `analysisQuery(view): URLSearchParams` writes `analysis=1`, `source`, `project` and `job` when not null, `from` and `to` only when the range is not `[0, 1]`, one `hide` per hidden role, `q` when not empty.
+   - `parseAnalysisQuery(params: URLSearchParams): AnalysisView | undefined` is its inverse. It gives undefined when `source` is missing or empty, when `from` or `to` is not a finite number from 0 to 1, or when `from >= to`. A missing `from` is 0, a missing `to` is 1.
+2. New src/core/analysis-check.ts, pure: `interface AnalysisFacts { docError?: string; ready: boolean; figures: number; tooWide: string[]; tooTall: string[] }` and `checkAnalysis(facts, pages: number): CheckResult[]` (type from doc-check.ts) with these checks: `analysis rendered` (ready and no docError, the detail is the docError), `the figures are shown` (figures > 0), `nothing is wider than the page` (tooWide empty, the detail lists up to 5), `every chart fits one page` (tooTall empty, same detail), `the PDF has pages` (pages > 0).
+3. src/cli/printDoc.ts: a new exported type `PrintSource { read: string; check: (facts: unknown, pages: number) => CheckResult[] }`: the expression evaluated in the page, and the checks run on its answer and on the number of pages.
+   - `towerSource(facts: WorkspaceFacts): PrintSource` holds PAGE_FACTS and today's `checkDocument` call.
+   - `ANALYSIS_SOURCE: PrintSource` reads the AnalysisFacts: `docError` and `ready` from the `docError` and `docReady` data attributes of the html element; `figures`, how many `main .tile` there are; `tooWide`, the titles of the `main .card, main .head, main .tiles` whose `scrollWidth` is over their `clientWidth` by more than 1, or whose right edge is past the right edge of `main` by more than 1; `tooTall`, the titles of the `main .card` taller than 253 mm (at 96 px per inch). The title of an element is the text of its first `h2`, else its class name.
+   - `printDocument(page, url, source, timeoutMs)` and `Printer = (url, source) => Promise<PrintOutcome>` take a PrintSource in place of the workspace facts. `printDocument` returns `{ bytes, facts, results, failed }`, with `facts` unknown. Update src/cli/export.ts and keep what it prints and does today; it may read the DomFacts it needs from `facts`.
+   - Everything the tower document does today stays the same: same checks, same names, same order.
+   - `analysisFileName(view: AnalysisView): string` gives `analysis-<slug of project and job>.pdf`, and `analysis.pdf` when both are null.
+4. src/server/pdf.ts: a request with `analysis=1` prints Analysis. The view comes from `parseAnalysisQuery`; undefined answers 400 `{ error: 'no such view' }`. The url printed is `${origin()}/?${analysisQuery(view)}`, rebuilt from the parsed view, never the raw query of the request. All the refusals before it (cross-site, remote, method) and the "one at a time" rule are shared by the two kinds of document: a tower print running refuses an Analysis one and the other way round. It needs no workspace. Split the choice of what to print from the answer, so that the handler has no branch repeated for the two kinds.
+5. Tests: the round trip of analysis-query, each refusal of the parser; each check of analysis-check; the route printing the url of a view, 400 on a bad range, 403 for a remote viewer, 429 when the other kind of document is printing, a project name with `&` and `#` kept inside its parameter. Adapt the existing tests to the new parameter, without dropping a case.
+
+Files: src/core/analysis-query.ts+, src/core/analysis-check.ts+, src/cli/printDoc.ts, src/cli/export.ts, src/server/pdf.ts, tests/analysis-query.test.ts+, tests/analysis-check.test.ts+, tests/print-doc.test.ts, tests/pdf-route.test.ts
