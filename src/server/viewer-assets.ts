@@ -65,7 +65,6 @@ function isViteClientModule(path: string, installed: InstalledAssets): boolean {
   return path.startsWith(prefix) && !path.slice(prefix.length).includes('/') && path.endsWith('.mjs');
 }
 
-/** A style sheet or font of an installed package folder, or a file of the cache folder's deps/. */
 function isInstalledAsset(path: string, installed: InstalledAssets): boolean {
   const inFolder = (folder: string) => path.startsWith(`${fsFolder(folder)}/`);
   if (installed.assets.some((folder) => inFolder(folder) && endsWithAny(path, NODE_MODULES_ASSET_EXTS))) return true;

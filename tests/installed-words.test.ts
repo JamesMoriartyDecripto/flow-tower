@@ -6,6 +6,7 @@ import { cliName } from '../bin/cli-name.js';
 import { isNpxCopy } from '../bin/ts-script.js';
 import { runHooks, type HooksContext } from '../src/cli/hooks.ts';
 import { runService, type RunResult, type ServiceContext } from '../src/cli/service.ts';
+import { squadInitRefusal } from '../src/cli/squad.ts';
 import { PLAYWRIGHT_HINT } from '../src/cli/printDoc.ts';
 import { packageUpdateCommand } from '../src/server/update.ts';
 
@@ -58,6 +59,11 @@ describe('commands that write into the npx folder refuse and write nothing', () 
     expect(runService(['install'], ctx)).toBe(1);
     expect(logs).toEqual([refusal('service install')]);
     expect(calls).toEqual([]);
+  });
+
+  it('squad init names the refusal in an npx copy and stays silent in a global one', () => {
+    expect(squadInitRefusal(NPX_COPY, 'my-repo')).toBe(refusal('squad init my-repo'));
+    expect(squadInitRefusal(GLOBAL_COPY, 'my-repo')).toBeUndefined();
   });
 
   it('hooks status still reads in an npx copy (it writes nothing)', () => {

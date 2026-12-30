@@ -16,7 +16,6 @@ export function installedAssets(pkgRoot) {
   });
 }
 
-/** What the viewer may read from disk: the asset folders and the dependency cache for an installed copy, nothing in a checkout. */
 function viteClientFolder(pkgRoot) {
   return join(dirname(createRequire(join(pkgRoot, 'package.json')).resolve('vite/package.json')), 'dist', 'client');
 }

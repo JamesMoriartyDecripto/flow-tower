@@ -38,12 +38,18 @@ export function shipProblems(files, tracked) {
   return problems;
 }
 
-function run(file, args, cwd, env) {
-  const r = spawnSync(shellWord(file), args.map(shellWord), { cwd, env, encoding: 'utf8', shell: WINDOWS, timeout: 180_000 });
-  return { status: r.status, stdout: r.stdout ?? '', text: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+function run(file, args, cwd, env, timeout = 180_000) {
+  const r = spawnSync(shellWord(file), args.map(shellWord), { cwd, env, encoding: 'utf8', shell: WINDOWS, timeout });
+  return {
+    status: r.status,
+    stdout: r.stdout ?? '',
+    text: `${r.stdout ?? ''}${r.stderr ?? ''}`,
+    timedOut: r.error?.code === 'ETIMEDOUT' ? timeout / 1000 : undefined,
+  };
 }
 
 function must(result, what) {
+  if (result.timedOut) throw new Error(`${what} timed out after ${result.timedOut} s`);
   if (result.status !== 0) {
     const lines = result.text.trim().split('\n').slice(-5).join('\n');
     throw new Error(`${what} exited ${result.status}\n${lines}`);
@@ -82,14 +88,16 @@ async function withServer(bin, args, work, env, headers, fn) {
   }
 }
 
-async function browseApp(base, headers, during = async () => {}) {
+async function browseApp(base, headers, during = async () => {}, remote = false) {
   const problems = [];
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
     const page = await browser.newPage({ extraHTTPHeaders: headers });
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
     page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url()}`); });
-    page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`); });
+    // The hub records jobs on its own machine only, so a remote viewer is refused /api/traces by design.
+    const refusedByDesign = (r) => remote && r.status() === 403 && new URL(r.url()).pathname === '/api/traces';
+    page.on('response', (r) => { if (r.status() >= 400 && !refusedByDesign(r)) problems.push(`${r.status()}: ${r.url()}`); });
     await page.goto(base);
     await page.waitForSelector('canvas', { timeout: 60_000 });
     await during();
@@ -118,7 +126,7 @@ async function remoteViewerSeesPage(bin, work, env, tmp) {
   const headers = { 'tailscale-user-login': 'viewer@example.org', 'x-forwarded-for': '192.0.2.1' };
   const hubEnv = { ...env, FLOW_TOWER_HOME: hubHome, FLOW_TOWER_TOKEN: 'ft_pack_check_token' };
   const problems = await withServer(bin, ['a.tower.yaml', '--hub'], work, hubEnv, headers, async (base) => {
-    const found = await browseApp(base, headers);
+    const found = await browseApp(base, headers, undefined, true);
     const configPath = join(hubHome, 'config.json').replaceAll('\\', '/');
     const fs = await fetch(`${base}/@fs${configPath.startsWith('/') ? '' : '/'}${configPath}`, { headers });
     if (fs.status !== 403) found.push(`${fs.status}: a config.json read through /@fs/ is not refused`);
@@ -150,9 +158,11 @@ async function main() {
     try {
       await fn();
       console.log(`ok    ${name}`);
+      return true;
     } catch (err) {
       failures += 1;
       console.log(`FAIL  ${name}\n${err.message.split('\n').map((l) => `        ${l}`).join('\n')}`);
+      return false;
     }
   }
 
@@ -160,7 +170,7 @@ async function main() {
   try {
     for (const dir of [home, work, repo, packDir, installDir]) mkdirSync(dir, { recursive: true });
 
-    await step('the pack holds what it should', () => {
+    const packOk = await step('the pack holds what it should', () => {
       const packed = must(run('npm', ['pack', '--json', '--pack-destination', packDir], ROOT, env), 'npm pack');
       const [{ filename, files }] = JSON.parse(packed.slice(packed.indexOf('[')));
       tarball = join(packDir, filename);
@@ -168,9 +178,13 @@ async function main() {
       const problems = shipProblems(files.map((f) => f.path), tracked);
       if (problems.length) throw new Error(problems.join('\n'));
     });
-    await step('the tarball installs in a folder with a space', () => {
-      must(run('npm', ['install', '--no-audit', '--no-fund', tarball], installDir, env), 'npm install');
+    const installed = packOk && await step('the tarball installs in a folder with a space', () => {
+      must(run('npm', ['install', '--no-audit', '--no-fund', '--prefer-offline', tarball], installDir, env, 480_000), 'npm install');
     });
+    if (!installed) {
+      process.exitCode = 1;
+      return;
+    }
     await step('--version equals package.json', () => {
       const version = must(run(bin, ['--version'], work, env), '--version').trim();
       const expected = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
