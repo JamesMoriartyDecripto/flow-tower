@@ -42,6 +42,25 @@ describe('pickMode', () => {
       .toThrow('--oneshot, --batch and --loop are exclusive');
   });
 
+  it('the lead judge with --oneshot is one request, decided by the flag', () => {
+    expect(pickMode({ role: 'lead-judge', flags: { ...NONE, oneshot: true }, pace: undefined })).toEqual({ mode: 'oneshot', why: 'flag' });
+  });
+
+  it('the lead judge with --batch throws, since it has no batch', () => {
+    expect(() => pickMode({ role: 'lead-judge', flags: { ...NONE, batch: true }, pace: 'overnight' }))
+      .toThrow('lead-judge has no batch: use --oneshot or --loop');
+  });
+
+  it('the lead judge with no flag is the loop, whatever the pace', () => {
+    expect(pickMode({ role: 'lead-judge', flags: NONE, pace: 'overnight' })).toEqual({ mode: 'loop' });
+    expect(pickMode({ role: 'lead-judge', flags: NONE, pace: 'now' })).toEqual({ mode: 'loop' });
+  });
+
+  it('the lead judge with --oneshot and --loop throws the exclusive error', () => {
+    expect(() => pickMode({ role: 'lead-judge', flags: { ...NONE, oneshot: true, loop: true }, pace: undefined }))
+      .toThrow('--oneshot, --batch and --loop are exclusive');
+  });
+
   it('an unknown pace throws', () => {
     expect(() => pickMode({ role: 'reviewer', flags: NONE, pace: 'daily' }))
       .toThrow('SQUAD_PACE must be now, relaxed or overnight');

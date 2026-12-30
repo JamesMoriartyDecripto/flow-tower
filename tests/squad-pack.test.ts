@@ -73,6 +73,29 @@ describe('squad pack (#169)', () => {
     expect(r.stdout).not.toContain('\x1b');
   });
 
+  it('gives the lead judge the brief, the whole diff and the named files, with no review frame', () => {
+    mkdirSync(join(repo, 'tests'));
+    writeFileSync(join(repo, 'tests', 'a.test.ts'), 'it(\'a\', () => {});\n');
+    git(repo, 'add', 'tests/a.test.ts');
+    git(repo, 'commit', '-q', '-m', 'test');
+    const r = run(['--role', 'lead-judge', '--issue', '559', '--files', 'src/a.ts']);
+    expect(r.status).toBe(0);
+    expect(r.stdout.startsWith('Make a bigger.\n')).toBe(true);
+    expect(r.stdout).toContain('+export const b = 3;');
+    expect(r.stdout).toContain('tests/a.test.ts');
+    expect(r.stdout).toMatch(/### src\/a\.ts[\s\S]*\s1\texport const a = 2;/);
+    expect(r.stdout).not.toContain('### tests/a.test.ts');
+    expect(r.stdout).not.toContain('Focus:');
+    expect(r.stdout).not.toContain('"verdict"');
+    expect(r.stdout).not.toContain('Reviewed commit:');
+  });
+
+  it('refuses the lead judge with no --brief, printing the usage', () => {
+    const r = spawnSync(process.execPath, [script, '--role', 'lead-judge', '--issue', '559', '--repo', repo, '--base', 'main'], { encoding: 'utf8', timeout: 20_000 });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('usage: node tools/squad/pack.mjs');
+  });
+
   it('asks for severities for a security review', () => {
     const r = run(['--role', 'security', '--issue', '169']);
     expect(r.status).toBe(0);

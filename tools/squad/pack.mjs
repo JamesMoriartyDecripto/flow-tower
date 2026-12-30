@@ -1,7 +1,8 @@
 // Packs a review task file for --oneshot and --batch reviews (#169): those runs have no tools, so the file
 // must carry the role's instructions, the brief, the answer format, the diff and the files that matter.
-// node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]
+// node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
+// lead-judge (#559) prints only the brief, the whole diff and the --files, for one request with no instructions.
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -12,13 +13,15 @@ import { realRelIfAllowed, relPosix } from './guard.mjs';
 import { localImports } from './pack-context.mjs';
 
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
-const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]';
+const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]';
 if (argv.includes('--help')) { stdout.write(`${USAGE}\n`); exit(0); }
 
 const role = arg('role');
 const issue = arg('issue');
 // The issue goes into the title and the gh call: digits only, so nothing else can ride along (#169 review).
-if (!['reviewer', 'security'].includes(role) || !/^\d+$/.test(String(issue ?? ''))) { stderr.write(`${USAGE}\n`); exit(1); }
+const judge = role === 'lead-judge';
+if (!['reviewer', 'security', 'lead-judge'].includes(role) || !/^\d+$/.test(String(issue ?? ''))) { stderr.write(`${USAGE}\n`); exit(1); }
+if (judge && arg('brief') === undefined) { stderr.write(`${USAGE}\n`); exit(1); }
 const context = argv.includes('--context');
 const maxKb = Number(arg('max-kb', '800'));
 if (!Number.isFinite(maxKb) || maxKb <= 0) { stderr.write(`${USAGE}\n`); exit(1); }
@@ -163,7 +166,7 @@ const reviewedLines = [
   '',
 ];
 
-const head = [
+const head = judge ? `${brief()}\n` : [
   `# ${issue} ${role} review`,
   '',
   ...reviewedLines,
@@ -186,7 +189,7 @@ const head = [
 // inRepo check as --files; a leading '-' is refused before it reaches git, where it would read as an option.
 const pathsArg = argv.includes('--paths') ? arg('paths') : undefined;
 if (argv.includes('--paths') && pathsArg === undefined) { stderr.write(`${USAGE}\n`); exit(1); }
-const wholeChange = context && pathsArg === undefined;
+const wholeChange = (context || judge) && pathsArg === undefined;
 const reviewPaths = pathsArg === undefined
   ? (wholeChange ? [] : config.review)
   : pathsArg.split(',').map((s) => s.trim()).filter(Boolean);
@@ -222,13 +225,13 @@ for (const { paths } of entries) {
 }
 const diffRaw = kept.length ? git('--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', ...kept) : '';
 // (the -- above keeps the paths from being read as options; mergeBase is a sha from git itself)
-const testsNote = pathsArg === undefined && !context ? 'Tests are not included ' : '';
+const testsNote = pathsArg === undefined && !context && !judge ? 'Tests are not included ' : '';
 const scopeText = wholeChange ? '(the whole change)' : reviewPaths.join(' ');
 const diffHead = `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
 const diffTail = '\n```\n';
 
 const requested = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];
-const files = context ? contextPaths(requested, kept) : requested;
+const files = context && !judge ? contextPaths(requested, kept) : requested;
 const blocks = fileBlocks(files);
 const order = blocks.map((_, i) => i);
 const filesPart = (chosen, left) => {
