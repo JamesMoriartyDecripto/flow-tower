@@ -244,7 +244,7 @@ node tools/squad/runner.mjs                # poll until stopped (Ctrl+C)
 Per issue it:
 1. claims the issue (`squad:go` becomes `squad:running`, read back so two runners never share one);
 2. triages it (reject and needs_info are answered on the issue; a sensitive area such as auth, billing, secrets or
-   personal data stops it for a person, and so does a plan or fix that edits `.github/`, `tools/squad/` or
+   personal data stops it for a person, and so does a plan that edits `.github/`, `tools/squad/` or
    `package.json`, the files that run CI or the runner itself);
 3. makes a worktree `<repo>-squad/<n>` beside the repo on a fresh branch `squad/<n>-<slug>` from `origin/main`, and runs `commands.setup` there (#462);
 4. plans as JSON, writes the task files and posts the plan on the issue;
@@ -258,7 +258,7 @@ Per issue it:
    and turns the kept ones into fix steps of at most three findings, the ones on the same file together (at most `runner.fixRounds` rounds, 2; findings still kept after the last round are listed
    in the draft PR). A finding the squad must not fix is left for a person while the others are fixed: its words name a sensitive area, its fix edits
    `.github/`, `tools/squad/` or `package.json`, or it is a security one whose severity is not clearly `medium` or `low` after the last round. It is posted on
-   the issue and comes first in the draft PR, and the closing comment says NOT READY whatever the gate says (#559). The judge
+   the issue and comes first in the draft PR with a box to tick; `gate.mjs` answers NOT READY until a person has ticked every box (#559). The judge
    gets the whole diff and the files the findings name, and answers in one request with no tools. A finding that depends on code
    it was not shown stays open and names up to 3 files: the runner shows them in the same conversation, so the first part is read
    from the provider's cache, and asks once more about the open ones only. It drops again one that repeats an earlier drop without new evidence. A kept finding may name up to 5
