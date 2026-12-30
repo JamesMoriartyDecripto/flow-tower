@@ -233,7 +233,8 @@ Hub mode changes what the server accepts; this is the one place it is stated:
 - **Viewing is gated everywhere it reaches the host.** A WebSocket upgrade (Vite HMR/ws) is checked the
   same way as a page view: only loopback, or a listed viewer through the local proxy, may open it, so a
   remote stranger cannot subscribe to the live event stream. A remote viewer also never reaches Vite's
-  `/@fs/` (which would read any file on the host), any other file of the checkout (#287), nor voice
+  `/@fs/` (which would read any file on the host; only the fonts, style sheets and Vite cache of a copy installed from
+  npm pass), any other file of the checkout (#287), nor voice
   (`/api/voice`); `/api/file` answers it only for the files a shared tower references (#286). Vite's `fs.deny`
   (`vite.config.ts`) also refuses the checkout config `flow-tower.local.json`, which can hold a sender token, to
   every request, local ones included.
