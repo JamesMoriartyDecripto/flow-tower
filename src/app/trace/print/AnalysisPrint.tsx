@@ -8,6 +8,13 @@ import { afterPaint } from '../../doc/afterPaint';
 import { cssString } from '../../doc/cssString';
 import { Mark } from '../../doc/Mark';
 import { APP_VERSION } from '../../doc/version';
+import '@fontsource/orbitron/600.css';
+import '@fontsource/orbitron/800.css';
+import '@fontsource/rajdhani/500.css';
+import '@fontsource/rajdhani/600.css';
+import '@fontsource/rajdhani/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
 import '../../doc/page.css';
 import '../charts.css';
 import { AnalysisBoard, boardOf } from '../AnalysisBoard';
@@ -49,8 +56,10 @@ export function AnalysisPaper({ job, jobs, view, print }: PaperProps) {
   return (
     <main className="trace-charts analysis-print">
       <Mark size="lg" />
-      {headerOf(job).map((line) => <p key={line} className="dim">{line}</p>)}
-      {paper.scope && <p className="dim">{paper.scope}</p>}
+      <div className="paper-lines">
+        {headerOf(job).map((line) => <p key={line} className="dim">{line}</p>)}
+        {paper.scope && <p>{paper.scope}</p>}
+      </div>
       <AnalysisBoard
         job={job}
         board={board}
@@ -83,7 +92,7 @@ function jobUrl({ source, project, job }: AnalysisView): string {
 }
 
 function fail(root: HTMLElement, text: string) {
-  document.documentElement.dataset.docError = '1';
+  document.documentElement.dataset.docError = text;
   createRoot(root).render(
     <main className="doc doc-message">
       <p>{text}</p>

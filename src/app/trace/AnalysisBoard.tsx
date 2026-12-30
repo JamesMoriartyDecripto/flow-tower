@@ -100,7 +100,7 @@ export function AnalysisBoard({ job, board, comparison, rows, onJob, onPick, onF
           <ContextChart events={events} hues={hues} onPick={one} />
           <SpeedChart events={events} hues={hues} onPick={one} />
         </section>
-        <MoreCharts events={events} onPick={onPick} />
+        <MoreCharts events={events} onPick={onPick} print={print} />
       </div>
     </>
   );

@@ -14,6 +14,7 @@ const WRONG = { mark: '✕', color: TONE.fail };
 interface MoreChartsProps {
   events: TraceEvent[];
   onPick: (events: TraceEvent[]) => void;
+  print?: boolean;
 }
 
 function TimeCard({ events }: { events: TraceEvent[] }) {
@@ -71,7 +72,7 @@ function ReadsCard({ events, onPick }: MoreChartsProps) {
   );
 }
 
-function PointList({ points, mark, onPick }: { points: Point[]; mark: typeof WENT; onPick: (events: TraceEvent[]) => void }) {
+function PointList({ points, mark, onPick, print }: { points: Point[]; mark: typeof WENT; onPick: (events: TraceEvent[]) => void; print?: boolean }) {
   if (points.length === 0) return <p>Nothing by these rules.</p>;
   return (
     <ul>
@@ -82,7 +83,7 @@ function PointList({ points, mark, onPick }: { points: Point[]; mark: typeof WEN
               <span aria-hidden="true" style={{ color: mark.color }}>
                 {mark.mark}
               </span>{' '}
-              {p.text} <span className="show">show</span>
+              {p.text} {!print && <span className="show">show</span>}
             </button>
           ) : (
             <p>
@@ -98,21 +99,22 @@ function PointList({ points, mark, onPick }: { points: Point[]; mark: typeof WEN
   );
 }
 
-function AnswersCard({ events, onPick }: MoreChartsProps) {
+function AnswersCard({ events, onPick, print }: MoreChartsProps) {
   const went = well(events);
   const fell = wrong(events);
   const counts = checkCounts(events);
   const started = counts.first + counts.recovered + counts.failing;
+  const note = print ? 'Fixed rules over the data, no model involved.' : 'Fixed rules over the data, no model involved. Click one to select its events.';
   return (
-    <Card title="What went well, and what went wrong?" note="Fixed rules over the data, no model involved. Click one to select its events." wide>
+    <Card title="What went well, and what went wrong?" note={note} wide>
       <div className="two-lists">
         <div>
           <h3>Went well</h3>
-          <PointList points={went} mark={WENT} onPick={onPick} />
+          <PointList points={went} mark={WENT} onPick={onPick} print={print} />
         </div>
         <div>
           <h3>Went wrong</h3>
-          <PointList points={fell} mark={WRONG} onPick={onPick} />
+          <PointList points={fell} mark={WRONG} onPick={onPick} print={print} />
         </div>
       </div>
       {started > 0 && (
@@ -123,12 +125,12 @@ function AnswersCard({ events, onPick }: MoreChartsProps) {
 }
 
 /** The cards the board keeps from the folded sections: run times, repeated reads, and what went well or wrong. */
-export function MoreCharts({ events, onPick }: MoreChartsProps) {
+export function MoreCharts({ events, onPick, print }: MoreChartsProps) {
   return (
     <>
       <TimeCard events={events} />
       <ReadsCard events={events} onPick={onPick} />
-      <AnswersCard events={events} onPick={onPick} />
+      <AnswersCard events={events} onPick={onPick} print={print} />
     </>
   );
 }

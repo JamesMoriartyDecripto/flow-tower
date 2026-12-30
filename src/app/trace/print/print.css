@@ -35,12 +35,25 @@
   text-decoration: none;
 }
 
+.analysis-print > .mark { font-size: 14pt; }
+.analysis-print > .mark .mark-icon { width: 7mm; height: 7mm; }
+
+.analysis-print .paper-lines p { margin: 0; }
+
+.analysis-print .legend-key i { width: 8px; height: 8px; margin-right: 4px; }
+
+.analysis-print .tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 6px; margin-bottom: 10px;
+}
+
+.analysis-print .tile-drawing { max-width: 100%; }
+
 .analysis-print .lib-stats {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0;
 }
 
 .analysis-print .lib-stats div { min-width: 0; }
-.analysis-print .lib-stats dt { font: 600 8px var(--display); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+.analysis-print .lib-stats dt { font: 600 8px var(--display); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; overflow-wrap: break-word; }
 .analysis-print .lib-stats dd { margin: 2px 0 0; font: 700 18px var(--mono); color: var(--amber); white-space: nowrap; }
 
 .analysis-print .card,
