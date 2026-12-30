@@ -118,7 +118,7 @@ describe('pickMode for the new roles', () => {
   it('refuses --oneshot and --batch for the new roles', () => {
     for (const flag of ['oneshot', 'batch'] as const) {
       expect(() => pickMode({ role: 'tester', flags: { ...NONE, [flag]: true }, pace: undefined }))
-        .toThrow('tester needs tools: --oneshot/--batch are for reviewer and security');
+        .toThrow('tester needs tools: --oneshot/--batch are for reviewer, security and lead-judge, --batch for reviewer and security');
     }
   });
 

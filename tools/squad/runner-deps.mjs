@@ -28,6 +28,8 @@ const must = (r, what) => {
   return r;
 };
 
+const packError = (name, packed) => `pack failed for ${name}: ${String(packed.stderr ?? '').split('\n')[0]}`;
+
 // run.mjs prints its header (mode, reviewed, trimmed) before the model's answer and a `--- <model>` footer after it.
 // A caller that reads the answer's first line would read the header, so the header and footer are stripped here.
 // The header lines come in a fixed order, so each one is stripped only at its own position: a model line that starts with
@@ -116,35 +118,33 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
 
   function packOutput(name, briefFile, cwd, issue, files, extra) {
     const kept = usableFiles(cwd, files);
-    const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(issue), '--repo', cwd,
+    return exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(issue), '--repo', cwd,
       '--base', 'origin/main', '--max-kb', '200', '--brief', briefFile, ...(kept.length ? ['--files', kept.join(',')] : []), ...extra],
     { env: envWithoutKey() });
-    return packed.status === 0 ? packed.stdout : null;
-  }
-
-  function packedTask(name, briefFile, cwd, issue, pack) {
-    const packed = packOutput(name, briefFile, cwd, issue, pack.files, []);
-    return packed === null ? null : freshTask(name, packed);
   }
 
   function followUpAsks(name, cwd, issue, then) {
     return then.map(({ ask, files }) => {
-      if (usableFiles(cwd, files).length === 0) return ask;
-      return packOutput(name, freshTask(name, ask), cwd, issue, files, ['--files-only']);
+      if (usableFiles(cwd, files).length === 0) return { text: ask };
+      const packed = packOutput(name, freshTask(name, ask), cwd, issue, files, ['--files-only']);
+      return packed.status === 0 ? { text: packed.stdout } : { error: packError(name, packed) };
     });
   }
 
   // The caller names the issue, so every role run is charged to it, whatever its prompt says.
   // The models come from the main checkout's squad.json: the worktree's copy is the coder's to edit, so it never picks a model.
   async function role(name, prompt, cwd = repo, issue, pack) {
+    const fail = (error) => ({ ok: false, text: '', error });
     const briefFile = freshTask(name, prompt);
-    const file = pack ? packedTask(name, briefFile, cwd, issue, pack) : briefFile;
-    if (file === null) return { ok: false, text: '' };
+    const packed = pack ? packOutput(name, briefFile, cwd, issue, pack.files, []) : null;
+    if (packed && packed.status !== 0) return fail(packError(name, packed));
+    const file = packed ? freshTask(name, packed.stdout) : briefFile;
     const model = modelFor(loadConfig(repo), name);
     const then = pack?.then ?? [];
     const asks = followUpAsks(name, cwd, issue, then);
-    if (asks.includes(null)) return { ok: false, text: '' };
-    const thenFile = then.length ? freshTask(name, JSON.stringify(then.map((t, i) => ({ said: t.said, ask: asks[i] })))) : null;
+    const refused = asks.find((a) => a.error);
+    if (refused) return fail(refused.error);
+    const thenFile = then.length ? freshTask(name, JSON.stringify(then.map((t, i) => ({ said: t.said, ask: asks[i].text })))) : null;
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file, '--repo', cwd,
       ...(issue !== undefined ? ['--issue', String(issue)] : []), ...(model ? ['--model', model] : []), ...(pack ? ['--oneshot'] : []),
       ...(pack ? ['--session', pack.session] : []), ...(thenFile ? ['--then', thenFile] : [])];
@@ -274,9 +274,7 @@ export function makeDeps({ repo, home, exec, runner, gh, now = Date.now, stage =
   async function reviewPass(path, n, name, briefFile, model) {
     const packed = exec('node', [join(runner, 'pack.mjs'), '--role', name, '--issue', String(n), '--repo', path,
       '--base', 'origin/main', '--context', '--brief', briefFile], { env: envWithoutKey() });
-    if (packed.status !== 0) {
-      return { error: `pack failed for ${name}: ${String(packed.stderr ?? '').split('\n')[0]}` };
-    }
+    if (packed.status !== 0) return { error: packError(name, packed) };
     const file = freshTask(`${n}-${name}`, packed.stdout);
     const chosen = model ?? modelFor(loadConfig(repo), name);
     const args = [join(runner, 'run.mjs'), '--role', name, '--node', ROLES[name].node, '--task', file,

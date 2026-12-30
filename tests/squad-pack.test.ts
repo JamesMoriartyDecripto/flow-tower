@@ -205,4 +205,21 @@ describe('squad pack (#169)', () => {
     expect(r.stdout).not.toContain('[… cut');
     expect(r.stdout).not.toContain('Left out to fit');
   });
+
+  it('keeps a small named file in full for the lead judge when the diff is over --max-kb, and names a big one as left out', () => {
+    const big = Array.from({ length: 3000 }, (_, i) => `export const v${i} = ${i};`).join('\n') + '\n';
+    writeFileSync(join(repo, 'src', 'a.ts'), big);
+    git(repo, 'commit', '-qam', 'big');
+    writeFileSync(join(repo, 'src', 'small.ts'), 'export const s = 1;\n');
+    writeFileSync(join(repo, 'src', 'big.ts'), Array.from({ length: 400 }, (_, i) => `export const big${i} = ${i};`).join('\n') + '\n');
+    const r = run(['--role', 'lead-judge', '--issue', '559', '--max-kb', '4', '--files', 'src/big.ts,src/small.ts']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/\[… cut \d+ KB\]/);
+    expect(r.stdout).toContain('### src/small.ts');
+    expect(r.stdout).toMatch(/\s1\texport const s = 1;/);
+    expect(r.stdout).not.toContain('### src/big.ts');
+    expect(r.stdout).toContain('Left out to fit --max-kb: src/big.ts\n');
+    expect(Buffer.byteLength(r.stdout, 'utf8')).toBeLessThanOrEqual(4 * 1024);
+    expect(r.stderr).toContain('trimmed to fit');
+  });
 });

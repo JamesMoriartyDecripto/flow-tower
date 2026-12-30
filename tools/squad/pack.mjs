@@ -2,7 +2,6 @@
 // must carry the role's instructions, the brief, the answer format, the diff and the files that matter.
 // node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
-// lead-judge (#559) prints only the brief, the whole diff and the --files, for one request with no instructions.
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -249,12 +248,7 @@ const withDiff = fixed + bytes(diffRaw);
 
 const wholeDiff = head + diffHead + diffRaw + diffTail;
 const everyNameLeftOut = bytes(filesPart([], order));
-let out;
-let warned = false;
-if (withDiff + bytes(filesPart(order, [])) <= limit) {
-  out = wholeDiff + filesPart(order, []);
-} else if (withDiff + everyNameLeftOut <= limit) {
-  const room = limit - withDiff - everyNameLeftOut;
+const pickFiles = (room) => {
   const chosen = [];
   let used = 0;
   for (const i of order) {
@@ -264,6 +258,29 @@ if (withDiff + bytes(filesPart(order, [])) <= limit) {
       used += size;
     }
   }
+  return chosen;
+};
+// Cut the diff at the byte budget; the marker says how much was left out.
+const cutOut = (room, tail) => {
+  const budget = room - bytes(`\n[… cut 999999 KB]\n`);
+  let kept = diffRaw;
+  while (bytes(kept) > budget && kept.length > 0) kept = kept.slice(0, Math.max(0, kept.length - Math.max(1, Math.ceil((bytes(kept) - budget) / 4))));
+  const cutKb = Math.ceil((bytes(diffRaw) - bytes(kept)) / 1024);
+  return head + diffHead + kept + `\n[… cut ${cutKb} KB]\n` + diffTail + tail;
+};
+let out;
+let warned = false;
+if (withDiff + bytes(filesPart(order, [])) <= limit) {
+  out = wholeDiff + filesPart(order, []);
+} else if (judge && !filesOnly) {
+  const chosen = pickFiles(limit / 2 - everyNameLeftOut);
+  const left = order.filter((i) => !chosen.includes(i));
+  const filesText = filesPart(chosen, left);
+  const diffRoom = limit - fixed - bytes(filesText);
+  warned = true;
+  out = bytes(diffRaw) <= diffRoom ? wholeDiff + filesText : cutOut(diffRoom, filesText);
+} else if (withDiff + everyNameLeftOut <= limit) {
+  const chosen = pickFiles(limit - withDiff - everyNameLeftOut);
   const left = order.filter((i) => !chosen.includes(i));
   warned = left.length > 0;
   out = wholeDiff + filesPart(chosen, left);
@@ -271,13 +288,8 @@ if (withDiff + bytes(filesPart(order, [])) <= limit) {
   warned = true;
   out = wholeDiff;
 } else {
-  // Cut the diff at the byte budget; the marker says how much was left out.
   warned = true;
-  const budget = limit - fixed - bytes(`\n[… cut 999999 KB]\n`);
-  let kept = diffRaw;
-  while (bytes(kept) > budget && kept.length > 0) kept = kept.slice(0, Math.max(0, kept.length - Math.max(1, Math.ceil((bytes(kept) - budget) / 4))));
-  const cutKb = Math.ceil((bytes(diffRaw) - bytes(kept)) / 1024);
-  out = head + diffHead + kept + `\n[… cut ${cutKb} KB]\n` + diffTail;
+  out = cutOut(limit - fixed, '');
 }
 
 if (warned) stderr.write(`pack: output over ${maxKb} KB; trimmed to fit (see the markers in the task)\n`);

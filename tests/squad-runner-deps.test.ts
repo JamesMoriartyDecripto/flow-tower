@@ -133,7 +133,7 @@ describe('worktree', () => {
 });
 
 describe('role with a pack', () => {
-  function packSetup(packAnswer: { status: number; stdout?: string }) {
+  function packSetup(packAnswer: { status: number; stdout?: string; stderr?: string }) {
     const home = tmp();
     const repo = tmp();
     mkdirSync(join(repo, 'src'), { recursive: true });
@@ -143,7 +143,9 @@ describe('role with a pack', () => {
       staged.push({ cmd, args });
       return { status: 0, stdout: VERDICT('approve'), stderr: '' };
     };
-    const fake = fakeExec((c) => (c.args[0].endsWith('pack.mjs') ? { status: packAnswer.status, stdout: packAnswer.stdout ?? '' } : { status: 0 }));
+    const fake = fakeExec((c) => (c.args[0].endsWith('pack.mjs')
+      ? { status: packAnswer.status, stdout: packAnswer.stdout ?? '', stderr: packAnswer.stderr ?? '' }
+      : { status: 0 }));
     const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', gh: FAKE_GH, stage });
     return { deps, repo, staged, packCalls: () => fake.calls.filter((c) => c.args[0].endsWith('pack.mjs')) };
   }
@@ -195,9 +197,33 @@ describe('role with a pack', () => {
     expect(pack[pack.indexOf('--files') + 1]).toBe('src/a.ts');
   });
 
-  it('gives ok false and runs no role when the pack fails', async () => {
-    const { deps, repo, staged } = packSetup({ status: 2, stdout: '' });
-    expect(await deps.role('lead-judge', 'Judge these', repo, 7, { files: [], session: 's', then: [] })).toEqual({ ok: false, text: '' });
+  it('gives ok false with the pack error and runs no role when the pack fails', async () => {
+    const { deps, repo, staged } = packSetup({ status: 2, stdout: '', stderr: 'pack broke\nmore detail' });
+    expect(await deps.role('lead-judge', 'Judge these', repo, 7, { files: [], session: 's', then: [] }))
+      .toEqual({ ok: false, text: '', error: 'pack failed for lead-judge: pack broke' });
+    expect(staged).toHaveLength(0);
+  });
+
+  it('gives the pack error for a follow-up question whose pack fails, and runs no role', async () => {
+    const home = tmp();
+    const repo = tmp();
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    writeFileSync(join(repo, 'src', 'a.ts'), 'export const a = 1;\n');
+    const staged: Call[] = [];
+    const stage = async (cmd: string, args: string[]) => {
+      staged.push({ cmd, args });
+      return { status: 0, stdout: VERDICT('approve'), stderr: '' };
+    };
+    let packs = 0;
+    const fake = fakeExec(() => {
+      packs++;
+      return packs === 1 ? { status: 0, stdout: 'PACKED' } : { status: 3, stderr: 'follow-up broke\nmore' };
+    });
+    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', gh: FAKE_GH, stage });
+    const r = await deps.role('lead-judge', 'Judge these', repo, 7, {
+      files: ['src/a.ts'], session: 's', then: [{ said: 'answer', ask: 'Open ones', files: ['src/a.ts'] }],
+    });
+    expect(r).toEqual({ ok: false, text: '', error: 'pack failed for lead-judge: follow-up broke' });
     expect(staged).toHaveLength(0);
   });
 });
