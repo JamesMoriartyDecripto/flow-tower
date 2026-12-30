@@ -16,7 +16,7 @@ sudo install -d /opt/node22 && sudo tar -xJf node-$NODE-$ARCH.tar.xz -C /opt/nod
 /opt/node22/bin/node --version
 ```
 
-The npm package of Flow Tower is only a placeholder: run it from a checkout with its dependencies installed.
+Install Flow Tower with `npm install -g flow-tower`, or run it from a checkout with its dependencies installed.
 
 ```bash
 sudo useradd --system --create-home --home-dir /home/flowtower flowtower
@@ -83,7 +83,7 @@ The SSH forward is for your own view only, never for other machines' events: tun
 
 ## 5. Each machine
 
-On a tailnet, with the user's tailnet login in `viewers` (step 2), four commands per machine and no token to copy. Any harness works (Claude Code, Codex, Pi, Hermes). Without `npm link`, the CLI prints the `node <checkout>/bin/flow-tower.js` form to use:
+On a tailnet, with the user's tailnet login in `viewers` (step 2), four commands per machine and no token to copy. Any harness works (Claude Code, Codex, Pi, Hermes). When `flow-tower` is not on the PATH, the CLI prints the `node <checkout>/bin/flow-tower.js` form to use:
 
 ```bash
 flow-tower connect https://hub.example.ts.net     # the hub mints this machine's token (named after the hostname, or --machine)

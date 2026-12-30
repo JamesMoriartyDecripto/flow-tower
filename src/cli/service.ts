@@ -12,9 +12,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readObject } from '../../bin/config-file.js';
 import { localServerFile, localServerUrl } from '../../bin/local-server.js';
-import { cliName, shellQuote } from '../../bin/cli-name.js';
+import { cliName, npxRefusal, shellQuote } from '../../bin/cli-name.js';
 import { usageOf } from '../../bin/help-table.js';
 import { libraryEntries } from '../../bin/library.js';
+import { isNpxCopy } from '../../bin/ts-script.js';
 import { AGENT_LABEL, plistText, unitText } from './service-files.ts';
 
 // The text builders live in service-files.ts; they are re-exported here so callers keep one import path.
@@ -370,6 +371,10 @@ export function runService(argv: string[], ctx: ServiceContext = defaultServiceC
   if (parsed.positionals.length !== 1 || !['install', 'status', 'uninstall'].includes(action)) {
     ctx.log(USAGE);
     return 2;
+  }
+  if (action === 'install' && isNpxCopy(ctx.checkout)) {
+    ctx.log(npxRefusal(`service ${argv.join(' ')}`));
+    return 1;
   }
   const linux = ctx.platform === 'linux';
   const mac = ctx.platform === 'darwin';

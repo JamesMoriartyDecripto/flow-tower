@@ -3,15 +3,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { authorize, hubMode, isLoopback, isRemote, refusal } from './auth.ts';
 import { configPaths, loadConfig } from './config.ts';
 import { userHome } from '../core/secrets.ts';
-import { isViewerRequest } from './viewer-assets.ts';
+import { installedFromEnv, isViewerRequest } from './viewer-assets.ts';
 
 /**
  * Hub mode (#83): when this dev server is reachable from outside the machine (a non-loopback --host, or
  * tailscale serve / any proxy forwarding to it), a remote request must be checked before it reaches a
  * route: it may ingest events with a token, may read the UI (and the files of a shared library tower) only
  * when its tailnet identity is a viewer, and may touch nothing else. A viewer may load only the app's own
- * assets and the read routes (see viewer-assets.ts), not the rest of the checkout (#287). Voice and raw host
- * reads (/@fs) are refused outright; a file read is confined by serveFile to the shared library folder, secrets excluded.
+ * assets and the read routes (see viewer-assets.ts), not the rest of the checkout (#287). Voice is refused
+ * outright, and /@fs is judged by viewer-assets.ts, which allows only the style sheets, fonts and Vite cache of an
+ * installed copy. A file read is confined by serveFile to the shared library folder, secrets excluded.
  */
 export interface HubOptions {
   hub: boolean;
@@ -52,13 +53,10 @@ export function normalizePath(raw: string): string {
 const isIngest = (method: string | undefined, path: string) =>
   method === 'POST' && (path === '/api/events' || path === '/api/heartbeat' || /^\/v1\/(logs|metrics|traces)\/?$/.test(path));
 
-/** Routes a remote viewer must never reach, whatever the method: /api/voice drives the mic, and /@fs reads
- * any host path. /api/file is NOT here: a viewer may read a file of a shared library tower (serveFile confines
- * it to the library folder and refuses secrets), which is what the command center is for. */
+/** Routes a remote viewer must never reach, whatever the method: /api/voice drives the mic. /api/file is not here:
+ * a viewer may read a shared library file (serveFile confines it to that folder). /@fs is judged by isViewerRequest. */
 const SENSITIVE = /^\/api\/(voice)(\/|\.|$)/;
-/** Vite's own file serving: /@fs/<abs path> reads any file on the host, so a remote viewer gets nothing. */
-const isViteFs = (path: string) => path === '/@fs' || path.startsWith('/@fs/');
-const isSensitive = (path: string) => SENSITIVE.test(path) || isViteFs(path);
+const isSensitive = (path: string) => SENSITIVE.test(path);
 
 /** /api/hub/towers and everything under it: the shared-towers route (#164), signed by a sender token. */
 const isSharedTowers = (path: string) => path === '/api/hub/towers' || path.startsWith('/api/hub/towers/');
@@ -122,6 +120,7 @@ export function allowUpgrade(req: IncomingMessage, opts: HubOptions): boolean {
  * the proxy headers and the hub.json alone: one place to read for "what can a remote request do".
  */
 export function hubGuard(opts: HubOptions) {
+  const installed = installedFromEnv();
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const path = normalizePath(new URL(req.url ?? '', 'http://local').pathname);
     const ingest = isIngest(req.method, path);
@@ -151,7 +150,7 @@ export function hubGuard(opts: HubOptions) {
     if (isViewing(req.method, path)) {
       // Outside the routes Vite serves the whole checkout, so only the app's own assets get through (#287).
       const viewer = isViewer(req, opts.home);
-      if (viewer && isViewerRequest(req.url ?? '')) return next();
+      if (viewer && isViewerRequest(req.url ?? '', installed)) return next();
       if (viewer) return deny(res, 403, { error: 'a remote viewer may load only the app and its API' });
       return deny(res, 403, { error: 'remote viewing is not allowed for this user (see viewers in config.json on the hub; hub.json is only a deprecated fallback)' });
     }

@@ -4,7 +4,7 @@ What is in flight and what comes next. Where code lives: [docs/architecture.md](
 
 ## Before the next release
 
-- **#11**: publish every release on npm too, with the same version. The plan is on the issue. npm holds only a placeholder (`0.0.1`) until then.
+- **#11**: the package and its workflow are ready; v0.25.0 is the first release on npm. Once: the maintainer names the workflow `npm.yml` and the environment `npm` as trusted publisher on npmjs.com, and deprecates the placeholder `0.0.1` after the first version is public.
 
 ## v0.24.0 — 2026-12-29
 
@@ -364,3 +364,5 @@ npm run simulate -- dev-squad      # in a 2nd terminal: fake live events, sanity
 ## Releasing
 
 Bump `package.json` / `package-lock.json`, move `[Unreleased]` to a dated section in `CHANGELOG.md`, run `examples/release-auditor/scripts/gates.sh` (needs `uvx` and `gitleaks` on PATH; on the test server both are in `~/.local/bin`, and run it with `FLOW_TOWER_HOME` set to an empty scratch folder: its live events go to the server the user folder records) and a plain `npm run e2e` (not on the test server: its 5317 is the live hub), write `reports/vX.Y.Z.md`, merge through a PR, then tag and publish the GitHub release with the CHANGELOG section as notes.
+
+The published release starts `.github/workflows/npm.yml` (#11). It stops when the tag, `package.json` and the changelog disagree, or when npm already has the version; it also stops when the tagged commit is not on `main`. One job tries the package; a second one, which runs no code of ours or of a dependency, **stages** that same file on npm with trusted publishing (no npm token exists). The maintainer approves the staged version with 2FA, on npmjs.com or with `npm stage list flow-tower` and `npm stage approve <id>`. Last check, on a machine or in a folder without the repo: `npx flow-tower@<version> validate dev-squad`. A version number is used once: a bad package is fixed with a new patch release, never replaced.

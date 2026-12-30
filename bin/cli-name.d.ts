@@ -10,5 +10,7 @@ export declare function shellQuote(value: string): string;
 /** A path as one shell word: single-quoted only when it has a character outside the safe set. */
 export declare function shellPath(path: string): string;
 
-/** `flow-tower` when it works from PATH, else `node <checkout>/bin/flow-tower.js`. */
+/** `flow-tower` when it works from PATH, else `node <checkout>/bin/flow-tower.js`; `npx flow-tower` in an npx copy. */
 export declare function cliName(options?: { env?: NodeJS.ProcessEnv; checkout?: string }): string;
+/** The refusal printed by a command that would write into npx's temporary folder. */
+export declare function npxRefusal(command: string): string;

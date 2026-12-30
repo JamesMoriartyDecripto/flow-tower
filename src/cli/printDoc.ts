@@ -11,6 +11,7 @@ import { launchChromium } from './browser.ts';
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'tower';
 
 export const INSTALL_HINT = 'install a browser: npx playwright install chromium';
+export const PLAYWRIGHT_HINT = 'PDF printing needs Playwright: npm install -g @playwright/test, then npx playwright install chromium';
 
 /** The slice of Playwright's Page the printed document uses; the real Page satisfies it. */
 export interface DocPage {
@@ -175,7 +176,8 @@ export type PrintOutcome =
 
 export type Printer = (url: string, source: PrintSource) => Promise<PrintOutcome>;
 
-async function loadChromium() {
+/** Playwright's chromium launcher, or null when `@playwright/test` is not installed where this CLI runs. */
+export async function loadChromium() {
   try {
     return (await import('@playwright/test')).chromium;
   } catch {
@@ -187,7 +189,7 @@ async function loadChromium() {
 export function chromiumPrinter(timeoutMs: number): Printer {
   return async (url, source) => {
     const chromium = await loadChromium();
-    if (!chromium) return { kind: 'no-browser', reason: INSTALL_HINT };
+    if (!chromium) return { kind: 'no-browser', reason: PLAYWRIGHT_HINT };
     const browser = await launchChromium((options) => chromium.launch(options));
     if (!browser) return { kind: 'no-browser', reason: INSTALL_HINT };
     try {

@@ -41,7 +41,7 @@ reading or doing it by hand.
 | Shell hooks, cron jobs, CI, your own loops | `flow-tower emit` or plain HTTP | see below |
 
 Notes:
-- **Claude Code:** the SessionStart hook is a `command` hook that runs `flow-tower emit`. `flow-tower hooks install` writes the full `node …/bin/flow-tower.js` path, so it needs no `npm link`; by hand, put the CLI on your `PATH` with `npm link` in your checkout (never `npx flow-tower`: the name is not published on npm, so npx would fetch whatever package claims it). Without it only the session start is missed.
+- **Claude Code:** the SessionStart hook is a `command` hook that runs `flow-tower emit`. `flow-tower hooks install` writes the full `node …/bin/flow-tower.js` path, so it needs no `npm link`; by hand, put the CLI on your `PATH` with `npm install -g flow-tower`, or `npm link` in a checkout (not `npx flow-tower`: it looks the package up at every session start). Without it only the session start is missed.
 - **Claude Code:** the endpoint answers `204` with an empty body, because Claude Code reads a JSON response body as a hook decision. If the server is down, the hook fails open: the session runs normally and Claude Code only prints a non-blocking "hook failed: ECONNREFUSED" line (checked with a real session).
 - **Claude Code subagents:** an `Agent` (formerly `Task`) call starts the subagent and `SubagentStop` ends it. Background subagents (the default) return from the call at once (`status: async_launched`), so their node stays lit until they really stop. Every event a subagent produces carries its **`role`**: the `description` of the `Agent` call that launched it. Several subagents of the same type (`general-purpose`) therefore map to different nodes with `match: ["role:*security*"]`. Resuming one with `SendMessage` starts it again.
 - **Claude Code main session:** its events have `agent: main` (`match: ["agent:main"]`). Turns that Claude Code injects (a background subagent reporting back, scheduled tasks, messages from other sessions) arrive through `UserPromptSubmit` but become `log` events with a short summary, not user prompts.
@@ -85,7 +85,7 @@ call on one node. What a harness cannot send is declared there, with the reason:
 | `status` | `ok` or `error` |
 | `message`, `session`, `call`, `parent`, `model`, `tokens`, `cost_usd`, `duration_ms`, `ts` | Optional details. `call` pairs a start with its end. `ts` is epoch ms. |
 
-From a shell script (the npm package is only a placeholder for now: run `npm link` in your checkout, or call `node <flow-tower>/bin/flow-tower.js`):
+From a shell script (with [the `flow-tower` command](getting-started.md#the-flow-tower-command) installed, or `node <flow-tower>/bin/flow-tower.js` from a clone):
 
 ```bash
 flow-tower emit --kind agent.start --agent nightly-report -m "building report"

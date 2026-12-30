@@ -29,10 +29,48 @@ const NODE_MODULES_PREFIX = '/node_modules/';
 /** Style sheets and fonts under node_modules (@fontsource, katex): nothing else there is a viewer's business. */
 const NODE_MODULES_ASSET_EXTS = ['.css', '.woff', '.woff2', '.ttf', '.otf', '.eot'];
 const FONT_EXTS = ['.woff', '.woff2', '.ttf', '.otf', '.eot'];
+const DEPS_EXTS = ['.js', '.css', '.map'];
 /** Query keys the app itself sends: a version stamp, a hot-reload timestamp and the document page's import. */
 const ALLOWED_KEYS = new Set(['v', 't', 'import']);
 
 const endsWithAny = (path: string, exts: string[]) => exts.some((ext) => path.endsWith(ext));
+
+/** The installed copy's package folders (bin/vite-config.js) and the cache folder of its Vite dependencies. */
+export interface InstalledAssets {
+  assets: string[];
+  cacheDir?: string;
+  viteClient?: string;
+}
+const NONE: InstalledAssets = { assets: [] };
+
+/** The installed folders bin/flow-tower.js passed in FLOW_TOWER_INSTALLED_ASSETS; an unreadable value counts as none. */
+export function installedFromEnv(env: NodeJS.ProcessEnv = process.env): InstalledAssets {
+  try {
+    const value = JSON.parse(env.FLOW_TOWER_INSTALLED_ASSETS ?? 'null') as InstalledAssets | null;
+    if (value && Array.isArray(value.assets) && value.assets.every((f) => typeof f === 'string')
+      && (value.cacheDir === undefined || typeof value.cacheDir === 'string')
+      && (value.viteClient === undefined || typeof value.viteClient === 'string')) return value;
+  } catch { /* unreadable: the same as none */ }
+  return NONE;
+}
+
+/** Vite's URL for an absolute folder: /@fs/home/… on POSIX, /@fs/C:/… on Windows (forward slashes). */
+function fsFolder(folder: string): string {
+  const posix = folder.replaceAll('\\', '/');
+  return posix.startsWith('/') ? `/@fs${posix}` : `/@fs/${posix}`;
+}
+
+function isViteClientModule(path: string, installed: InstalledAssets): boolean {
+  if (installed.viteClient === undefined) return false;
+  const prefix = `${fsFolder(installed.viteClient)}/`;
+  return path.startsWith(prefix) && !path.slice(prefix.length).includes('/') && path.endsWith('.mjs');
+}
+
+function isInstalledAsset(path: string, installed: InstalledAssets): boolean {
+  const inFolder = (folder: string) => path.startsWith(`${fsFolder(folder)}/`);
+  if (installed.assets.some((folder) => inFolder(folder) && endsWithAny(path, NODE_MODULES_ASSET_EXTS))) return true;
+  return installed.cacheDir !== undefined && path.startsWith(`${fsFolder(installed.cacheDir)}/deps/`) && endsWithAny(path, DEPS_EXTS);
+}
 
 /**
  * The decoded path must be plain: Vite resolves dot segments, doubled slashes and stray separators itself,
@@ -47,21 +85,23 @@ function isPlainPath(path: string): boolean {
 }
 
 /** Whether the decoded path is one of the app's own assets, given the query keys already vetted. */
-function isAppAsset(path: string, query: URLSearchParams): boolean {
+function isAppAsset(path: string, query: URLSearchParams, installed: InstalledAssets): boolean {
   if (APP_EXACT.includes(path)) return true;
   if (APP_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
   if (VITE_DEPS_PATH.test(path)) return true;
   // The document page imports the version from package.json; a plain read of it is not an app asset.
   if (path === '/package.json') return query.has('import');
+  if (isInstalledAsset(path, installed)) return true;
+  if (isViteClientModule(path, installed)) return true;
   return path.startsWith(NODE_MODULES_PREFIX) && endsWithAny(path, NODE_MODULES_ASSET_EXTS);
 }
 
 /**
  * May a remote viewer load this request? `url` is the raw req.url (path and query, as received).
  * Refuses anything malformed, anything with a query flag that asks Vite for raw or worker output, and
- * any path outside the list above.
+ * any path outside the list above. `installed` names the folders of an installed copy (see installedFromEnv).
  */
-export function isViewerRequest(url: string): boolean {
+export function isViewerRequest(url: string, installed: InstalledAssets = NONE): boolean {
   const cut = url.indexOf('?');
   const rawPath = cut < 0 ? url : url.slice(0, cut);
   const rawQuery = cut < 0 ? '' : url.slice(cut + 1);
@@ -84,5 +124,5 @@ export function isViewerRequest(url: string): boolean {
     if (key === 'direct' && path.endsWith('.css')) continue;
     return false; // raw, inline, worker, worker_file... hand back the file's content or a worker, never allowed
   }
-  return isAppAsset(path, query);
+  return isAppAsset(path, query, installed);
 }

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { tsScript } from './ts-script.js';
 
 // The subcommands whose code is TypeScript (src/cli/*.ts): bin/ runs them with Node's built-in type
 // stripping (Node >= 22.12) instead of re-implementing them in plain JS. `extra` returns the options
@@ -126,8 +126,7 @@ export function findTsCommand(positionals) {
  * output inherited. Returns the exit code for the caller to pass to process.exit.
  */
 export function runTsCommand(pkgRoot, entry, positionals, values) {
-  const script = join(pkgRoot, 'src', 'cli', entry.script);
   const args = [...positionals.slice(1), ...entry.extra(values)];
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', script, ...args], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [...tsScript(pkgRoot, entry.script.replace(/\.ts$/, '')), ...args], { stdio: 'inherit' });
   return r.status ?? 1;
 }

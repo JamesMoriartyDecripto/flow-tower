@@ -36,6 +36,21 @@ jobs:
             node bin/flow-tower.js check-example "examples/$d" || status=1
           done < <(git diff --name-only "$BASE"...HEAD -- examples/ | cut -d/ -f2 | sort -u)
           exit $status
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:pack
   # The command a user gets from npm link, in each system's own shell and from a folder outside the checkout.
   command:
     strategy:

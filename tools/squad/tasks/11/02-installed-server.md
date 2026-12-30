@@ -1,0 +1,15 @@
+# 11 02: the server of an installed copy
+
+Rules: English only; edit only the files named below; plain JavaScript in bin, TypeScript strict in src and tests; no new comment except a one-line doc comment on an exported function.
+Read bin/vite-config.js, bin/ts-script.js, bin/flow-tower.js from the line `const { createServer }` to the end of that call, vite.config.ts, src/server/viewer-assets.ts, tests that import `isViewerRequest` (`grep -rl isViewerRequest tests src`), and how src/server/hub.ts calls it.
+Verify: `run typecheck`, `run test tests/installed-server.test.ts` and the tests that import `isViewerRequest`; `finish` with the output and a `Known gaps:` line.
+Skills: tests
+
+Why (#11): in a checkout the dependencies are inside the package folder. In an installed copy they are beside it (`node_modules/@fontsource/…` next to `node_modules/flow-tower`), so Vite refuses the fonts (403) and asks for them as `/@fs/<absolute path>`. And a package installed by the system administrator is in a folder the user cannot write to, where Vite cannot keep its cache.
+
+1. bin/vite-config.js: export `installedAssets(pkgRoot)`: for an installed copy, the real folders of the packages whose style sheets and fonts the app loads: `@fontsource/jetbrains-mono`, `@fontsource/orbitron`, `@fontsource/rajdhani`, `katex`, found with `createRequire` from `pkgRoot` (through their `package.json`); an empty list for a checkout. `serveConfig` adds them to `server.fs.allow`, together with `pkgRoot` and Vite's own client folder, only when the list is not empty: a checkout keeps Vite's default. Nothing else beside the package is allowed: a project's other dependencies are not ours to serve.
+2. The cache folder: `cacheDirFor(pkgRoot, port, env)` gives today's folder when `pkgRoot` can be written to, else `<XDG_CACHE_HOME or ~/.cache>/flow-tower/vite/<version of the package>/port-<port>`. That folder is allowed to `fs.allow` too when it is used.
+3. A remote viewer of a hub (src/server/viewer-assets.ts) may load, with the same rules on query and path, `/@fs/<folder>/…` when the folder is one of those of point 1 and the file is a style sheet or a font, or is the `deps/` of the cache folder of point 2. `isViewerRequest(url, installed?)` takes the folders as an optional second argument, so today's calls and tests do not change. The server learns them from the environment of the process, as it learns the entries (`FLOW_TOWER_ENTRIES`): the CLI sets `FLOW_TOWER_INSTALLED_ASSETS` as JSON, and an unreadable value counts as none. A path with `..`, a sibling folder with the same prefix (`katex-evil` for `katex`) and any other file type stay refused. On Windows `/@fs/C:/…` has the same shape with forward slashes.
+4. tests/installed-server.test.ts: build a small fake installed layout in a temporary folder and check points 1, 2 (a folder without write permission; skip that case when the tests run as root or on Windows) and 3.
+
+Files: bin/vite-config.js, bin/flow-tower.js, src/server/viewer-assets.ts, src/server/hub.ts, tests/installed-server.test.ts+

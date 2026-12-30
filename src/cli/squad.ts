@@ -11,8 +11,9 @@ import { dirname, join } from 'node:path';
 import { exit, stdin, stderr } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { cliName, shellPath } from '../../bin/cli-name.js';
+import { cliName, npxRefusal, shellPath } from '../../bin/cli-name.js';
 import { usageOf } from '../../bin/help-table.js';
+import { isNpxCopy } from '../../bin/ts-script.js';
 import { userHome } from '../core/secrets.ts';
 import { detectConfig } from './squad-detect.ts';
 import { doctor, unsupportedRun } from './squad-local.ts';
@@ -225,6 +226,11 @@ function existingTowerName(squadJson: string, detected: string): string {
   return typeof tower === 'string' && tower.trim() !== '' ? tower : detected;
 }
 
+/** The refusal for `squad init` from a temporary npx copy, which would write that copy's path to .cli; undefined otherwise. */
+export function squadInitRefusal(checkout: string, dirArg: string): string | undefined {
+  return isNpxCopy(checkout) ? npxRefusal(`squad init ${dirArg}`) : undefined;
+}
+
 function init(dirArg: string, check: string | undefined, force: boolean): void {
   const top = spawnSync('git', ['-C', dirArg, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
   if (top.status !== 0) {
@@ -368,6 +374,11 @@ if (isMain) {
   }
   if (cmd !== 'init' || !dir) {
     console.error(USAGE);
+    exit(1);
+  }
+  const refused = squadInitRefusal(pkgRoot, dir);
+  if (refused) {
+    console.error(refused);
     exit(1);
   }
   init(dir, values.check as string | undefined, Boolean(values.force));

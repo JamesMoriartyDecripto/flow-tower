@@ -11,15 +11,16 @@ import { withStreamSession } from './stream-context.js';
 import { localServerUrl, recordLocalServer } from './local-server.js';
 import { psCommand, stopCommand } from './server-commands.js';
 import { findTsCommand, runTsCommand } from './commands.js';
+import { isNpxCopy, tsScript } from './ts-script.js';
 import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
-import { cliName, shellPath } from './cli-name.js';
+import { cliName, npxRefusal, shellPath } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
 import { resolveTowerArgs } from './tower-resolver.js';
 import { helpFor, isCommand, mistypedCommand, openManual, overview, typedCommand } from './help.js';
 import { OPTIONS } from './options.js';
 import { usageOf } from './help-table.js';
-import { serveConfig } from './vite-config.js';
+import { cacheDirFor, serveConfig, viewerAssets } from './vite-config.js';
 
 const manPage = join(dirname(fileURLToPath(import.meta.url)), '..', 'man', 'flow-tower.1');
 
@@ -130,8 +131,7 @@ const explicit = (name) => process.argv.some((a) => a === `--${name}` || a.start
  * is the sender credential, so `json` always redacts it; a failure to run it yields {} and the defaults.
  */
 function configJson(flags = []) {
-  const script = join(pkgRoot, 'src', 'cli', 'config.ts');
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', script, 'json', ...flags], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [...tsScript(pkgRoot, 'config'), 'json', ...flags], { encoding: 'utf8' });
   try { return JSON.parse(r.stdout); } catch { return {}; }
 }
 
@@ -151,6 +151,10 @@ if (positionals[0] === 'guide') {
 }
 
 if (positionals[0] === 'install-skill') {
+  if (isNpxCopy(pkgRoot)) {
+    console.error(npxRefusal(process.argv.slice(2).join(' ')));
+    process.exit(1);
+  }
   const spec = SKILL_TARGETS[values.target];
   if (!spec) {
     console.error(`unknown target "${values.target}". Verified targets: ${Object.keys(SKILL_TARGETS).join(', ')}.
@@ -163,8 +167,8 @@ or have them run "node ${join(pkgRoot, 'bin', 'flow-tower.js')} guide" and follo
   const target = join(base, ...skills, 'flow-tower');
   mkdirSync(dirname(target), { recursive: true });
   cpSync(join(pkgRoot, 'skills', 'flow-tower'), target, { recursive: true });
-  // The package is not on npm: bake the absolute CLI path into the installed skill,
-  // and ship the procedure next to it so its links work outside the repo.
+  // The absolute CLI path baked into the installed skill runs without flow-tower on PATH,
+  // and the procedure ships next to it so its links work outside the repo.
   const cli = `node ${join(pkgRoot, 'bin', 'flow-tower.js')}`;
   const skillFile = join(target, 'SKILL.md');
   writeFileSync(
@@ -379,8 +383,7 @@ create one: ${cliName()} token add <id>\nThen send it as x-flow-tower-token (or 
 
 /** True when a per-sender token is active: the store is TypeScript, so ask its own CLI (as `token` does). */
 function hasActiveToken() {
-  const script = join(pkgRoot, 'src', 'cli', 'token.ts');
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', script, 'list'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [...tsScript(pkgRoot, 'token'), 'list'], { encoding: 'utf8' });
   return /\bactive\b/.test(r.stdout ?? '');
 }
 
@@ -404,12 +407,14 @@ if (ingestOnly) env.FLOW_TOWER_INGEST_ONLY = '1';
 // FLOW_TOWER_TOKEN is passed on unchanged: serve never rewrites it from the config's sender token.
 // Vite opens the page with the `open` package, which reads $BROWSER.
 if (values.browser) env.BROWSER = values.browser;
+const cacheDir = cacheDirFor(pkgRoot, values.port, env);
+env.FLOW_TOWER_INSTALLED_ASSETS = JSON.stringify(viewerAssets(pkgRoot, cacheDir));
 const { createServer } = await import('vite');
 const server = await createServer(await serveConfig(pkgRoot, {
   root: pkgRoot,
   // One dependency cache per port: two servers from this checkout (a second --port, or the e2e server) would
   // otherwise re-optimize the same files under each other, and an open page fails to load renamed chunks.
-  cacheDir: join(pkgRoot, 'node_modules', '.vite', `port-${values.port}`),
+  cacheDir,
   logLevel: 'warn',
   server: {
     port: Number(values.port),

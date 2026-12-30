@@ -51,6 +51,12 @@ runtimes:
     kind: ci
     label: GitHub Actions
     provider: github-actions
+  npm:
+    kind: saas
+    label: npm registry
+    description: "Holds the flow-tower package, one version for each GitHub release."
+    provider: npm
+    url: https://www.npmjs.com/package/flow-tower
 
 prompts:
   lead: { file: examples/release-auditor/prompts/lead.md, description: "Scope, charters, triage and the final report." }
@@ -357,6 +363,21 @@ layers:
         runtime: github
         description: Tag v0.1.0 with notes from CHANGELOG.md and the audit report.
         files: [CHANGELOG.md, examples/release-auditor/reports/v0.1.0.md]
+      - id: npm_check
+        type: process
+        label: Package check
+        runtime: gha
+        description: "#11. Started by the published release. It stops when the tag, package.json and the changelog disagree or npm already has the version, then packs, installs the package in an empty folder and tries it."
+      - id: npm_stage
+        type: output
+        label: Staged on npm
+        runtime: npm
+        description: "#11. The version waits on npm, not public. The workflow signs in with its own GitHub identity (trusted publishing), so no npm token is stored."
+      - id: npm_approve
+        type: human
+        label: Approve on npm
+        description: "#11. The maintainer approves the staged version with 2FA; only then can anyone install it."
+        approval: { by: maintainer, via: npm with 2FA, actions: [approve, reject] }
     edges:
       - "triage -> issues: minor"
       - "triage -> fixer: blocker / major"
@@ -365,6 +386,9 @@ layers:
       - "pr -> maintainer: review"
       - "maintainer -> release: go"
       - "maintainer -> fixer [return]: changes requested"
+      - "release -> npm_check: published"
+      - npm_check -> npm_stage
+      - "npm_stage -> npm_approve: waits"
 
 links:
   - scope.charters -> gates.run

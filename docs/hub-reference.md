@@ -11,7 +11,7 @@ By default Flow Tower only listens on `127.0.0.1`: a second machine, a teammate 
 reach it. Hub mode opens the event ingest to them **without** letting them read your files.
 
 ```bash
-npm link                              # put flow-tower on your PATH (realtime.md § Any other agent)
+npm install -g flow-tower             # put flow-tower on your PATH (realtime.md § Any other agent)
 flow-tower token add alice            # prints ft_alice_<secret> once: hand it to that machine
 flow-tower --hub --allowed-host hub.tailnet-xyz.ts.net
 ```
@@ -40,7 +40,7 @@ too). What it may do:
 - **print from the print view**: `GET /api/pdf` prints in the hub's own browser, which reads files as a local user,
   so a remote viewer gets 403 with `fallback: 'print'` and the PDF menu opens the print view, whose file reads follow
   the rules above (#511);
-- **nothing else**. Voice (`/api/voice`), Vite's `/@fs/` and every write are refused for remote requests: they
+- **nothing else**. Voice (`/api/voice`), Vite's `/@fs/` (but for the fonts, style sheets and Vite cache of a copy installed from npm) and every write are refused for remote requests: they
   act on the machine that runs Flow Tower, not on the sender's.
 
 Hub mode needs at least one token to start: a shared hub must never accept an unsigned event. Rate limits,
@@ -233,7 +233,8 @@ Hub mode changes what the server accepts; this is the one place it is stated:
 - **Viewing is gated everywhere it reaches the host.** A WebSocket upgrade (Vite HMR/ws) is checked the
   same way as a page view: only loopback, or a listed viewer through the local proxy, may open it, so a
   remote stranger cannot subscribe to the live event stream. A remote viewer also never reaches Vite's
-  `/@fs/` (which would read any file on the host), any other file of the checkout (#287), nor voice
+  `/@fs/` (which would read any file on the host; only the fonts, style sheets and Vite cache of a copy installed from
+  npm pass), any other file of the checkout (#287), nor voice
   (`/api/voice`); `/api/file` answers it only for the files a shared tower references (#286). Vite's `fs.deny`
   (`vite.config.ts`) also refuses the checkout config `flow-tower.local.json`, which can hold a sender token, to
   every request, local ones included.

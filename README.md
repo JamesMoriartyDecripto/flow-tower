@@ -35,17 +35,16 @@
 Requires Node 22.13 or newer. The app runs locally on `127.0.0.1`. Nothing is uploaded.
 
 ```bash
-git clone https://github.com/JamesMoriartyDecripto/flow-tower.git
-cd flow-tower && npm install
-npm link                                     # the flow-tower command, in every folder
+npm install -g flow-tower                    # the flow-tower command, in every folder
 flow-tower dev-squad                         # opens an example by its name
 flow-tower help                              # the manual; flow-tower <command> --help for one command
 ```
 
-1. **Copy one tower and use it.** Copy an example folder into your project and open it:
-   `cp -R examples/starters/single-agent ~/my-project/tower && flow-tower ~/my-project/tower`.
-   `npm run dev` opens the whole examples gallery (`npm run dev -- --port 5318` when 5317 is taken).
-   `npm link` works on Linux, macOS and Windows. If it is refused, see [the flow-tower command](docs/getting-started.md#the-flow-tower-command); `node bin/flow-tower.js` always works too.
+To try it without installing: `npx flow-tower dev-squad`. To run it from a clone, or if the install is refused, see [the flow-tower command](docs/getting-started.md#the-flow-tower-command).
+
+1. **Copy one tower and use it.** Copy an example into your project and open it:
+   `flow-tower copy single-agent ~/my-project/tower && flow-tower ~/my-project/tower`.
+   `flow-tower copy --list` shows every example.
 2. **Your own towers**, from scratch or generated from your code: [docs/getting-started.md](docs/getting-started.md).
 3. **A command center** on a VPS or server that your machines report to: [docs/command-center.md](docs/command-center.md).
 
@@ -114,16 +113,16 @@ Every example ships real prompt, agent, code, config and log files, so the popup
 Your coding agent reads the codebase and writes the tower. The procedure is harness-neutral: [docs/generate-a-tower.md](docs/generate-a-tower.md). Install it as an [Agent Skill](https://agentskills.io) for your agent (further skills: [flow-tower-costs](skills/flow-tower-costs/SKILL.md) uses the tower to cut model cost and latency with benchmarks on real cases, [flow-tower-report](skills/flow-tower-report/SKILL.md) makes professional PDF reports from your sources, [flow-tower-optimize](skills/flow-tower-optimize/SKILL.md) audits a tower against [best practices](docs/best-practices.md) and proposes changes, [flow-tower-my-library](skills/flow-tower-my-library/SKILL.md) keeps your own towers in one library, [flow-tower-command-center](skills/flow-tower-command-center/SKILL.md) sets up the shared hub, [flow-tower-satellite](skills/flow-tower-satellite/SKILL.md) connects a machine to it):
 
 ```bash
-node bin/flow-tower.js install-skill                  # Claude Code: ~/.claude/skills
-node bin/flow-tower.js install-skill --target codex   # Codex: ~/.agents/skills
-node bin/flow-tower.js install-skill --target pi      # Pi: ~/.pi/agent/skills
-node bin/flow-tower.js install-skill --target hermes  # Hermes Agent: ~/.hermes/skills
-node bin/flow-tower.js install-skill --target cursor  # Cursor: ~/.cursor/skills
-node bin/flow-tower.js install-skill --target agents  # shared ~/.agents/skills (Agent Skills clients)
+flow-tower install-skill                  # Claude Code: ~/.claude/skills
+flow-tower install-skill --target codex   # Codex: ~/.agents/skills
+flow-tower install-skill --target pi      # Pi: ~/.pi/agent/skills
+flow-tower install-skill --target hermes  # Hermes Agent: ~/.hermes/skills
+flow-tower install-skill --target cursor  # Cursor: ~/.cursor/skills
+flow-tower install-skill --target agents  # shared ~/.agents/skills (Agent Skills clients)
 # add --project to install into the current project instead (e.g. ./.claude/skills)
 ```
 
-Then ask your agent, inside any agent project: *"map this agent system into a flow tower"*. Any other agent works too: tell it to run `node <flow-tower>/bin/flow-tower.js guide` and follow the printed procedure. Agents that clone this repo find the same pointer in [AGENTS.md](AGENTS.md). The procedure:
+Then ask your agent, inside any agent project: *"map this agent system into a flow tower"*. Any other agent works too: tell it to run `flow-tower guide` and follow the printed procedure. Agents that clone this repo find the same pointer in [AGENTS.md](AGENTS.md). The procedure:
 1. inventories agents, prompts, tools/MCP, hooks, memory, models, runtimes and logs, from the code only;
 2. writes `<system>.tower.yaml`, plus nested towers when needed;
 3. runs `flow-tower validate` until there are no errors or warnings.
@@ -131,13 +130,13 @@ Then ask your agent, inside any agent project: *"map this agent system into a fl
 Run it again later to update the tower, or to mark parts as deprecated or planned.
 
 ```bash
-node bin/flow-tower.js validate path/to/agent.tower.yaml [--json]   # also great in CI
+flow-tower validate path/to/agent.tower.yaml [--json]   # also great in CI
 ```
 
 ## Live events
 
 ```bash
-npm run simulate -- game-studio        # see it without wiring anything
+npm run simulate -- game-studio        # from a clone: see it without wiring anything
 ```
 
 `flow-tower hooks install` wires Claude Code, Codex, Pi and Hermes in one step. The Agent SDK, your own scripts, and tokens and cost per node (OpenTelemetry): [docs/realtime.md](docs/realtime.md). Events from other machines go to a shared hub: [docs/command-center.md](docs/command-center.md).
