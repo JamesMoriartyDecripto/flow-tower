@@ -166,6 +166,37 @@ describe('workIssue Files path on disk', () => {
   });
 });
 
+describe('a finding left for a person stays for a person in later rounds', () => {
+  it('keeps a finding for a person when a later round raises it without the sensitive word', async () => {
+    const round1 = {
+      findings: [
+        { file: 'src/a.html:3', what: 'bug A', why: 'auth check missing', fix: 'y' },
+        { file: 'src/index.html:3', what: 'bug B', why: 'x', fix: 'y' },
+      ],
+    };
+    const round2 = { findings: [{ file: 'src/a.html:3', what: 'bug A', why: 'x', fix: 'y' }] };
+    const keepBoth = fence({ R1: { decision: 'keep', reason: 'real' }, R2: { decision: 'keep', reason: 'real' } });
+    const keepA = fence({ R1: { decision: 'keep', reason: 'real' } });
+    const { deps, calls, written } = fakeDeps({
+      triage: [triageFull],
+      architect: [fence(PLAN)],
+      'lead-judge': [keepBoth, keepA],
+    });
+    let round = 0;
+    (deps as any).quality = async () => {
+      calls.push('quality');
+      round++;
+      return { ok: true, review: round === 1 ? round1 : round2, security: { findings: [] } };
+    };
+    expect(await workIssue(ISSUE, deps, { ...LIMITS, fixRounds: 2 })).toBe('pr');
+    const fixTexts = written.filter((t) => t.includes('fix the kept review findings'));
+    expect(fixTexts.length).toBeGreaterThan(0);
+    expect(fixTexts.some((t) => t.includes('src/a.html'))).toBe(false);
+    const body = written.find((t) => t.includes('For a person before the merge:')) ?? '';
+    expect(body.match(/src\/a\.html/g)).toHaveLength(1);
+  });
+});
+
 describe('control files are checked on paths, not prose', () => {
   it('leaves a kept finding for a person when a fix round names .github/workflows/ci.yml or tools/squad/squad.json as a path', async () => {
     for (const p of ['.github/workflows/ci.yml', 'tools/squad/squad.json']) {

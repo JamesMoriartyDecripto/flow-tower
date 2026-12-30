@@ -122,7 +122,8 @@ export async function qualityRounds(ctx, state) {
     const kept = findings.filter((f) => keepReason.has(f.id)).map((f) => ({ ...f, reason: keepReason.get(f.id) }));
     if (!kept.length) return;
     const usedUp = state.fixes >= limits.fixRounds;
-    const personNow = kept.filter((f) => forPerson(f, j.supporting?.[f.id] ?? [], usedUp));
+    const alreadyPerson = (f) => state.open.some((o) => o.person && o.file === f.file && o.what === f.what);
+    const personNow = kept.filter((f) => alreadyPerson(f) || forPerson(f, j.supporting?.[f.id] ?? [], usedUp));
     const added = recordOpen(state, personNow, { person: true });
     if (added.length) {
       await run.gh.comment(n, leftComment(added));

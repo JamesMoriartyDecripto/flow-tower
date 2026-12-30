@@ -97,14 +97,12 @@ export const PERSON_HEADING = 'For a person before the merge:';
 export function untickedForPerson(body) {
   const lines = String(body ?? '').split('\n').map((l) => l.replace(/\r$/, ''));
   let count = 0;
-  lines.forEach((line, start) => {
-    if (line !== PERSON_HEADING) return;
-    for (const line of lines.slice(start + 1)) {
-      if (line.trim() === '') continue;
-      if (!line.startsWith('- [')) break;
-      if (line.startsWith('- [ ]')) count++;
-    }
-  });
+  let inSection = false;
+  for (const line of lines) {
+    if (line === PERSON_HEADING) inSection = true;
+    else if (line === 'Plan:') inSection = false;
+    else if (inSection && line.startsWith('- [ ]')) count++;
+  }
   return count;
 }
 
