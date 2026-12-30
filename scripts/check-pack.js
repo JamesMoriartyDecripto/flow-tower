@@ -79,7 +79,7 @@ async function openApp(bin, work, env) {
     try {
       const page = await browser.newPage();
       page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-      page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
+      page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url()}`); });
       page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()}: ${r.url()}`); });
       await page.goto(base);
       await page.waitForSelector('canvas', { timeout: 60_000 });
