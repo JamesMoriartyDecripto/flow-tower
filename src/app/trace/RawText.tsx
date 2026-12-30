@@ -6,7 +6,7 @@ import { useTrace } from './store';
 import { asYaml, textOf } from './texts';
 
 type Loaded = { text: string | undefined } | 'failed';
-type Format = 'markdown' | 'plain';
+export type Format = 'markdown' | 'plain';
 
 const noOpen = () => undefined;
 

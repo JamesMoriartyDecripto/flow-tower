@@ -32,4 +32,9 @@ describe('asYaml', () => {
     expect(asYaml('12')).toBeUndefined();
     expect(asYaml('null')).toBeUndefined();
   });
+
+  it('gives nothing for an array nested too deep for YAML, and YAML for one nested 20 deep', () => {
+    expect(asYaml('['.repeat(5000) + ']'.repeat(5000))).toBeUndefined();
+    expect(asYaml('['.repeat(20) + ']'.repeat(20))).toEqual(expect.any(String));
+  });
 });

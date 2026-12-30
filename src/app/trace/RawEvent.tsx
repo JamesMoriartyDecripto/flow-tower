@@ -1,8 +1,8 @@
 import type { TraceRun, TraceText } from '../../core/trace';
-import { RawText } from './RawText';
+import { RawText, type Format } from './RawText';
 import { countOf } from './words';
 
-function Body({ label, text, format }: { label: string; text: TraceText; format: 'markdown' | 'plain' }) {
+function Body({ label, text, format }: { label: string; text: TraceText; format: Format }) {
   return <RawText label={label} hash={text.hash} bytes={text.size} format={format} />;
 }
 

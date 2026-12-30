@@ -2,16 +2,15 @@ import { stringify } from 'yaml';
 
 const known = new Map<string, Promise<string | undefined>>();
 
-/** The readable YAML of a body that is a JSON object or array, one line per value; undefined for any other text. */
+/** The readable YAML of a body that is a JSON object or array, one line per value; undefined for any other text, or a body YAML cannot show. */
 export function asYaml(text: string): string | undefined {
-  let value: unknown;
   try {
-    value = JSON.parse(text);
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== 'object' || value === null) return undefined;
+    return stringify(value, { lineWidth: 0 });
   } catch {
     return undefined;
   }
-  if (typeof value !== 'object' || value === null) return undefined;
-  return stringify(value, { lineWidth: 0 });
 }
 
 /**
