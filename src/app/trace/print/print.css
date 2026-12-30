@@ -5,7 +5,7 @@
   --cost-orange: #b8500f; --cost-cyan: #0f7490; --cost-pink: #b03060; --cost-violet: #6d42b5; --cost-yellow: #8a6400;
   --ui: 'Rajdhani', sans-serif; --display: 'Orbitron', sans-serif;
   position: static; display: block; overflow: visible;
-  width: 182mm; margin: 0 auto; container: analysis / inline-size;
+  width: 181mm; margin: 0 auto; container: analysis / inline-size;
   background: var(--bg); color: var(--white); font: 500 10pt/1.4 var(--ui);
 }
 
@@ -37,6 +37,8 @@
 
 .analysis-print > .mark { font-size: 14pt; }
 .analysis-print > .mark .mark-icon { width: 7mm; height: 7mm; }
+.analysis-print .mark-word { font: 800 1em/1 var(--display); letter-spacing: 0.16em; white-space: nowrap; }
+.analysis-print .mark-word b { color: var(--accent); font-weight: 800; }
 
 .analysis-print .paper-lines p { margin: 0; }
 

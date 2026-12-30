@@ -82,24 +82,18 @@ describe('viewOnPaper: what the printed Analysis shows for a view', () => {
   });
 });
 
-describe('headerOf: the lines under the title of the printed Analysis', () => {
-  it('names the tower, the project and the job, then the time in UTC', () => {
-    const job = buildJob(KEY, [run('r1', 'developer', T0, T0 + 60 * SEC, { tower: 'Flow Tower' })], []);
-    const lines = headerOf(job);
-    expect(lines[0]).toBe('Flow Tower · flow-tower');
-    expect(lines[1]).toBe('Job 525');
-    expect(lines[2]).toContain('4 March 2025');
-    expect(lines[2]).toMatch(/09:30 to .* UTC$/);
-  });
-
-  it('leaves out the tower line part when the job names no tower', () => {
+describe('headerOf: the line under the title of the printed Analysis', () => {
+  it('writes the day once when the job starts and ends on the same day', () => {
     const job = buildJob(KEY, [run('r1', 'developer', T0, T0 + 60 * SEC)], []);
-    expect(headerOf(job)[0]).toBe('flow-tower');
+    expect(headerOf(job)).toEqual(['4 March 2025, 09:30 to 09:31 UTC']);
   });
 
-  it('gives only the time when the job has neither a tower, a project nor a number', () => {
-    const job = buildJob({ source: 'squad', project: null, job: null }, [run('r1', 'developer', T0, T0 + 60 * SEC)], []);
-    expect(headerOf(job)).toHaveLength(1);
-    expect(headerOf(job)[0]).toMatch(/UTC$/);
+  it('writes both dates when the job runs past midnight UTC', () => {
+    const job = buildJob(KEY, [run('r1', 'developer', T0, T0 + 25 * 3600 * SEC)], []);
+    expect(headerOf(job)).toEqual(['4 March 2025, 09:30 to 5 March 2025, 10:30 UTC']);
+  });
+
+  it('gives no line when the job has no events', () => {
+    expect(headerOf(buildJob(KEY, [], []))).toEqual([]);
   });
 });

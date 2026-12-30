@@ -6,7 +6,6 @@ import { filtersText } from '../replay';
 import { comparisonOf, summaryOf, type Comparison } from '../normal';
 import { trend, type Trend } from '../trend';
 import { eventsOf } from '../view';
-import { jobPlace } from '../words';
 
 const NONE = new Set<string>();
 
@@ -32,16 +31,16 @@ export function viewOnPaper(job: TraceJob, jobs: TraceJobSummary[], view: Analys
   };
 }
 
-const stamp = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' });
 
-/** The lines under the title of the printed Analysis: tower and project, the job, and when it ran from start to end in UTC. */
+/** The line under the title of the printed Analysis: when the job ran, from start to end in UTC; the day is written once when both fall on it. */
 export function headerOf(job: TraceJob): string[] {
   const events = eventsOf(job);
-  const lines = [jobPlace(job), job.job ? `Job ${job.job}` : ''];
-  if (events.length > 0) {
-    const start = Math.min(...events.map((e) => e.start));
-    const end = Math.max(...events.map((e) => e.end));
-    lines.push(`${stamp.format(start)} to ${stamp.format(end)} UTC`);
-  }
-  return lines.filter((line) => line !== '');
+  if (events.length === 0) return [];
+  const start = Math.min(...events.map((e) => e.start));
+  const end = Math.max(...events.map((e) => e.end));
+  const from = `${day.format(start)}, ${clock.format(start)}`;
+  const to = day.format(start) === day.format(end) ? clock.format(end) : `${day.format(end)}, ${clock.format(end)}`;
+  return [`${from} to ${to} UTC`];
 }
