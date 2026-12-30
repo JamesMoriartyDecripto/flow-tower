@@ -40,7 +40,7 @@ too). What it may do:
 - **print from the print view**: `GET /api/pdf` prints in the hub's own browser, which reads files as a local user,
   so a remote viewer gets 403 with `fallback: 'print'` and the PDF menu opens the print view, whose file reads follow
   the rules above (#511);
-- **nothing else**. Voice (`/api/voice`), Vite's `/@fs/` and every write are refused for remote requests: they
+- **nothing else**. Voice (`/api/voice`), Vite's `/@fs/` (but for the fonts, style sheets and Vite cache of a copy installed from npm) and every write are refused for remote requests: they
   act on the machine that runs Flow Tower, not on the sender's.
 
 Hub mode needs at least one token to start: a shared hub must never accept an unsigned event. Rate limits,
