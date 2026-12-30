@@ -45,7 +45,7 @@ describe('prs.mjs --pr 7 with hostile input from the PR head', () => {
       const gate = { mergeable: 'MERGEABLE', isDraft: false, headRefOid: evilSha };
       const r = await runPrs(fx, caseDir, { STUB_GH_OVERRIDE: JSON.stringify({
         'pr view 7 --json number,title,body,headRefOid,baseRefName': view,
-        'pr view 7 --json mergeable,isDraft,headRefOid': gate,
+        'pr view 7 --json mergeable,isDraft,headRefOid,body': gate,
       }) });
       expect(r.code, r.stderr || r.stdout).toBe(0);
       expect([...fx.seenModels].sort()).toEqual(['vendor-a/rev', 'vendor-b/sec']);
@@ -77,7 +77,7 @@ describe('prs.mjs --pr 7 with hostile input from the PR head', () => {
       const gate = { mergeable: 'MERGEABLE', isDraft: false, headRefOid: commaSha };
       const r = await runPrs(fx, caseDir, { STUB_GH_OVERRIDE: JSON.stringify({
         'pr view 7 --json number,title,body,headRefOid,baseRefName': view,
-        'pr view 7 --json mergeable,isDraft,headRefOid': gate,
+        'pr view 7 --json mergeable,isDraft,headRefOid,body': gate,
       }) });
       expect(r.code, r.stderr || r.stdout).toBe(0);
       expect(r.stdout).toContain('#7: src/a,b.ts left out of the review task (comma in the name)');
@@ -110,7 +110,7 @@ describe('prs.mjs --pr 7 with hostile input from the PR head', () => {
       const gate = { mergeable: 'MERGEABLE', isDraft: false, headRefOid: linkSha };
       const r = await runPrs(fx, caseDir, { STUB_GH_OVERRIDE: JSON.stringify({
         'pr view 7 --json number,title,body,headRefOid,baseRefName': view,
-        'pr view 7 --json mergeable,isDraft,headRefOid': gate,
+        'pr view 7 --json mergeable,isDraft,headRefOid,body': gate,
       }) });
       expect(r.code, r.stderr || r.stdout).toBe(0);
       expect(r.stdout).toContain('#7: docs/link.md left out of the review task (not a regular file)');
@@ -167,7 +167,7 @@ describe('prs.mjs --pr 7 with hostile input from the PR head', () => {
       const gate = { mergeable: 'MERGEABLE', isDraft: false, headRefOid: evilSha };
       const r = await runPrs(fx, caseDir, { STUB_GH_OVERRIDE: JSON.stringify({
         'pr view 7 --json number,title,body,headRefOid,baseRefName': view,
-        'pr view 7 --json mergeable,isDraft,headRefOid': gate,
+        'pr view 7 --json mergeable,isDraft,headRefOid,body': gate,
       }) });
       expect(r.code, r.stderr || r.stdout).toBe(0);
       const task = readFileSync(join(outDir(fx, caseDir, evilSha), 'reviewer.task.md'), 'utf8');

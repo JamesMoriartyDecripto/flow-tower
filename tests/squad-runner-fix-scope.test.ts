@@ -73,17 +73,6 @@ describe('workIssue fix scope', () => {
     expect(parseFiles(fixText, { all: true })).toEqual(['src/index.html', 'src/catalog.js']);
   });
 
-  it('stops before any fix write when a kept supporting file is sensitive', async () => {
-    const { deps, calls } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [KEEP({ supportingFiles: ['src/auth/session.ts'] })],
-    });
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
-    expect(calls).toContain('fail:sensitive area in a fix round: a person must lead this issue');
-    expect(calls.some((c) => c.startsWith('writeTasks:91-review-fixes'))).toBe(false);
-  });
-
   it('asks the judge again once on an invalid scope, and uses the valid answer', async () => {
     const { deps, calls, written } = fakeDeps({
       triage: [triageFull],
@@ -193,17 +182,6 @@ describe('supporting file limits and prompt', () => {
 });
 
 describe('workIssue Files path on disk', () => {
-  it.each(['.github/workflows/ci.yml', 'tools/squad/squad.json'])('stops when a kept supporting file is %s, before writeTasks', async (p) => {
-    const { deps, calls } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [KEEP({ supportingFiles: [p] })],
-    });
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
-    expect(calls).toContain('fail:sensitive area in a fix round: a person must lead this issue');
-    expect(calls.some((c) => c.startsWith('writeTasks:91-review-fixes'))).toBe(false);
-  });
-
   it.skipIf(process.platform === 'win32')('stops when a supporting file is a FIFO, before writeTasks', async () => {
     const wtPath = mkdtempSync(join(tmpdir(), 'squad-wt-'));
     execFileSync('mkfifo', [join(wtPath, 'pipe')]);
@@ -264,13 +242,6 @@ describe('control files are checked on paths, not prose', () => {
     expect(calls.some((c) => c.startsWith('writeTasks:'))).toBe(false);
   });
 
-  it('still stops a fix round that names .github/workflows/ci.yml or tools/squad/squad.json as a path', async () => {
-    for (const p of ['.github/workflows/ci.yml', 'tools/squad/squad.json']) {
-      const { deps, calls } = fakeDeps({ triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [KEEP({ supportingFiles: [p] })] });
-      expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
-      expect(calls).toContain('fail:sensitive area in a fix round: a person must lead this issue');
-    }
-  });
 });
 
 describe('findings still open after the last fix round', () => {
@@ -285,30 +256,6 @@ describe('findings still open after the last fix round', () => {
     const body = written.find((t) => t.includes('Open findings'));
     expect(body).toContain('Open findings (after the last fix round):\n- R1 (`src/index.html:3`): bug');
     expect(calls).toContain('draftPr');
-  });
-
-  it('stops with the still-open message when a kept security finding is high every round', async () => {
-    const security = { findings: [{ file: 'src/cache.js:1', what: 'leak', why: 'x', fix: 'y', severity: 'High' }] };
-    const keepS = fence({ S1: { decision: 'keep', reason: 'real' } });
-    const { deps, calls } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [keepS, keepS],
-    });
-    (deps as any).quality = async () => { calls.push('quality'); return { ok: true, review: { findings: [] }, security }; };
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
-    expect(calls).toContain('fail:findings still open after 1 fix rounds');
-    expect(calls).not.toContain('draftPr');
-  });
-
-  it.each([['High.'], [undefined], ['critical (CVSS 9)']])('fails closed when a kept security finding has severity %s', async (severity) => {
-    const security = { findings: [{ file: 'src/cache.js:1', what: 'leak', why: 'x', fix: 'y', severity }] };
-    const keepS = fence({ S1: { decision: 'keep', reason: 'real' } });
-    const { deps, calls } = fakeDeps({ triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [keepS, keepS] });
-    (deps as any).quality = async () => { calls.push('quality'); return { ok: true, review: { findings: [] }, security }; };
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('failed');
-    expect(calls).toContain('fail:findings still open after 1 fix rounds');
-    expect(calls).not.toContain('draftPr');
   });
 
   it('reaches pr and lists a kept low security finding under Open findings', async () => {

@@ -153,7 +153,7 @@ describe('prs.mjs --pr 7, end to end with no network', () => {
     const mainSha = git(fx.work, 'rev-parse', 'main');
     const headView = (head: string) => JSON.stringify({
       'pr view 7 --json number,title,body,headRefOid,baseRefName': { number: 7, title: 'Change a', body: 'Closes #3', headRefOid: head, baseRefName: 'main' },
-      'pr view 7 --json mergeable,isDraft,headRefOid': { mergeable: 'MERGEABLE', isDraft: false, headRefOid: head },
+      'pr view 7 --json mergeable,isDraft,headRefOid,body': { mergeable: 'MERGEABLE', isDraft: false, headRefOid: head },
     });
     git(fx.work, 'checkout', '-q', '--detach', mainSha);
     writeFileSync(join(fx.work, 'src', 's.ts'), 'export const s = 1;\n');

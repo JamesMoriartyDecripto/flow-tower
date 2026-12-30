@@ -39,6 +39,9 @@ export const isNotRegular = (p) => {
 
 export const lastLines = (text, k) => String(text ?? '').split('\n').slice(-k).join('\n');
 
+// Joins the line breaks of a text into spaces, so a finding written into a list stays on its one line.
+export const oneLine = (s) => s.replace(/[\r\n]+/g, ' ');
+
 const CONVENTIONAL_TYPE = /^(feat|fix|docs|test|refactor|perf|chore|build|ci)(\([^)]*\))?!?: /;
 export function workTitle(issue) {
   const line = scrub(issue.title).replace(/[\x00-\x1f\x7f]/g, ' ').trim();

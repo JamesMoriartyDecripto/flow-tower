@@ -87,7 +87,7 @@ export async function startFixture(): Promise<Fixture> {
     'pr view 7 --json number,title,body,headRefOid,baseRefName': { number: 7, title: 'Change a', body: 'Closes #3', headRefOid: sha, baseRefName: 'main' },
     'issue view 3 --json title,body': { title: 'Issue three', body: 'The issue body.' },
     'pr checks 7 --json name,bucket': [{ name: 'check', bucket: 'pass' }],
-    'pr view 7 --json mergeable,isDraft,headRefOid': { mergeable: 'MERGEABLE', isDraft: false, headRefOid: sha },
+    'pr view 7 --json mergeable,isDraft,headRefOid,body': { mergeable: 'MERGEABLE', isDraft: false, headRefOid: sha },
   }));
   chmodSync(gh, 0o755);
 

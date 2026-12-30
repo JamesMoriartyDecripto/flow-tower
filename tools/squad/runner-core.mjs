@@ -4,11 +4,12 @@
 // lstat of the Files paths below: it must see the worktree as it is, before any task is written, and it never writes.
 import { env } from 'node:process';
 import { join } from 'node:path';
+import { PERSON_HEADING } from './gate.mjs';
 import { firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
 import { FIX_SENSITIVE, qualityRounds } from './runner-quality.mjs';
 import { holdTask, issueKey, repairTask } from './runner-recover.mjs';
-import { SENSITIVE, Stop, controlEntry, isNotRegular, lastLines, scrub, stop, workTitle } from './runner-rules.mjs';
+import { SENSITIVE, Stop, controlEntry, isNotRegular, lastLines, oneLine, scrub, stop, workTitle } from './runner-rules.mjs';
 
 const SIGN_OFF = 'sensitive area in the plan: a person must lead this issue (plan sign-off)';
 // A person releases the plan sign-off for one issue by setting SQUAD_APPROVE to that issue's number. The runner works many
@@ -138,12 +139,16 @@ function sensitivePlan(plan) {
 const planComment = (plan, heading = 'Plan:') => [heading, ...plan.criteria.map((c) => `- criterion: ${c}`),
   ...plan.steps.map((s, i) => `${i + 1}. ${s.title}`)].join('\n');
 
-// Open findings are the kept ones left after the last fix round; the section is omitted when there are none.
 function prBody(issue, plan, dropped, open, spend) {
-  const openLines = open.length
-    ? ['', 'Open findings (after the last fix round):', ...open.map((o) => `- ${o.id} (\`${o.file}\`): ${o.what}`)]
+  const person = open.filter((o) => o.person);
+  const others = open.filter((o) => !o.person);
+  const personLines = person.length
+    ? ['', PERSON_HEADING, ...person.map((o) => oneLine(`- [ ] ${o.id} (\`${o.file}\`): ${o.what}`))]
     : [];
-  return [`Refs #${issue.number}`, '', 'Plan:', ...plan.criteria.map((c) => `- ${c}`), '',
+  const openLines = others.length
+    ? ['', 'Open findings (after the last fix round):', ...others.map((o) => `- ${o.id} (\`${o.file}\`): ${o.what}`)]
+    : [];
+  return [`Refs #${issue.number}`, ...personLines, '', 'Plan:', ...plan.criteria.map((c) => `- ${c}`), '',
     'Dropped findings:', ...(dropped.length ? dropped.map((d) => `- ${d.id} (\`${d.file}\`): ${d.reason}`) : ['- none']),
     ...openLines, '', `Spend: $${spend}`, ''].join('\n');
 }
@@ -310,7 +315,7 @@ export async function workIssue(issue, deps, limits) {
       branch: wt.branch, base: 'main', title: prTitle(issue), bodyFile: join(bodyDir, 'PR_BODY.md'),
     });
     const g = await deps.gate(wt.path, url);
-    await gh.comment(n, `Draft PR: ${url}\n\n${g.text}`);
+    await gh.comment(n, [`Draft PR: ${url}`, '', g.text].join('\n'));
     await deps.clearRun(n);
     await gh.done(n);
     return 'pr';

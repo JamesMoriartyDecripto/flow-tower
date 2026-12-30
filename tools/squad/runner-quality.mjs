@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { droppedList, fixPaths, fixTasks, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
-import { SENSITIVE, controlEntry, isNotRegular, stop } from './runner-rules.mjs';
+import { SENSITIVE, controlEntry, isNotRegular, oneLine, stop } from './runner-rules.mjs';
 import { findingId } from './trace.mjs';
 
 export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead this issue';
@@ -62,6 +62,29 @@ function droppedComment(drop, byId) {
   return ['Lead judge dropped these review findings:', ...lines].join('\n');
 }
 
+function leftComment(added) {
+  const lines = added.map((f) => oneLine(`- ${f.id} (\`${f.file}\`): ${f.what}`));
+  return ['Left for a person, the squad does not fix these:', ...lines].join('\n');
+}
+
+function forPerson(f, supportingFiles, usedUp) {
+  const words = [f.file, f.what, f.why, f.fix, f.reason, ...supportingFiles].join('\n');
+  if (SENSITIVE.test(words) || fixPaths([f], supportingFiles).some(controlEntry)) return true;
+  return usedUp && f.role === 'security' && !/^(medium|low)$/i.test(String(f.severity ?? '').trim());
+}
+
+function recordOpen(state, findings, extra = {}) {
+  const added = [];
+  for (const f of findings) {
+    const entry = state.open.find((o) => o.file === f.file && o.what === f.what);
+    if (entry?.person) continue;
+    if (entry) Object.assign(entry, extra);
+    else state.open.push({ id: f.id, file: f.file, what: f.what, ...extra });
+    added.push(f);
+  }
+  return added;
+}
+
 async function runPendingFix(ctx, state) {
   const { deps, path, issue } = ctx;
   const { round, tasks, decisions } = state.pendingFix;
@@ -98,34 +121,33 @@ export async function qualityRounds(ctx, state) {
     const keepReason = new Map(j.keep.map((k) => [k.id, k.reason]));
     const kept = findings.filter((f) => keepReason.has(f.id)).map((f) => ({ ...f, reason: keepReason.get(f.id) }));
     if (!kept.length) return;
-    // Past the last round, a kept security finding stops the issue unless its severity is clearly low or medium. Severity
-    // is model text, so anything else (High., missing, "critical (CVSS 9)") fails closed. Other kept findings are recorded
-    // as open, so the verifier and the draft PR see them and a person reviews them there.
-    if (state.fixes >= limits.fixRounds) {
-      const blocking = kept.some((f) => f.role === 'security' && !/^(medium|low)$/i.test(String(f.severity ?? '').trim()));
-      if (blocking) stop(`findings still open after ${limits.fixRounds} fix rounds`);
-      for (const f of kept) {
-        if (!state.open.some((o) => o.file === f.file && o.what === f.what)) state.open.push({ id: f.id, file: f.file, what: f.what });
-      }
-      await deps.decide(path, issue, decisionsFor(kept, q.runs, 'postponed'));
+    const usedUp = state.fixes >= limits.fixRounds;
+    const alreadyPerson = (f) => state.open.some((o) => o.person && o.file === f.file && o.what === f.what);
+    const personNow = kept.filter((f) => alreadyPerson(f) || forPerson(f, j.supporting?.[f.id] ?? [], usedUp));
+    const added = recordOpen(state, personNow, { person: true });
+    if (added.length) {
+      await run.gh.comment(n, leftComment(added));
+      await deps.saveRun(n, state);
+    }
+    await deps.decide(path, issue, decisionsFor(personNow, q.runs, 'postponed'));
+    const rest = kept.filter((f) => !personNow.includes(f));
+    if (!rest.length) return;
+    if (usedUp) {
+      recordOpen(state, rest);
+      await deps.decide(path, issue, decisionsFor(rest, q.runs, 'postponed'));
       return;
     }
     const round = state.fixes + 1;
-    // The fix round edits files the plan never named, so the sensitive-area rule is checked on the kept findings too.
-    // Only kept ids carry supporting files (parseJudgement drops the rest), and their names are checked like the
-    // finding files, so an extra file named for a sensitive area stops the issue before any task is written.
-    const supportingFiles = kept.flatMap((f) => j.supporting?.[f.id] ?? []);
+    const supportingFiles = rest.flatMap((f) => j.supporting?.[f.id] ?? []);
     // Every path the Files line will name is checked on disk, finding files included: a directory would match every file
     // under it by prefix in files-check, and a link could lead outside the worktree. A missing path is allowed (it may be created).
-    const filePaths = fixPaths(kept, [...new Set(supportingFiles)]);
+    const filePaths = fixPaths(rest, [...new Set(supportingFiles)]);
     if (filePaths.some((p) => isNotRegular(join(path, p)))) stop(FILES_NOT_REGULAR);
-    const keptText = [...kept.flatMap((f) => [f.file, f.what, f.why, f.fix, f.reason]), ...supportingFiles].join('\n');
-    if (SENSITIVE.test(keptText) || filePaths.some(controlEntry)) stop(FIX_SENSITIVE);
     // A finding whose files are all outside the repository leaves nothing to fix in place, so the issue stops.
-    const fixes = fixTasks(kept, { issue: n, round, supporting: j.supporting, rules: limits.rules });
+    const fixes = fixTasks(rest, { issue: n, round, supporting: j.supporting, rules: limits.rules });
     if (!fixes) stop('kept findings name no safe file inside the repository');
     // Only a finding inside the repository reaches the coder (fixTask leaves the others out), so only those count as fixed.
-    const inRepo = kept.filter((f) => fixPaths([f]).length > 0);
+    const inRepo = rest.filter((f) => fixPaths([f]).length > 0);
     state.pendingFix = { round, tasks: fixes, decisions: decisionsFor(inRepo, q.runs, 'fixed') };
     await deps.saveRun(n, state);
     await runPendingFix(ctx, state);

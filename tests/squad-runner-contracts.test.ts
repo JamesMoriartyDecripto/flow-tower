@@ -48,7 +48,7 @@ const PLAN_REPORT = report(fence(PLAN));
 const PASS = 'PASS\nAll criteria met.\nKnown gaps: none';
 
 describe('finish report contracts', () => {
-  it('asks the triage, architect, lead-judge and verifier prompts for the actual result in the finish report', async () => {
+  it('asks the triage, architect and verifier prompts for the actual result in the finish report', async () => {
     const review = { findings: [{ file: 'src/a.ts:3', what: 'bug', why: 'x', fix: 'y' }] };
     const { deps, prompts } = fakeDeps((name) => {
       if (name === 'triage') return { ok: true, text: TRIAGE };

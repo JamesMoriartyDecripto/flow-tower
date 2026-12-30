@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { untickedForPerson } from '../tools/squad/gate.mjs';
 import { workIssue } from '../tools/squad/runner-core.mjs';
 import { repairTask } from '../tools/squad/runner-recover.mjs';
 
@@ -426,6 +427,32 @@ describe('a verifier HOLD becomes one fix step', () => {
     expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
     const body = written.flat().find((f) => f.name === 'PR_BODY.md')?.text ?? '';
     expect(body).toContain('Open findings (after the last fix round):\n- R1 (`src/a.ts:3`): bug');
+  });
+
+  it('moves a finding open as low to the section for a person when the review after the HOLD raises it as high', async () => {
+    const low = { ok: true, review: { findings: [] }, security: { findings: [{ file: 'src/cache.js:1', what: 'leak', why: 'x', fix: 'y', severity: 'low' }] } };
+    const high = { ok: true, review: { findings: [] }, security: { findings: [{ file: 'src/cache.js:1', what: 'leak', why: 'x', fix: 'y', severity: 'High' }] } };
+    const reviews = [low, low, high];
+    const posted: string[] = [];
+    const { deps, calls, written } = harness([GREEN, GREEN, GREEN], {
+      role: queued({ 'lead-judge': [answer(fence({ S1: { decision: 'keep', reason: 'real' } })), answer(fence({ S1: { decision: 'keep', reason: 'real' } })), answer(fence({ S1: { decision: 'keep', reason: 'real' } }))], verifier: [answer('HOLD: fix it'), answer('PASS')] }),
+      quality: async () => reviews.shift(),
+      gh: {
+        claim: async () => true,
+        done: async () => { calls.push('done'); },
+        fail: async (_n: number, reason: string) => { calls.push(`fail:${reason}`); },
+        release: async () => { calls.push('release'); },
+        draftPr: async () => { calls.push('draftPr'); return 'https://pr/1'; },
+        comment: async (_n: number, body: string) => { posted.push(body); calls.push(`comment:${body.split('\n')[0]}`); },
+      },
+    });
+    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
+    expect(posted.filter((b) => b.startsWith('Left for a person')).join('\n')).toContain('- S1 (`src/cache.js:1`): leak');
+    const body = written.flat().find((f) => f.name === 'PR_BODY.md')?.text ?? '';
+    expect(body).toContain('For a person before the merge:\n- [ ] S1 (`src/cache.js:1`): leak');
+    expect(body).not.toContain('Open findings');
+    expect(posted.find((b) => b.startsWith('Draft PR:'))).not.toContain('NOT READY');
+    expect(untickedForPerson(body)).toBe(1);
   });
 
   it('lists a finding once in the pull request when the review after the HOLD raises it again', async () => {
