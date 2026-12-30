@@ -22,10 +22,18 @@
   border-bottom: 1px solid var(--line-soft);
 }
 
+.trace-charts .jump-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .trace-charts .jump {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
   flex-wrap: nowrap;
   overflow-x: auto;
   padding: 10px 0;
@@ -36,7 +44,10 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  margin-left: auto;
+}
+
+.trace-charts .analysis-pdf .btn {
+  font-size: 12px;
 }
 
 .trace-charts .selection {
