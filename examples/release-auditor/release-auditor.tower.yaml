@@ -365,7 +365,7 @@ layers:
         files: [CHANGELOG.md, examples/release-auditor/reports/v0.1.0.md]
       - id: npm_check
         type: process
-        label: Tag, version, package
+        label: Package check
         runtime: gha
         description: "#11. Started by the published release. It stops when the tag, package.json and the changelog disagree or npm already has the version, then packs, installs the package in an empty folder and tries it."
       - id: npm_stage
