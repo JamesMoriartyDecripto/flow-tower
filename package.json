@@ -34,17 +34,27 @@
     "stress": "node --experimental-strip-types scripts/gen-stress.ts",
     "simulate": "node --experimental-strip-types scripts/simulate.ts",
     "e2e": "playwright test",
-    "build:demo": "node --experimental-strip-types scripts/build-demo.ts"
+    "build:demo": "node --experimental-strip-types scripts/build-demo.ts",
+    "build:lib": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\" && tsc -p tsconfig.lib.json",
+    "prepack": "npm run build:lib",
+    "postpack": "node -e \"require('fs').rmSync('lib',{recursive:true,force:true})\""
   },
   "files": [
     "bin",
+    "lib",
     "man",
     "src",
     "schema",
-    "scripts",
+    "examples",
+    "skills",
+    "integrations",
+    "docs/**/*.md",
+    "tools/squad",
+    "!tools/squad/tasks",
     "index.html",
     "vite.config.ts",
-    "tsconfig.json"
+    "tsconfig.json",
+    "CHANGELOG.md"
   ],
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.0",

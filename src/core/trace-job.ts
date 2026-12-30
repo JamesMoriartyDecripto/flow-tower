@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceEventRow, TraceFinding, TraceJob, TracePhase, TraceRunRow } from './trace';
-import { isObject, plainEvent, runEvent, str } from './trace-run';
+import { isObject, plainEvent, runEvent, str } from './trace-run.ts';
 
 const REVIEW_AGENTS = new Set(['reviewer', 'security', 'verifier', 'tester']);
 const PLAN_AGENTS = new Set(['triage', 'architect', 'researcher']);

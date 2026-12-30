@@ -11,6 +11,7 @@ import { withStreamSession } from './stream-context.js';
 import { localServerUrl, recordLocalServer } from './local-server.js';
 import { psCommand, stopCommand } from './server-commands.js';
 import { findTsCommand, runTsCommand } from './commands.js';
+import { tsScript } from './ts-script.js';
 import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
 import { cliName, shellPath } from './cli-name.js';
@@ -130,8 +131,7 @@ const explicit = (name) => process.argv.some((a) => a === `--${name}` || a.start
  * is the sender credential, so `json` always redacts it; a failure to run it yields {} and the defaults.
  */
 function configJson(flags = []) {
-  const script = join(pkgRoot, 'src', 'cli', 'config.ts');
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', script, 'json', ...flags], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [...tsScript(pkgRoot, 'config'), 'json', ...flags], { encoding: 'utf8' });
   try { return JSON.parse(r.stdout); } catch { return {}; }
 }
 
@@ -379,8 +379,7 @@ create one: ${cliName()} token add <id>\nThen send it as x-flow-tower-token (or 
 
 /** True when a per-sender token is active: the store is TypeScript, so ask its own CLI (as `token` does). */
 function hasActiveToken() {
-  const script = join(pkgRoot, 'src', 'cli', 'token.ts');
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', script, 'list'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [...tsScript(pkgRoot, 'token'), 'list'], { encoding: 'utf8' });
   return /\bactive\b/.test(r.stdout ?? '');
 }
 
