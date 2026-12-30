@@ -479,7 +479,7 @@ layers:
         type: output
         label: Analysis as PDF
         description: "#574. The Analysis of one job on white A4 pages, for someone without the viewer: the charts and figures on screen, for the same range, hidden roles and search. The first page says when it covers only part of the job. The viewer's server prints it, for this machine only. A job opened from a file, or a server with no browser, uses the browser's print dialog: the file never reaches the server."
-        meta: { leaves_out: "Prompts, answers, tool results, check logs and the table of all the data. File names, reports and objections can appear, and the button says so." }
+        meta: { leaves_out: "Prompts, answers, tool results, check logs and the table of all the data. File names, reports, objections and the search can appear, and the button says so." }
         files: [README.md]
     edges:
       - { from: tracing, to: runs_db, label: "on" }
