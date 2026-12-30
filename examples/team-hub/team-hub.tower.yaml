@@ -187,7 +187,7 @@ layers:
         type: guard
         label: PDF local only
         runtime: hub
-        description: "GET /api/pdf (#511) prints the document in the server's own headless Chromium, which reaches the server over loopback and so reads files as a local user. A remote viewer therefore gets 403 with fallback: print, and its menu opens the print view, which reads files through /api/file with the viewer's rules. One print runs at a time (429 with Retry-After)."
+        description: "GET /api/pdf (#511) prints the document in the server's own headless Chromium, which reaches the server over loopback and so reads files as a local user. A remote viewer therefore gets 403 with fallback: print, and its menu opens the print view, under the viewer's own rules. The same route prints the Analysis of a job (#574). One print runs at a time (429 with Retry-After)."
         files: [src/server/pdf.ts, src/server/plugin.ts, src/server/auth.ts]
       - id: traces-local
         type: guard

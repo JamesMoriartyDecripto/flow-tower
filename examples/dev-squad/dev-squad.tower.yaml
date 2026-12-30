@@ -474,12 +474,20 @@ layers:
         label: Timeline file
         description: "#525. One job saved as one .tower file to hand to a teammate, with or without prompts and tool results. It names its tower: opening it goes to that tower when the library has it, else the job opens alone and says so (#530). Every field is checked, its texts stay apart from this machine's, and nothing is stored on the server."
         files: [README.md]
+      - id: trace_pdf
+        runtime: laptop
+        type: output
+        label: Analysis as PDF
+        description: "#574. The Analysis of one job on white A4 pages, for someone without the viewer: the charts and figures on screen, for the same range, hidden roles and search. The first page says when it covers only part of the job. The viewer's server prints it, for this machine only. A job opened from a file, or a server with no browser, uses the browser's print dialog: the file never reaches the server."
+        meta: { leaves_out: "Prompts, answers, tool results, check logs and the table of all the data. File names, reports and objections can appear, and the button says so." }
+        files: [README.md]
     edges:
       - { from: tracing, to: runs_db, label: "on" }
       - "runs_db -> trace_route [data]: rows, texts on request"
       - "trace_route -> trace_view [data]: one job"
       - "trace_view -> trace_file [data]: saved by hand"
       - "trace_file -> trace_view [data]: opened from a teammate"
+      - "trace_view -> trace_pdf [data]: the view on screen"
       - "runs_db -> decide [data]: objections without an outcome"
       - "decide -> runs_db [data]: outcome and reason"
 
