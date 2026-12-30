@@ -256,7 +256,9 @@ Per issue it:
 6. runs reviewer and security (an answer with no verdict is asked once more) on the whole change, with the changed files in full and the local files they import (`--context`),
    the issue, the criteria and the findings already dropped in earlier rounds, with the reason (#559). It has the lead-judge keep or drop each finding against the original issue and the plan,
    and turns the kept ones into fix steps of at most three findings, the ones on the same file together (at most `runner.fixRounds` rounds, 2; findings still kept after the last round are listed
-   in the draft PR, except a security finding whose severity is not clearly `medium` or `low`, which stops the issue). The judge
+   in the draft PR). A finding the squad must not fix is left for a person while the others are fixed: its words name a sensitive area, its fix edits
+   `.github/`, `tools/squad/` or `package.json`, or it is a security one whose severity is not clearly `medium` or `low` after the last round. It is posted on
+   the issue and comes first in the draft PR, and the closing comment says NOT READY whatever the gate says (#559). The judge
    gets the whole diff and the files the findings name, and answers in one request with no tools. A finding that depends on code
    it was not shown stays open and names up to 3 files: the runner shows them in the same conversation, so the first part is read
    from the provider's cache, and asks once more about the open ones only. It drops again one that repeats an earlier drop without new evidence. A kept finding may name up to 5
@@ -276,7 +278,7 @@ skips the committed steps and runs what is missing. A round of fix steps that st
 steps, before any new review. If you commit one of them by hand, keep its step name, or the resume runs it again. The issue's cost so far still counts against `usdPerIssue`.
 It starts over when the title, the text or the `bug` label of the issue changed, when no step was committed, or when you removed the worktree.
 
-A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not release a sensitive fix round.
+A person can release the plan sign-off for one issue with `SQUAD_APPROVE=<issue number>` in the runner's environment (the release is posted on the issue). It does not let the squad fix a sensitive finding: that one is left for a person.
 
 **When GitHub refuses a call** (rate limit, 502 to 504, no connection) the runner waits and tries again, after 5 s, 30 s, 1, 2, 5 and
 10 minutes (#559). A refused comment never stops the work: it is posted, in order, before the next one. A refused queue read is

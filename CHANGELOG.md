@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Changed
 
 - The judge of the unattended squad runner costs less (#559). It gets the change and the files the findings name in one request, instead of reading them one by one, and asks at most once for what it was not shown. Five recorded rounds, replayed once with an empty cache, cost $1.58 instead of $2.51; 36 of 41 decisions were the same, and four of the other five kept a finding that was dropped before.
+- In the unattended squad runner, a finding on a sensitive area or on the files that run the checks no longer stops the whole issue (#559). The other findings are fixed, and that one is left for a person: it is posted on the issue, comes first in the draft pull request, and the closing comment says NOT READY.
 - The texts of a call in Trace are readable (#580). A JSON input is shown as YAML, with a document inside it line by line, and an answer keeps its line breaks and indentation. Long texts wrap and scroll inside their own block, and "Show the exact text" can be undone.
 
 ### Fixed
