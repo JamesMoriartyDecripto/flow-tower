@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { buildJob } from '../src/core/trace-job.ts';
 import type { TraceEventRow, TraceJob, TraceRunRow, TraceText } from '../src/core/trace.ts';
 import type { TraceJobSummary } from '../src/server/trace-db.ts';
@@ -9,7 +9,7 @@ const MIN = 60_000;
 const HASH = (n: number) => n.toString(16).padStart(64, '0');
 const PROMPT = 'Add a cart total that rounds each line to cents before summing.';
 const SECOND_PROMPT = 'Fix the cart test that times out on an empty basket.';
-const BODIES = new Map([
+export const BODIES = new Map([
   [HASH(1), PROMPT],
   [HASH(3), SECOND_PROMPT],
   [HASH(5), JSON.stringify({ path: 'src/cart.ts', content: 'export const total = 1;\nexport const tax = 2;\n' })],
@@ -140,11 +140,11 @@ export function demoJob(tower = 'Team Hub', node?: string): TraceJob {
 }
 
 /**
- * The job list and the job's text bodies, answered by page.route. With `jobs: 0` the list is empty.
- * The job is recorded under `tower`; `repos` maps a tower id to the folder it runs in.
+ * The job list and the job's text bodies, answered by route: on a context, for every page of it (a print tab too).
+ * With `jobs: 0` the list is empty. The job is recorded under `tower`; `repos` maps a tower id to the folder it runs in.
  */
 export async function mockTraces(
-  page: Page,
+  target: Page | BrowserContext,
   { jobs, tower = 'Team Hub', repos = {}, node }: { jobs: number; tower?: string; repos?: Record<string, string>; node?: string },
 ): Promise<void> {
   const job = demoJob(tower, node);
@@ -161,9 +161,9 @@ export async function mockTraces(
   };
   const list = Array.from({ length: jobs }, () => summary);
   const at = (path: string) => (url: URL) => url.pathname === path;
-  await page.route(at('/api/traces'), (route) => route.fulfill({ json: { jobs: list, repos } }));
-  await page.route(at('/api/traces/job'), (route) => route.fulfill({ json: job }));
-  await page.route(at('/api/traces/text'), (route) => {
+  await target.route(at('/api/traces'), (route) => route.fulfill({ json: { jobs: list, repos } }));
+  await target.route(at('/api/traces/job'), (route) => route.fulfill({ json: job }));
+  await target.route(at('/api/traces/text'), (route) => {
     const hash = new URL(route.request().url()).searchParams.get('hash') ?? '';
     return route.fulfill({ contentType: 'text/plain; charset=utf-8', body: BODIES.get(hash) ?? '' });
   });
