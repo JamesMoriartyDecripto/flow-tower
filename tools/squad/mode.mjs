@@ -7,11 +7,10 @@ const PACES = ['now', 'relaxed', 'overnight'];
 
 export function pickMode({ role, flags, pace }) {
   const { oneshot, batch, loop } = flags;
-  // Only the verdict roles have a one-request path; every other role (coder and the new roles) needs its tools.
-  if (role !== 'reviewer' && role !== 'security' && (oneshot || batch)) {
+  if (role !== 'reviewer' && role !== 'security' && role !== 'lead-judge' && (oneshot || batch)) {
     throw new Error(role === 'coder'
-      ? 'the coder needs tools: --oneshot/--batch are for reviewer and security'
-      : `${role} needs tools: --oneshot/--batch are for reviewer and security`);
+      ? 'the coder needs tools: --oneshot is for reviewer, security and lead-judge, --batch for reviewer and security'
+      : `${role} needs tools: --oneshot is for reviewer, security and lead-judge, --batch for reviewer and security`);
   }
   if ([oneshot, batch, loop].filter(Boolean).length > 1) {
     throw new Error('--oneshot, --batch and --loop are exclusive');
@@ -19,6 +18,10 @@ export function pickMode({ role, flags, pace }) {
   // An unknown pace is refused rather than read as now: a typo must not silently pick the paid mode.
   if (pace !== undefined && !PACES.includes(pace)) {
     throw new Error('SQUAD_PACE must be now, relaxed or overnight');
+  }
+  if (role === 'lead-judge') {
+    if (batch) throw new Error('lead-judge has no batch: use --oneshot or --loop');
+    return oneshot ? { mode: 'oneshot', why: 'flag' } : { mode: 'loop' };
   }
   if (role !== 'reviewer' && role !== 'security') return { mode: 'loop' };
   if (batch) return { mode: 'batch', why: 'flag' };

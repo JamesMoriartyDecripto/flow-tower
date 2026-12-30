@@ -70,7 +70,7 @@ Additional loop roles: `triage`, `architect`, `researcher`, `tester`, `verifier`
 come from the same canonical tower. Configure `models.<role>` or pass `--model`; triage, tester and doc-writer
 inherit the coder model, and a read-only role with no default of its own would inherit the reviewer's. Only coder and doc-writer have file-write tools;
 doc-writer requires explicit `--write` folders and never inherits coder folders. Only reviewer/security require
-JSON gate verdicts and support `--oneshot`/`--batch`; other roles use the tool loop.
+JSON gate verdicts and support `--oneshot`/`--batch`; the lead judge supports `--oneshot`; other roles use the tool loop.
 
 ```bash
 node tools/squad/run.mjs --role architect --task /tmp/plan.md --repo ../wt-123 --issue 123
@@ -257,7 +257,9 @@ Per issue it:
    the issue, the criteria and the findings already dropped in earlier rounds, with the reason (#559). It has the lead-judge keep or drop each finding against the original issue and the plan,
    and turns the kept ones into fix steps of at most three findings, the ones on the same file together (at most `runner.fixRounds` rounds, 2; findings still kept after the last round are listed
    in the draft PR, except a security finding whose severity is not clearly `medium` or `low`, which stops the issue). The judge
-   reads the code a finding depends on, and drops again one that repeats an earlier drop without new evidence. A kept finding may name up to 5
+   gets the whole diff and the files the findings name, and answers in one request with no tools. A finding that depends on code
+   it was not shown stays open and names up to 3 files: the runner shows them in the same conversation, so the first part is read
+   from the provider's cache, and asks once more about the open ones only. It drops again one that repeats an earlier drop without new evidence. A kept finding may name up to 5
    `supportingFiles` the fix must also edit; every path on the fix step's `Files:` line must be a concrete relative
    file (no secrets, directories or links), or the issue stops. A refused judge answer is asked once more, with the reason;
 7. runs the verifier, which gives its evidence for each criterion. A HOLD becomes one fix step, limited to the files of the

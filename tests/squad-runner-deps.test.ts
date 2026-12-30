@@ -132,6 +132,102 @@ describe('worktree', () => {
   });
 });
 
+describe('role with a pack', () => {
+  function packSetup(packAnswer: { status: number; stdout?: string; stderr?: string }) {
+    const home = tmp();
+    const repo = tmp();
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    writeFileSync(join(repo, 'src', 'a.ts'), 'export const a = 1;\n');
+    const staged: Call[] = [];
+    const stage = async (cmd: string, args: string[]) => {
+      staged.push({ cmd, args });
+      return { status: 0, stdout: VERDICT('approve'), stderr: '' };
+    };
+    const fake = fakeExec((c) => (c.args[0].endsWith('pack.mjs')
+      ? { status: packAnswer.status, stdout: packAnswer.stdout ?? '', stderr: packAnswer.stderr ?? '' }
+      : { status: 0 }));
+    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', gh: FAKE_GH, stage });
+    return { deps, repo, staged, packCalls: () => fake.calls.filter((c) => c.args[0].endsWith('pack.mjs')) };
+  }
+
+  it('packs the code, then runs the role once with --oneshot and the session, and the task is the pack', async () => {
+    const { deps, repo, staged, packCalls } = packSetup({ status: 0, stdout: 'PACKED CODE' });
+    const r = await deps.role('lead-judge', 'Judge these', repo, 7, { files: ['src/a.ts'], session: 'judge-7-abcdef12', then: [] });
+    expect(r.ok).toBe(true);
+    expect(packCalls()).toHaveLength(1);
+    const pack = packCalls()[0].args;
+    expect(pack[pack.indexOf('--role') + 1]).toBe('lead-judge');
+    expect(pack[pack.indexOf('--max-kb') + 1]).toBe('200');
+    expect(pack[pack.indexOf('--files') + 1]).toBe('src/a.ts');
+    expect(readFileSync(pack[pack.indexOf('--brief') + 1], 'utf8')).toBe('Judge these');
+    expect(packCalls()[0].opts.env).not.toHaveProperty('OPENROUTER_API_KEY');
+    expect(staged).toHaveLength(1);
+    const run = staged[0].args;
+    expect(run).toContain('--oneshot');
+    expect(run[run.indexOf('--session') + 1]).toBe('judge-7-abcdef12');
+    expect(run).not.toContain('--then');
+    expect(readFileSync(run[run.indexOf('--task') + 1], 'utf8')).toBe('PACKED CODE');
+  });
+
+  it('packs each follow-up with a usable file, writes the list to a --then file, and keeps a plain ask as it is', async () => {
+    const { deps, repo, staged, packCalls } = packSetup({ status: 0, stdout: 'PACKED ASK' });
+    await deps.role('lead-judge', 'Judge these', repo, 7, {
+      files: ['src/a.ts'],
+      session: 'judge-7-abcdef12',
+      then: [
+        { said: 'answer one', ask: 'Open ones', files: ['src/a.ts'] },
+        { said: 'answer two', ask: 'Refused', files: ['src/gone.ts'] },
+      ],
+    });
+    const askPack = packCalls()[1].args;
+    expect(askPack).toContain('--files-only');
+    expect(askPack[askPack.indexOf('--files') + 1]).toBe('src/a.ts');
+    expect(readFileSync(askPack[askPack.indexOf('--brief') + 1], 'utf8')).toBe('Open ones');
+    const run = staged[0].args;
+    expect(JSON.parse(readFileSync(run[run.indexOf('--then') + 1], 'utf8'))).toEqual([
+      { said: 'answer one', ask: 'PACKED ASK' },
+      { said: 'answer two', ask: 'Refused' },
+    ]);
+  });
+
+  it('leaves out a file that is missing on disk from --files', async () => {
+    const { deps, repo, packCalls } = packSetup({ status: 0, stdout: 'PACKED CODE' });
+    await deps.role('lead-judge', 'Judge these', repo, 7, { files: ['src/a.ts', 'src/gone.ts'], session: 's', then: [] });
+    const pack = packCalls()[0].args;
+    expect(pack[pack.indexOf('--files') + 1]).toBe('src/a.ts');
+  });
+
+  it('gives ok false with the pack error and runs no role when the pack fails', async () => {
+    const { deps, repo, staged } = packSetup({ status: 2, stdout: '', stderr: 'pack broke\nmore detail' });
+    expect(await deps.role('lead-judge', 'Judge these', repo, 7, { files: [], session: 's', then: [] }))
+      .toEqual({ ok: false, text: '', error: 'pack failed for lead-judge: pack broke' });
+    expect(staged).toHaveLength(0);
+  });
+
+  it('gives the pack error for a follow-up question whose pack fails, and runs no role', async () => {
+    const home = tmp();
+    const repo = tmp();
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    writeFileSync(join(repo, 'src', 'a.ts'), 'export const a = 1;\n');
+    const staged: Call[] = [];
+    const stage = async (cmd: string, args: string[]) => {
+      staged.push({ cmd, args });
+      return { status: 0, stdout: VERDICT('approve'), stderr: '' };
+    };
+    let packs = 0;
+    const fake = fakeExec(() => {
+      packs++;
+      return packs === 1 ? { status: 0, stdout: 'PACKED' } : { status: 3, stderr: 'follow-up broke\nmore' };
+    });
+    const deps = makeDeps({ repo, home, exec: fake.exec, runner: '/runner', gh: FAKE_GH, stage });
+    const r = await deps.role('lead-judge', 'Judge these', repo, 7, {
+      files: ['src/a.ts'], session: 's', then: [{ said: 'answer', ask: 'Open ones', files: ['src/a.ts'] }],
+    });
+    expect(r).toEqual({ ok: false, text: '', error: 'pack failed for lead-judge: follow-up broke' });
+    expect(staged).toHaveLength(0);
+  });
+});
+
 describe('writeTasks', () => {
   it('writes each file under the issue folder', () => {
     const { deps, repo } = setup();

@@ -10,7 +10,7 @@ describe('pickMode', () => {
 
   it('the coder with --oneshot throws, since it needs its tools', () => {
     expect(() => pickMode({ role: 'coder', flags: { ...NONE, oneshot: true }, pace: undefined }))
-      .toThrow('the coder needs tools: --oneshot/--batch are for reviewer and security');
+      .toThrow('the coder needs tools: --oneshot is for reviewer, security and lead-judge, --batch for reviewer and security');
   });
 
   it('the coder with --loop is accepted and is the loop', () => {
@@ -39,6 +39,25 @@ describe('pickMode', () => {
 
   it('--oneshot with --loop throws', () => {
     expect(() => pickMode({ role: 'reviewer', flags: { ...NONE, oneshot: true, loop: true }, pace: undefined }))
+      .toThrow('--oneshot, --batch and --loop are exclusive');
+  });
+
+  it('the lead judge with --oneshot is one request, decided by the flag', () => {
+    expect(pickMode({ role: 'lead-judge', flags: { ...NONE, oneshot: true }, pace: undefined })).toEqual({ mode: 'oneshot', why: 'flag' });
+  });
+
+  it('the lead judge with --batch throws, since it has no batch', () => {
+    expect(() => pickMode({ role: 'lead-judge', flags: { ...NONE, batch: true }, pace: 'overnight' }))
+      .toThrow('lead-judge has no batch: use --oneshot or --loop');
+  });
+
+  it('the lead judge with no flag is the loop, whatever the pace', () => {
+    expect(pickMode({ role: 'lead-judge', flags: NONE, pace: 'overnight' })).toEqual({ mode: 'loop' });
+    expect(pickMode({ role: 'lead-judge', flags: NONE, pace: 'now' })).toEqual({ mode: 'loop' });
+  });
+
+  it('the lead judge with --oneshot and --loop throws the exclusive error', () => {
+    expect(() => pickMode({ role: 'lead-judge', flags: { ...NONE, oneshot: true, loop: true }, pace: undefined }))
       .toThrow('--oneshot, --batch and --loop are exclusive');
   });
 

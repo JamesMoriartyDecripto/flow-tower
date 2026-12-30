@@ -1,6 +1,6 @@
 // Packs a review task file for --oneshot and --batch reviews (#169): those runs have no tools, so the file
 // must carry the role's instructions, the brief, the answer format, the diff and the files that matter.
-// node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]
+// node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
@@ -12,13 +12,17 @@ import { realRelIfAllowed, relPosix } from './guard.mjs';
 import { localImports } from './pack-context.mjs';
 
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
-const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]';
+const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800] [--files-only]';
 if (argv.includes('--help')) { stdout.write(`${USAGE}\n`); exit(0); }
 
 const role = arg('role');
 const issue = arg('issue');
 // The issue goes into the title and the gh call: digits only, so nothing else can ride along (#169 review).
-if (!['reviewer', 'security'].includes(role) || !/^\d+$/.test(String(issue ?? ''))) { stderr.write(`${USAGE}\n`); exit(1); }
+const judge = role === 'lead-judge';
+if (!['reviewer', 'security', 'lead-judge'].includes(role) || !/^\d+$/.test(String(issue ?? ''))) { stderr.write(`${USAGE}\n`); exit(1); }
+if (judge && arg('brief') === undefined) { stderr.write(`${USAGE}\n`); exit(1); }
+const filesOnly = argv.includes('--files-only');
+if (filesOnly && !judge) { stderr.write(`${USAGE}\n`); exit(1); }
 const context = argv.includes('--context');
 const maxKb = Number(arg('max-kb', '800'));
 if (!Number.isFinite(maxKb) || maxKb <= 0) { stderr.write(`${USAGE}\n`); exit(1); }
@@ -163,7 +167,7 @@ const reviewedLines = [
   '',
 ];
 
-const head = [
+const head = judge ? `${brief()}\n` : [
   `# ${issue} ${role} review`,
   '',
   ...reviewedLines,
@@ -186,7 +190,7 @@ const head = [
 // inRepo check as --files; a leading '-' is refused before it reaches git, where it would read as an option.
 const pathsArg = argv.includes('--paths') ? arg('paths') : undefined;
 if (argv.includes('--paths') && pathsArg === undefined) { stderr.write(`${USAGE}\n`); exit(1); }
-const wholeChange = context && pathsArg === undefined;
+const wholeChange = (context || judge) && pathsArg === undefined;
 const reviewPaths = pathsArg === undefined
   ? (wholeChange ? [] : config.review)
   : pathsArg.split(',').map((s) => s.trim()).filter(Boolean);
@@ -220,15 +224,15 @@ for (const { paths } of entries) {
   }
   kept.push(...paths);
 }
-const diffRaw = kept.length ? git('--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', ...kept) : '';
+const diffRaw = !filesOnly && kept.length ? git('--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', ...kept) : '';
 // (the -- above keeps the paths from being read as options; mergeBase is a sha from git itself)
-const testsNote = pathsArg === undefined && !context ? 'Tests are not included ' : '';
+const testsNote = pathsArg === undefined && !context && !judge ? 'Tests are not included ' : '';
 const scopeText = wholeChange ? '(the whole change)' : reviewPaths.join(' ');
-const diffHead = `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
-const diffTail = '\n```\n';
+const diffHead = filesOnly ? '' : `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
+const diffTail = filesOnly ? '' : '\n```\n';
 
 const requested = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];
-const files = context ? contextPaths(requested, kept) : requested;
+const files = context && !judge ? contextPaths(requested, kept) : requested;
 const blocks = fileBlocks(files);
 const order = blocks.map((_, i) => i);
 const filesPart = (chosen, left) => {
@@ -244,12 +248,7 @@ const withDiff = fixed + bytes(diffRaw);
 
 const wholeDiff = head + diffHead + diffRaw + diffTail;
 const everyNameLeftOut = bytes(filesPart([], order));
-let out;
-let warned = false;
-if (withDiff + bytes(filesPart(order, [])) <= limit) {
-  out = wholeDiff + filesPart(order, []);
-} else if (withDiff + everyNameLeftOut <= limit) {
-  const room = limit - withDiff - everyNameLeftOut;
+const pickFiles = (room) => {
   const chosen = [];
   let used = 0;
   for (const i of order) {
@@ -259,6 +258,29 @@ if (withDiff + bytes(filesPart(order, [])) <= limit) {
       used += size;
     }
   }
+  return chosen;
+};
+// Cut the diff at the byte budget; the marker says how much was left out.
+const cutOut = (room, tail) => {
+  const budget = room - bytes(`\n[… cut 999999 KB]\n`);
+  let kept = diffRaw;
+  while (bytes(kept) > budget && kept.length > 0) kept = kept.slice(0, Math.max(0, kept.length - Math.max(1, Math.ceil((bytes(kept) - budget) / 4))));
+  const cutKb = Math.ceil((bytes(diffRaw) - bytes(kept)) / 1024);
+  return head + diffHead + kept + `\n[… cut ${cutKb} KB]\n` + diffTail + tail;
+};
+let out;
+let warned = false;
+if (withDiff + bytes(filesPart(order, [])) <= limit) {
+  out = wholeDiff + filesPart(order, []);
+} else if (judge && !filesOnly) {
+  const chosen = pickFiles(limit / 2 - everyNameLeftOut);
+  const left = order.filter((i) => !chosen.includes(i));
+  const filesText = filesPart(chosen, left);
+  const diffRoom = limit - fixed - bytes(filesText);
+  warned = true;
+  out = bytes(diffRaw) <= diffRoom ? wholeDiff + filesText : cutOut(diffRoom, filesText);
+} else if (withDiff + everyNameLeftOut <= limit) {
+  const chosen = pickFiles(limit - withDiff - everyNameLeftOut);
   const left = order.filter((i) => !chosen.includes(i));
   warned = left.length > 0;
   out = wholeDiff + filesPart(chosen, left);
@@ -266,13 +288,8 @@ if (withDiff + bytes(filesPart(order, [])) <= limit) {
   warned = true;
   out = wholeDiff;
 } else {
-  // Cut the diff at the byte budget; the marker says how much was left out.
   warned = true;
-  const budget = limit - fixed - bytes(`\n[… cut 999999 KB]\n`);
-  let kept = diffRaw;
-  while (bytes(kept) > budget && kept.length > 0) kept = kept.slice(0, Math.max(0, kept.length - Math.max(1, Math.ceil((bytes(kept) - budget) / 4))));
-  const cutKb = Math.ceil((bytes(diffRaw) - bytes(kept)) / 1024);
-  out = head + diffHead + kept + `\n[… cut ${cutKb} KB]\n` + diffTail;
+  out = cutOut(limit - fixed, '');
 }
 
 if (warned) stderr.write(`pack: output over ${maxKb} KB; trimmed to fit (see the markers in the task)\n`);

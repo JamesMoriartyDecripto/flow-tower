@@ -27,8 +27,14 @@ import { callData, configHash, findingId, openTrace, towerName } from './trace.m
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
+function readFollowUps(path) {
+  let list;
+  try { list = JSON.parse(readFileSync(path, 'utf8')); } catch { return null; }
+  const text = (v) => typeof v === 'string' && v.trim() !== '';
+  return Array.isArray(list) && list.every((t) => t !== null && typeof t === 'object' && text(t.said) && text(t.ask)) ? list : null;
+}
 // A missing --task used to reach readFileSync and fail with a raw fs error: a usage line is the answer.
-const USAGE = `usage: node tools/squad/run.mjs --role <${Object.keys(ROLES).join('|')}> --task <file> [--model <id>] [--node <tower node>] [--steps 40] [--issue <n>] [--write a,b] [--repo <path>] [--base <rev>] [--oneshot | --batch | --loop]`;
+const USAGE = `usage: node tools/squad/run.mjs --role <${Object.keys(ROLES).join('|')}> --task <file> [--model <id>] [--node <tower node>] [--steps 40] [--issue <n>] [--write a,b] [--repo <path>] [--base <rev>] [--oneshot [--session <id>] [--then <file>] | --batch | --loop]`;
 if (argv.includes('--help')) { console.log(USAGE); exit(0); }
 const taskFile = arg('task');
 // Checked before any git call, so a bare invocation fails on the usage, not on the checkout.
@@ -100,6 +106,9 @@ try {
   picked = pickMode({ role, flags: { oneshot: argv.includes('--oneshot'), batch: argv.includes('--batch'), loop: argv.includes('--loop') }, pace: env.SQUAD_PACE });
 } catch (e) { console.error(e.message); exit(1); }
 const { mode, why } = picked;
+if ((argv.includes('--session') || argv.includes('--then')) && !argv.includes('--oneshot')) { console.error('--session and --then need --oneshot'); exit(1); }
+const followUps = argv.includes('--then') ? readFollowUps(arg('then')) : [];
+if (followUps === null) { console.error(`--then needs a JSON list of {said, ask} strings: ${arg('then') ?? 'no file given'}`); exit(1); }
 // The mode that was paid for: a batch that has no endpoint for the model falls back to oneshot, and the ledger says so.
 let paidMode = mode;
 console.log(`mode: ${mode}${why === 'pace' ? ` (SQUAD_PACE=${env.SQUAD_PACE})` : why === 'default' ? ` (default for ${role})` : ''}`);
@@ -321,6 +330,7 @@ const traceInput = (name, input) => trace.event({ kind: 'input', name, input, ru
 traceInput('role', mode === 'loop' ? messages[0].content.slice(0, messages[0].content.length - skills.length) : oneshotSystem(role, REPO, config));
 if (skills) traceInput('skills', skills);
 traceInput('task', task);
+for (const t of followUps) traceInput('follow-up', t.ask);
 const traceCall = (started, status, data, output) => trace.event({ kind: 'call', name: model, runId, started, ended: Date.now(), status, data, output });
 const traceFindings = (text) => {
   const at = Date.now();
@@ -364,12 +374,12 @@ async function oneshotCall(body) {
   return { content: out.choices?.[0]?.message?.content, usage: out.usage ?? {}, finishReason: out.choices?.[0]?.finish_reason, generationId: out.id };
 }
 // One session per run: OpenRouter keeps it on the provider that holds its prompt cache (cached input: DeepSeek 0.1x, Z.ai ~0.2x).
-const session = `${role}-${Date.now()}`;
+const session = arg('session') ?? `${role}-${Date.now()}`;
 agentStart(`${role} on ${model}`);
 note(`# ${role} ${model}\n${task}\n`);
 // One request (or one batch) with the task as the whole input: no tool loop, one step, then exit.
 if (mode !== 'loop') {
-  const body = oneshotBody({ model, system: oneshotSystem(role, REPO, config, skills), task, session });
+  const body = oneshotBody({ model, system: oneshotSystem(role, REPO, config, skills), task, session, then: followUps });
   let answer;
   if (mode === 'oneshot') answer = await oneshotCall(body);
   else {

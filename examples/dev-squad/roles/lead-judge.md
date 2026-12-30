@@ -5,7 +5,9 @@
 Read-only: keep or drop each review finding; change nothing.
 
 Input: the issue and the criteria, the reviewer's and security auditor's findings, and the ones dropped in earlier rounds
-with the reason (#559). It reads the code itself, and drops again a finding that repeats an earlier drop without new evidence. For each finding it answers keep or drop, with a reason:
+with the reason (#559). The runner adds the whole diff and the files the findings name, and the judge answers in one
+request, with no tools. A finding that depends on code it was not shown stays open and names up to three files; the runner shows them in the same
+conversation and asks once more, only about the open ones. It drops again a finding that repeats an earlier drop without new evidence. For each finding it answers keep or drop, with a reason:
 
 - **keep**: a real defect that the pull request introduces, or makes reachable or worse even on a line it does not
   touch. The kept findings of a round share one fix step, each with its reason (#462).

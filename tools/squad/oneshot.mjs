@@ -33,8 +33,12 @@ function sharedSettings(model, session) {
 }
 
 // Same settings as the loop's request (reasoning, provider, session), without `tools`.
-export function oneshotBody({ model, system, task, session }) {
-  return { model, messages: [{ role: 'system', content: system }, { role: 'user', content: task }], ...sharedSettings(model, session) };
+/**
+ * @param {{ model: string, system: string, task: string, session: string, then?: { said: string, ask: string }[] }} options
+ */
+export function oneshotBody({ model, system, task, session, then = [] }) {
+  const followUps = then.flatMap((t) => [{ role: 'assistant', content: t.said }, { role: 'user', content: t.ask }]);
+  return { model, messages: [{ role: 'system', content: system }, { role: 'user', content: task }, ...followUps], ...sharedSettings(model, session) };
 }
 
 // The tool loop's request: the shared settings, with the tools it is offered.

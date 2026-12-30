@@ -67,9 +67,9 @@ agents:
     name: Lead judge
     description: "#320. Read-only: keeps or drops each review finding with a reason, as the lead does by hand today. Kept findings become fix steps of at most three, the ones on the same file together, that carry each keep reason, so a conditional fix is read the way the judge meant it (#462)."
     model: google/gemini-4-carbon
-    harness: { provider: openrouter, runner: run.mjs, mode: loop, read_only: true }
+    harness: { provider: openrouter, runner: run.mjs, mode: oneshot, read_only: true }
     files: [roles/lead-judge.md]
-    meta: { why: "18/18 keep/drop decisions on real review findings in the #447 benchmark (Sonnet 5.5: 15/18, one critical finding dropped); in the unattended runner a round costs about 40 cents, since it reads the code in 6 to 14 steps (13 real runs, 0.21 to 0.77 USD, #559)" }
+    meta: { why: "18/18 keep/drop decisions on real review findings in the #447 benchmark (Sonnet 5.5: 15/18, one critical finding dropped); reading the code by itself, a round cost 29 to 68 cents. It now gets the code in the request, and what it still asks for in the same conversation, so the provider reads the first part from its cache: five recorded rounds, replayed once with an empty cache, cost 1.58 USD instead of 2.51, with 36 of 41 decisions the same and four of the other five from drop to keep (#559)" }
   researcher:
     runtime: laptop
     name: Researcher
@@ -566,8 +566,8 @@ layers:
         agent: lead-judge
         label: Lead judge
         description: "Keeps or drops each finding against the original issue and plan, with a reason. A kept fix may name up to 5 concrete supporting files it must edit (no secret paths, globs or folders). An answer that breaks a rule is asked for once more with the reason, then the issue stops."
-        meta: { evidence: "It reads the code when a finding depends on something the reviewers were not shown, and drops again one that repeats an earlier drop without new evidence (#559)." }
-        limits: { retries: 1 }
+        meta: { evidence: "One request with no tools: the whole diff and the files the findings name, packed by pack.mjs. A decision that needs another file is left open and names it; the runner shows those files in the same conversation and asks once more, only about the open ones. It drops again one that repeats an earlier drop without new evidence (#559)." }
+        limits: { retries: 1, description: "one refused answer is asked again; the request with the files it asked for comes on top" }
       - id: recover
         runtime: laptop
         type: process

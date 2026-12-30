@@ -73,6 +73,44 @@ describe('squad pack (#169)', () => {
     expect(r.stdout).not.toContain('\x1b');
   });
 
+  it('gives the lead judge the brief, the whole diff and the named files, with no review frame', () => {
+    mkdirSync(join(repo, 'tests'));
+    writeFileSync(join(repo, 'tests', 'a.test.ts'), 'it(\'a\', () => {});\n');
+    git(repo, 'add', 'tests/a.test.ts');
+    git(repo, 'commit', '-q', '-m', 'test');
+    const r = run(['--role', 'lead-judge', '--issue', '559', '--files', 'src/a.ts']);
+    expect(r.status).toBe(0);
+    expect(r.stdout.startsWith('Make a bigger.\n')).toBe(true);
+    expect(r.stdout).toContain('+export const b = 3;');
+    expect(r.stdout).toContain('tests/a.test.ts');
+    expect(r.stdout).toMatch(/### src\/a\.ts[\s\S]*\s1\texport const a = 2;/);
+    expect(r.stdout).not.toContain('### tests/a.test.ts');
+    expect(r.stdout).not.toContain('Focus:');
+    expect(r.stdout).not.toContain('"verdict"');
+    expect(r.stdout).not.toContain('Reviewed commit:');
+  });
+
+  it('with --files-only the lead judge gets the brief and the files, and no diff', () => {
+    const r = run(['--role', 'lead-judge', '--issue', '559', '--files', 'src/a.ts', '--files-only']);
+    expect(r.status).toBe(0);
+    expect(r.stdout.startsWith('Make a bigger.\n')).toBe(true);
+    expect(r.stdout).toMatch(/### src\/a\.ts[\s\S]*\s1\texport const a = 2;/);
+    expect(r.stdout).not.toContain('## Diff');
+    expect(r.stdout).not.toContain('+export const b = 3;');
+  });
+
+  it('refuses --files-only for a reviewer, printing the usage', () => {
+    const r = run(['--role', 'reviewer', '--issue', '559', '--files', 'src/a.ts', '--files-only']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('usage: node tools/squad/pack.mjs');
+  });
+
+  it('refuses the lead judge with no --brief, printing the usage', () => {
+    const r = spawnSync(process.execPath, [script, '--role', 'lead-judge', '--issue', '559', '--repo', repo, '--base', 'main'], { encoding: 'utf8', timeout: 20_000 });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('usage: node tools/squad/pack.mjs');
+  });
+
   it('asks for severities for a security review', () => {
     const r = run(['--role', 'security', '--issue', '169']);
     expect(r.status).toBe(0);
@@ -166,5 +204,22 @@ describe('squad pack (#169)', () => {
     expect(r.stdout).toMatch(/\s10000\texport const w9999 = 9999;/);
     expect(r.stdout).not.toContain('[… cut');
     expect(r.stdout).not.toContain('Left out to fit');
+  });
+
+  it('keeps a small named file in full for the lead judge when the diff is over --max-kb, and names a big one as left out', () => {
+    const big = Array.from({ length: 3000 }, (_, i) => `export const v${i} = ${i};`).join('\n') + '\n';
+    writeFileSync(join(repo, 'src', 'a.ts'), big);
+    git(repo, 'commit', '-qam', 'big');
+    writeFileSync(join(repo, 'src', 'small.ts'), 'export const s = 1;\n');
+    writeFileSync(join(repo, 'src', 'big.ts'), Array.from({ length: 400 }, (_, i) => `export const big${i} = ${i};`).join('\n') + '\n');
+    const r = run(['--role', 'lead-judge', '--issue', '559', '--max-kb', '4', '--files', 'src/big.ts,src/small.ts']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/\[… cut \d+ KB\]/);
+    expect(r.stdout).toContain('### src/small.ts');
+    expect(r.stdout).toMatch(/\s1\texport const s = 1;/);
+    expect(r.stdout).not.toContain('### src/big.ts');
+    expect(r.stdout).toContain('Left out to fit --max-kb: src/big.ts\n');
+    expect(Buffer.byteLength(r.stdout, 'utf8')).toBeLessThanOrEqual(4 * 1024);
+    expect(r.stderr).toContain('trimmed to fit');
   });
 });
