@@ -5,4 +5,4 @@
 - **Tokens and cost**: the `[otel]` block in `config.toml` goes in `~/.codex/config.toml` too; Codex ignores it in a project's `.codex/config.toml`.
 - **`codex exec --json`**: `codex exec --json "…" | flow-tower emit --source codex`.
 
-The commands call `flow-tower`: run `npm link` in this repo first, or use `node /path/to/flow-tower/bin/flow-tower.js`. See [docs/realtime.md](../../docs/realtime.md).
+The commands call `flow-tower`: run `npm install -g flow-tower` first, or use `node /path/to/flow-tower/bin/flow-tower.js`. See [docs/realtime.md](../../docs/realtime.md).

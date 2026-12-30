@@ -85,7 +85,7 @@ call on one node. What a harness cannot send is declared there, with the reason:
 | `status` | `ok` or `error` |
 | `message`, `session`, `call`, `parent`, `model`, `tokens`, `cost_usd`, `duration_ms`, `ts` | Optional details. `call` pairs a start with its end. `ts` is epoch ms. |
 
-From a shell script (the npm package is only a placeholder for now: run `npm link` in your checkout, or call `node <flow-tower>/bin/flow-tower.js`):
+From a shell script (with [the `flow-tower` command](getting-started.md#the-flow-tower-command) installed, or `node <flow-tower>/bin/flow-tower.js` from a clone):
 
 ```bash
 flow-tower emit --kind agent.start --agent nightly-report -m "building report"

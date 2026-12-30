@@ -11,7 +11,7 @@ By default Flow Tower only listens on `127.0.0.1`: a second machine, a teammate 
 reach it. Hub mode opens the event ingest to them **without** letting them read your files.
 
 ```bash
-npm link                              # put flow-tower on your PATH (realtime.md § Any other agent)
+npm install -g flow-tower             # put flow-tower on your PATH (realtime.md § Any other agent)
 flow-tower token add alice            # prints ft_alice_<secret> once: hand it to that machine
 flow-tower --hub --allowed-host hub.tailnet-xyz.ts.net
 ```

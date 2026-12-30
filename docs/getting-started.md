@@ -1,12 +1,27 @@
 # Getting started
 
-From a fresh clone to your own towers: the **one home of the local install steps**, `npm link`, copying a
+From the install to your own towers: the **one home of the local install steps** (npm or a clone), copying a
 starter tower (copied only the YAML and `validate` warns about missing files: `root:`), validating (in CI: `--json`)
 and how to try a tower live without wiring an agent (`npm run simulate`). Instead: a shared server for several
 machines in [command-center.md](command-center.md); a tower from code in [generate-a-tower.md](generate-a-tower.md).
 
-Requirements: **Node 22.13 or newer** (`node -v`), git, a browser. The npm package is only a
-placeholder for now: you run Flow Tower from your clone.
+Requirements: **Node 22.13 or newer** (`node -v`) and a browser.
+
+```bash
+npm install -g flow-tower    # the flow-tower command, in every folder
+flow-tower dev-squad         # opens an example by its name
+```
+
+`npx flow-tower <command>` runs it without installing. That copy is temporary, so `install-skill`, `hooks install`
+and `service install`, which write files that point to Flow Tower, ask you to install it first.
+
+PDFs (`export --pdf`, `report`) also need Playwright and its browser:
+`npm install -g @playwright/test`, then `npx playwright install chromium`.
+
+### From a clone
+
+To change Flow Tower, to use the scripts of the repository (`npm run dev`, `npm run simulate`), or to follow `main`. It
+needs git.
 
 ```bash
 git clone https://github.com/JamesMoriartyDecripto/flow-tower.git
@@ -17,8 +32,9 @@ npm run dev            # the examples gallery on http://127.0.0.1:5317
 
 ### The flow-tower command
 
-`npm link` puts `flow-tower` on your `PATH` on Linux, macOS and Windows. It points at this clone, so an
-update of the clone updates the command. `npm unlink -g flow-tower` removes it.
+`npm install -g flow-tower` puts `flow-tower` on your `PATH` on Linux, macOS and Windows; `npm uninstall -g flow-tower`
+removes it. In a clone, `npm link` does the same and points at the clone, so an update of the clone updates the
+command; `npm unlink -g flow-tower` removes it.
 
 A tower opens by path or by name, from any folder:
 
@@ -52,10 +68,10 @@ A server kept running by `flow-tower service` may be started again by the system
 
 ### If the command does not work
 
-- **`EACCES` on `npm link`:** your Node belongs to the system. Do not use `sudo`: install Node with a version
+- **`EACCES` on `npm install -g` or `npm link`:** your Node belongs to the system. Do not use `sudo`: install Node with a version
   manager, or give npm a folder of yours ([npm's guide](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally)).
-- **`flow-tower` not found after `npm link`:** the folder printed by `npm prefix -g` (its `bin` folder on Linux
-  and macOS) is not on your `PATH`. With a version manager, run `npm link` again after you change Node version.
+- **`flow-tower` not found after the install:** the folder printed by `npm prefix -g` (its `bin` folder on Linux
+  and macOS) is not on your `PATH`. With a version manager, install it (or run `npm link`) again after you change Node version.
 - Without the command, `node <clone>/bin/flow-tower.js` takes the same arguments.
 
 ## 1. Copy one tower and use it
@@ -63,8 +79,7 @@ A server kept running by `flow-tower service` may be started again by the system
 The quickest path: take one example, put it in your own project, open it.
 
 ```bash
-FT=~/flow-tower                                   # where you cloned it
-cp -R $FT/examples/starters/single-agent ~/my-project/tower   # copy the whole folder, not only the YAML
+flow-tower copy single-agent ~/my-project/tower               # copies the whole folder, not only the YAML
 flow-tower validate ~/my-project/tower                        # 0 errors, 0 warnings
 flow-tower ~/my-project/tower                                 # opens it in the browser
 ```
@@ -201,9 +216,9 @@ Contributing a tower back goes through the [contribute skill](../skills/flow-tow
 The server checks GitHub for a newer release once a day (nothing about you is sent); a release shows in
 the top bar as a small `↑ vX.Y.Z` link to its notes. **Settings** (`,`) › **Updates** shows the installed
 version, when the last check ran, a **Check for updates** button to ask right now, and the exact command to
-run in your flow-tower clone (git pull, then npm install) with a **Copy** button. Turn the daily check off
+run (`npm install -g flow-tower@latest`, or git pull and npm install in a clone) with a **Copy** button. Turn the daily check off
 with `FLOW_TOWER_NO_UPDATE_CHECK=1` (or `--no-update-check`). A remote viewer of a shared hub never sees
-the command, since it embeds this checkout's path.
+the command, since it may hold a path of this machine.
 
 ## Where your data lives
 

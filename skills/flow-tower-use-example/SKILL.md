@@ -5,7 +5,7 @@ description: Start a Flow Tower (`*.tower.yaml`) from one of the examples galler
 
 # Flow Tower: start from an example
 
-CLI: `{{FLOW_TOWER_CLI}}`. If this still shows a placeholder: `flow-tower` once `npm link` ran inside the clone, otherwise `node <clone>/bin/flow-tower.js` ([getting started](../../docs/getting-started.md)).
+CLI: `{{FLOW_TOWER_CLI}}`. If this still shows a placeholder: `flow-tower` once it is installed (`npm install -g flow-tower`, or `npm link` inside a clone), otherwise `node <clone>/bin/flow-tower.js` ([getting started](../../docs/getting-started.md)).
 
 **Never copy a dogfood tower to adapt it** (the "Flow Tower's own towers" section): they point at the flow-tower repo with `root: ../..` and break once copied.
 

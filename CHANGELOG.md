@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Added
 
+- Flow Tower on npm (#11): `npm install -g flow-tower` gives the `flow-tower` command without a clone, and `npx flow-tower <command>` tries it without installing. The package has the examples, the skills and the squad, so `copy`, `install-skill` and `squad init` work from it. PDFs need Playwright installed beside it, and the command says so. Every GitHub release is staged on npm with the same number, from a workflow that holds no npm token, and goes public when the maintainer approves it.
 - The Analysis of a job as a PDF, for someone who does not have Flow Tower (#574). The **PDF** button in Analysis downloads white A4 pages with the charts and figures on screen, for the same range, hidden roles and search; the first page says when they cover only part of the job. No prompts, answers, tool results or check logs are in it. A job opened from a `.tower` file goes to the browser's print dialog and never reaches the server.
 
 ### Changed
