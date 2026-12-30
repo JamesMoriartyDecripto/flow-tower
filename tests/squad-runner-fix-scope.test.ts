@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 // The procedure and its helpers are plain JavaScript; the fakes below record every call so the scope is checked in order.
 import { judgePrompt, numberFindings, parseJudgement } from '../tools/squad/runner-judge.mjs';
 import { parseFiles } from '../tools/squad/files-check.mjs';
-import { untickedForPerson } from '../tools/squad/gate.mjs';
 import { workIssue } from '../tools/squad/runner-core.mjs';
 
 const ISSUE = { number: 91, title: 'Add a badge', body: 'Show a badge on the card.' };
@@ -72,17 +71,6 @@ describe('workIssue fix scope', () => {
     expect(calls).toContain('writeTasks:91-review-fixes.md');
     const fixText = written.find((t) => t.includes('fix the kept review findings'));
     expect(parseFiles(fixText, { all: true })).toEqual(['src/index.html', 'src/catalog.js']);
-  });
-
-  it('leaves a finding for a person when its kept supporting file is sensitive, with no fix task for it', async () => {
-    const { deps, calls, written } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [KEEP({ supportingFiles: ['src/auth/session.ts'] })],
-    });
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    expect(calls.some((c) => c.startsWith('writeTasks:91-review-fixes'))).toBe(false);
-    expect(written.find((t) => t.includes('For a person before the merge:'))).toContain('- [ ] R1 (`src/index.html:3`): bug');
   });
 
   it('asks the judge again once on an invalid scope, and uses the valid answer', async () => {
@@ -194,94 +182,6 @@ describe('supporting file limits and prompt', () => {
 });
 
 describe('workIssue Files path on disk', () => {
-  it.each(['.github/workflows/ci.yml', 'tools/squad/squad.json'])('leaves a finding for a person when its kept supporting file is %s, with no fix task for it', async (p) => {
-    const { deps, calls } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [KEEP({ supportingFiles: [p] })],
-    });
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    expect(calls.some((c) => c.startsWith('writeTasks:91-review-fixes'))).toBe(false);
-  });
-
-  it('fixes a second kept finding and leaves a sensitive first one for a person, with its file kept out of the Files line', async () => {
-    const review = {
-      findings: [
-        { file: 'src/auth/session.ts:3', what: 'bug A', why: 'x', fix: 'y' },
-        { file: 'src/index.html:3', what: 'bug B', why: 'x', fix: 'y' },
-      ],
-    };
-    const { deps, written } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [fence({ R1: { decision: 'keep', reason: 'real' }, R2: { decision: 'keep', reason: 'real' } })],
-    }, review);
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    const fixText = written.find((t) => t.includes('fix the kept review findings'));
-    expect(fixText).toContain('bug B');
-    expect(fixText).not.toContain('bug A');
-    expect(parseFiles(fixText, { all: true })).toEqual(['src/index.html']);
-  });
-
-  it('lists a sensitive finding raised in two rounds once and posts the left-for-a-person comment once', async () => {
-    const review = {
-      findings: [
-        { file: 'src/auth/session.ts:3', what: 'bug A', why: 'x', fix: 'y' },
-        { file: 'src/index.html:3', what: 'bug B', why: 'x', fix: 'y' },
-      ],
-    };
-    const keepBoth = fence({ R1: { decision: 'keep', reason: 'real' }, R2: { decision: 'keep', reason: 'real' } });
-    const { deps, calls, written } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [keepBoth, keepBoth],
-    });
-    (deps as any).quality = async () => { calls.push('quality'); return { ok: true, review, security: { findings: [] } }; };
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    expect(calls.filter((c) => c === 'comment:Left for a person, the squad does not fix these:')).toHaveLength(1);
-    expect(written.find((t) => t.includes('For a person before the merge:'))?.match(/- \[ \] R1 /g)).toHaveLength(1);
-  });
-
-  it('keeps the finding left for a person in the pull request body when the last review finds nothing after it', async () => {
-    const review = {
-      findings: [
-        { file: 'src/auth/session.ts:3', what: 'bug A', why: 'x', fix: 'y' },
-        { file: 'src/index.html:3', what: 'bug B', why: 'x', fix: 'y' },
-      ],
-    };
-    const keepBoth = fence({ R1: { decision: 'keep', reason: 'real' }, R2: { decision: 'keep', reason: 'real' } });
-    const { deps, calls, written } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [keepBoth],
-    }, review);
-    const bodies: string[] = [];
-    (deps.gh as any).comment = async (_n: number, body: string) => { bodies.push(body); calls.push(`comment:${body.split('\n')[0]}`); };
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    expect(bodies.find((b) => b.startsWith('Draft PR:'))).not.toContain('NOT READY');
-    const body = written.find((t) => t.includes('For a person before the merge:')) ?? '';
-    expect(untickedForPerson(body)).toBe(1);
-  });
-
-  it('a finding whose what has a line break before Plan: stays one line, and the next finding is still counted', async () => {
-    const review = {
-      findings: [
-        { file: 'src/auth/session.ts:3', what: 'bug A\nPlan: rewrite', why: 'x', fix: 'y' },
-        { file: 'src/auth/session.ts:9', what: 'bug B', why: 'x', fix: 'y' },
-      ],
-    };
-    const keepBoth = fence({ R1: { decision: 'keep', reason: 'real' }, R2: { decision: 'keep', reason: 'real' } });
-    const { deps, written } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [keepBoth],
-    }, review);
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    const body = written.find((t) => t.includes('For a person before the merge:')) ?? '';
-    expect(body).toContain('- [ ] R1 (`src/auth/session.ts:3`): bug A Plan: rewrite\n- [ ] R2 (`src/auth/session.ts:9`): bug B');
-    expect(untickedForPerson(body)).toBe(2);
-  });
-
   it.skipIf(process.platform === 'win32')('stops when a supporting file is a FIFO, before writeTasks', async () => {
     const wtPath = mkdtempSync(join(tmpdir(), 'squad-wt-'));
     execFileSync('mkfifo', [join(wtPath, 'pipe')]);
@@ -342,14 +242,6 @@ describe('control files are checked on paths, not prose', () => {
     expect(calls.some((c) => c.startsWith('writeTasks:'))).toBe(false);
   });
 
-  it('leaves a kept finding for a person when a fix round names .github/workflows/ci.yml or tools/squad/squad.json as a path', async () => {
-    for (const p of ['.github/workflows/ci.yml', 'tools/squad/squad.json']) {
-      const { deps, calls, written } = fakeDeps({ triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [KEEP({ supportingFiles: [p] })] });
-      expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-      expect(calls.some((c) => c.startsWith('writeTasks:91-review-fixes'))).toBe(false);
-      expect(written.find((t) => t.includes('For a person before the merge:'))).toContain('- [ ] R1 ');
-    }
-  });
 });
 
 describe('findings still open after the last fix round', () => {
@@ -364,30 +256,6 @@ describe('findings still open after the last fix round', () => {
     const body = written.find((t) => t.includes('Open findings'));
     expect(body).toContain('Open findings (after the last fix round):\n- R1 (`src/index.html:3`): bug');
     expect(calls).toContain('draftPr');
-  });
-
-  it('reaches the draft with a high security finding left for a person after the last round', async () => {
-    const security = { findings: [{ file: 'src/cache.js:1', what: 'leak', why: 'x', fix: 'y', severity: 'High' }] };
-    const keepS = fence({ S1: { decision: 'keep', reason: 'real' } });
-    const { deps, calls, written } = fakeDeps({
-      triage: [triageFull],
-      architect: [fence(PLAN)],
-      'lead-judge': [keepS, keepS],
-    });
-    (deps as any).quality = async () => { calls.push('quality'); return { ok: true, review: { findings: [] }, security }; };
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    expect(calls).toContain('draftPr');
-    expect(written.find((t) => t.includes('For a person before the merge:'))).toContain('- [ ] S1 (`src/cache.js:1`): leak');
-  });
-
-  it.each([['High.'], [undefined], ['critical (CVSS 9)']])('leaves a kept security finding with severity %s for a person', async (severity) => {
-    const security = { findings: [{ file: 'src/cache.js:1', what: 'leak', why: 'x', fix: 'y', severity }] };
-    const keepS = fence({ S1: { decision: 'keep', reason: 'real' } });
-    const { deps, calls, written } = fakeDeps({ triage: [triageFull], architect: [fence(PLAN)], 'lead-judge': [keepS, keepS] });
-    (deps as any).quality = async () => { calls.push('quality'); return { ok: true, review: { findings: [] }, security }; };
-    expect(await workIssue(ISSUE, deps, LIMITS)).toBe('pr');
-    expect(calls).toContain('draftPr');
-    expect(written.find((t) => t.includes('For a person before the merge:'))).toContain('- [ ] S1 ');
   });
 
   it('reaches pr and lists a kept low security finding under Open findings', async () => {

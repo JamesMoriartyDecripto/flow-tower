@@ -9,7 +9,7 @@ import { firstAccepted, isConcreteFile, stripFence } from './runner-judge.mjs';
 import { parsePlan, taskFiles } from './runner-plan.mjs';
 import { FIX_SENSITIVE, qualityRounds } from './runner-quality.mjs';
 import { holdTask, issueKey, repairTask } from './runner-recover.mjs';
-import { SENSITIVE, Stop, controlEntry, isNotRegular, lastLines, scrub, stop, workTitle } from './runner-rules.mjs';
+import { SENSITIVE, Stop, controlEntry, isNotRegular, lastLines, oneLine, scrub, stop, workTitle } from './runner-rules.mjs';
 
 const SIGN_OFF = 'sensitive area in the plan: a person must lead this issue (plan sign-off)';
 // A person releases the plan sign-off for one issue by setting SQUAD_APPROVE to that issue's number. The runner works many
@@ -138,8 +138,6 @@ function sensitivePlan(plan) {
 
 const planComment = (plan, heading = 'Plan:') => [heading, ...plan.criteria.map((c) => `- criterion: ${c}`),
   ...plan.steps.map((s, i) => `${i + 1}. ${s.title}`)].join('\n');
-
-const oneLine = (s) => s.replace(/[\r\n]+/g, ' ');
 
 function prBody(issue, plan, dropped, open, spend) {
   const person = open.filter((o) => o.person);

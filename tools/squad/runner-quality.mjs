@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { droppedList, fixPaths, fixTasks, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
-import { SENSITIVE, controlEntry, isNotRegular, stop } from './runner-rules.mjs';
+import { SENSITIVE, controlEntry, isNotRegular, oneLine, stop } from './runner-rules.mjs';
 import { findingId } from './trace.mjs';
 
 export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead this issue';
@@ -63,7 +63,7 @@ function droppedComment(drop, byId) {
 }
 
 function leftComment(added) {
-  const lines = added.map((f) => `- ${f.id} (\`${f.file}\`): ${f.what}`);
+  const lines = added.map((f) => oneLine(`- ${f.id} (\`${f.file}\`): ${f.what}`));
   return ['Left for a person, the squad does not fix these:', ...lines].join('\n');
 }
 

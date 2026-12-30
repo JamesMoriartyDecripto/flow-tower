@@ -329,6 +329,11 @@ describe('untickedForPerson section end', () => {
     const body = 'For a person before the merge:\n- [ ] R1 (`a.ts:1`): bug\nPlan:\n- [ ] R2 (`a.ts:2`): bug';
     expect(untickedForPerson(body)).toBe(1);
   });
+
+  it('counts the unticked lines under a repeated heading, not only the first one', () => {
+    const body = 'For a person before the merge:\nsee below\n\nFor a person before the merge:\n- [ ] R1 (`a.ts:1`): bug';
+    expect(untickedForPerson(body)).toBe(1);
+  });
 });
 
 describe('readiness CI names', () => {
