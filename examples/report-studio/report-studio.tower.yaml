@@ -91,8 +91,8 @@ layers:
         description: >-
           The tower PDF of #65 as a type: `flow-tower report tower-documentation <tower>` runs `flow-tower export`.
           Every figure is vector (#511): the layer drawings and the cover map from towerSvg, and the 3D view of each
-          chapter as an axonometric SVG drawn from the same layout as the scene, so no WebGL and no GPU. The same print
-          function serves `GET /api/pdf`, the download of the viewer's PDF menu.
+          chapter as an axonometric SVG from the scene's layout, so no WebGL. The same print
+          function serves `GET /api/pdf`, the download of the viewer's PDF menu and of Analysis (#574).
         runtime: laptop
     edges:
       - "types -> tower_doc [call]: tower type"

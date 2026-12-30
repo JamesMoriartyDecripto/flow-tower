@@ -24,6 +24,7 @@ import '@fontsource/rajdhani/700.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/700.css';
 import '@fontsource/orbitron/800.css';
+import './page.css';
 import './doc.css';
 
 interface Built {

@@ -13,12 +13,12 @@ import { dirname, join, resolve } from 'node:path';
 import { argv, env, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import type { Browser } from '@playwright/test';
-import { coverage } from '../core/doc-check.ts';
+import { coverage, type DomFacts } from '../core/doc-check.ts';
 import { loadLibrary } from '../core/loader.ts';
 import { usageOf } from '../../bin/help-table.js';
 import { launchChromium } from './browser.ts';
 import { isMainModule } from './main-module.ts';
-import { INSTALL_HINT, pageCount, pdfFileName, printDocument, workspaceFactsOf } from './printDoc.ts';
+import { INSTALL_HINT, pageCount, pdfFileName, printDocument, towerSource, workspaceFactsOf } from './printDoc.ts';
 
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PAGE_TIMEOUT_MS = 120_000;
@@ -102,10 +102,10 @@ async function run(opts: Options, signal: AbortSignal): Promise<number> {
     // A library is addressed as `doc=library`: the page builds every project, so the URL names no single tower.
     const doc = opts.level === 4 ? 'library' : towerId;
     const facts = workspaceFactsOf(workspace, towerId, opts.level);
-    const { bytes, dom, results, failed } = await printDocument(
+    const { bytes, facts: dom, results, failed } = await printDocument(
       page,
       `${base}/?doc=${encodeURIComponent(doc)}&level=${opts.level}`,
-      facts,
+      towerSource(facts),
       PAGE_TIMEOUT_MS,
     );
     if (signal.aborted) return 130;
@@ -121,7 +121,7 @@ async function run(opts: Options, signal: AbortSignal): Promise<number> {
     writeFileSync(tmp, bytes);
     copyFileSync(tmp, out);
     const kb = (statSync(out).size / 1024).toFixed(0);
-    const cov = coverage(dom, facts);
+    const cov = coverage(dom as DomFacts, facts);
     console.log(`towers ${cov.towers[0]}/${cov.towers[1]}, files ${cov.files[0]}/${cov.files[1]}`);
     console.log(`wrote ${out}: ${pageCount(bytes)} pages, ${kb} KB, checks: ${results.length}/${results.length} passed`);
     return 0;

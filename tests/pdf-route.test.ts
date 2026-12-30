@@ -163,3 +163,62 @@ describe('pdfFileName (#511)', () => {
     expect(pdfFileName('x', 4)).toBe('library-level4.pdf');
   });
 });
+
+describe('pdf route: Analysis (#574)', () => {
+  const analysis = 'analysis=1&source=job-1&project=R%26D%20%232&job=run-9&from=0.25&to=0.75';
+
+  it('prints the url of the view, with a project that holds & and # kept in its parameter', async () => {
+    const ws = await load();
+    const urls: string[] = [];
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'ok', bytes: Buffer.from('%PDF') }, urls), remote: () => false });
+    const res = await call(handler, get(`/?${analysis}`));
+
+    expect(res.status).toBe(200);
+    expect(res.headers['Content-Disposition']).toBe('attachment; filename="analysis-r-d-2-run-9.pdf"');
+    expect(urls).toEqual([`${ORIGIN}/?analysis=1&source=job-1&project=R%26D+%232&job=run-9&from=0.25&to=0.75`]);
+  });
+
+  it('prints the url rebuilt from the parsed view, not the raw query of the request', async () => {
+    const ws = await load();
+    const urls: string[] = [];
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'ok', bytes: Buffer.from('%PDF') }, urls), remote: () => false });
+    await call(handler, get('/?analysis=1&source=job-1&extra=x'));
+    expect(urls).toEqual([`${ORIGIN}/?analysis=1&source=job-1`]);
+  });
+
+  it('answers 400 for a range that is inverted and prints nothing', async () => {
+    const ws = await load();
+    const urls: string[] = [];
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'ok', bytes: Buffer.from('%PDF') }, urls), remote: () => false });
+    const res = await call(handler, get('/?analysis=1&source=job-1&from=0.8&to=0.2'));
+
+    expect(res.status).toBe(400);
+    expect(JSON.parse(res.body.toString())).toEqual({ error: 'no such view' });
+    expect(urls).toEqual([]);
+  });
+
+  it('answers 403 to a remote viewer and prints nothing', async () => {
+    const ws = await load();
+    const urls: string[] = [];
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print: fakePrinter({ kind: 'ok', bytes: Buffer.from('%PDF') }, urls), remote: () => true });
+    expect((await call(handler, get(`/?${analysis}`))).status).toBe(403);
+    expect(urls).toEqual([]);
+  });
+
+  it('answers 429 to an Analysis while a tower document prints, and the other way round', async () => {
+    const ws = await load();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const print: Printer = async () => { await gate; return { kind: 'ok', bytes: Buffer.from('%PDF') }; };
+    const handler = pdfHandler({ workspace: () => ws, origin: () => ORIGIN, print, remote: () => false });
+
+    const tower = call(handler, get(`/?doc=${TOWER}&level=2`));
+    expect((await call(handler, get(`/?${analysis}`))).status).toBe(429);
+    release();
+    expect((await tower).status).toBe(200);
+
+    const job = call(handler, get(`/?${analysis}`));
+    expect((await call(handler, get(`/?doc=${TOWER}&level=2`))).status).toBe(429);
+    expect((await job).status).toBe(200);
+  });
+});

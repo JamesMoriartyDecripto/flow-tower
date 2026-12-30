@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+
+- The Analysis of a job as a PDF, for someone who does not have Flow Tower (#574). The **PDF** button in Analysis downloads white A4 pages with the charts and figures on screen, for the same range, hidden roles and search; the first page says when they cover only part of the job. No prompts, answers, tool results or check logs are in it. A job opened from a `.tower` file goes to the browser's print dialog and never reaches the server.
+
 ### Changed
 
 - The judge of the unattended squad runner costs less (#559). It gets the change and the files the findings name in one request, instead of reading them one by one, and asks at most once for what it was not shown. Five recorded rounds, replayed once with an empty cache, cost $1.58 instead of $2.51; 36 of 41 decisions were the same, and four of the other five kept a finding that was dropped before.

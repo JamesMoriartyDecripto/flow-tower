@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../src/core/loader';
 import type { DomFacts, WorkspaceFacts } from '../src/core/doc-check';
-import { pageCount, printDocument, workspaceFactsOf, type DocPage } from '../src/cli/printDoc';
+import { analysisFileName, pageCount, printDocument, towerSource, workspaceFactsOf, type DocPage } from '../src/cli/printDoc';
 
 const load = async () => (await loadLibrary(['examples/dev-squad'])).workspace;
 
@@ -73,7 +73,7 @@ describe('printDocument', () => {
     const facts = workspaceFactsOf(ws, towerId, 2);
     const bytes = pdfWithPages(200);
     const calls: string[] = [];
-    const out = await printDocument(fakePage(domFor(facts), bytes, calls), 'http://x/', facts, 1000);
+    const out = await printDocument(fakePage(domFor(facts), bytes, calls), 'http://x/', towerSource(facts), 1000);
     expect(out.failed).toEqual([]);
     expect(out.bytes).toBe(bytes);
     expect(calls.indexOf('emulateMedia')).toBeGreaterThan(-1);
@@ -84,8 +84,16 @@ describe('printDocument', () => {
     const ws = await load();
     const towerId = ws.projects[0];
     const facts = workspaceFactsOf(ws, towerId, 2);
-    const out = await printDocument(fakePage(domFor(facts, { docError: 'boom' }), pdfWithPages(200), []), 'http://x/', facts, 1000);
+    const out = await printDocument(fakePage(domFor(facts, { docError: 'boom' }), pdfWithPages(200), []), 'http://x/', towerSource(facts), 1000);
     expect(out.failed.length).toBeGreaterThan(0);
     expect(out.failed.map((f) => f.name)).toContain('document rendered');
+  });
+});
+
+describe('analysisFileName', () => {
+  it('slugs the project and job, and falls back to analysis.pdf with neither', () => {
+    const view = { source: 's', range: [0, 1] as [number, number], hidden: [], query: '' };
+    expect(analysisFileName({ ...view, project: 'Dev Squad', job: 'Run #4' })).toBe('analysis-dev-squad-run-4.pdf');
+    expect(analysisFileName({ ...view, project: null, job: null })).toBe('analysis.pdf');
   });
 });

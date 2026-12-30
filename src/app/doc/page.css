@@ -1,0 +1,58 @@
+:root {
+  --paper: #ffffff; --ink: #111827; --muted: #4b5563; --accent: #c2410c; --rule: #e5e7eb; --zebra: #f8fafc;
+  --sans: "Rajdhani", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/*
+ * Page frame: the running header and the footer are CSS margin boxes, which repeat on every page inside the
+ * margin and never overlap the content. Chrome prints them for portrait and landscape pages alike. The
+ * margin boxes are repeated in the named landscape page, because a named page does not inherit them. The
+ * icon stroke and rules take the accent as a hex value: a data URL cannot read the CSS variable.
+ */
+@page {
+  size: A4;
+  margin: 26mm 14mm 18mm;
+  @top-left {
+    content: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 32 32'><g fill='none' stroke='%23c2410c' stroke-width='3'><path d='M6 8h20M6 16h20M6 24h20'/></g></svg>") "  FLOW//TOWER";
+    font: 800 9pt "Orbitron", sans-serif; letter-spacing: .16em; color: var(--ink); vertical-align: bottom;
+    padding-bottom: 3mm; border-bottom: .3mm solid #c2410c;
+  }
+  @top-right {
+    content: var(--doc-running, ""); font: 600 7pt var(--sans); letter-spacing: .12em; color: var(--muted);
+    vertical-align: bottom; padding-bottom: 3mm; border-bottom: .3mm solid #c2410c;
+  }
+  @bottom-left { content: var(--doc-footer, ""); font: 8.5pt var(--sans); color: var(--muted); }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8.5pt var(--mono); color: var(--muted); }
+}
+/* The title page carries no running header: its own large mark and title stand for it. */
+@page :first {
+  @top-left { content: none; border: 0; }
+  @top-right { content: none; border: 0; }
+}
+
+/* Layer pages are wide: the heading and its drawing share one landscape page. */
+@page layer-image {
+  size: A4 landscape;
+  margin: 26mm 14mm 16mm;
+  @top-left {
+    content: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 32 32'><g fill='none' stroke='%23c2410c' stroke-width='3'><path d='M6 8h20M6 16h20M6 24h20'/></g></svg>") "  FLOW//TOWER";
+    font: 800 9pt "Orbitron", sans-serif; letter-spacing: .16em; color: var(--ink); vertical-align: bottom;
+    padding-bottom: 3mm; border-bottom: .3mm solid #c2410c;
+  }
+  @top-right {
+    content: var(--doc-running, ""); font: 600 7pt var(--sans); letter-spacing: .12em; color: var(--muted);
+    vertical-align: bottom; padding-bottom: 3mm; border-bottom: .3mm solid #c2410c;
+  }
+  @bottom-left { content: var(--doc-footer, ""); font: 8.5pt var(--sans); color: var(--muted); }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8.5pt var(--mono); color: var(--muted); }
+}
+
+html, body { background: var(--paper); color: var(--ink); margin: 0; }
+
+body {
+  font: 10pt/1.5 var(--sans);
+  font-weight: 500;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
