@@ -12,8 +12,9 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { localServerUrl } from '../../bin/local-server.js';
-import { cliName, shellQuote } from '../../bin/cli-name.js';
+import { cliName, npxRefusal, shellQuote } from '../../bin/cli-name.js';
 import { usageOf } from '../../bin/help-table.js';
+import { isNpxCopy } from '../../bin/ts-script.js';
 import {
   type Harness, type MergeResult, mergeHermes, mergeJsonHooks, piExtension, staleCommandPath, unmergeHermes, unmergeJsonHooks,
   wired, wiredPort,
@@ -374,6 +375,10 @@ export function runHooks(argv: string[], ctx: HooksContext = defaultContext()): 
     return 2;
   }
   if (action === 'status') return status(ctx);
+  if (action === 'install' && isNpxCopy(ctx.checkout)) {
+    console.error(npxRefusal(`hooks ${argv.join(' ')}`));
+    return 1;
+  }
 
   let port: { port: number; line: string } | undefined;
   if (action === 'install') {

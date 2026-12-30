@@ -6,6 +6,7 @@
 import { accessSync, constants, realpathSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNpxCopy } from './ts-script.js';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -52,8 +53,14 @@ function onPathHere(env, cli) {
   return false;
 }
 
-/** `flow-tower` when it works from PATH, else the `node` form that always runs this checkout's CLI. */
+/** `flow-tower` when it works from PATH, else the `node` form that always runs this checkout's CLI; `npx flow-tower` in an npx copy. */
 export function cliName({ env = process.env, checkout = CHECKOUT } = {}) {
+  if (isNpxCopy(checkout)) return 'npx flow-tower';
   const cli = join(checkout, 'bin', 'flow-tower.js');
   return onPathHere(env, cli) ? 'flow-tower' : `node ${shellPath(cli)}`;
+}
+
+/** The refusal for a command that would write a path into npx's temporary folder: install first, then run it. */
+export function npxRefusal(command) {
+  return `this copy of Flow Tower is temporary (npx): install it first with "npm install -g flow-tower", then run "flow-tower ${command}"`;
 }

@@ -20,10 +20,10 @@ import { asObject, optStringList, reqString } from '../report/types/input.ts';
 import { REPORT_TYPES, type ReportType } from '../report/types/index.ts';
 import { launchChromium } from './browser.ts';
 import { isMainModule } from './main-module.ts';
+import { INSTALL_HINT, loadChromium, PLAYWRIGHT_HINT } from './printDoc.ts';
 import { usageOf } from '../../bin/help-table.js';
 
 const USAGE = usageOf('report');
-const INSTALL_HINT = 'install a browser: npx playwright install chromium';
 const PAGE_TIMEOUT_MS = 120_000;
 const DEFAULT_LEVEL = 2;
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -115,7 +115,8 @@ function applyDrafts(doc: ReportDoc, drafts: Draft[]): void {
  * marker, so a page that did not finish is not printed half-made.
  */
 async function printPdf(html: string): Promise<Buffer> {
-  const { chromium } = await import('@playwright/test');
+  const chromium = await loadChromium();
+  if (!chromium) throw new Error(PLAYWRIGHT_HINT);
   const browser = await launchChromium((options) => chromium.launch(options));
   if (!browser) throw new Error(INSTALL_HINT);
   try {

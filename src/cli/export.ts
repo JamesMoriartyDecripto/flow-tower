@@ -18,7 +18,7 @@ import { loadLibrary } from '../core/loader.ts';
 import { usageOf } from '../../bin/help-table.js';
 import { launchChromium } from './browser.ts';
 import { isMainModule } from './main-module.ts';
-import { INSTALL_HINT, pageCount, pdfFileName, printDocument, towerSource, workspaceFactsOf } from './printDoc.ts';
+import { INSTALL_HINT, loadChromium, PLAYWRIGHT_HINT, pageCount, pdfFileName, printDocument, towerSource, workspaceFactsOf } from './printDoc.ts';
 
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PAGE_TIMEOUT_MS = 120_000;
@@ -90,7 +90,8 @@ async function run(opts: Options, signal: AbortSignal): Promise<number> {
   // there still stops the server and removes the temp home.
   let browser: Browser | null = null;
   try {
-    const { chromium } = await import('@playwright/test');
+    const chromium = await loadChromium();
+    if (!chromium) { console.error(PLAYWRIGHT_HINT); return 1; }
     browser = await launchChromium((options) => chromium.launch(options));
     if (!browser) { console.error(INSTALL_HINT); return 1; }
     await waitForServer(base, PAGE_TIMEOUT_MS, signal);

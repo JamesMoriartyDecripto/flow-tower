@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { env } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { shellPath } from '../../bin/cli-name.js';
+import { isNpxCopy } from '../../bin/ts-script.js';
 
 /**
  * Update notice: is a newer release of Flow Tower on GitHub? The only outbound call Flow Tower makes,
@@ -17,7 +18,17 @@ const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // A git checkout updates with git; anything else (a package install) points to the release page.
 // The path is quoted when it has a space or shell metacharacter, so the pasted command stays one word.
 export const updateCommand = (root: string): string => `cd ${shellPath(root)} && git pull && npm install`;
-export const UPDATE_COMMAND = existsSync(join(PKG_ROOT, '.git')) ? updateCommand(PKG_ROOT) : undefined;
+/**
+ * The update command for a copy at `root`: a checkout pulls, a global install (its node_modules has no project
+ * package.json beside it) reinstalls, and a copy inside a project or an npx run has none.
+ */
+export function packageUpdateCommand(root: string): string | undefined {
+  if (existsSync(join(root, '.git'))) return updateCommand(root);
+  const modules = dirname(root);
+  const isGlobal = !isNpxCopy(root) && basename(modules) === 'node_modules' && !existsSync(join(dirname(modules), 'package.json'));
+  return isGlobal ? 'npm install -g flow-tower@latest' : undefined;
+}
+export const UPDATE_COMMAND = packageUpdateCommand(PKG_ROOT);
 
 export interface UpdateInfo {
   current: string;

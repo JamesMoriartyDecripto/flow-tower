@@ -11,10 +11,10 @@ import { withStreamSession } from './stream-context.js';
 import { localServerUrl, recordLocalServer } from './local-server.js';
 import { psCommand, stopCommand } from './server-commands.js';
 import { findTsCommand, runTsCommand } from './commands.js';
-import { tsScript } from './ts-script.js';
+import { isNpxCopy, tsScript } from './ts-script.js';
 import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
-import { cliName, shellPath } from './cli-name.js';
+import { cliName, npxRefusal, shellPath } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
 import { resolveTowerArgs } from './tower-resolver.js';
 import { helpFor, isCommand, mistypedCommand, openManual, overview, typedCommand } from './help.js';
@@ -151,6 +151,10 @@ if (positionals[0] === 'guide') {
 }
 
 if (positionals[0] === 'install-skill') {
+  if (isNpxCopy(pkgRoot)) {
+    console.error(npxRefusal(process.argv.slice(2).join(' ')));
+    process.exit(1);
+  }
   const spec = SKILL_TARGETS[values.target];
   if (!spec) {
     console.error(`unknown target "${values.target}". Verified targets: ${Object.keys(SKILL_TARGETS).join(', ')}.

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseDocument } from 'yaml';
 import { cliName } from '../../bin/cli-name.js';
+import { isInstalled } from '../../bin/ts-script.js';
 import { usageOf } from '../../bin/help-table.js';
 
 const USAGE = usageOf('copy');
@@ -179,6 +180,6 @@ const cli = cliName();
 console.log(`next steps${inside ? '' : `
   add it:      ${cli} library add ${dest}`}
   open it:     ${cli} ${dest}
-  try it live: npm run simulate -- ${project ?? '<tower file>'}   (from ${pkgRoot})
-  adapt root: and files: to where the files live in your copy`);
+${isInstalled(pkgRoot) ? '' : `  try it live: npm run simulate -- ${project ?? '<tower file>'}   (from ${pkgRoot})
+`}  adapt root: and files: to where the files live in your copy`);
 exit(0);
