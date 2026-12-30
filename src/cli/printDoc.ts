@@ -1,3 +1,5 @@
+import { checkAnalysis, type AnalysisFacts } from '../core/analysis-check.ts';
+import type { AnalysisView } from '../core/analysis-query.ts';
 import { checkDocument, failedChecks, type CheckResult, type DomFacts, type WorkspaceFacts } from '../core/doc-check.ts';
 import { towerDoc } from '../core/doc.ts';
 import { fileKey } from '../core/docFiles.ts';
@@ -65,6 +67,47 @@ const PAGE_FACTS = `(() => {
   };
 })()`;
 
+const ANALYSIS_FACTS = `(() => {
+  const main = document.querySelector('main');
+  const maxCardPx = (253 / 25.4) * 96;
+  const title = (el) => el.querySelector('h2')?.textContent?.trim() || el.className;
+  const mainRight = main ? main.getBoundingClientRect().right : 0;
+  const tooWide = [...document.querySelectorAll('main .card, main .head, main .tiles')]
+    .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > mainRight + 1)
+    .map(title);
+  const tooTall = [...document.querySelectorAll('main .card')]
+    .filter((el) => el.getBoundingClientRect().height > maxCardPx)
+    .map(title);
+  return {
+    docError: document.documentElement.dataset.docError,
+    ready: document.documentElement.dataset.docReady === '1',
+    figures: document.querySelectorAll('main .tile').length,
+    tooWide,
+    tooTall,
+  };
+})()`;
+
+/** What a printed page is read for, and the checks its answer and its PDF's page count must pass. */
+export interface PrintSource {
+  /** The expression evaluated in the page; its answer is the facts the checks read. */
+  read: string;
+  check: (facts: unknown, pages: number) => CheckResult[];
+}
+
+/** The tower document: its page facts, checked against the workspace facts of the view printed. */
+export function towerSource(facts: WorkspaceFacts): PrintSource {
+  return {
+    read: PAGE_FACTS,
+    check: (dom, pages) => checkDocument(dom as DomFacts, { ...facts, pdfPages: pages }),
+  };
+}
+
+/** The Analysis of one recorded job, checked for the layout a printed page needs. */
+export const ANALYSIS_SOURCE: PrintSource = {
+  read: ANALYSIS_FACTS,
+  check: (facts, pages) => checkAnalysis(facts as AnalysisFacts, pages),
+};
+
 /** Counts the page objects of a PDF file (`/Type /Page`, not `/Type /Pages`). */
 export function pageCount(bytes: Buffer): number {
   return [...bytes.toString('latin1').matchAll(/\/Type\s*\/Page[^s]/g)].length;
@@ -95,22 +138,22 @@ export function workspaceFactsOf(workspace: Workspace, towerId: string, level: 1
 }
 
 /**
- * Prints the document at `url` to a PDF in memory and runs every check on the page and the PDF. The PDF
- * is the caller's to write: only a run with no `failed` check should reach a file.
+ * Prints the document at `url` to a PDF in memory and runs every check of `source` on the page and the PDF. The
+ * PDF is the caller's to write: only a run with no `failed` check should reach a file.
  */
-export async function printDocument(page: DocPage, url: string, facts: WorkspaceFacts, timeoutMs: number): Promise<{
+export async function printDocument(page: DocPage, url: string, source: PrintSource, timeoutMs: number): Promise<{
   bytes: Buffer;
-  dom: DomFacts;
+  facts: unknown;
   results: CheckResult[];
   failed: CheckResult[];
 }> {
   await page.goto(url);
   await page.waitForSelector('html[data-doc-ready="1"], html[data-doc-error]', { timeout: timeoutMs });
-  const dom = await page.evaluate(PAGE_FACTS) as DomFacts;
+  const facts = await page.evaluate(source.read);
   await page.emulateMedia({ media: 'print' });
   const bytes = await page.pdf({ preferCSSPageSize: true, printBackground: true, outline: true, tagged: true });
-  const results = checkDocument(dom, { ...facts, pdfPages: pageCount(bytes) });
-  return { bytes, dom, results, failed: failedChecks(results) };
+  const results = source.check(facts, pageCount(bytes));
+  return { bytes, facts, results, failed: failedChecks(results) };
 }
 
 /** The file name a PDF of this document gets: the tower's file name, or `library` for the whole library (level 4). */
@@ -119,12 +162,18 @@ export function pdfFileName(towerId: string, level: 1 | 2 | 3 | 4): string {
   return `${slug(towerId.split('/').pop()!.replace(/\.tower\.yaml$/, ''))}-level${level}.pdf`;
 }
 
+/** The file name an Analysis PDF gets: its project and job, or `analysis` when the view names neither. */
+export function analysisFileName(view: AnalysisView): string {
+  const name = [view.project, view.job].join(' ').trim();
+  return name ? `analysis-${slug(name)}.pdf` : 'analysis.pdf';
+}
+
 export type PrintOutcome =
   | { kind: 'ok'; bytes: Buffer }
   | { kind: 'failed'; failed: CheckResult[] }
   | { kind: 'no-browser'; reason: string };
 
-export type Printer = (url: string, facts: WorkspaceFacts) => Promise<PrintOutcome>;
+export type Printer = (url: string, source: PrintSource) => Promise<PrintOutcome>;
 
 async function loadChromium() {
   try {
@@ -136,14 +185,14 @@ async function loadChromium() {
 
 /** Prints through headless Chromium and runs the checks; the browser is closed on every path. */
 export function chromiumPrinter(timeoutMs: number): Printer {
-  return async (url, facts) => {
+  return async (url, source) => {
     const chromium = await loadChromium();
     if (!chromium) return { kind: 'no-browser', reason: INSTALL_HINT };
     const browser = await launchChromium((options) => chromium.launch(options));
     if (!browser) return { kind: 'no-browser', reason: INSTALL_HINT };
     try {
       const page = await browser.newPage();
-      const { bytes, failed } = await printDocument(page, url, facts, timeoutMs);
+      const { bytes, failed } = await printDocument(page, url, source, timeoutMs);
       return failed.length ? { kind: 'failed', failed } : { kind: 'ok', bytes };
     } finally {
       await browser.close();
