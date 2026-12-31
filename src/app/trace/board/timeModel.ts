@@ -4,7 +4,7 @@ import { busy, clipTitle, span } from '../stats';
 import { rowsOf, trackOf, tracksOf } from '../view';
 
 const MIN = 60e3;
-const SECOND = 1e3;
+export const SECOND = 1e3;
 
 interface Gap {
   ms: number;

@@ -42,7 +42,6 @@ const COLS = 9;
 const DX = 3.4;
 const DZ = 5;
 const ROWS = 4;
-const ROLE_ORDER = ['person', 'architect', 'researcher', 'coder', 'tester', 'reviewer', 'security', 'verifier', 'script'];
 
 export function toneOf(step: TraceStep): Mark {
   return step.failed ? 'fail' : step.tone;
@@ -62,15 +61,27 @@ export function trackOf(event: TraceEvent): string {
   return event.run?.agent ?? event.who;
 }
 
-function rankOf(track: string): number {
-  if (track === 'script') return ROLE_ORDER.length;
-  const index = ROLE_ORDER.indexOf(track);
-  return index < 0 ? 50 : index;
+function groupRank(track: string): number {
+  if (track === 'person') return 0;
+  return track === 'script' ? 2 : 1;
 }
 
-/** The lanes of a job's events: the person first, known roles in order, the script last. */
+/**
+ * The lanes of a job's events: the person first, then the agents in the order of their first start
+ * (same start: by name), the script last.
+ */
 export function tracksOf(events: TraceEvent[]): string[] {
-  return [...new Set(events.map(trackOf))].sort((a, b) => rankOf(a) - rankOf(b));
+  const firstStart = new Map<string, number>();
+  for (const e of events) {
+    const track = trackOf(e);
+    firstStart.set(track, Math.min(firstStart.get(track) ?? e.start, e.start));
+  }
+  return [...firstStart.keys()].sort(
+    (a, b) =>
+      groupRank(a) - groupRank(b) ||
+      (firstStart.get(a) ?? 0) - (firstStart.get(b) ?? 0) ||
+      a.localeCompare(b),
+  );
 }
 
 /** Events that overlap in time go on separate rows, so none hides another. Past four rows they share the last. */

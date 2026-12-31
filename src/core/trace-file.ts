@@ -69,6 +69,7 @@ const run = z.object({
   outputTokens: z.number().optional(),
   calls: z.number().int().min(0),
   rebuilt: z.boolean(),
+  askedBy: z.literal('person').optional(),
   inputs: listOf(z.object({ name: z.string(), text: textRef }), LIMIT.parts),
   steps: listOf(step, LIMIT.parts),
   files: listOf(z.string(), LIMIT.parts),

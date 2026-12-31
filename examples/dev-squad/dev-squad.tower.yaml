@@ -48,6 +48,7 @@ agents:
     meta: { pattern: orchestrator-workers }
   triage:
     runtime: laptop
+    stage: plan
     name: Triage
     description: "Read-only classifier: route full / needs_info / reject and the areas touched."
     model: anthropic/claude-haiku-5.5
@@ -56,6 +57,7 @@ agents:
     meta: { pattern: routing }
   architect:
     runtime: laptop
+    stage: plan
     name: Architect
     description: "Read-only planner: criteria, open questions, ordered steps with their Files: lines. With the design skill it names the data shape first, compares two shapes and keeps the one where each piece of state has one owner, and cuts vertical steps: one behaviour and its test each (#457)."
     model: openai/gpt-6.1-terra
@@ -64,6 +66,7 @@ agents:
     meta: { plan: "A step lists the files it edits and, apart, existing files it only reads; criteria say what the finished change does, never the runner's own work (review, PR, records) (#462).", default_model: openai/gpt-6.1-terra, why: "default in squad.json since #320: 9/9 plans at 1.8 cents in the #362 benchmark" }
   lead-judge:
     runtime: laptop
+    stage: work
     name: Lead judge
     description: "#320. Read-only: keeps or drops each review finding with a reason, as the lead does by hand today. Kept findings become fix steps of at most three, the ones on the same file together, that carry each keep reason, so a conditional fix is read the way the judge meant it (#462)."
     model: google/gemini-4-carbon
@@ -72,6 +75,7 @@ agents:
     meta: { why: "18/18 keep/drop decisions on real review findings in the #447 benchmark (Sonnet 5.5: 15/18, one critical finding dropped); reading the code by itself, a round cost 29 to 68 cents. It now gets the code in the request, and what it still asks for in the same conversation, so the provider reads the first part from its cache: five recorded rounds, replayed once with an empty cache, cost 1.58 USD instead of 2.51, with 36 of 41 decisions the same and four of the other five from drop to keep (#559)" }
   researcher:
     runtime: laptop
+    stage: plan
     name: Researcher
     description: "Read-only: answers the plan's open questions with file:line citations. Pinned to its own model since #447: it no longer follows the reviewer's."
     model: z-ai/glm-5.3-flash
@@ -88,6 +92,7 @@ agents:
     files: [roles/coder.md, task-template.md]
   tester:
     runtime: laptop
+    stage: review
     name: Tester
     description: "Runs the project's existing checks and reports; writes nothing."
     model: anthropic/claude-haiku-5.5
@@ -420,7 +425,7 @@ layers:
   # 7 ───────────────────────────────────────────────────────────────
   - id: observe
     title: Cost & Live View
-    description: "Every run that gets past its setup leaves a ledger line; the tower lights up while a role runs."
+    description: "Every run that gets past its setup leaves a ledger line, except one the unattended runner kills at its deadline or on a signal; the tower lights up while a role runs."
     nodes:
       - id: ledger
         runtime: laptop
@@ -433,7 +438,7 @@ layers:
         runtime: laptop
         type: output
         label: Live tower
-        description: "ev.sh posts agent.start and agent.end for each run, plus a log event per model step and per tool call, to a running flow-tower viewer, on the tower and source of SQUAD_TOWER and SQUAD_SOURCE (squad.json tower, source): the role's node lights up. Best effort: offline it is skipped. Test runs point FLOW_TOWER_URL at a closed port, so they never light it (#462)."
+        description: "ev.sh posts agent.start and agent.end for each run, plus, in loop mode, a log event per model step and per tool call, to a running flow-tower viewer, on the tower and source of SQUAD_TOWER and SQUAD_SOURCE (squad.json tower, source): the role's node lights up. Best effort: offline it is skipped. Test runs point FLOW_TOWER_URL at a closed port, so they never light it (#462)."
         files: [README.md]
       - id: tracing
         runtime: laptop
@@ -447,20 +452,21 @@ layers:
         type: memory
         label: Run records
         description: "What every run did, in runs.db beside the cost ledger: its inputs, calls, tools, report and objections, plus each check, step commit, gate answer and decision, with start and end, and the name of the tower it belongs to (SQUAD_TOWER, else squad.json tower; #530). Owner-only, never sent to a hub, never in history.db. Known kinds of secrets are removed first; a failed write never fails the run."
-        meta: { tables: "runs, events, texts; neutral words (source, tower, job, phase, agent, parent run, configuration hash)", retention: "Texts 14 days after their last use, rows 395 days" }
+        meta: { tables: "runs, events, texts; neutral words (source, tower, job, phase, agent, parent run, configuration hash)", retention: "Texts 14 days after their last use, rows 395 days", gaps: "A decision recorded by hand names no tower, the gate answer of the PR steward names no job" }
         files: [README.md]
       - id: record
         runtime: laptop
         type: tool
         label: flow-tower record
         description: "#588. Writes the jobs of any other tower in the same records: from the log Claude Code keeps of a session, or from the rows of a system that knows its own runs. A job recorded again is replaced, not doubled."
-        meta: { claude_code: "One job per session, one run per turn and per subagent, tied to the node the tower gives that agent", missing: "What the log does not hold, such as the cost, stays empty and is never estimated", refused: "With tracing off, and for the squad's own rows" }
+        meta: { claude_code: "One job per session, one run per turn of the main agent and of each subagent, tied to the node the tower gives that agent", missing: "What the log does not hold, such as the cost, stays empty and is never estimated", outcome: "How the job ended, when the person or the system says it: a report delivered, a case closed", refused: "With tracing off, and for the squad's own rows" }
         files: [README.md]
       - id: decide
         runtime: laptop
         type: tool
         label: Record an outcome
         description: "One command lists the objections of an issue that have no outcome and records one: fixed (with the commit), dropped or postponed, always with a reason. Nothing recorded means unknown, never fixed; the merge gate does not check it."
+        meta: { refused: "With tracing off; without an issue or a reason; an unknown finding or commit; fixed without its commit" }
         files: [README.md]
       - id: trace_route
         runtime: laptop
@@ -473,7 +479,7 @@ layers:
         type: output
         label: Trace and Analysis
         description: "#525. Two workspaces of the viewer beside Tower, for the jobs of the tower on screen (#530). Trace replays one job on a time bar (#532). Analysis says by fixed rules whether it worked and what to improve (#534), then draws a board of charts, each in the form its question needs: time and waits, money, cut answers, reviews, files, runs, tools, models (#551)."
-        meta: { jobs: "Those that name the tower on screen or one it is nested in. The same tower in another project is listed apart; a tower with no job says so." }
+        meta: { jobs: "Those that name the tower on screen or one it is nested in. The same tower in another project is listed apart; a tower with no job says so.", phases: "#588. Plan, work and review come from the stage of each node in the tower, never from the name of an agent; a run that gave a verdict is a review, and a plan run after the work has started counts as work", ending: "#588. The outcome a job records for itself, a merge, a gate, or the last checks and reviews; a later failed check or request for changes undoes a good one", waits: "#588. Time spent waiting for a person's next request is not called a delay to cut" }
         files: [README.md]
       - id: trace_file
         runtime: laptop
@@ -491,12 +497,14 @@ layers:
     edges:
       - { from: tracing, to: runs_db, label: "on" }
       - "tracing -> record [data]: on"
+      - "tracing -> decide [data]: on"
       - "record -> runs_db [data]: whole jobs, replaced"
       - "runs_db -> trace_route [data]: rows, texts on request"
-      - "trace_route -> trace_view [data]: one job"
+      - "trace_route -> trace_view [data]: one job, staged by its tower"
       - "trace_view -> trace_file [data]: saved by hand"
       - "trace_file -> trace_view [data]: opened from a teammate"
       - "trace_view -> trace_pdf [data]: the view on screen"
+      - "trace_route -> trace_pdf [data]: the job, read again to print"
       - "runs_db -> decide [data]: objections without an outcome"
       - "decide -> runs_db [data]: outcome and reason"
 
@@ -655,7 +663,7 @@ links:
   - "runner.steps -> observe.tracing [data]: checks, step commit"
   - "runner.gate_script -> observe.tracing [data]: gate answer"
   - "quality.triage_findings -> observe.decide [data]: fixed, dropped or postponed, and why"
-  - "autopilot.judge -> observe.tracing [data]: keep or drop, and why"
+  - "autopilot.driver -> observe.tracing [data]: fixed, dropped or postponed, and why"
   - "runner.run -> models.openrouter [call]: chat completions"
   - "setup.key -> runner.run [data]: key"
   - "setup.config -> runner.run [data]: models, commands"

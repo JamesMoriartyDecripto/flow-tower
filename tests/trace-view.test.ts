@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun, TraceStep } from '../src/core/trace';
-import { floorsOf, isProblem, rowsOf, toneOf } from '../src/app/trace/view';
+import { floorsOf, isProblem, rowsOf, toneOf, tracksOf } from '../src/app/trace/view';
 
 function run(overrides: Partial<TraceRun> = {}): TraceRun {
   return {
@@ -59,6 +59,26 @@ describe('floorsOf', () => {
     const lines = new Set(floor.nodes.map((n) => n.z));
     expect(floor.nodes).toHaveLength(10);
     expect(lines.size).toBe(2);
+  });
+});
+
+describe('tracksOf', () => {
+  it('puts the person first and the script last, with agents between by first start', () => {
+    const events = [
+      event('s', 0, 1, { who: 'script', run: undefined, title: 'script' }),
+      event('m', 5, 6, { run: run({ agent: 'pilot' }) }),
+      event('p', 9, 10, { who: 'person', run: undefined, title: 'person' }),
+      event('k', 2, 3, { run: run({ agent: 'zeta' }) }),
+    ];
+    expect(tracksOf(events)).toEqual(['person', 'zeta', 'pilot', 'script']);
+  });
+
+  it('orders agents that start together by name', () => {
+    const events = [
+      event('b', 4, 5, { run: run({ agent: 'bramble' }) }),
+      event('a', 4, 5, { run: run({ agent: 'alder' }) }),
+    ];
+    expect(tracksOf(events)).toEqual(['alder', 'bramble']);
   });
 });
 

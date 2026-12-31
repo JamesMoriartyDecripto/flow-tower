@@ -226,3 +226,47 @@ describe('openItems', () => {
     expect(openItems(job([ev('r', 1, 2, { run: run() })]))).toEqual([]);
   });
 });
+
+describe('judge of a recorded outcome', () => {
+  it('says yes with the outcome line and proof outcome when the job delivered', () => {
+    const out = ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed' });
+    expect(judge(job([out]))).toEqual({ answer: 'yes', line: 'Parser fixed.', events: [out], proof: 'outcome' });
+  });
+
+  it('says no with the line and no proof when the job did not work', () => {
+    const out = ev('o', 1, 2, { kind: 'outcome', title: 'Build broke', failed: true });
+    const verdict = judge(job([out]));
+    expect(verdict).toEqual({ answer: 'no', line: 'Build broke.', events: [out] });
+    expect(verdict).not.toHaveProperty('proof');
+  });
+
+  it('says not yet when a check failed after a delivered outcome', () => {
+    const out = ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed' });
+    const check = ev('c', 3, 4, { kind: 'check', failed: true });
+    expect(judge(job([out, check]))).toEqual({ answer: 'not yet', line: 'Recorded as done, but a later check failed.', events: [out, check] });
+  });
+
+  it('says not yet when a reviewer asked for changes after a delivered outcome', () => {
+    const out = ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed' });
+    const review = ev('r', 3, 4, { run: run({ agent: 'reviewer', verdict: 'changes' }) });
+    expect(judge(job([out, review]))).toEqual({
+      answer: 'not yet',
+      line: 'Recorded as done, but reviewer asked for changes later.',
+      events: [out, review],
+    });
+  });
+
+  it('takes the outcome over an older merge', () => {
+    const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    const out = ev('o', 3, 4, { kind: 'outcome', title: 'Parser fixed' });
+    expect(judge(job([merge, out]))).toEqual({ answer: 'yes', line: 'Parser fixed.', events: [out], proof: 'outcome' });
+  });
+
+  it('gives a line that already ends with a full stop only one', () => {
+    expect(judge(job([ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed.' })])).line).toBe('Parser fixed.');
+  });
+
+  it('adds no full stop after an outcome that already ends with an exclamation mark', () => {
+    expect(judge(job([ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed!' })])).line).toBe('Parser fixed!');
+  });
+});

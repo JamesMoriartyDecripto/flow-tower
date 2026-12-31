@@ -286,6 +286,7 @@ agents:
     trigger: { kind: cron, description: daily standup digest }
     files: [src/studio.ts]
   worldgen-planner:
+    stage: plan
     runtime: studio-cluster
     resources:
       - { kind: log, label: "Worldgen log", path: "logs/worldgen.log" }

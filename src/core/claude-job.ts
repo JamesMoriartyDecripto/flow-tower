@@ -101,9 +101,9 @@ function toolRow(tool: ClaudeTool, cwd: string | undefined): Row {
   };
 }
 
-function eventsOf(runId: string, agent: string, turn: ClaudeTurn, cwd: string | undefined): RecordedEvent[] {
+function eventsOf(runId: string, agent: string, turn: ClaudeTurn, cwd: string | undefined, asked: boolean): RecordedEvent[] {
   const rows: Row[] = [
-    { kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt },
+    { kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt, data: asked ? { who: 'person' } : undefined },
     ...turn.requests.map(requestRow),
     ...turn.tools.map((tool) => toolRow(tool, cwd)),
   ];
@@ -141,7 +141,7 @@ function recordLane(session: string, lane: Lane, log: ClaudeLog, cwd: string | u
       cachedTokens: sumOf(turn.requests, 'cachedTokens'),
       outputTokens: sumOf(turn.requests, 'outputTokens'),
     });
-    events.push(...eventsOf(id, lane.agent, turn, cwd));
+    events.push(...eventsOf(id, lane.agent, turn, cwd, lane.id === 'main' && turn.origin === 'human'));
   });
   return { runs, events };
 }
@@ -156,13 +156,14 @@ function nodeOf(tower: ResolvedTower, agent: string, description?: string): stri
   return nodes.find((node) => eventMatches(node, event))?.key;
 }
 
-/** Turns one Claude Code session, its main log and its subagents' logs, into a job of the tower. */
-export function claudeJob({ session, project, tower, main, subagents }: {
+/** Turns one Claude Code session, its main log and its subagents' logs, into a job of the tower. `outcome` is how the person says it ended. */
+export function claudeJob({ session, project, tower, main, subagents, outcome }: {
   session: string;
   project: string;
   tower: ResolvedTower;
   main: ClaudeLog;
   subagents: ClaudeSubagent[];
+  outcome?: { ok: boolean; line: string };
 }): RecordedJob {
   const spawnedBy = new Map<string, string>();
   const logs = [{ id: 'main', log: main }, ...subagents.map((s) => ({ id: s.id, log: s.log }))];
@@ -185,12 +186,16 @@ export function claudeJob({ session, project, tower, main, subagents }: {
   const title: RecordedEvent[] = main.title && first
     ? [{ id: `${session}#title`, kind: 'issue', name: main.title, started: first.started, ended: first.started, data: { title: main.title } }]
     : [];
+  const lastEnd = Math.max(...logs.flatMap(({ log }) => log.turns.map((turn) => turn.ended)));
+  const done: RecordedEvent[] = outcome
+    ? [{ id: `${session}#outcome`, kind: 'outcome', name: outcome.line, started: lastEnd, ended: lastEnd, status: outcome.ok ? 'ok' : 'error', data: { who: 'person' } }]
+    : [];
   return {
     source: 'claude-code',
     project,
     tower: tower.name,
     job: session,
     runs: recorded.flatMap((r) => r.runs),
-    events: [...title, ...recorded.flatMap((r) => r.events)],
+    events: [...title, ...recorded.flatMap((r) => r.events), ...done],
   };
 }

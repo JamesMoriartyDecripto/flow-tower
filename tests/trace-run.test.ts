@@ -128,6 +128,15 @@ describe('a run row becomes one model event with its steps', () => {
   });
 });
 
+describe('a run says when a person started it', () => {
+  it('is asked by a person when its input row says so, and not otherwise', () => {
+    const asked = runEvent(run(), [row({ id: 'i', kind: 'input', name: 'prompt', data: { who: 'person' }, input: { hash: 'h', size: 4 } })], 9000);
+    const sub = runEvent(run(), [row({ id: 'i', kind: 'input', name: 'prompt', data: null, input: { hash: 'h', size: 4 } })], 9000);
+    expect(asked.run?.askedBy).toBe('person');
+    expect(sub.run?.askedBy).toBeUndefined();
+  });
+});
+
 describe('a plain event takes its who, link and failure from its row', () => {
   it('a decision is a person, and a check with error status is a failed script', () => {
     expect(plainEvent(row({ kind: 'decision', name: 'go on', data: null }))).toMatchObject({ who: 'person', title: 'go on' });

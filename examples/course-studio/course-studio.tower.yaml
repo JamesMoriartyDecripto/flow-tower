@@ -134,6 +134,7 @@ agents:
       - { kind: log, label: Research log, path: logs/research.log }
     meta: { pattern: parallelization }
   architect:
+    stage: plan
     from: .claude/agents/curriculum-architect.md
     runtime: laptop
     harness: { max_turns: 40, effort: high, interactive: true }
@@ -165,6 +166,7 @@ agents:
     files: [src/loop/review-board.ts]
     meta: { pattern: evaluator-optimizer, role: evaluator }
   fact-checker:
+    stage: review
     from: .claude/agents/fact-checker.md
     runtime: orchestrator
     harness: { fresh_session_each_round: true }

@@ -158,6 +158,29 @@ describe('claudeJob', () => {
     expect(reports.map((e) => e.output)).toEqual(['Cart ok', 'Tax ok']);
   });
 
+  it('adds the outcome as a person event at the end of the last turn of any lane', () => {
+    const sub = { id: 'a1', type: 'code-reviewer', log: log([turn({ started: 1500, ended: 1900 })]) };
+    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub], outcome: { ok: true, line: 'Parser fixed' } });
+    expect(job.events.find((e) => e.kind === 'outcome')).toEqual({
+      id: `${SESSION}#outcome`, kind: 'outcome', name: 'Parser fixed', started: 1900, ended: 1900, status: 'ok', data: { who: 'person' },
+    });
+  });
+
+  it('marks the input of a human turn in the main log as asked by a person, and not a subagent turn', () => {
+    const sub = { id: 'a1', type: 'code-reviewer', log: log([turn({ prompt: 'check it' })]) };
+    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub] });
+    const input = (runId: string) => job.events.find((e) => e.kind === 'input' && e.runId === runId);
+    expect(input(`${SESSION}/main/1`)?.data).toEqual({ who: 'person' });
+    expect(input(`${SESSION}/a1/1`)?.data).toBeUndefined();
+  });
+
+  it('marks a failed outcome as an error and adds none without one', () => {
+    const failed = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [], outcome: { ok: false, line: 'Build broke' } });
+    expect(failed.events.find((e) => e.kind === 'outcome')).toMatchObject({ name: 'Build broke', status: 'error' });
+    const plain = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [] });
+    expect(plain.events.some((e) => e.kind === 'outcome')).toBe(false);
+  });
+
   it('feeds buildJob a job with its title, its tower and the files it edited', () => {
     const write = tool({ name: 'Write', input: { file_path: `${CWD}/src/a.ts` } });
     const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn({ tools: [write] })], { cwd: CWD, title: 'Parser fails' }), subagents: [] });

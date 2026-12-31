@@ -70,6 +70,11 @@ function text(n: number): TraceText {
   return { hash: HASH(n), size: 120 };
 }
 
+function nodeOf(agent: string | null, node: string | undefined): string | null {
+  if (agent === 'developer') return node ?? null;
+  return agent === 'architect' ? 'plan.architect' : null;
+}
+
 /** One invented job: a plan, a build with two coder runs (the second did not finish), a review with two findings, a fix. */
 export function demoJob(tower = 'Team Hub', node?: string): TraceJob {
   const runs = [
@@ -78,7 +83,7 @@ export function demoJob(tower = 'Team Hub', node?: string): TraceJob {
     run('run-build-2', 'developer', 13, 18, { outcome: 'timeout' }),
     run('run-review', 'reviewer', 19, 24),
     run('run-fix', 'developer', 25, 30),
-  ].map((r) => ({ ...r, tower, node: r.agent === 'developer' ? (node ?? null) : null }));
+  ].map((r) => ({ ...r, tower, node: nodeOf(r.agent, node) }));
   const events = [
     row('ev-issue', 'issue', 0, { name: 'cart', data: { title: 'Cart totals' } }),
     row('ev-in-1', 'input', 4, { runId: 'run-build-1', name: 'prompt', input: text(1) }),
@@ -136,7 +141,7 @@ export function demoJob(tower = 'Team Hub', node?: string): TraceJob {
     row('ev-decide-1', 'decision', 29, { name: 'ev-find-1', status: 'fixed', data: { reason: 'Rounded per line.', commit: 'a1b2c3d' } }),
     row('ev-commit', 'commit', 30, { name: 'fix: round cart lines', data: { commit: 'a1b2c3d' } }),
   ].map((e) => ({ ...e, tower }));
-  return buildJob(KEY, runs, events);
+  return buildJob(KEY, runs, events, (_tower, nodeName) => (nodeName === 'plan.architect' ? 'plan' : undefined));
 }
 
 /**

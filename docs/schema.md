@@ -141,6 +141,7 @@ Optional fields on agents and nodes that describe **how a step runs in productio
 | `decision` | typed output of a decision (decision models): `{ output (**required**): binary / choice / score / ranking, candidates, threshold, confidence, model (pinned version), fail: open / closed, description }` |
 | `credentials` | whose credentials tools use: `service`, `author` or `user` |
 | `effect` | what running it changes: `read` (nothing), `reversible` (a draft, a paused ad, a change a person can undo), `irreversible` (a send, a payment, a publish, a delete). The audit (AUD03) asks a gate for `irreversible`; `read` and `reversible` lift the gate that sensitive data or user credentials would ask |
+| `stage` | which part of a job its runs are, for [Trace and Analysis](trace.md#the-tower-says-how-it-is-read): `plan` (before the work: once it has started, a plan run counts as work), `work`, `review` (it checks the work). Without it: `review` when the node's role is a review (reviewer, judge, critic, verifier, auditor), else `work` |
 | `model_varies` | why an agent pins no model: it is chosen at run time by design (`benchmark candidate`, `verifier from another family`). The audit (AUD09) accepts it as a stated reason |
 | `sandbox` | `network` (`none` `allowlist` `open`), `allow` (hosts), `filesystem` (`none` `read-only` `workspace` `full`), `description` (what enforces it: `bubblewrap via the Claude Code sandbox`, `container with --network none`) |
 

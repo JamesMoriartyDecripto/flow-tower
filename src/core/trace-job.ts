@@ -1,8 +1,7 @@
 import type { TraceEvent, TraceEventRow, TraceFinding, TraceJob, TracePhase, TraceRunRow } from './trace';
+import type { Stage } from './trace-stage.ts';
 import { isObject, plainEvent, runEvent, str } from './trace-run.ts';
 
-const REVIEW_AGENTS = new Set(['reviewer', 'security', 'verifier', 'tester']);
-const PLAN_AGENTS = new Set(['triage', 'architect', 'researcher']);
 const WORK_ROWS = new Set(['check', 'commit']);
 const STEP_SUFFIX = /, step .* \(#\d+\)$/;
 
@@ -43,21 +42,21 @@ function withDecisions(ev: TraceEvent, decided: Map<string, TraceEventRow>): Tra
   return { ...ev, run: { ...run, findings: run.findings.map((f) => decide(f, decided.get(f.id))) } };
 }
 
-function kindOf(ev: TraceEvent, worked: boolean): PhaseKind | undefined {
+function kindOf(ev: TraceEvent, worked: boolean, stage: Stage | undefined): PhaseKind | undefined {
   const run = ev.run;
   if (run) {
-    if (run.verdict !== undefined || run.findings.length > 0 || REVIEW_AGENTS.has(run.agent)) return 'review';
-    if (PLAN_AGENTS.has(run.agent) && !worked) return 'plan';
-    return 'work';
+    if (run.verdict !== undefined || run.findings.length > 0) return 'review';
+    if (stage === 'plan' && worked) return 'work';
+    return stage ?? 'work';
   }
   return WORK_ROWS.has(ev.kind) ? 'work' : undefined;
 }
 
-function groupPhases(sorted: TraceEvent[]): Group[] {
+function groupPhases(sorted: TraceEvent[], stages: Map<string, Stage | undefined>): Group[] {
   const groups: Group[] = [];
   let worked = false;
   for (const ev of sorted) {
-    const kind = kindOf(ev, worked);
+    const kind = kindOf(ev, worked, stages.get(ev.id));
     if (kind === 'work' || kind === 'review') worked = true;
     const open = groups.at(-1);
     if (open && (kind === undefined || kind === open.kind)) open.events.push(ev);
@@ -98,9 +97,13 @@ function titleOf(events: TraceEventRow[]): string | undefined {
   return issueTitle ?? commit?.name?.replace(STEP_SUFFIX, '');
 }
 
-/** Builds the job view from its run and event rows. Rows of a run that is not in `runs` are skipped. */
-export function buildJob(key: Key, runs: TraceRunRow[], events: TraceEventRow[]): TraceJob {
+/**
+ * Builds the job view from its run and event rows. Rows of a run that is not in `runs` are skipped.
+ * `stageOf` gives a run's stage from its tower and node; a run without one is work, or a review when it has a verdict.
+ */
+export function buildJob(key: Key, runs: TraceRunRow[], events: TraceEventRow[], stageOf: (tower: string | null, node: string | null) => Stage | undefined = () => undefined): TraceJob {
   const decided = latestDecisions(events);
+  const stages = new Map(runs.map((row) => [row.id, stageOf(row.tower, row.node)] as const));
   const byStart = (a: TraceEvent, b: TraceEvent) => a.start - b.start || a.id.localeCompare(b.id);
   const now = Date.now();
   const runEvents = runs
@@ -114,6 +117,6 @@ export function buildJob(key: Key, runs: TraceRunRow[], events: TraceEventRow[])
     job: key.job ?? undefined,
     title: titleOf(events),
     tower: towerOf(runs) ?? towerOf(events),
-    phases: phasesOf(groupPhases([...runEvents, ...plain].sort(byStart))),
+    phases: phasesOf(groupPhases([...runEvents, ...plain].sort(byStart), stages)),
   };
 }

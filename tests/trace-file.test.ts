@@ -62,6 +62,12 @@ describe('trace file round trip', () => {
     expect(out.job.phases[0].events[0].run?.steps).toEqual([call, old]);
   });
 
+  it('keeps that a person asked for a run', async () => {
+    const run = { agent: 'coder', calls: 0, rebuilt: false, askedBy: 'person' as const, inputs: [], steps: [], files: [], findings: [] };
+    const out = await unpackJob(await pack(job([event('e1', { run })])));
+    expect(out.job.phases[0].events[0].run?.askedBy).toBe('person');
+  });
+
   it('keeps the tower the job ran in', async () => {
     const out = await unpackJob(await pack({ ...job(), tower: 'Flow Tower' }));
     expect(out.job.tower).toBe('Flow Tower');

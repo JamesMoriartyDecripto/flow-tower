@@ -135,6 +135,25 @@ describe('improvements: waiting', () => {
   });
 });
 
+describe('improvements: waits for a person', () => {
+  it('gives no advice for a wait that ends with a run a person asked for', () => {
+    const askedRun = event('c', 20, 30, { run: run({ askedBy: 'person' }) });
+    expect(improvements([phase('Work', 'work', [event('a', 0, 10), askedRun])])).toEqual([]);
+  });
+
+  it('still gives advice for a wait that ends with a decision of a person', () => {
+    const decision = event('b', 20, 30, { who: 'person' });
+    const [first] = improvements([phase('Work', 'work', [event('a', 0, 10), decision, event('d', 50, 61)])]);
+    expect(first.text).toBe('Start the next step sooner.');
+  });
+
+  it('counts only the waits that were not for a person, in the total and the longest', () => {
+    const asked = event('p', 20, 30, { run: run({ askedBy: 'person' }) });
+    const [first] = improvements([phase('Work', 'work', [event('a', 0, 10), asked, event('b', 40, 50), event('c', 60, 70)])]);
+    expect(first).toMatchObject({ text: 'Start the next step sooner.', why: 'Nothing was running for 20 min of 1.2 h, 10 min of them at once.' });
+  });
+});
+
 describe('headline', () => {
   const approved = (): TraceJob => ({
     id: 'h1',
@@ -154,6 +173,26 @@ describe('headline', () => {
   it('says Delivered when a merge is recorded and nothing failed after it', () => {
     const job: TraceJob = { id: 'h3', source: 'squad', phases: [phase('Ship', 'work', [event('m', 0, 1, { kind: 'merge', title: 'Merge PR #5' })])] };
     expect(headline(job, undefined)).toMatchObject({ word: 'Delivered', tone: 'good', line: 'Merged: Merge PR #5.' });
+  });
+
+  it('says Delivered for a recorded outcome that delivered', () => {
+    const job: TraceJob = { id: 'h5', source: 'claude-code', phases: [phase('Work', 'work', [event('o', 0, 1, { kind: 'outcome', title: 'Parser fixed' })])] };
+    expect(headline(job, undefined)).toMatchObject({ word: 'Delivered', tone: 'good', line: 'Parser fixed.' });
+  });
+
+  it('says where the note of a recorded outcome comes from: the job itself, not a check or a review', () => {
+    const job: TraceJob = { id: 'h6', source: 'claude-code', phases: [phase('Work', 'work', [event('o', 0, 1, { kind: 'outcome', title: 'Parser fixed' })])] };
+    expect(headline(job, undefined)).toMatchObject({
+      word: 'Delivered',
+      note: "This is what the job says about itself. Nobody's own trial of the result is recorded.",
+    });
+  });
+
+  it('says the checks and the reviews are the source of a Checks passed note', () => {
+    expect(headline(approved(), undefined)).toMatchObject({
+      word: 'Checks passed',
+      note: "This is what the checks and the reviews say. Nobody's own trial of the result is recorded.",
+    });
   });
 
   it('says Ready to merge when the gate passed and no merge is recorded', () => {

@@ -56,6 +56,10 @@ const EventRow = z.strictObject({
   data: z.record(z.string(), z.unknown()).optional(),
   input: z.string().optional(),
   output: z.string().optional(),
+}).superRefine((event, ctx) => {
+  if (event.kind !== 'outcome') return;
+  if (event.name === undefined) ctx.addIssue({ code: 'custom', path: ['name'], message: 'an outcome needs a name' });
+  if (event.status === undefined) ctx.addIssue({ code: 'custom', path: ['status'], message: 'an outcome needs a status' });
 });
 
 const JobRow = z.strictObject({
@@ -71,7 +75,7 @@ const RowsFile = z.strictObject({ jobs: z.array(JobRow) });
 
 const META = z.object({ agentType: z.string().optional(), description: z.string().optional() });
 
-type Command = { kind: 'claude-code'; file: string; tower: string } | { kind: 'rows'; source: string };
+type Command = { kind: 'claude-code'; file: string; tower: string; outcome?: { ok: boolean; line: string } } | { kind: 'rows'; source: string };
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -80,17 +84,34 @@ function fail(message: string): never {
   exit(1);
 }
 
+function outcomeOf(delivered: string | undefined, failed: string | undefined): { ok: boolean; line: string } | null | undefined {
+  if (delivered === undefined && failed === undefined) return undefined;
+  if (delivered !== undefined && failed !== undefined) return null;
+  const line = delivered ?? failed ?? '';
+  return line === '' ? null : { ok: delivered !== undefined, line };
+}
+
 function commandOf(args: string[]): Command | undefined {
   let parsed;
   try {
-    parsed = parseArgs({ args, allowPositionals: true, options: { tower: { type: 'string' } } });
+    parsed = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { tower: { type: 'string' }, delivered: { type: 'string' }, failed: { type: 'string' } },
+    });
   } catch {
     return undefined;
   }
   const [sub, ...rest] = parsed.positionals;
-  const tower = parsed.values.tower;
-  if (sub === 'claude-code' && rest.length === 1 && tower !== undefined) return { kind: 'claude-code', file: rest[0], tower };
-  if (sub === 'rows' && rest.length === 1) return { kind: 'rows', source: rest[0] };
+  const { tower, delivered, failed } = parsed.values;
+  if (sub === 'claude-code' && rest.length === 1 && tower !== undefined) {
+    const outcome = outcomeOf(delivered, failed);
+    if (outcome === null) return undefined;
+    return { kind: 'claude-code', file: rest[0], tower, outcome };
+  }
+  if (sub === 'rows' && rest.length === 1 && tower === undefined && delivered === undefined && failed === undefined) {
+    return { kind: 'rows', source: rest[0] };
+  }
   return undefined;
 }
 
@@ -170,14 +191,14 @@ async function saveJobs(jobs: RecordedJob[], anyProject = false): Promise<void> 
   store.close();
 }
 
-async function recordClaude(file: string, towerArg: string): Promise<void> {
+async function recordClaude(file: string, towerArg: string, outcome: { ok: boolean; line: string } | undefined): Promise<void> {
   const { file: towerFile, tower } = await towerIn(towerOf(towerArg));
   const session = basename(file, '.jsonl');
   const main = readLog(file);
   if (main.turns.length === 0) fail(`${file}: no turn in the log`);
   const subagents = subagentsOf(file, session);
   const project = main.cwd ? projectOf(main.cwd) : basename(dirname(file));
-  const job = claudeJob({ session, project, tower, main, subagents });
+  const job = claudeJob({ session, project, tower, main, subagents, outcome });
   await saveJobs([job], true);
 
   const calls = job.events.filter((e) => e.kind === 'tool');
@@ -229,4 +250,4 @@ if (!tracingOn(process.env)) {
   fail(`recording is off: set "tracing": true in ${join(userHome(), 'config.json')} (it keeps prompts and tool results on this machine)`);
 }
 if (command.kind === 'rows') await recordRows(command.source);
-else await recordClaude(command.file, command.tower);
+else await recordClaude(command.file, command.tower, command.outcome);

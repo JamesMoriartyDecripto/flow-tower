@@ -22,9 +22,13 @@ const PROOF_WORDS: Record<NonNullable<ReturnType<typeof judge>['proof']>, Wordin
   merge: { word: 'Delivered', tone: 'good' },
   gate: { word: 'Ready to merge', tone: 'good' },
   checks: { word: 'Checks passed', tone: 'none' },
+  outcome: { word: 'Delivered', tone: 'good' },
 };
 
 const CHECKS_ONLY_NOTE = 'No gate or merge is recorded.';
+
+const CHECKS_AND_REVIEWS_NOTE = "This is what the checks and the reviews say. Nobody's own trial of the result is recorded.";
+const SELF_REPORT_NOTE = "This is what the job says about itself. Nobody's own trial of the result is recorded.";
 
 function checksLine(job: TraceJob): string | undefined {
   const events = job.phases.flatMap((p) => p.events);
@@ -48,12 +52,13 @@ function usualLine(comparison: Comparison | undefined): string | undefined {
 export function headline(job: TraceJob, comparison: Comparison | undefined): Headline {
   const verdict = judge(job);
   const { word, tone } = verdict.answer === 'yes' && verdict.proof ? PROOF_WORDS[verdict.proof] : WORDS[verdict.answer];
+  const note = verdict.proof === 'outcome' ? SELF_REPORT_NOTE : CHECKS_AND_REVIEWS_NOTE;
   const head = verdict.proof === 'gate' ? 'Every check of the gate passed. No merge is recorded.' : verdict.line;
   const lines = [head, checksLine(job), usualLine(comparison), verdict.proof === 'checks' ? CHECKS_ONLY_NOTE : undefined].filter((l): l is string => l !== undefined);
   return {
     word,
     tone,
     line: lines.join(' '),
-    ...(verdict.answer === 'yes' && { note: "This is what the checks and the reviews say. Nobody's own trial of the result is recorded." }),
+    ...(verdict.answer === 'yes' && { note }),
   };
 }

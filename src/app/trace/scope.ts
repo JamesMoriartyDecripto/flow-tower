@@ -1,3 +1,4 @@
+import { towerKey } from '../../core/trace-stage';
 import type { Workspace } from '../../core/types';
 
 /** The tower on screen and the towers it is nested in (by name), and the folder name of its project. */
@@ -14,8 +15,6 @@ export interface ScopeJob {
   project?: string | null;
 }
 
-const norm = (name: string) => name.trim().toLowerCase();
-
 /** `stack` is the breadcrumb from a library project down to the tower on screen, as `towerPath` gives it. */
 export function scopeOf(ws: Workspace, stack: string[], repos: Record<string, string>): Scope {
   const names = stack.flatMap((id) => ws.towers[id]?.name ?? []);
@@ -24,7 +23,7 @@ export function scopeOf(ws: Workspace, stack: string[], repos: Record<string, st
 
 export function belongs(scope: Scope, tower: string | null | undefined): boolean {
   if (!tower) return false;
-  return scope.names.some((name) => norm(name) === norm(tower));
+  return scope.names.some((name) => towerKey(name) === towerKey(tower));
 }
 
 /** `own` runs in the open project (or in any project when the scope has no folder); `others` runs in another one. */
@@ -80,6 +79,6 @@ export function towerFor(
   repos: Record<string, string>,
   { tower, project }: { tower: string; project: string },
 ): string | undefined {
-  const same = Object.values(ws.towers).filter((t) => norm(t.name) === norm(tower));
+  const same = Object.values(ws.towers).filter((t) => towerKey(t.name) === towerKey(tower));
   return (same.find((t) => repos[t.id] === project) ?? same[0])?.id;
 }

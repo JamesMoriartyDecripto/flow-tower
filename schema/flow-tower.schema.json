@@ -1170,6 +1170,15 @@
               "irreversible"
             ]
           },
+          "stage": {
+            "description": "Which part of a job its runs are, for Trace and Analysis: plan (before the work), work, review (it checks the work). Without it: review when the node's role is a review, else work.",
+            "type": "string",
+            "enum": [
+              "plan",
+              "work",
+              "review"
+            ]
+          },
           "model_varies": {
             "description": "Why no model is pinned: it is chosen at run time by design, e.g. \"benchmark candidate\", \"verifier from another family\", \"the user's own session\".",
             "type": "string"
@@ -2094,6 +2103,15 @@
                     "read",
                     "reversible",
                     "irreversible"
+                  ]
+                },
+                "stage": {
+                  "description": "Which part of a job its runs are, for Trace and Analysis: plan (before the work), work, review (it checks the work). Without it: review when the node's role is a review, else work.",
+                  "type": "string",
+                  "enum": [
+                    "plan",
+                    "work",
+                    "review"
                   ]
                 },
                 "model_varies": {

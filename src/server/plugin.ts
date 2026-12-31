@@ -170,6 +170,7 @@ export function flowTower(entries: string[] = JSON.parse(env.FLOW_TOWER_ENTRIES 
       server.middlewares.use('/api/traces', tracesHandler(
         env.SQUAD_LEDGER ? join(dirname(env.SQUAD_LEDGER), 'runs.db') : join(USER_HOME, 'runs.db'),
         () => Object.fromEntries(state?.repos ?? []),
+        () => Object.values(state?.workspace.towers ?? {}),
       ));
 
       // Sharing (#91): reads what a satellite is relaying, and the two local controls — pause and the

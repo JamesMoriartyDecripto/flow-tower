@@ -22,10 +22,12 @@ A job recorded again replaces the one before: nothing is doubled.
 
 Claude Code keeps the log of each session in `~/.claude/projects/<project folder, with dashes>/<session>.jsonl`, and the command reads it with the logs of its subagents. No server and no hooks are needed, and past sessions work too.
 
-- **One session is one job**: a run for each turn of the main agent, called `main`, and for each subagent, with its prompt, its requests, its tool calls and its report.
+- **One session is one job**: a run for each turn of the main agent, called `main`, and of each subagent, with its prompt, its requests, its tool calls and its report.
 - **The node** of a run is the first one in the tower that matches its agent, by the same rules as the live events (`match: ["agent:main"]`, or the node's id, label or agent). The command names the agents that have none: they are in Trace, without **Show in the tower**.
 - **The project** is the git repository the session worked in, also from a sub-folder or a worktree. When it is not the project of the tower, the job is under "Recorded in other projects".
-- **The cost is not in that log**, so it stays empty. So do checks and reviews: Analysis says that how the job ended is not recorded.
+- **The cost is not in that log**, so it stays empty. So do checks and reviews.
+- **How it ended** is not in the log either, so you say it: `--delivered "The report is with the client"`, or `--failed "The source was offline"`. Without it Analysis says that the end is not recorded. Recording the session again replaces it: say it again.
+- **Your own time is not a delay**: a pause that ends with your next request is not in the advice to start sooner.
 - **Texts older than 14 days** are deleted the next time something is recorded: an old session keeps its events and figures, without its prompts and results.
 - The format of the log is Claude Code's own and can change: lines the command does not know are skipped.
 
@@ -49,7 +51,19 @@ Claude Code keeps the log of each session in `~/.claude/projects/<project folder
 | run | `id`, `agent`, `started`; and when known `node` (`layer.node`), `phase`, `model`, `parentId`, `ended`, `outcome`, `mode`, `cost` in dollars, `promptTokens`, `cachedTokens`, `outputTokens` |
 | event | `id`, `kind`, `started`, `ended`; and when known `runId`, `name`, `status` (`ok` or `error`), `data`, `input`, `output` |
 
-Times are milliseconds. An `id` is unique in the whole store: start it with the job. `outcome` is `finish` for a run that ended well; any other word shows it as failed, and a run without an end counts as failed after an hour. The kinds are `input`, `call` (a model request), `tool`, `report`, `finding`, `check`, `commit`, `gate`, `decision`, and `issue` with `data.title` for the title of the job. A tool that changes files says `"tone": "edit"`, one that checks says `"check"`. Leave out what you do not know. The source `dev-squad` belongs to the squad and is refused.
+Times are milliseconds. An `id` is unique in the whole store: start it with the job. `outcome` is `finish` for a run that ended well; any other word shows it as failed, and a run without an end counts as failed after an hour. The kinds are `input`, `call` (a model request), `tool`, `report`, `finding`, `check`, `commit`, `gate`, `merge`, `decision`, `outcome`, and `issue` with `data.title` for the title of the job. An `outcome` says how the job ended: no `runId`, a `name` with the sentence to show, and `status` `ok` or `error`, both required. An `input` with `"data": { "who": "person" }` was asked by a person, so the pause before it is not a delay. A tool that changes files says `"tone": "edit"`, one that checks says `"check"`. Leave out what you do not know. The source `dev-squad` belongs to the squad and is refused.
+
+## The tower says how it is read
+
+Trace and Analysis know no agent by name. They read three things:
+
+| What | From |
+|---|---|
+| The phase of a run: Plan, Build, Review, Fix | The [`stage`](schema.md) of its node, or of the node's agent: `plan`, `work` or `review`. Without it, a node whose role is a review is `review` and any other is `work`. A run that gave a verdict or an objection is always a review, and a `plan` run that starts after the work has begun counts as work |
+| How the job ended | The last `outcome`, merge or passed gate of the job, unless a check failed or a review asked for changes after it. Without one: a gate that said no, then the last checks and reviews, then a last run that did not finish |
+| The order of the roles in the time bar | The person, then the agents as they started, then the scripts |
+
+The stage is read when the job is opened, so a stage added to the tower today also groups the jobs of yesterday. It needs the run's `node`.
 
 ## Which jobs you see
 
@@ -61,7 +75,7 @@ Trace and Analysis show the jobs of **the tower on screen**, and of the towers i
 
 ## Trace
 
-- **The time tower.** One floor per phase, in order. A column is a model run, one slab per tool call: read or search, edit or write, check, failed. Small blocks are script steps, such as checks and commits. Hover for its phase, name, agent and time; click to open it. The blocks and the phases of the time bar say the same on hover.
+- **The time tower.** One floor per phase, in order. A column is a model run, one slab per tool call: read or search, edit or write, check, failed; a review with a verdict has one per objection. Small blocks are script steps, such as checks and commits. Hover for its phase, name, agent and time; click to open it. The blocks and the phases of the time bar say the same on hover.
 - **The time bar.** One row per role, with the phases over it. Pauses are compressed and hatched. Drag the two grips to choose a range, drag a box to select events, scroll to zoom, click a role to hide it (Shift + click: only that role). Red marks are problems: runs that did not finish, reviews that asked for changes, high-severity objections.
 - **The details.** The job, one phase, or one event: duration, cost, tokens, tool calls in order, files edited, objections and what became of them, and under **Raw** the prompt, each tool call and its answer. JSON is shown as YAML, which keeps the lines of a document inside it; **Show the exact text** gives the text as it was recorded. **Show in the tower** selects the node that did the work, when the open tower has it.
 
@@ -71,7 +85,7 @@ The range, the hidden roles and the search apply everywhere: the tower, the deta
 
 One page of charts, all open. Each has a question as its title, and answers it for the events in view. Every figure and every sentence comes from fixed rules over the records, with no model involved.
 
-**At the top**, how the job ended: *Delivered* when a merge is recorded, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then five figures against the usual ones: the middle value of the earlier jobs of the same tower.
+**At the top**, how the job ended: *Delivered* when a merge or a good outcome is recorded, or when only reviews are and they all approved, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then up to five figures. Cost, duration and finished runs are set against the usual one, the middle value of the earlier jobs of the same tower and system, when there are enough. Answers cut short and objections appear only when they are recorded.
 
 | Section | Questions |
 |---|---|

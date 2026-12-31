@@ -46,6 +46,8 @@ export interface TraceRun {
   outputTokens?: number;
   calls: number;
   rebuilt: boolean;
+  /** Set when a person's input started the run: the time before it was waiting for them. */
+  askedBy?: 'person';
   inputs: { name: string; text: TraceText }[];
   steps: TraceStep[];
   files: string[];

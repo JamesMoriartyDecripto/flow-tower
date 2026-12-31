@@ -5,8 +5,8 @@ export interface Judged {
   answer: 'yes' | 'not yet' | 'no' | 'not recorded';
   line: string;
   events: TraceEvent[];
-  /** What proves a yes: a merge, a passed gate, or the last check alone. Absent when only reviews approved. */
-  proof?: 'merge' | 'gate' | 'checks';
+  /** What proves a yes: a merge, a passed gate, the last check alone, or a recorded outcome. Absent when only reviews approved. */
+  proof?: 'merge' | 'gate' | 'checks' | 'outcome';
 }
 
 export interface Verdict {
@@ -33,9 +33,11 @@ export function lastVerdicts(events: TraceEvent[]): Verdict[] {
   return [...byAgent.values()];
 }
 
-function judgeAfter(events: TraceEvent[], anchor: TraceEvent, merge: TraceEvent | undefined): Judged {
-  const merged = anchor === merge;
-  const subject = merged ? 'Merged' : 'The gate passed';
+function sentenceOf(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
+function laterSetback(events: TraceEvent[], anchor: TraceEvent, subject: string): Judged | undefined {
   const later = events.filter((e) => e.end > anchor.end);
   const failedCheck = later.find((e) => e.kind === 'check' && e.failed);
   if (failedCheck) {
@@ -46,6 +48,21 @@ function judgeAfter(events: TraceEvent[], anchor: TraceEvent, merge: TraceEvent 
     const names = changed.map((v) => v.agent).join(', ');
     return { answer: 'not yet', line: `${subject}, but ${names} asked for changes later.`, events: [anchor, ...changed.map((v) => v.event)] };
   }
+  return undefined;
+}
+
+function judgeOutcome(events: TraceEvent[], outcome: TraceEvent): Judged {
+  const line = sentenceOf(outcome.title);
+  if (outcome.failed) return { answer: 'no', line, events: [outcome] };
+  return laterSetback(events, outcome, 'Recorded as done') ?? { answer: 'yes', line, events: [outcome], proof: 'outcome' };
+}
+
+function judgeAfter(events: TraceEvent[], anchor: TraceEvent, merge: TraceEvent | undefined): Judged {
+  if (anchor.kind === 'outcome') return judgeOutcome(events, anchor);
+  const merged = anchor === merge;
+  const subject = merged ? 'Merged' : 'The gate passed';
+  const setback = laterSetback(events, anchor, subject);
+  if (setback) return setback;
   if (merged) return { answer: 'yes', line: `Merged: ${anchor.title}.`, events: [anchor], proof: 'merge' };
   if (merge) return { answer: 'yes', line: 'Merged, and a later gate passed too.', events: [merge, anchor], proof: 'merge' };
   return { answer: 'yes', line: 'Ready to merge: every check of the gate passed. No merge is recorded.', events: [anchor], proof: 'gate' };
@@ -57,7 +74,8 @@ export function judge(job: TraceJob): Judged {
   const merge = lastOfKind(events, 'merge');
   const gate = lastOfKind(events, 'gate');
   const passed = gate && !gate.failed ? gate : undefined;
-  const anchors = [merge, passed].filter((e): e is TraceEvent => e !== undefined).sort((a, b) => a.end - b.end);
+  const outcome = lastOfKind(events, 'outcome');
+  const anchors = [merge, passed, outcome].filter((e): e is TraceEvent => e !== undefined).sort((a, b) => a.end - b.end);
   const anchor = anchors.at(-1);
   if (anchor) return judgeAfter(events, anchor, merge);
   if (gate) {
