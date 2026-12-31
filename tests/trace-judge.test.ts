@@ -265,4 +265,8 @@ describe('judge of a recorded outcome', () => {
   it('gives a line that already ends with a full stop only one', () => {
     expect(judge(job([ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed.' })])).line).toBe('Parser fixed.');
   });
+
+  it('adds no full stop after an outcome that already ends with an exclamation mark', () => {
+    expect(judge(job([ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed!' })])).line).toBe('Parser fixed!');
+  });
 });

@@ -6,7 +6,7 @@ import { percent } from '../normal';
 import { pauses, type Pause } from '../stats';
 import { duration, usd } from '../time';
 import { countOf } from '../words';
-import { timeShares, waitLength } from './timeModel';
+import { SECOND, timeShares, waitLength } from './timeModel';
 import { cutCost } from './tries';
 
 export interface Improvement {
@@ -19,7 +19,6 @@ export interface Improvement {
 const MIN = 60e3;
 const MIN_WAIT_SHARE = 0.15;
 const MIN_WAIT = 2 * MIN;
-const SECOND = 1e3;
 
 type Cut = ReturnType<typeof cutCost>;
 
@@ -94,7 +93,7 @@ function lateImprovement(phases: TracePhase[]): Improvement[] {
 }
 
 function askedByPerson(event: TraceEvent): boolean {
-  return event.who === 'person' || event.run?.askedBy === 'person';
+  return event.run?.askedBy === 'person';
 }
 
 function longestOf(waits: Pause[]): Pause | undefined {

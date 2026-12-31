@@ -1,6 +1,6 @@
 /**
  * Read-only access to the trace store (tools/squad/trace-store.mjs). The store is written by the squad
- * runner; this reader only opens it, so the web view never creates, changes or locks the user's file.
+ * runner and by `flow-tower record`; this reader only opens it, so the web view never creates, changes or locks the user's file.
  */
 import { existsSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';

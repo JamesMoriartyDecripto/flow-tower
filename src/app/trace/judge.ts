@@ -33,9 +33,9 @@ export function lastVerdicts(events: TraceEvent[]): Verdict[] {
   return [...byAgent.values()];
 }
 
-/** The name of a recorded outcome as a sentence, with one final full stop. */
+/** The name of a recorded outcome as a sentence, with one final full stop unless it already ends one. */
 function sentenceOf(text: string): string {
-  return text.endsWith('.') ? text : `${text}.`;
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
 /** A not yet answer for a check that failed or a reviewer that asked for changes after the anchor; undefined when neither did. */
