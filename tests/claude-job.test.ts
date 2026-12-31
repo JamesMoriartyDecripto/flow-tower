@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { ClaudeLog, ClaudeRequest, ClaudeTool, ClaudeTurn } from '../src/core/claude-log';
+import { type ClaudeLog, type ClaudeRequest, type ClaudeTool, type ClaudeTurn, readClaudeLog } from '../src/core/claude-log';
 import { claudeJob, type RecordedEvent, type RecordedRun } from '../src/core/claude-job';
 import { loadLibrary } from '../src/core/loader';
 import { buildJob } from '../src/core/trace-job';
@@ -132,6 +132,30 @@ describe('claudeJob', () => {
     expect(title).toEqual({ id: `${SESSION}#title`, kind: 'issue', name: 'Parser fails', started: 1000, ended: 1000, data: { title: 'Parser fails' } });
     expect(title).not.toHaveProperty('runId');
     expect(job.runs[0].phase).toBe('fix the parser');
+  });
+
+  it('finishes each turn of a subagent that hands back, with its report', () => {
+    const handback = (id: string, message: string) => JSON.stringify({
+      type: 'assistant', timestamp: '2030-01-01T10:00:05.000Z',
+      message: { id, model: 'model-x', stop_reason: 'tool_use', usage: {}, content: [{ type: 'tool_use', id: `h-${id}`, name: 'SubagentHandback', input: { message } }] },
+    });
+    const handbackResult = (id: string) => JSON.stringify({
+      type: 'user', timestamp: '2030-01-01T10:00:06.000Z',
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: `h-${id}`, content: 'ok', is_error: false }] },
+    });
+    const prompt = (time: string, text: string) => JSON.stringify({
+      type: 'user', timestamp: `2030-01-01T${time}Z`, origin: { kind: 'human' }, message: { role: 'user', content: text },
+    });
+    const subLog = readClaudeLog([
+      prompt('10:00:00.000', 'check the cart'), handback('m1', 'Cart ok'), handbackResult('m1'),
+      prompt('10:01:00.000', 'check the tax'), handback('m2', 'Tax ok'), handbackResult('m2'),
+    ].join('\n'));
+    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [{ id: 'a1', type: 'code-reviewer', log: subLog }] });
+    const runs = job.runs.filter((r) => r.id.startsWith(`${SESSION}/a1/`));
+    expect(runs.map((r) => r.outcome)).toEqual(['finish', 'finish']);
+    expect(runs.every((r) => r.ended !== undefined)).toBe(true);
+    const reports = job.events.filter((e) => e.kind === 'report' && e.runId?.startsWith(`${SESSION}/a1/`));
+    expect(reports.map((e) => e.output)).toEqual(['Cart ok', 'Tax ok']);
   });
 
   it('feeds buildJob a job with its title, its tower and the files it edited', () => {

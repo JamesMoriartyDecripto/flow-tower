@@ -89,7 +89,10 @@ export function readClaudeLog(text: string): ClaudeLog {
     if (line.type === 'assistant' && str(message.id) === undefined) continue;
     const parts = partsOf(message.content);
     const prompt = line.type === 'user' ? promptOf(line, message.content, parts) : undefined;
-    if (prompt) {
+    if (prompt && current && current.requests.size === 0) {
+      current.prompt = `${current.prompt}\n\n${prompt.prompt}`;
+      if (prompt.origin === 'human') current.origin = 'human';
+    } else if (prompt) {
       current = { started: at, lastUser: at, lineEnd: at, ...prompt, requests: new Map(), calls: [] };
       open.push(current);
     }
@@ -194,15 +197,21 @@ function toTurn(turn: OpenTurn, results: Map<string, Result>): ClaudeTurn {
       : { ...call, done: false, ended: call.started, failed: false };
   });
   const last = requests.at(-1);
-  const finished = last?.stopReason !== undefined && last.stopReason !== 'tool_use';
+  const lastTool = tools.at(-1);
+  const handback = lastTool?.name === 'SubagentHandback' && lastTool.done && !lastTool.failed ? lastTool : undefined;
+  const stopped = last?.stopReason !== undefined && last.stopReason !== 'tool_use';
   return {
     started: turn.started,
     ended: Math.max(turn.lineEnd, ...requests.map((r) => r.ended), ...tools.map((t) => t.ended)),
-    finished,
+    finished: handback !== undefined || stopped,
     prompt: turn.prompt,
     origin: turn.origin,
     requests,
     tools,
-    report: finished ? last?.text : undefined,
+    report: handback ? handbackMessage(handback) : stopped ? last?.text : undefined,
   };
+}
+
+function handbackMessage(tool: ClaudeTool): string | undefined {
+  return isObject(tool.input) ? str(tool.input.message) : undefined;
 }

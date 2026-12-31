@@ -39,7 +39,7 @@ describe('readClaudeLog', () => {
   });
 
   it('opens a second turn at a second prompt', () => {
-    const log = readClaudeLog([prompt('10:00:00.000', 'one'), prompt('10:05:00.000', 'two')].join('\n'));
+    const log = readClaudeLog([prompt('10:00:00.000', 'one'), assistant('10:00:05.000', 'msg_1', [{ type: 'text', text: 'ok' }], 'end_turn'), prompt('10:05:00.000', 'two')].join('\n'));
     expect(log.turns.map((t) => t.prompt)).toEqual(['one', 'two']);
   });
 
@@ -95,5 +95,48 @@ describe('readClaudeLog', () => {
 
   it('gives no turns for an empty text', () => {
     expect(readClaudeLog('')).toEqual({ turns: [] });
+  });
+
+  const handback = (time: string, id: string, message: unknown) =>
+    assistant(time, id, [{ type: 'tool_use', id: 'h1', name: 'SubagentHandback', input: { message } }]);
+  const handbackResult = (time: string, isError = false) =>
+    line({ type: 'user', timestamp: `2030-01-01T${time}Z`, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'h1', content: 'ok', is_error: isError }] } });
+
+  it('marks a turn that ends with a handback finished, with its message as the report', () => {
+    const log = readClaudeLog([prompt('10:00:00.000', 'Check it'), handback('10:00:05.000', 'msg_1', 'Checked: all good'), handbackResult('10:00:06.000')].join('\n'));
+    expect(log.turns[0]).toMatchObject({ finished: true, report: 'Checked: all good' });
+  });
+
+  it('leaves a turn whose handback failed unfinished', () => {
+    const log = readClaudeLog([prompt('10:00:00.000', 'Check it'), handback('10:00:05.000', 'msg_1', 'Checked'), handbackResult('10:00:06.000', true)].join('\n'));
+    expect(log.turns[0]).toMatchObject({ finished: false, report: undefined });
+  });
+
+  it('leaves a turn whose handback has no result unfinished', () => {
+    const log = readClaudeLog([prompt('10:00:00.000', 'Check it'), handback('10:00:05.000', 'msg_1', 'Checked')].join('\n'));
+    expect(log.turns[0].finished).toBe(false);
+  });
+
+  it('leaves a turn unfinished when another tool follows the handback', () => {
+    const later = assistant('10:00:08.000', 'msg_2', [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'a.ts' } }]);
+    const log = readClaudeLog([prompt('10:00:00.000', 'Check it'), handback('10:00:05.000', 'msg_1', 'Checked'), handbackResult('10:00:06.000'), later].join('\n'));
+    expect(log.turns[0].finished).toBe(false);
+  });
+
+  it('joins a prompt that comes before any answer to the one before it, human wins the origin', () => {
+    const log = readClaudeLog([prompt('10:00:00.000', 'first', { origin: { kind: 'peer' } }), prompt('10:00:01.000', 'second'), assistant('10:00:05.000', 'msg_1', [{ type: 'text', text: 'ok' }], 'end_turn')].join('\n'));
+    expect(log.turns).toHaveLength(1);
+    expect(log.turns[0]).toMatchObject({ prompt: 'first\n\nsecond', origin: 'human' });
+  });
+
+  it('keeps task-notification when the joined prompt is from a peer', () => {
+    const log = readClaudeLog([prompt('10:00:00.000', 'done', { origin: { kind: 'task-notification' } }), prompt('10:00:01.000', 'more', { origin: { kind: 'peer' } })].join('\n'));
+    expect(log.turns).toHaveLength(1);
+    expect(log.turns[0].origin).toBe('task-notification');
+  });
+
+  it('opens a new turn at a prompt that comes after a request', () => {
+    const log = readClaudeLog([prompt('10:00:00.000', 'one'), assistant('10:00:05.000', 'msg_1', [{ type: 'text', text: 'ok' }], 'end_turn'), prompt('10:00:06.000', 'two')].join('\n'));
+    expect(log.turns.map((t) => t.prompt)).toEqual(['one', 'two']);
   });
 });
