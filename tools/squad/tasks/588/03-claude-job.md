@@ -1,0 +1,24 @@
+# 588 03: the rows of a Claude Code session
+
+Rules: English only; edit only the files named below; TypeScript strict; plain functions; doc comments only on exports; append to an existing test file, never rewrite it; invented names in the tests.
+Read src/core/claude-log.ts, src/core/events.ts (`eventMatches`), src/core/trace-run.ts, src/core/trace.ts (the row types), src/core/trace-job.ts lines 90-150 (`titleOf`), tools/squad/trace-store.mjs (`replaceJobs`).
+Reuse: `readClaudeLog` types in src/core/claude-log.ts; `eventMatches` and `FlowEventSchema` in src/core/events.ts, which already hold the rule "which node is this agent".
+Verify: `run check`; `finish` with the output and a `Known gaps:` line.
+Skills: tests
+
+Why (#588): one session of Claude Code becomes one job of a tower, in the form `replaceJobs` takes.
+
+1. src/core/trace-run.ts, `stepOf`: the tone of a step comes from `data.tone` when it is `edit`, `check` or `read`; otherwise from the name as today. So a system says by itself which of its tools edit files.
+2. New file src/core/claude-job.ts, `export function claudeJob({ session, project, tower, main, subagents }): RecordedJob`, pure:
+   - `session: string`, `project: string`, `tower: ResolvedTower`, `main: ClaudeLog`, `subagents: { id: string; type?: string; description?: string; log: ClaudeLog }[]`.
+   - Export the types `RecordedJob { source; project: string | null; tower: string; job: string; runs: RecordedRun[]; events: RecordedEvent[] }` and those of its rows, with the field names `startRun`, `endRun` and `addEvent` of the store use.
+   - The job: `source` "claude-code", `job` = the session, `tower` = `tower.name`.
+   - One run for each turn. Id `<session>/main/<n>` or `<session>/<subagent id>/<n>`, n from 1. `agent`: "main", else the subagent's type, else "subagent". `phase`: for a subagent its `description`; for main, the first line of the prompt cut at 80 characters; when the origin is not `human`, the origin. `node`: the key of the first node of the tower, in the order of its layers, for which `eventMatches` is true with an event of kind `agent.start`, source `claude-code` and that agent; without one, undefined. `model`: the one of the last request. `started`, `ended`: those of the turn; a turn that is not finished has `ended` undefined and `outcome` undefined, except when a later turn of the same log exists: then it was interrupted, `ended` is the turn's and `outcome` "stopped". A finished turn has `outcome` "finish". Tokens: the sums over the requests. No key `cost` anywhere: the log does not hold it.
+   - `parentId` of a subagent's run: the id of the run whose tool has that `agentId`, looked up in main and in the other subagents.
+   - Events of a run, with `runId` and id `<run id>#<n>`, n from 0, in this order: the prompt (`kind` "input", `name` "prompt", `input`); each request (`kind` "call", `name` the model, `status` "ok", `output` its text, `data` `{ promptTokens, cachedTokens, outputTokens, finishReason }`, where `max_tokens` becomes "length", the word src/core/trace-run.ts reads as a cut answer); each tool (`kind` "tool", `name`, `input` as JSON text, `output`, `status` "error" when failed, "ok" when done, else undefined, `data` `{ target, tone }`); the report (`kind` "report", `name` the agent, `output`), when there is one.
+   - `target`: the first of `file_path`, `notebook_path`, `path`, `url`, `query`, `pattern`, `description`, `command` that is a text in the input, first line only, and relative to `main.cwd` when it is a path under it. `tone`: "edit" for Edit, Write, MultiEdit and NotebookEdit, else "read".
+   - One event without a run, id `<session>#title`, `kind` "issue", `name` the title, `data` `{ title }`, at the start of the first turn, when the log has a title: `titleOf` in src/core/trace-job.ts reads it.
+3. New file tests/claude-job.test.ts with an invented two-layer tower (build it with `loadLibrary` from a temporary file, or as the other tests of `eventMatches` do) that has a node with `match: ["agent:main"]` and one for the agent `code-reviewer`. Cases: exact run and event ids; the node of main and of the subagent, and none for an unknown type; the parent of a subagent; an unfinished last turn, and an unfinished turn followed by another ("stopped"); tokens summed; no `cost` key; the target relative to the folder; a Write has the tone `edit`; the rows given to `buildJob` in src/core/trace-job.ts (completed with nulls as its row types ask) make a job with the title, the tower and `files` of the edit.
+4. Append to the test file that covers `runEvent` or `buildJob` (grep tests/ for it) one case: a tool row with `data.tone` "edit" and an unknown name counts among the files of its run.
+
+Files: src/core/trace-run.ts, src/core/claude-job.ts+, tests/claude-job.test.ts+, tests/trace-job.test.ts (optional), tests/trace-run.test.ts (optional)
