@@ -9,7 +9,7 @@ import { basename, dirname, join } from 'node:path';
 import { argv, exit, stdin } from 'node:process';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { claudeJob, type ClaudeSubagent } from '../core/claude-job.ts';
+import { claudeJob, type ClaudeSubagent, type RecordedJob } from '../core/claude-job.ts';
 import { readClaudeLog, type ClaudeLog } from '../core/claude-log.ts';
 import { loadLibrary } from '../core/loader.ts';
 import { userHome } from '../core/secrets.ts';
@@ -151,7 +151,7 @@ function subagentsOf(file: string, session: string): ClaudeSubagent[] {
   });
 }
 
-async function saveJobs(jobs: object[]): Promise<void> {
+async function saveJobs(jobs: RecordedJob[]): Promise<void> {
   const store = await openStore(tracePath(process.env)).catch((e: unknown) => fail(`record: ${messageOf(e)}`));
   try {
     store.replaceJobs(jobs);

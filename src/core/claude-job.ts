@@ -14,9 +14,9 @@ export interface RecordedRun {
   started: number;
   ended?: number;
   outcome?: string;
-  promptTokens: number;
-  cachedTokens: number;
-  outputTokens: number;
+  promptTokens?: number;
+  cachedTokens?: number;
+  outputTokens?: number;
 }
 
 /** An event as `replaceJobs` takes it: the fields of addEvent. Input and output are texts. */

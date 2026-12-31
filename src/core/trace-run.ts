@@ -25,7 +25,6 @@ function limitedOf(finishReason: string | undefined): boolean | undefined {
   return finishReason === undefined ? undefined : finishReason === 'length';
 }
 
-/** A system that says its tone in the row wins; otherwise the tool name decides. */
 function toneOf(data: Record<string, unknown>, name: string): TraceStep['tone'] {
   const told = str(data.tone);
   if (told === 'edit' || told === 'check' || told === 'read') return told;

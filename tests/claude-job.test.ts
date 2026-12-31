@@ -206,7 +206,7 @@ function runRow(r: RecordedRun): TraceRunRow {
     id: r.id, source: 'claude-code', tower: 'Reviewed', project: 'app', job: SESSION, phase: r.phase ?? null, agent: r.agent,
     model: r.model ?? null, node: r.node ?? null, commitSha: null, parentId: r.parentId ?? null, configHash: null,
     started: r.started, ended: r.ended ?? null, outcome: r.outcome ?? null, mode: null, cost: null,
-    promptTokens: r.promptTokens, cachedTokens: r.cachedTokens, outputTokens: r.outputTokens,
+    promptTokens: r.promptTokens ?? null, cachedTokens: r.cachedTokens ?? null, outputTokens: r.outputTokens ?? null,
   };
 }
 
