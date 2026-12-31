@@ -48,6 +48,9 @@ export const OPTIONS = {
   force: { type: 'boolean', default: false },
   project: { type: 'boolean', default: false },
   target: { type: 'string', default: 'claude' },
+  // record claude-code (src/cli/record.ts): how the job ended; both are re-appended in commands.js with their values.
+  delivered: { type: 'string' },
+  failed: { type: 'string' },
   // squad init (src/cli/squad.ts): --check takes the check command; it is re-appended in commands.js with its value.
   check: { type: 'string' },
   // hooks (src/cli/hooks.ts): --dry-run writes nothing; --target, --project and --port are re-appended in commands.js.

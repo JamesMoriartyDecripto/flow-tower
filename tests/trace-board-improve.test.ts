@@ -156,6 +156,11 @@ describe('headline', () => {
     expect(headline(job, undefined)).toMatchObject({ word: 'Delivered', tone: 'good', line: 'Merged: Merge PR #5.' });
   });
 
+  it('says Delivered for a recorded outcome that delivered', () => {
+    const job: TraceJob = { id: 'h5', source: 'claude-code', phases: [phase('Work', 'work', [event('o', 0, 1, { kind: 'outcome', title: 'Parser fixed' })])] };
+    expect(headline(job, undefined)).toMatchObject({ word: 'Delivered', tone: 'good', line: 'Parser fixed.' });
+  });
+
   it('says Ready to merge when the gate passed and no merge is recorded', () => {
     const job: TraceJob = { id: 'h4', source: 'squad', phases: [phase('Gate', 'work', [event('g', 0, 1, { kind: 'gate' })])] };
     expect(headline(job, undefined)).toMatchObject({

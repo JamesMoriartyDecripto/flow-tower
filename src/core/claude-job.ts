@@ -156,13 +156,14 @@ function nodeOf(tower: ResolvedTower, agent: string, description?: string): stri
   return nodes.find((node) => eventMatches(node, event))?.key;
 }
 
-/** Turns one Claude Code session, its main log and its subagents' logs, into a job of the tower. */
-export function claudeJob({ session, project, tower, main, subagents }: {
+/** Turns one Claude Code session, its main log and its subagents' logs, into a job of the tower. `outcome` is how the person says it ended. */
+export function claudeJob({ session, project, tower, main, subagents, outcome }: {
   session: string;
   project: string;
   tower: ResolvedTower;
   main: ClaudeLog;
   subagents: ClaudeSubagent[];
+  outcome?: { ok: boolean; line: string };
 }): RecordedJob {
   const spawnedBy = new Map<string, string>();
   const logs = [{ id: 'main', log: main }, ...subagents.map((s) => ({ id: s.id, log: s.log }))];
@@ -185,12 +186,16 @@ export function claudeJob({ session, project, tower, main, subagents }: {
   const title: RecordedEvent[] = main.title && first
     ? [{ id: `${session}#title`, kind: 'issue', name: main.title, started: first.started, ended: first.started, data: { title: main.title } }]
     : [];
+  const lastEnd = Math.max(...logs.flatMap(({ log }) => log.turns.map((turn) => turn.ended)));
+  const done: RecordedEvent[] = outcome
+    ? [{ id: `${session}#outcome`, kind: 'outcome', name: outcome.line, started: lastEnd, ended: lastEnd, status: outcome.ok ? 'ok' : 'error', data: { who: 'person' } }]
+    : [];
   return {
     source: 'claude-code',
     project,
     tower: tower.name,
     job: session,
     runs: recorded.flatMap((r) => r.runs),
-    events: [...title, ...recorded.flatMap((r) => r.events)],
+    events: [...title, ...recorded.flatMap((r) => r.events), ...done],
   };
 }

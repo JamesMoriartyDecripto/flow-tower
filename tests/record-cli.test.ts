@@ -13,6 +13,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 const NOW = Date.now() - 3_600_000;
 const at = (seconds: number) => new Date(NOW + seconds * 1000).toISOString();
 const SECRET = 'sk-abcdefghijklmnopqrstuvwx';
+const USAGE_LINE = 'usage: flow-tower record claude-code <session.jsonl> --tower <tower> [--delivered <what> | --failed <why>] | record rows <file.json|->\n';
 
 let cases = 0;
 
@@ -245,6 +246,40 @@ describe('record claude-code (#588)', () => {
     expect(existsSync(join(home, 'runs.db'))).toBe(false);
   });
 
+  it('keeps the delivered outcome as a person event that says ok', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const args = ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml'), '--delivered', 'Parser fixed'];
+    expect(flow(home, args).status).toBe(0);
+    const { events } = await storedJob(home, 'abc');
+    expect(events.find((row: { kind: string }) => row.kind === 'outcome')).toMatchObject({ name: 'Parser fixed', status: 'ok' });
+  });
+
+  it('keeps the failed outcome as a person event that says error', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const args = ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml'), '--failed', 'Build broke'];
+    expect(flow(home, args).status).toBe(0);
+    const { events } = await storedJob(home, 'abc');
+    expect(events.find((row: { kind: string }) => row.kind === 'outcome')).toMatchObject({ name: 'Build broke', status: 'error' });
+  });
+
+  it('prints the usage and writes nothing when both --delivered and --failed are given', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const args = ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml'), '--delivered', 'a', '--failed', 'b'];
+    const r = flow(home, args);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe(USAGE_LINE);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
+  it('prints the usage and writes nothing when --delivered is empty', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const args = ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml'), '--delivered', ''];
+    const r = flow(home, args);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe(USAGE_LINE);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
   it('records nothing and says so when tracing is off', { timeout: 30_000 }, () => {
     const { home, dir } = caseFolders({ tracing: false });
     const r = flow(home, ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
@@ -336,6 +371,17 @@ describe('record rows (#588)', () => {
     expect(existsSync(join(home, 'runs.db'))).toBe(false);
   });
 
+  it('names the path of an outcome row with no status and writes nothing', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const bad = { jobs: [{ ...rows.jobs[0], events: [{ id: 'trial-e2', kind: 'outcome', name: 'Shipped', started: NOW, ended: NOW }] }] };
+    const file = join(dir, 'outcome.json');
+    writeFileSync(file, JSON.stringify(bad));
+    const r = flow(home, ['rows', file]);
+    expect(r.status).toBe(1);
+    expect(r.stderr.startsWith(`${file}: jobs.0.events.0.status: `)).toBe(true);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
   it('refuses the squad source by name', { timeout: 30_000 }, () => {
     const { home, dir } = caseFolders();
     const squad = structuredClone(rows);
@@ -354,6 +400,6 @@ describe('record usage (#588)', () => {
     const { home } = caseFolders();
     const r = flow(home, []);
     expect(r.status).toBe(2);
-    expect(r.stderr).toBe('usage: flow-tower record claude-code <session.jsonl> --tower <tower> | record rows <file.json|->\n');
+    expect(r.stderr).toBe(USAGE_LINE);
   });
 });

@@ -251,16 +251,19 @@ flow-tower emit
 flow-tower record
   Agents: keep the runs of a tower for Trace and Analysis
 
-  usage: flow-tower record claude-code <session.jsonl> --tower <tower> | record rows <file.json|->
+  usage: flow-tower record claude-code <session.jsonl> --tower <tower> [--delivered <what> | --failed <why>] | record rows <file.json|->
 
   Examples
     flow-tower record claude-code ./sessions/abc.jsonl --tower dev-squad
+    flow-tower record claude-code ./sessions/abc.jsonl --tower dev-squad --delivered "the parser fix"
     cat runs.json | flow-tower record rows -
 
   Parameters
-    <session.jsonl>  a Claude Code session log; its subagents beside it are read too
-    --tower <tower>  the tower the runs belong to: a path or a name
-    <file.json|->    the rows to keep, from a file or from stdin with -
+    <session.jsonl>     a Claude Code session log; its subagents beside it are read too
+    --tower <tower>     the tower the runs belong to: a path or a name
+    --delivered <what>  the job delivered this: what it did, in a line
+    --failed <why>      the job did not work: why, in a line
+    <file.json|->       the rows to keep, from a file or from stdin with -
 
   Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/trace.md
 

@@ -22,6 +22,7 @@ const PROOF_WORDS: Record<NonNullable<ReturnType<typeof judge>['proof']>, Wordin
   merge: { word: 'Delivered', tone: 'good' },
   gate: { word: 'Ready to merge', tone: 'good' },
   checks: { word: 'Checks passed', tone: 'none' },
+  outcome: { word: 'Delivered', tone: 'good' },
 };
 
 const CHECKS_ONLY_NOTE = 'No gate or merge is recorded.';
