@@ -352,12 +352,22 @@ describe('replaceJobs (#588)', () => {
 
   it('replaces the rows of the same runs recorded under another project, leaving none of the old project', async () => {
     const store = await openStore(tempPath(), T0);
-    store.replaceJobs([job('e1', [{ id: 'a' }], [run])]);
-    store.replaceJobs([{ ...job('e1', [{ id: 'a' }], [run]), project: 'q' }]);
+    store.replaceJobs([job('e1', [{ id: 'a' }, { id: 'b' }], [run])]);
+    store.replaceJobs([{ ...job('e1', [{ id: 'a' }], [run]), project: 'q' }], { anyProject: true });
     expect(store.runs({ source: 'sys-r', project: 'p', job: 1 })).toHaveLength(0);
     expect(store.events({ source: 'sys-r', project: 'p', job: 1 })).toHaveLength(0);
     expect(store.runs({ source: 'sys-r', project: 'q', job: 1 }).map((r: { id: string }) => r.id)).toEqual(['rr']);
     expect(store.events({ source: 'sys-r', project: 'q', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['a']);
+    store.close();
+  });
+
+  it('refuses the same job name and run id under another project, and leaves the first job as it was', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ id: 'kept' }], [run])]);
+    expect(() => store.replaceJobs([{ ...job('e2', [{ id: 'new' }], [run]), project: 'q' }])).toThrow(/UNIQUE/);
+    expect(store.run('rr')).toMatchObject({ id: 'rr', project: 'p', job: '1' });
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['kept']);
+    expect(store.events({ source: 'sys-r', project: 'q', job: 1 })).toEqual([]);
     store.close();
   });
 

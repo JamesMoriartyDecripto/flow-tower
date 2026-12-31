@@ -93,6 +93,17 @@ describe('readClaudeLog', () => {
     expect(log.turns[0].requests).toEqual([]);
   });
 
+  it('opens no turn for a user line whose text is empty or only spaces', () => {
+    const log = readClaudeLog([prompt('10:00:00.000', ''), prompt('10:00:01.000', '   ')].join('\n'));
+    expect(log.turns).toEqual([]);
+  });
+
+  it('adds no blank prompt to the turn before it', () => {
+    const log = readClaudeLog([prompt('10:00:00.000', 'Fix the cart'), prompt('10:00:01.000', '  '), assistant('10:00:05.000', 'msg_1', [{ type: 'text', text: 'ok' }], 'end_turn')].join('\n'));
+    expect(log.turns).toHaveLength(1);
+    expect(log.turns[0].prompt).toBe('Fix the cart');
+  });
+
   it('gives no turns for an empty text', () => {
     expect(readClaudeLog('')).toEqual({ turns: [] });
   });

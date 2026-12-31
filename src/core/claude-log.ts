@@ -138,7 +138,7 @@ function outputOf(content: unknown): string | undefined {
 }
 
 function promptOf(line: Raw, content: unknown, parts: Raw[]): { prompt: string; origin: string } | undefined {
-  const texts = typeof content === 'string' ? [content] : textsOf(parts);
+  const texts = (typeof content === 'string' ? [content] : textsOf(parts)).filter((t) => t.trim() !== '');
   const origin = isObject(line.origin) ? str(line.origin.kind) : undefined;
   const injected = line.isMeta === true || line.isCompactSummary === true;
   if (texts.length === 0 || parts.some((p) => p.type === 'tool_result')) return undefined;

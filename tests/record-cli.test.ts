@@ -234,6 +234,17 @@ describe('record claude-code (#588)', () => {
     expect((await storedJob(home, 'gone', 'deleted-checkout')).runs).toHaveLength(1);
   });
 
+  it('refuses a tower file with an error and writes nothing', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const broken = join(dir, 'towers', 'broken.tower.yaml');
+    writeFileSync(broken, 'name: [broken\n');
+    const r = flow(home, ['claude-code', writeSession(dir), '--tower', broken]);
+    expect(r.status).toBe(1);
+    expect(r.stderr.startsWith(`${broken}: `)).toBe(true);
+    expect(r.stderr.endsWith('; run flow-tower validate\n')).toBe(true);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
   it('records nothing and says so when tracing is off', { timeout: 30_000 }, () => {
     const { home, dir } = caseFolders({ tracing: false });
     const r = flow(home, ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
@@ -296,6 +307,20 @@ describe('record rows (#588)', () => {
     const r = flow(home, ['rows', '-'], JSON.stringify(rows));
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('recorded run-1: 1 runs, 1 events, tower "Trial"\n');
+    expect((await storedJob(home, 'run-1', null, 'trial-bot')).events).toHaveLength(1);
+  });
+
+  it('refuses the same job and ids under another project and keeps the first job', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const first = join(dir, 'first.json');
+    const second = join(dir, 'second.json');
+    writeFileSync(first, JSON.stringify(rows));
+    writeFileSync(second, JSON.stringify({ jobs: [{ ...rows.jobs[0], project: 'other' }] }));
+    expect(flow(home, ['rows', first]).status).toBe(0);
+    const r = flow(home, ['rows', second]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('record: nothing written: ');
+    expect((await storedJob(home, 'run-1', null, 'trial-bot')).runs).toHaveLength(1);
     expect((await storedJob(home, 'run-1', null, 'trial-bot')).events).toHaveLength(1);
   });
 

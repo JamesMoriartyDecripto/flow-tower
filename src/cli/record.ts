@@ -120,6 +120,8 @@ async function towerIn(path: string): Promise<{ file: string; tower: ResolvedTow
   const id = [...files].find(([, p]) => p === file)?.[0];
   const tower = id === undefined ? undefined : workspace.towers[id];
   if (!tower) fail(`${file} is not a tower file`);
+  const broken = tower.issues.find((i) => i.level === 'error');
+  if (broken) fail(`${file}: ${broken.message}; run flow-tower validate`);
   return { file, tower };
 }
 
@@ -157,10 +159,10 @@ function subagentsOf(file: string, session: string): ClaudeSubagent[] {
   });
 }
 
-async function saveJobs(jobs: RecordedJob[]): Promise<void> {
+async function saveJobs(jobs: RecordedJob[], anyProject = false): Promise<void> {
   const store = await openStore(tracePath(process.env)).catch((e: unknown) => fail(`record: ${messageOf(e)}`));
   try {
-    store.replaceJobs(jobs);
+    store.replaceJobs(jobs, { anyProject });
   } catch (e) {
     store.close();
     fail(`record: nothing written: ${messageOf(e)}`);
@@ -176,7 +178,7 @@ async function recordClaude(file: string, towerArg: string): Promise<void> {
   const subagents = subagentsOf(file, session);
   const project = main.cwd ? projectOf(main.cwd) : basename(dirname(file));
   const job = claudeJob({ session, project, tower, main, subagents });
-  await saveJobs([job]);
+  await saveJobs([job], true);
 
   const calls = job.events.filter((e) => e.kind === 'tool');
   const failed = calls.filter((e) => e.status === 'error').length;
