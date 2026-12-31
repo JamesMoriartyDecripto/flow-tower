@@ -205,4 +205,25 @@ describe('beforeAfter: the jobs before a change beside those after it', () => {
     const result = beforeAfter([...before, ...after], SINCE);
     expect(result.rows.find((r) => r.name === 'Cost')?.word).toBe('about the same');
   });
+
+  it('reads the whole span of 500 jobs of 400 runs on four nodes, within the time limit', () => {
+    const jobs = Array.from({ length: 500 }, (_, j) =>
+      jobOf(
+        `job-${j}`,
+        Array.from({ length: 400 }, (_, i) => {
+          const start = T0 + (j * 1000 + i) * SEC;
+          return runEvent(`j${j}r${i}`, start, start + SEC, { node: `node-${i % 4}`, cost: 0.01 });
+        }),
+      ),
+    );
+    const since = T0 + 250_000 * SEC;
+    const result = beforeAfter(jobs, since);
+    expect(result.before.jobs).toBe(250);
+    expect(result.after.jobs).toBe(250);
+    expect(result.across).toBe(0);
+    expect(result.before.from).toBe(T0);
+    expect(result.after.to).toBe(T0 + (499 * 1000 + 400) * SEC);
+    expect(towerFigures(jobs)).toMatchObject({ jobs: 500, from: T0, to: T0 + (499 * 1000 + 400) * SEC });
+    expect(towerFigures(jobs).nodes.map((n) => n.key).sort()).toEqual(['node node-0', 'node node-1', 'node node-2', 'node node-3']);
+  });
 });

@@ -8,7 +8,7 @@ import { argv, exit } from 'node:process';
 import { parseArgs } from 'node:util';
 import { usageOf } from '../../bin/help-table.js';
 import { tracePath } from '../../tools/squad/trace.mjs';
-import { percent } from '../app/trace/normal.ts';
+import { MIN_EARLIER, percent } from '../app/trace/normal.ts';
 import { belongs } from '../app/trace/scope.ts';
 import {
   beforeAfter,
@@ -34,7 +34,6 @@ import { fail, messageOf, towerIn, towerOf } from './tower-arg.ts';
 const USAGE = usageOf('analysis');
 const LAST_DEFAULT = 20;
 const LAST_MAX = 500;
-const FEW_JOBS = 3;
 const DATE_START = /^\d{4}-\d{2}-\d{2}/;
 const UNREADABLE = 'the recorded jobs cannot be read: they need Node 22.13 or later, and a store of this version (recording once updates it)';
 
@@ -221,7 +220,7 @@ function sourceText({ source, figures: f, comparison, older }: SourceBlock, sinc
 
 function textOf(blocks: SourceBlock[], sinceAt: number | undefined): string {
   const parts = blocks.map((block) => sourceText(block, sinceAt).join('\n'));
-  if (blocks.some((b) => b.figures.jobs < FEW_JOBS)) parts.push('Few jobs: these are examples, not a trend.');
+  if (blocks.some((b) => b.figures.jobs < MIN_EARLIER)) parts.push('Few jobs: these are examples, not a trend.');
   return parts.join('\n\n');
 }
 

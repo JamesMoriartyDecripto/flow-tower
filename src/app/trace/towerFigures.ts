@@ -2,7 +2,7 @@ import type { TraceEvent, TraceJob } from '../../core/trace.ts';
 import { MIN_EARLIER, judge as usualJudge, median, type UsualWord } from './normal.ts';
 import { judge, type Judged } from './judge.ts';
 import { nodeRows, proposals, type NodeRow, type ProposalKind } from './nodeRows.ts';
-import { costOf, span, withRun } from './stats.ts';
+import { bounds, costOf, span, withRun } from './stats.ts';
 
 export interface NodeFigure {
   key: string;
@@ -92,10 +92,11 @@ export function towerFigures(jobs: TraceJob[]): TowerFigures {
       else advice.set(id, { key: p.row.key, node: p.row.node, agent: p.row.agent, kind: p.kind, look: p.look, jobs: 1 });
     }
   }
+  const at = bounds(all);
   return {
     jobs: jobs.length,
-    from: all.length > 0 ? Math.min(...all.map((e) => e.start)) : undefined,
-    to: all.length > 0 ? Math.max(...all.map((e) => e.end)) : undefined,
+    from: at?.start,
+    to: at?.end,
     endings,
     usual: {
       durationMs: medianOf(facts.map((f) => f.durationMs)),
@@ -206,9 +207,8 @@ function jobsOfNode(side: TowerFigures, key: string): number {
 /** The jobs that ended before `since` against those that started at or after it, with what changed between them. */
 export function beforeAfter(jobs: TraceJob[], since: number): BeforeAfter {
   const timed = jobs.flatMap((job) => {
-    const events = job.phases.flatMap((p) => p.events);
-    if (events.length === 0) return [];
-    return [{ job, start: Math.min(...events.map((e) => e.start)), end: Math.max(...events.map((e) => e.end)) }];
+    const at = bounds(job.phases.flatMap((p) => p.events));
+    return at ? [{ job, ...at }] : [];
   });
   const beforeJobs = timed.filter((t) => t.end < since).map((t) => t.job);
   const afterJobs = timed.filter((t) => t.start >= since).map((t) => t.job);

@@ -57,7 +57,9 @@ export function nodeRows(events: TraceEvent[]): NodeRow[] {
   const groups = new Map<string, RunEvent[]>();
   for (const e of withRun(events)) {
     const key = e.run.node !== undefined ? `node ${e.run.node}` : `agent ${e.run.agent}`;
-    groups.set(key, [...(groups.get(key) ?? []), e]);
+    const runs = groups.get(key) ?? [];
+    runs.push(e);
+    groups.set(key, runs);
   }
   return [...groups]
     .map(([key, runs]) => rowOf(key, runs))
