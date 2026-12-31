@@ -119,6 +119,13 @@ describe('a run row becomes one model event with its steps', () => {
     const e = runEvent(run(), [row({ id: 't', kind: 'tool', name: 'read_file', status: 'error', data: { target: 'missing.txt' } })], 9000);
     expect(e.run?.steps[0]).toMatchObject({ kind: 'tool', failed: true, target: 'missing.txt' });
   });
+
+  it('a tool row that says its tone is an edit in the files of its run, whatever its name', () => {
+    const events = [row({ id: 't', kind: 'tool', name: 'Patch', started: 1900, ended: 2100, data: { target: 'src/b.ts', tone: 'edit' } })];
+    const e = runEvent(run(), events, 9000);
+    expect(e.run?.steps[0]).toMatchObject({ tone: 'edit' });
+    expect(e.run?.files).toEqual(['src/b.ts']);
+  });
 });
 
 describe('a plain event takes its who, link and failure from its row', () => {

@@ -23,8 +23,8 @@ Companion skills: the [command-center skill](../flow-tower-command-center/SKILL.
 6. **Verify against the code:** `validate` proves the file is consistent, not true. Prove each edge's order and direction with a line of code, check every node's exits, trace one full run per entry point; on big systems use fresh-context read-only reviewers per area. Fix, validate again.
 7. **Audit against best practices:** `{{FLOW_TOWER_CLI}} audit <tower-file>` (rules AUD01-AUD11 and the model fit per role). Fix a finding only when the code shows the missing fact (a loop cap, a gate, a budget); otherwise list it in the report. Offer the [optimize skill](../flow-tower-optimize/SKILL.md) for the full pass (pattern review, model fit, proposals the user approves).
 8. **Offer live wiring** (`match:` rules, `docs/realtime.md`, `integrations/` in the flow-tower repo).
-   For a system run by the dev squad, recorded jobs open in **Trace** and **Analysis** beside the tower: off by
-   default, set up in the `flow-tower-squad` skill. A `.tower` file is one recorded job, not a tower: open it from Settings.
+   How the tower ran opens in **Trace** and **Analysis** beside it, for any system: off by default, set up with the
+   [trace skill](../flow-tower-trace/SKILL.md). A `.tower` file is one recorded job, not a tower: open it from Settings.
 9. **Report:** files, layers/nodes/nested towers, what was traced vs only inferred, source conflicts, the audit findings left open, how to open: `{{FLOW_TOWER_CLI}} <tower-file>`.
 
 ## Never

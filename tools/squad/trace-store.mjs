@@ -56,6 +56,12 @@ async function loadSqlite() {
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const asText = (value) => (value === undefined || value === null ? null : String(value));
+const redactId = (id) => (id === undefined || id === null ? id : redact(String(id)));
+const prepareJob = ({ source, project, tower, job, runs, events }) => ({
+  ...redactAll({ source, project: project ?? null, tower: tower ?? null, job: asText(job) }),
+  runs: runs.map((r) => ({ ...r, id: redactId(r.id), parentId: redactId(r.parentId) })),
+  events: events.map((e) => ({ ...e, id: e.id === undefined ? randomUUID() : redactId(e.id), runId: redactId(e.runId) })),
+});
 
 /**
  * Opens (creating if needed) the trace store at `path` and returns it. Refuses a file with a newer schema.
@@ -146,6 +152,18 @@ function putText(db, text, seen) {
   return hash;
 }
 
+function inTransaction(db, begin, work) {
+  db.exec(begin);
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
 function storeOf(db) {
   const startRunStmt = db.prepare(`INSERT INTO runs (id, source, tower, project, job, phase, agent, model, node, commit_sha, parent_id, config_hash, started)
     VALUES (@id, @source, @tower, @project, @job, @phase, @agent, @model, @node, @commit, @parentId, @configHash, @started)`);
@@ -154,42 +172,76 @@ function storeOf(db) {
   const addEventStmt = db.prepare(`INSERT INTO events (id, source, tower, run_id, project, job, phase, kind, name, started, ended, status, data, input, output)
     VALUES (@id, @source, @tower, @runId, @project, @job, @phase, @kind, @name, @started, @ended, @status, @data, @input, @output)`);
   const runStmt = db.prepare('SELECT * FROM runs WHERE id = ?');
+  const deleteEventsStmt = db.prepare('DELETE FROM events WHERE source IS ? AND project IS ? AND job IS ?');
+  const deleteRunsStmt = db.prepare('DELETE FROM runs WHERE source IS ? AND project IS ? AND job IS ?');
+  const deleteEventsOfJobStmt = db.prepare('DELETE FROM events WHERE source IS ? AND job IS ?');
+  const deleteRunsOfJobStmt = db.prepare('DELETE FROM runs WHERE source IS ? AND job IS ?');
   const runsStmt = db.prepare('SELECT * FROM runs WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
   const eventsStmt = db.prepare('SELECT * FROM events WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
   const textStmt = db.prepare('SELECT body FROM texts WHERE hash = ?');
   const textOf = (hash) => (hash === null ? null : textStmt.get(hash)?.body ?? null);
 
+  const startRun = (r) => {
+    startRunStmt.run(redactAll({
+      ...r, job: asText(r.job), tower: r.tower ?? null, phase: r.phase ?? null, project: r.project ?? null, agent: r.agent ?? null,
+      commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null,
+      parentId: r.parentId ?? null, configHash: r.configHash ?? null,
+    }));
+  };
+  const endRun = (id, r) => {
+    endRunStmt.run({
+      id, ended: r.ended ?? null, outcome: r.outcome ?? null, mode: r.mode ?? null, cost: r.cost ?? null,
+      promptTokens: r.promptTokens ?? null, cachedTokens: r.cachedTokens ?? null, outputTokens: r.outputTokens ?? null,
+    });
+  };
+  const writeEvent = (e) => {
+    const row = redactAll({
+      id: e.id ?? randomUUID(), source: e.source, tower: e.tower ?? null, runId: e.runId ?? null, project: e.project ?? null, job: asText(e.job), phase: e.phase ?? null,
+      kind: e.kind, name: e.name ?? null, started: e.started, ended: e.ended, status: e.status ?? null, data: e.data ?? null,
+    });
+    const input = putText(db, e.input, e.ended);
+    const output = putText(db, e.output, e.ended);
+    addEventStmt.run({
+      ...row, data: row.data === null ? null : JSON.stringify(row.data), input, output,
+    });
+    return row.id;
+  };
+
   return {
-    startRun(r) {
-      startRunStmt.run(redactAll({
-        ...r, job: asText(r.job), tower: r.tower ?? null, commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null,
-        parentId: r.parentId ?? null, configHash: r.configHash ?? null,
-      }));
-    },
-    endRun(id, r) {
-      endRunStmt.run({
-        id, ended: r.ended, outcome: r.outcome ?? null, mode: r.mode ?? null, cost: r.cost ?? null,
-        promptTokens: r.promptTokens ?? null, cachedTokens: r.cachedTokens ?? null, outputTokens: r.outputTokens ?? null,
-      });
-    },
+    startRun,
+    endRun,
     addEvent(e) {
-      const row = redactAll({
-        id: e.id ?? randomUUID(), source: e.source, tower: e.tower ?? null, runId: e.runId ?? null, project: e.project ?? null, job: asText(e.job), phase: e.phase ?? null,
-        kind: e.kind, name: e.name ?? null, started: e.started, ended: e.ended, status: e.status ?? null, data: e.data ?? null,
+      return inTransaction(db, 'BEGIN', () => writeEvent(e));
+    },
+    /**
+     * Replaces the stored runs and events of each job in one transaction. `jobs` is a list of
+     * `{ source, project, tower, job, runs, events }`; a run carries the fields of startRun and endRun, an event those
+     * of addEvent. The four job fields win over the same fields on a run or an event. A job replaces the rows with the
+     * same source, project and job; with `anyProject` it replaces the rows with the same source and job in every
+     * project, for a source whose job names are unique by themselves. An id that another job holds makes the insert
+     * throw, and nothing is written.
+     */
+    replaceJobs(jobs, { anyProject = false } = {}) {
+      inTransaction(db, 'BEGIN IMMEDIATE', () => {
+        const prepared = jobs.map(prepareJob);
+        for (const { source, project, job } of prepared) {
+          if (anyProject) {
+            deleteEventsOfJobStmt.run(source, job);
+            deleteRunsOfJobStmt.run(source, job);
+          } else {
+            deleteEventsStmt.run(source, project, job);
+            deleteRunsStmt.run(source, project, job);
+          }
+        }
+        for (const { source, project, tower, job, runs, events } of prepared) {
+          const scope = { source, project, tower, job };
+          for (const { ended, outcome, mode, cost, promptTokens, cachedTokens, outputTokens, ...start } of runs) {
+            startRun({ ...start, ...scope });
+            endRun(start.id, { ended, outcome, mode, cost, promptTokens, cachedTokens, outputTokens });
+          }
+          for (const e of events) writeEvent({ ...e, ...scope });
+        }
       });
-      db.exec('BEGIN');
-      try {
-        const input = putText(db, e.input, e.ended);
-        const output = putText(db, e.output, e.ended);
-        addEventStmt.run({
-          ...row, data: row.data === null ? null : JSON.stringify(row.data), input, output,
-        });
-        db.exec('COMMIT');
-      } catch (err) {
-        db.exec('ROLLBACK');
-        throw err;
-      }
-      return row.id;
     },
     run(id) {
       return runStmt.get(id);

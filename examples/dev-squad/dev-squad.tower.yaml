@@ -449,6 +449,13 @@ layers:
         description: "What every run did, in runs.db beside the cost ledger: its inputs, calls, tools, report and objections, plus each check, step commit, gate answer and decision, with start and end, and the name of the tower it belongs to (SQUAD_TOWER, else squad.json tower; #530). Owner-only, never sent to a hub, never in history.db. Known kinds of secrets are removed first; a failed write never fails the run."
         meta: { tables: "runs, events, texts; neutral words (source, tower, job, phase, agent, parent run, configuration hash)", retention: "Texts 14 days after their last use, rows 395 days" }
         files: [README.md]
+      - id: record
+        runtime: laptop
+        type: tool
+        label: flow-tower record
+        description: "#588. Writes the jobs of any other tower in the same records: from the log Claude Code keeps of a session, or from the rows of a system that knows its own runs. A job recorded again is replaced, not doubled."
+        meta: { claude_code: "One job per session, one run per turn and per subagent, tied to the node the tower gives that agent", missing: "What the log does not hold, such as the cost, stays empty and is never estimated", refused: "With tracing off, and for the squad's own rows" }
+        files: [README.md]
       - id: decide
         runtime: laptop
         type: tool
@@ -483,6 +490,8 @@ layers:
         files: [README.md]
     edges:
       - { from: tracing, to: runs_db, label: "on" }
+      - "tracing -> record [data]: on"
+      - "record -> runs_db [data]: whole jobs, replaced"
       - "runs_db -> trace_route [data]: rows, texts on request"
       - "trace_route -> trace_view [data]: one job"
       - "trace_view -> trace_file [data]: saved by hand"

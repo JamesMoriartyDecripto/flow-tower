@@ -286,3 +286,128 @@ describe('trace store', () => {
     expect(seenOf(path, 'shared text')).toBe(T0 + 300);
   });
 });
+
+describe('replaceJobs (#588)', () => {
+  const job = (id: string, events: object[], runs: object[] = []) => ({ source: 'sys-r', project: 'p', tower: 'T', job: 1, runs, events: events.map((e) => ({ id, kind: 'call', started: T0, ended: T0, ...e })) });
+  const run = { id: 'rr', agent: 'coder', started: T0, ended: T0 + 5, outcome: 'pass' };
+
+  it('stores a job with its run start and end fields, and its event texts', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ input: 'in-1', output: 'out-1' }, { id: 'e2', input: 'in-2' }], [run])]);
+    expect(store.run('rr')).toMatchObject({ id: 'rr', source: 'sys-r', tower: 'T', job: '1', agent: 'coder', ended: T0 + 5, outcome: 'pass' });
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 })).toMatchObject([
+      { id: 'e1', input: 'in-1', output: 'out-1' },
+      { id: 'e2', input: 'in-2', output: null },
+    ]);
+    store.close();
+  });
+
+  it('replaces the rows of a job with the same ids, none stored twice', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ id: 'a' }], [run])]);
+    store.replaceJobs([job('e1', [{ id: 'a' }, { id: 'b' }], [run])]);
+    expect(store.runs({ source: 'sys-r', project: 'p', job: 1 })).toHaveLength(1);
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['a', 'b']);
+    store.close();
+  });
+
+  it('keeps the rows of another job, another project and another source', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.startRun({ id: 'other-job', source: 'sys-r', project: 'p', job: 2, started: T0 });
+    store.addEvent({ id: 'other-proj', source: 'sys-r', project: 'q', job: 1, kind: 'call', started: T0, ended: T0 });
+    store.addEvent({ id: 'other-src', source: 'sys-s', project: 'p', job: 1, kind: 'call', started: T0, ended: T0 });
+    store.replaceJobs([job('e1', [{ id: 'mine' }], [run])]);
+    expect(store.run('other-job')).toBeDefined();
+    expect(store.events({ source: 'sys-r', project: 'q', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['other-proj']);
+    expect(store.events({ source: 'sys-s', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['other-src']);
+    store.close();
+  });
+
+  it('replaces only the rows without a project when the project is null', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.addEvent({ id: 'no-proj', source: 'sys-r', project: null, job: 1, kind: 'call', started: T0, ended: T0 });
+    store.addEvent({ id: 'with-proj', source: 'sys-r', project: 'p', job: 1, kind: 'call', started: T0, ended: T0 });
+    store.replaceJobs([{ source: 'sys-r', project: null, tower: null, job: 1, runs: [], events: [{ id: 'new', kind: 'call', started: T0, ended: T0 }] }]);
+    expect(store.events({ source: 'sys-r', project: null, job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['new']);
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['with-proj']);
+    store.close();
+  });
+
+  it('keeps the earlier store when a later job in the list has a duplicate run id', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('before', [{ id: 'kept' }], [run])]);
+    const second = { source: 'sys-r', project: 'q', tower: 'T', job: 2, runs: [run, run], events: [] };
+    expect(() => store.replaceJobs([job('first', [{ id: 'gone' }]), second])).toThrow(/UNIQUE/);
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['kept']);
+    expect(store.runs({ source: 'sys-r', project: 'p', job: 1 })).toHaveLength(1);
+    store.close();
+  });
+
+  it('stores an event text with SECRET without the key', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ id: 'k', input: `key ${SECRET}` }])]);
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 })).toMatchObject([{ id: 'k', input: 'key [redacted]' }]);
+    store.close();
+  });
+
+  it('replaces the rows of the same runs recorded under another project, leaving none of the old project', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ id: 'a' }, { id: 'b' }], [run])]);
+    store.replaceJobs([{ ...job('e1', [{ id: 'a' }], [run]), project: 'q' }], { anyProject: true });
+    expect(store.runs({ source: 'sys-r', project: 'p', job: 1 })).toHaveLength(0);
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 })).toHaveLength(0);
+    expect(store.runs({ source: 'sys-r', project: 'q', job: 1 }).map((r: { id: string }) => r.id)).toEqual(['rr']);
+    expect(store.events({ source: 'sys-r', project: 'q', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['a']);
+    store.close();
+  });
+
+  it('refuses the same job name and run id under another project, and leaves the first job as it was', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ id: 'kept' }], [run])]);
+    expect(() => store.replaceJobs([{ ...job('e2', [{ id: 'new' }], [run]), project: 'q' }])).toThrow(/UNIQUE/);
+    expect(store.run('rr')).toMatchObject({ id: 'rr', project: 'p', job: '1' });
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['kept']);
+    expect(store.events({ source: 'sys-r', project: 'q', job: 1 })).toEqual([]);
+    store.close();
+  });
+
+  it('refuses a run or an event id that another source holds, and changes nothing', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.addEvent({ id: 'taken', source: 'sys-s', project: 'p', job: 1, kind: 'call', started: T0, ended: T0 });
+    store.startRun({ id: 'taken-run', source: 'sys-s', project: 'p', job: 1, started: T0 });
+    store.replaceJobs([job('mine', [{ id: 'kept' }], [run])]);
+    expect(() => store.replaceJobs([job('e2', [{ id: 'taken' }])])).toThrow(/UNIQUE/);
+    expect(() => store.replaceJobs([job('e3', [], [{ ...run, id: 'taken-run' }])])).toThrow(/UNIQUE/);
+    expect(store.events({ source: 'sys-s', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['taken']);
+    expect(store.runs({ source: 'sys-s', project: 'p', job: 1 }).map((r: { id: string }) => r.id)).toEqual(['taken-run']);
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['kept']);
+    store.close();
+  });
+
+  it('finds a job, a run and an event named with a home folder, and ends its run once', async () => {
+    const home = '/home/alex/shop';
+    const store = await openStore(tempPath(), T0);
+    const twice = { source: 'sys-r', project: 'p', tower: 'T', job: home, runs: [{ ...run, id: home }], events: [{ id: home, kind: 'call', started: T0, ended: T0 }] };
+    store.replaceJobs([twice]);
+    store.replaceJobs([twice]);
+    expect(store.runs({ source: 'sys-r', project: 'p', job: '~/shop' })).toEqual([expect.objectContaining({ id: '~/shop', job: '~/shop', ended: T0 + 5, outcome: 'pass' })]);
+    expect(store.events({ source: 'sys-r', project: 'p', job: '~/shop' }).map((e: StoredEvent) => e.id)).toEqual(['~/shop']);
+    store.close();
+  });
+
+  it('stores a run with only its id, agent and start as a run with no end, outcome or phase', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [], [{ id: 'open', agent: 'coder', started: T0 }])]);
+    expect(store.run('open')).toMatchObject({ id: 'open', agent: 'coder', ended: null, outcome: null, phase: null });
+    store.close();
+  });
+
+  it('refuses a run id that another job of the same source holds, and leaves that job as it was', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ id: 'kept' }], [run])]);
+    expect(() => store.replaceJobs([{ ...job('e2', [], [run]), job: 2 }])).toThrow(/UNIQUE/);
+    expect(store.run('rr')).toMatchObject({ id: 'rr', job: '1' });
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['kept']);
+    store.close();
+  });
+});

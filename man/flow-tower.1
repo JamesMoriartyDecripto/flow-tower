@@ -21,6 +21,7 @@ Commands
     report         a report as PDF or HTML from a model-free input
   Agents
     emit           send one event to the running server
+    record         keep the runs of a tower for Trace and Analysis
     hooks          wire coding agents to send events here
   Hub
     connect        make this machine a satellite of a hub
@@ -246,6 +247,22 @@ flow-tower emit
     --project-name <name>  the project the event belongs to
 
   Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/realtime.md
+
+flow-tower record
+  Agents: keep the runs of a tower for Trace and Analysis
+
+  usage: flow-tower record claude-code <session.jsonl> --tower <tower> | record rows <file.json|->
+
+  Examples
+    flow-tower record claude-code ./sessions/abc.jsonl --tower dev-squad
+    cat runs.json | flow-tower record rows -
+
+  Parameters
+    <session.jsonl>  a Claude Code session log; its subagents beside it are read too
+    --tower <tower>  the tower the runs belong to: a path or a name
+    <file.json|->    the rows to keep, from a file or from stdin with -
+
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/trace.md
 
 flow-tower hooks
   Agents: wire coding agents to send events here
