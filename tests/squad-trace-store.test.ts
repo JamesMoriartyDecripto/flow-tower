@@ -349,4 +349,39 @@ describe('replaceJobs (#588)', () => {
     expect(store.events({ source: 'sys-r', project: 'p', job: 1 })).toMatchObject([{ id: 'k', input: 'key [redacted]' }]);
     store.close();
   });
+
+  it('replaces the rows of the same runs recorded under another project, leaving none of the old project', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ id: 'a' }], [run])]);
+    store.replaceJobs([{ ...job('e1', [{ id: 'a' }], [run]), project: 'q' }]);
+    expect(store.runs({ source: 'sys-r', project: 'p', job: 1 })).toHaveLength(0);
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 })).toHaveLength(0);
+    expect(store.runs({ source: 'sys-r', project: 'q', job: 1 }).map((r: { id: string }) => r.id)).toEqual(['rr']);
+    expect(store.events({ source: 'sys-r', project: 'q', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['a']);
+    store.close();
+  });
+
+  it('refuses a run or an event id that another source holds, and changes nothing', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.addEvent({ id: 'taken', source: 'sys-s', project: 'p', job: 1, kind: 'call', started: T0, ended: T0 });
+    store.startRun({ id: 'taken-run', source: 'sys-s', project: 'p', job: 1, started: T0 });
+    store.replaceJobs([job('mine', [{ id: 'kept' }], [run])]);
+    expect(() => store.replaceJobs([job('e2', [{ id: 'taken' }])])).toThrow(/UNIQUE/);
+    expect(() => store.replaceJobs([job('e3', [], [{ ...run, id: 'taken-run' }])])).toThrow(/UNIQUE/);
+    expect(store.events({ source: 'sys-s', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['taken']);
+    expect(store.runs({ source: 'sys-s', project: 'p', job: 1 }).map((r: { id: string }) => r.id)).toEqual(['taken-run']);
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['kept']);
+    store.close();
+  });
+
+  it('finds a job, a run and an event named with a home folder, and ends its run once', async () => {
+    const home = '/home/alex/shop';
+    const store = await openStore(tempPath(), T0);
+    const twice = { source: 'sys-r', project: 'p', tower: 'T', job: home, runs: [{ ...run, id: home }], events: [{ id: home, kind: 'call', started: T0, ended: T0 }] };
+    store.replaceJobs([twice]);
+    store.replaceJobs([twice]);
+    expect(store.runs({ source: 'sys-r', project: 'p', job: '~/shop' })).toEqual([expect.objectContaining({ id: '~/shop', job: '~/shop', ended: T0 + 5, outcome: 'pass' })]);
+    expect(store.events({ source: 'sys-r', project: 'p', job: '~/shop' }).map((e: StoredEvent) => e.id)).toEqual(['~/shop']);
+    store.close();
+  });
 });

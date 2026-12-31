@@ -19,7 +19,6 @@ export const TS_COMMANDS = [
   { name: 'token', script: 'token.ts', extra: () => [] },
   // `--user` with its exact value, the empty string included, or `history export|delete --user` loses it.
   { name: 'history', script: 'history.ts', extra: (values) => (values.user === undefined ? [] : ['--user', values.user]) },
-  // `--tower` is stripped by parseArgs, so it goes back with its exact value.
   { name: 'record', script: 'record.ts', extra: (values) => (values.tower === undefined ? [] : ['--tower', values.tower]) },
   // --token/--user/--machine: each one with its exact value, so `--user ''` survives.
   {

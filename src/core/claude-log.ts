@@ -129,7 +129,6 @@ const partsOf = (content: unknown): Raw[] => (Array.isArray(content) ? content.f
 const textsOf = (parts: Raw[]): string[] =>
   parts.filter((p) => p.type === 'text').map((p) => str(p.text)).filter((t): t is string => t !== undefined);
 
-/** A text as the result of a tool call: images and other parts are shown by type, never by data. */
 function outputOf(content: unknown): string | undefined {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return undefined;
@@ -157,7 +156,6 @@ function recordResults(results: Map<string, Result>, line: Raw, parts: Raw[], at
   }
 }
 
-/** Each assistant line of a request repeats its id; the last line gives the end and the tokens. */
 function addRequest(turn: OpenTurn, message: Raw, parts: Raw[], at: number) {
   const id = str(message.id) ?? '';
   const usage: Raw = isObject(message.usage) ? message.usage : {};

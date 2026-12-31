@@ -56,6 +56,12 @@ async function loadSqlite() {
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const asText = (value) => (value === undefined || value === null ? null : String(value));
+const redactId = (id) => (id === undefined || id === null ? id : redact(String(id)));
+const prepareJob = ({ source, project, tower, job, runs, events }) => ({
+  ...redactAll({ source, project: project ?? null, tower: tower ?? null, job: asText(job) }),
+  runs: runs.map((r) => ({ ...r, id: redactId(r.id), parentId: redactId(r.parentId) })),
+  events: events.map((e) => ({ ...e, id: e.id === undefined ? randomUUID() : redactId(e.id), runId: redactId(e.runId) })),
+});
 
 /**
  * Opens (creating if needed) the trace store at `path` and returns it. Refuses a file with a newer schema.
@@ -168,6 +174,9 @@ function storeOf(db) {
   const runStmt = db.prepare('SELECT * FROM runs WHERE id = ?');
   const deleteEventsStmt = db.prepare('DELETE FROM events WHERE source IS ? AND project IS ? AND job IS ?');
   const deleteRunsStmt = db.prepare('DELETE FROM runs WHERE source IS ? AND project IS ? AND job IS ?');
+  const deleteEventsOfRunStmt = db.prepare('DELETE FROM events WHERE source = ? AND run_id = ?');
+  const deleteRunByIdStmt = db.prepare('DELETE FROM runs WHERE source = ? AND id = ?');
+  const deleteEventByIdStmt = db.prepare('DELETE FROM events WHERE source = ? AND id = ?');
   const runsStmt = db.prepare('SELECT * FROM runs WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
   const eventsStmt = db.prepare('SELECT * FROM events WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
   const textStmt = db.prepare('SELECT body FROM texts WHERE hash = ?');
@@ -211,11 +220,21 @@ function storeOf(db) {
      */
     replaceJobs(jobs) {
       inTransaction(db, 'BEGIN IMMEDIATE', () => {
-        for (const { source, project, tower, job, runs, events } of jobs) {
-          const scope = { source, project, tower, job };
-          const key = [source, project ?? null, asText(job)];
+        const prepared = jobs.map(prepareJob);
+        for (const { source, project, job } of prepared) {
+          const key = [source, project, job];
           deleteEventsStmt.run(...key);
           deleteRunsStmt.run(...key);
+        }
+        for (const { source, runs, events } of prepared) {
+          for (const { id } of runs) {
+            deleteEventsOfRunStmt.run(source, id);
+            deleteRunByIdStmt.run(source, id);
+          }
+          for (const { id } of events) deleteEventByIdStmt.run(source, id);
+        }
+        for (const { source, project, tower, job, runs, events } of prepared) {
+          const scope = { source, project, tower, job };
           for (const { ended, outcome, mode, cost, promptTokens, cachedTokens, outputTokens, ...start } of runs) {
             startRun({ ...start, ...scope });
             endRun(start.id, { ended, outcome, mode, cost, promptTokens, cachedTokens, outputTokens });

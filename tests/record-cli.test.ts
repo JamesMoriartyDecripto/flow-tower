@@ -243,6 +243,34 @@ describe('record claude-code (#588)', () => {
   });
 });
 
+describe('record a worktree (#588)', () => {
+  it('records again after the worktree folder is removed, with the same runs', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const shop = join(dir, 'shop');
+    const wt = join(dir, 'shop-wt');
+    mkdirSync(shop, { recursive: true });
+    const git = (args: string[]) => spawnSync('git', ['-C', shop, '-c', 'user.name=dev', '-c', 'user.email=dev@example.invalid', ...args]);
+    expect(git(['init', '-q']).status).toBe(0);
+    expect(git(['commit', '-q', '--allow-empty', '-m', 'init']).status).toBe(0);
+    expect(git(['worktree', 'add', '-q', wt]).status).toBe(0);
+    const file = join(dir, 'wt.jsonl');
+    writeFileSync(file, lines([
+      { type: 'user', timestamp: at(0), cwd: wt, message: { role: 'user', content: 'tidy the cart' } },
+      { type: 'assistant', timestamp: at(1), message: { id: 'msg-w1', model: 'model-x', stop_reason: 'end_turn', usage: { input_tokens: 4, output_tokens: 2 }, content: [
+        { type: 'text', text: 'tidied' },
+      ] } },
+    ]));
+    const args = ['claude-code', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')];
+    expect(flow(home, args).status).toBe(0);
+    expect((await storedJob(home, 'wt', 'shop')).runs).toHaveLength(1);
+
+    rmSync(wt, { recursive: true, force: true });
+    const again = flow(home, args);
+    expect(again.status).toBe(0);
+    expect((await storedJob(home, 'wt', 'shop-wt')).runs).toHaveLength(1);
+  });
+});
+
 describe('record rows (#588)', () => {
   // Recent times: the store prunes rows older than a year at every open.
   const rows = {

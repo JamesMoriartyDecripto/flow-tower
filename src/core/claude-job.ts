@@ -63,7 +63,6 @@ interface Lane {
 const TARGET_KEYS = ['file_path', 'notebook_path', 'path', 'url', 'query', 'pattern', 'description', 'command'];
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 
-/** The first line of the first input field that names a target, made relative to the folder when it is under it. */
 function targetOf(tool: ClaudeTool, cwd: string | undefined): string | undefined {
   const input: Record<string, unknown> = isObject(tool.input) ? tool.input : {};
   const text = TARGET_KEYS.map((key) => str(input[key])).find((v) => v !== undefined);
@@ -102,7 +101,6 @@ function toolRow(tool: ClaudeTool, cwd: string | undefined): Row {
   };
 }
 
-/** The steps of one turn, in order: the prompt, its requests, its tools, then its report. */
 function eventsOf(runId: string, agent: string, turn: ClaudeTurn, cwd: string | undefined): RecordedEvent[] {
   const rows: Row[] = [
     { kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt },
@@ -148,12 +146,10 @@ function recordLane(session: string, lane: Lane, log: ClaudeLog, cwd: string | u
   return { runs, events };
 }
 
-/** A main turn is named by its prompt, or by its origin when something other than a person sent it. */
 function mainPhase(turn: ClaudeTurn): string | undefined {
   return turn.origin === 'human' ? turn.prompt.split('\n')[0].slice(0, 80) : turn.origin;
 }
 
-/** The first node, in layer order, that an agent started event of this agent matches. */
 function nodeOf(tower: ResolvedTower, agent: string, description?: string): string | undefined {
   const event = FlowEventSchema.parse({ kind: 'agent.start', source: 'claude-code', agent, role: description, message: description });
   const nodes = tower.layers.flatMap((layer) => layer.nodes);

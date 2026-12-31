@@ -75,7 +75,6 @@ type Command = { kind: 'claude-code'; file: string; tower: string } | { kind: 'r
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Prints the message to stderr and exits 1. */
 function fail(message: string): never {
   console.error(message);
   exit(1);
@@ -102,7 +101,6 @@ function towerOf(arg: string): string {
   fail(`"${arg}" matches several towers: ${matches.join(', ')}: pass a path`);
 }
 
-/** The one tower file directly in a folder; sub-folders are not searched. */
 function towerFileIn(folder: string): string {
   const names = readdirSync(folder).filter((name) => name.endsWith('.tower.yaml')).sort();
   if (names.length === 0) fail(`${folder}: no tower file in this folder`);
@@ -110,7 +108,6 @@ function towerFileIn(folder: string): string {
   return join(folder, names[0]);
 }
 
-/** The tower of a tower file, or of the tower file in a folder; returns the file it read too. */
 async function towerIn(path: string): Promise<{ file: string; tower: ResolvedTower }> {
   const file = statSync(path).isDirectory() ? towerFileIn(path) : path;
   const { workspace, files } = await loadLibrary([file]);
@@ -130,7 +127,6 @@ function readLog(path: string): ClaudeLog {
   return readClaudeLog(raw);
 }
 
-/** The type and description of a subagent from its meta file; a missing or broken file gives neither. */
 function metaOf(path: string): { type?: string; description?: string } {
   try {
     const meta = META.safeParse(JSON.parse(readFileSync(path, 'utf8')));
@@ -155,7 +151,6 @@ function subagentsOf(file: string, session: string): ClaudeSubagent[] {
   });
 }
 
-/** Writes the jobs in one transaction. A store that cannot open, or a write that fails, exits 1 and writes nothing. */
 async function saveJobs(jobs: object[]): Promise<void> {
   const store = await openStore(tracePath(process.env)).catch((e: unknown) => fail(`record: ${messageOf(e)}`));
   try {
@@ -185,7 +180,6 @@ async function recordClaude(file: string, towerArg: string): Promise<void> {
   console.log(`  open the tower, then Trace: ${cliName()} ${towerFile}`);
 }
 
-/** The whole input, read in chunks so that a file or a pipe over 50 MB is refused before it is held in memory. */
 async function readRows(source: string): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
