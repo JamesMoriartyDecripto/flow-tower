@@ -156,7 +156,7 @@ export interface BeforeAfter {
   across: number;
   rows: FigureRow[];
   nodes: NodeCompare[];
-  advice: { gone: AdviceFigure[]; new: AdviceFigure[]; still: AdviceFigure[] };
+  advice: { gone: AdviceFigure[]; new: AdviceFigure[]; still: AdviceFigure[]; unsure: AdviceFigure[] };
 }
 
 type UsualKey = keyof TowerFigures['usual'];
@@ -199,6 +199,10 @@ function adviceMap(figures: TowerFigures): Map<string, AdviceFigure> {
   return new Map(figures.advice.map((a) => [`${a.kind} ${a.key}`, a]));
 }
 
+function jobsOfNode(side: TowerFigures, key: string): number {
+  return side.nodes.find((n) => n.key === key)?.jobs ?? 0;
+}
+
 /** The jobs that ended before `since` against those that started at or after it, with what changed between them. */
 export function beforeAfter(jobs: TraceJob[], since: number): BeforeAfter {
   const timed = jobs.flatMap((job) => {
@@ -228,16 +232,20 @@ export function beforeAfter(jobs: TraceJob[], since: number): BeforeAfter {
   });
   const beforeAdvice = adviceMap(before);
   const afterAdvice = adviceMap(after);
+  const ranEnough = (key: string) => jobsOfNode(before, key) >= MIN_EARLIER && jobsOfNode(after, key) >= MIN_EARLIER;
+  const advice: BeforeAfter['advice'] = { gone: [], new: [], still: [], unsure: [] };
+  for (const [id, figure] of new Map([...beforeAdvice, ...afterAdvice])) {
+    if (!ranEnough(figure.key)) advice.unsure.push(figure);
+    else if (!afterAdvice.has(id)) advice.gone.push(figure);
+    else if (!beforeAdvice.has(id)) advice.new.push(figure);
+    else advice.still.push(figure);
+  }
   return {
     before,
     after,
     across: timed.length - beforeJobs.length - afterJobs.length,
     rows,
     nodes,
-    advice: {
-      gone: [...beforeAdvice].filter(([id]) => !afterAdvice.has(id)).map(([, a]) => a),
-      new: [...afterAdvice].filter(([id]) => !beforeAdvice.has(id)).map(([, a]) => a),
-      still: [...afterAdvice].filter(([id]) => beforeAdvice.has(id)).map(([, a]) => a),
-    },
+    advice,
   };
 }

@@ -136,12 +136,34 @@ describe('analysis (#588): the figures in text and JSON', () => {
     expect(json.sources[0].comparison.after.jobs).toBe(1);
   });
 
-  it('shows the median cost of a run for each side of a node that changed', { timeout: 30_000 }, async () => {
+  it('lists no node as changed when its share, cost and time are the same on both sides', { timeout: 30_000 }, async () => {
     const { home, tower } = caseFolders();
     await storeJobs(home, threeJobs());
     const r = analysis(home, [tower, '--since', new Date(NOW + 1.5 * DAY).toISOString()]);
-    expect(r.stdout).toContain('lead: before 2 runs, 100% finished, median cost $0.50, median 1 min');
-    expect(r.stdout).toContain('; after 1 run, 100% finished, median cost $0.50, median 1 min');
+    expect(r.stdout).toContain('  Nodes that changed: none\n');
+  });
+
+  it('lists no changed node when two sides have the same figures and a different number of runs', { timeout: 30_000 }, async () => {
+    const { home, tower } = caseFolders();
+    const HOUR = 3_600_000;
+    const twoRuns = (job: string, started: number) => {
+      const row = jobRows('trial-bot', job, started);
+      const runId = `${job}-r2`;
+      const runs = [...row.runs, { ...row.runs[0], id: runId, started: started + 60_000, ended: started + 120_000 }];
+      const call = { id: `${job}-e3`, runId, kind: 'call', name: 'Bash', started: started + 60_000, ended: started + 61_000, status: 'ok', input: 'x' };
+      return { ...row, runs, events: [...row.events, call] };
+    };
+    const before = [0, 1, 2].map((i) => jobRows('trial-bot', `run-${i + 1}`, NOW + i * HOUR));
+    const after = [3, 4, 5].map((i) => twoRuns(`run-${i + 1}`, NOW + i * HOUR));
+    await storeJobs(home, [...before, ...after]);
+    const since = new Date(NOW + 2.5 * HOUR).toISOString();
+    const r = analysis(home, [tower, '--since', since]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('  Nodes that changed: none\n');
+    const json = JSON.parse(analysis(home, [tower, '--since', since, '--json']).stdout);
+    expect(json.sources[0].comparison.nodes).toEqual([
+      expect.objectContaining({ node: 'lead', before: expect.objectContaining({ runs: 3 }), after: expect.objectContaining({ runs: 6 }) }),
+    ]);
   });
 
   it('leaves out the failed calls and the objections of a node that has none', { timeout: 30_000 }, async () => {

@@ -154,18 +154,42 @@ describe('beforeAfter: the jobs before a change beside those after it', () => {
   });
 
   it('lists advice gone before the moment, new after it, and still on both sides', () => {
-    const result = beforeAfter(
-      [
-        cutJob('b1', T0, 'old'),
-        cutJob('b2', T0 + 100 * SEC, 'build'),
-        cutJob('a1', SINCE, 'build'),
-        cutJob('a2', SINCE + 100 * SEC, 'fresh'),
-      ],
-      SINCE,
+    const jobWith = (id: string, start: number, outcomes: [string, string][]) =>
+      jobOf(
+        id,
+        outcomes.flatMap(([node, outcome]) => [
+          runEvent(`${id}${node}a`, start, start + 10 * SEC, { node, outcome }),
+          runEvent(`${id}${node}b`, start + 10 * SEC, start + 20 * SEC, { node, outcome }),
+        ]),
+      );
+    const before = [0, 1, 2].map((i) =>
+      jobWith(`b${i}`, T0 + i * 100 * SEC, [['old', 'truncated-answer'], ['fresh', 'finish'], ['build', 'truncated-answer']]),
     );
+    const after = [0, 1, 2].map((i) =>
+      jobWith(`a${i}`, SINCE + i * 100 * SEC, [['old', 'finish'], ['fresh', 'truncated-answer'], ['build', 'truncated-answer']]),
+    );
+    const result = beforeAfter([...before, ...after], SINCE);
     expect(result.advice.gone.map((a) => a.node)).toEqual(['old']);
     expect(result.advice.new.map((a) => a.node)).toEqual(['fresh']);
     expect(result.advice.still.map((a) => [a.node, a.kind])).toEqual([['build', 'cut']]);
+    expect(result.advice.unsure).toEqual([]);
+  });
+
+  it('lists advice of a node that ran in fewer than three jobs on a side as unsure, not gone', () => {
+    const result = beforeAfter([cutJob('b1', T0, 'build'), cutJob('b2', T0 + 100 * SEC, 'build'), cutJob('b3', T0 + 200 * SEC, 'build')], SINCE);
+    expect(result.advice.gone).toEqual([]);
+    expect(result.advice.new).toEqual([]);
+    expect(result.advice.still).toEqual([]);
+    expect(result.advice.unsure.map((a) => [a.node, a.kind])).toEqual([['build', 'cut']]);
+  });
+
+  it('lists the advice of a renamed node as unsure on both sides, neither gone nor new', () => {
+    const before = [0, 1, 2].map((i) => cutJob(`b${i}`, T0 + i * 100 * SEC, 'old'));
+    const after = [0, 1, 2].map((i) => cutJob(`a${i}`, SINCE + i * 100 * SEC, 'fresh'));
+    const result = beforeAfter([...before, ...after], SINCE);
+    expect(result.advice.gone).toEqual([]);
+    expect(result.advice.new).toEqual([]);
+    expect(result.advice.unsure.map((a) => a.node)).toEqual(['old', 'fresh']);
   });
 
   it('gives a word when the usual cost is zero and the cost now is not', () => {

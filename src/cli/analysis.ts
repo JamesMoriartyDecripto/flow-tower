@@ -73,8 +73,7 @@ function lastOf(text: string | undefined): number {
   return n;
 }
 
-/** Midnight on the local clock of a `YYYY-MM-DD` date, or NaN when the calendar has no such day. */
-function localMidnight(text: string): number {
+function localMidnightOfDate(text: string): number {
   const [y, m, d] = text.split('-').map(Number);
   const at = new Date(y, m - 1, d);
   return at.getMonth() === m - 1 && at.getDate() === d ? at.getTime() : NaN;
@@ -82,7 +81,7 @@ function localMidnight(text: string): number {
 
 function sinceOf(text: string | undefined): number | undefined {
   if (text === undefined) return undefined;
-  const at = DATE_ONLY.test(text) ? localMidnight(text) : Date.parse(text);
+  const at = DATE_ONLY.test(text) ? localMidnightOfDate(text) : Date.parse(text);
   if (Number.isNaN(at)) refuse(`--since takes a date that Date.parse reads, not "${text}"`);
   return at;
 }
@@ -175,8 +174,14 @@ function figureText(row: FigureRow): string {
   return `${row.name}: before ${shown(row.before, read)}, after ${shown(row.after, read)}, ${row.word ?? 'too few jobs to compare'}`;
 }
 
+function sameSide(a: NodeSide | undefined, b: NodeSide | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.finished === b.finished && a.medianCost === b.medianCost && a.medianMs === b.medianMs && a.failedShare === b.failedShare;
+}
+
 function comparisonText(c: BeforeAfter, since: number): string[] {
-  const changed = c.nodes.filter((n) => JSON.stringify(n.before) !== JSON.stringify(n.after));
+  const changed = c.nodes.filter((n) => !sameSide(n.before, n.after));
+  const unsure = c.advice.unsure.length > 0 ? section('Advice with too few jobs to compare', c.advice.unsure.map(adviceLine)) : [];
   return [
     `  Since ${clock(since)}: ${countOf(c.before.jobs, 'job', 'jobs')} before, ${countOf(c.after.jobs, 'job', 'jobs')} after`,
     ...section('Figures', c.rows.map(figureText)),
@@ -184,6 +189,7 @@ function comparisonText(c: BeforeAfter, since: number): string[] {
     ...section('Advice gone', c.advice.gone.map(adviceLine)),
     ...section('Advice new', c.advice.new.map(adviceLine)),
     ...section('Advice still', c.advice.still.map(adviceLine)),
+    ...unsure,
   ];
 }
 
