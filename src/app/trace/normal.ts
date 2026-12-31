@@ -3,7 +3,9 @@ import { belongs } from './scope.ts';
 import { duration, usd } from './time.ts';
 import { countOf } from './words.ts';
 
-const MIN_EARLIER = 3;
+export const MIN_EARLIER = 3;
+export const LOW_RATIO = 0.67;
+export const HIGH_RATIO = 1.5;
 
 export type UsualWord = 'as usual' | 'less than usual' | 'more than usual';
 
@@ -43,10 +45,10 @@ export function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function judge(now: number, usual: number): { ratio: number | undefined; word: UsualWord } {
+export function judge(now: number, usual: number): { ratio: number | undefined; word: UsualWord } {
   if (usual === 0) return { ratio: undefined, word: now === 0 ? 'as usual' : 'more than usual' };
   const ratio = now / usual;
-  const word = ratio < 0.67 ? 'less than usual' : ratio > 1.5 ? 'more than usual' : 'as usual';
+  const word = ratio < LOW_RATIO ? 'less than usual' : ratio > HIGH_RATIO ? 'more than usual' : 'as usual';
   return { ratio, word };
 }
 

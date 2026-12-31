@@ -1,10 +1,11 @@
 import type { TraceEvent, TraceJob } from '../../core/trace.ts';
-import { median } from './normal.ts';
+import { MIN_EARLIER, judge as usualJudge, median, type UsualWord } from './normal.ts';
 import { judge, type Judged } from './judge.ts';
 import { nodeRows, proposals, type NodeRow, type ProposalKind } from './nodeRows.ts';
 import { costOf, span, withRun } from './stats.ts';
 
 export interface NodeFigure {
+  key: string;
   node?: string;
   agent: string;
   models: string[];
@@ -13,6 +14,7 @@ export interface NodeFigure {
   finished: number;
   cost?: number;
   costUnknown: number;
+  medianCost?: number;
   medianMs: number;
   tools: number;
   failedTools: number;
@@ -23,6 +25,7 @@ export interface NodeFigure {
 }
 
 export interface AdviceFigure {
+  key: string;
   node?: string;
   agent: string;
   kind: ProposalKind;
@@ -86,7 +89,7 @@ export function towerFigures(jobs: TraceJob[]): TowerFigures {
       const id = `${p.kind} ${p.row.key}`;
       const line = advice.get(id);
       if (line) line.jobs++;
-      else advice.set(id, { node: p.row.node, agent: p.row.agent, kind: p.kind, look: p.look, jobs: 1 });
+      else advice.set(id, { key: p.row.key, node: p.row.node, agent: p.row.agent, kind: p.kind, look: p.look, jobs: 1 });
     }
   }
   return {
@@ -101,6 +104,7 @@ export function towerFigures(jobs: TraceJob[]): TowerFigures {
       finished: medianOf(knownOf(facts.map((f) => f.finished))),
     },
     nodes: nodeRows(all).map((row) => ({
+      key: row.key,
       node: row.node,
       agent: row.agent,
       models: row.models,
@@ -109,6 +113,7 @@ export function towerFigures(jobs: TraceJob[]): TowerFigures {
       finished: row.finished,
       cost: row.cost.known,
       costUnknown: row.cost.unknown,
+      medianCost: medianOf(withRun(row.events).flatMap((e) => e.run.cost ?? [])),
       medianMs: median(row.events.map((e) => e.end - e.start)),
       tools: row.tools,
       failedTools: row.failedTools,
@@ -118,5 +123,122 @@ export function towerFigures(jobs: TraceJob[]): TowerFigures {
       undecided: row.undecided,
     })),
     advice: [...advice.values()].sort((a, b) => b.jobs - a.jobs),
+  };
+}
+
+export type Word = 'less' | 'more' | 'about the same';
+
+export interface FigureRow {
+  name: string;
+  before?: number;
+  after?: number;
+  word?: Word;
+}
+
+export interface NodeSide {
+  runs: number;
+  finished: number;
+  medianCost?: number;
+  medianMs: number;
+  failedShare?: number;
+}
+
+export interface NodeCompare {
+  node?: string;
+  agent: string;
+  before?: NodeSide;
+  after?: NodeSide;
+}
+
+export interface BeforeAfter {
+  before: TowerFigures;
+  after: TowerFigures;
+  across: number;
+  rows: FigureRow[];
+  nodes: NodeCompare[];
+  advice: { gone: AdviceFigure[]; new: AdviceFigure[]; still: AdviceFigure[] };
+}
+
+type UsualKey = keyof TowerFigures['usual'];
+
+const USUAL: { key: UsualKey; name: string }[] = [
+  { key: 'durationMs', name: 'Start to end' },
+  { key: 'cost', name: 'Cost' },
+  { key: 'runs', name: 'Runs' },
+  { key: 'finished', name: 'Finished' },
+];
+
+const WORDS: Record<UsualWord, Word> = {
+  'less than usual': 'less',
+  'more than usual': 'more',
+  'as usual': 'about the same',
+};
+
+/** How many jobs of one side have each usual figure, as `towerFigures` medians them. */
+function countsOf(side: TraceJob[]): Record<UsualKey, number> {
+  const facts = side.map(factsOf);
+  return {
+    durationMs: facts.length,
+    cost: facts.filter((f) => f.cost !== undefined).length,
+    runs: facts.length,
+    finished: facts.filter((f) => f.finished !== undefined).length,
+  };
+}
+
+function sideOf(node: NodeFigure | undefined): NodeSide | undefined {
+  if (node === undefined) return undefined;
+  return {
+    runs: node.runs,
+    finished: node.finished / node.runs,
+    medianCost: node.medianCost,
+    medianMs: node.medianMs,
+    failedShare: node.tools > 0 ? node.failedTools / node.tools : undefined,
+  };
+}
+
+function adviceMap(figures: TowerFigures): Map<string, AdviceFigure> {
+  return new Map(figures.advice.map((a) => [`${a.kind} ${a.key}`, a]));
+}
+
+/** The jobs that ended before `since` against those that started at or after it, with what changed between them. */
+export function beforeAfter(jobs: TraceJob[], since: number): BeforeAfter {
+  const timed = jobs.flatMap((job) => {
+    const events = job.phases.flatMap((p) => p.events);
+    if (events.length === 0) return [];
+    return [{ job, start: Math.min(...events.map((e) => e.start)), end: Math.max(...events.map((e) => e.end)) }];
+  });
+  const beforeJobs = timed.filter((t) => t.end < since).map((t) => t.job);
+  const afterJobs = timed.filter((t) => t.start >= since).map((t) => t.job);
+  const before = towerFigures(beforeJobs);
+  const after = towerFigures(afterJobs);
+  const countB = countsOf(beforeJobs);
+  const countA = countsOf(afterJobs);
+  const rows = USUAL.map(({ key, name }): FigureRow => {
+    const row: FigureRow = { name, before: before.usual[key], after: after.usual[key] };
+    if (countB[key] < MIN_EARLIER || countA[key] < MIN_EARLIER) return row;
+    const { word } = usualJudge(row.after ?? 0, row.before ?? 0);
+    return { ...row, word: WORDS[word] };
+  });
+  const beforeNodes = new Map(before.nodes.map((n) => [n.key, n]));
+  const afterNodes = new Map(after.nodes.map((n) => [n.key, n]));
+  const nodes = [...new Set([...beforeNodes.keys(), ...afterNodes.keys()])].flatMap((key) => {
+    const b = beforeNodes.get(key);
+    const a = afterNodes.get(key);
+    const own = b ?? a;
+    return own ? [{ node: own.node, agent: own.agent, before: sideOf(b), after: sideOf(a) }] : [];
+  });
+  const beforeAdvice = adviceMap(before);
+  const afterAdvice = adviceMap(after);
+  return {
+    before,
+    after,
+    across: timed.length - beforeJobs.length - afterJobs.length,
+    rows,
+    nodes,
+    advice: {
+      gone: [...beforeAdvice].filter(([id]) => !afterAdvice.has(id)).map(([, a]) => a),
+      new: [...afterAdvice].filter(([id]) => !beforeAdvice.has(id)).map(([, a]) => a),
+      still: [...afterAdvice].filter(([id]) => beforeAdvice.has(id)).map(([, a]) => a),
+    },
   };
 }

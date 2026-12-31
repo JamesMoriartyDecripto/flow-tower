@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { TraceEvent, TraceJob, TraceRun } from '../src/core/trace';
-import { towerFigures } from '../src/app/trace/towerFigures';
+import { beforeAfter, towerFigures } from '../src/app/trace/towerFigures';
 
 const ROOT = join(import.meta.dirname, '..');
 const T0 = Date.UTC(2025, 2, 4, 9, 30);
@@ -95,5 +95,90 @@ describe('towerFigures: the figures of all the jobs of one tower', () => {
     );
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
+  });
+});
+
+function plainJob(id: string, start: number, cost: number, node = 'build'): TraceJob {
+  return jobOf(id, [runEvent(id, start, start + 10 * SEC, { node, cost })]);
+}
+
+function cutJob(id: string, start: number, node: string): TraceJob {
+  return jobOf(id, [
+    runEvent(`${id}a`, start, start + 10 * SEC, { node, outcome: 'truncated-answer' }),
+    runEvent(`${id}b`, start + 10 * SEC, start + 20 * SEC, { node, outcome: 'truncated-answer' }),
+  ]);
+}
+
+const SINCE = T0 + 1000 * SEC;
+
+describe('beforeAfter: the jobs before a change beside those after it', () => {
+  it('gives a word per usual figure when each side has three jobs', () => {
+    const before = [plainJob('b1', T0, 0.1), plainJob('b2', T0 + 100 * SEC, 0.1), plainJob('b3', T0 + 200 * SEC, 0.1)];
+    const after = [plainJob('a1', SINCE, 0.5), plainJob('a2', SINCE + 100 * SEC, 0.5), plainJob('a3', SINCE + 200 * SEC, 0.5)];
+    const result = beforeAfter([...before, ...after], SINCE);
+    expect(result.before.jobs).toBe(3);
+    expect(result.after.jobs).toBe(3);
+    expect(result.across).toBe(0);
+    expect(result.rows.find((r) => r.name === 'Cost')).toMatchObject({ before: 0.1, after: 0.5, word: 'more' });
+    expect(result.rows.find((r) => r.name === 'Start to end')).toMatchObject({ before: 10 * SEC, after: 10 * SEC, word: 'about the same' });
+  });
+
+  it('gives no word to a figure when one side has fewer than three jobs', () => {
+    const before = [plainJob('b1', T0, 0.1), plainJob('b2', T0 + 100 * SEC, 0.1), plainJob('b3', T0 + 200 * SEC, 0.1)];
+    const after = [plainJob('a1', SINCE, 0.5), plainJob('a2', SINCE + 100 * SEC, 0.5)];
+    const result = beforeAfter([...before, ...after], SINCE);
+    const cost = result.rows.find((r) => r.name === 'Cost');
+    expect(cost).toMatchObject({ before: 0.1, after: 0.5 });
+    expect(cost?.word).toBeUndefined();
+  });
+
+  it('counts a job that runs over the moment in neither side', () => {
+    const before = [plainJob('b1', T0, 0.1), plainJob('b2', T0 + 100 * SEC, 0.1), plainJob('b3', T0 + 200 * SEC, 0.1)];
+    const after = [plainJob('a1', SINCE + 100 * SEC, 0.1), plainJob('a2', SINCE + 200 * SEC, 0.1), plainJob('a3', SINCE + 300 * SEC, 0.1)];
+    const over = jobOf('over', [runEvent('over', SINCE - 5 * SEC, SINCE + 5 * SEC, { node: 'build', cost: 0.1 })]);
+    const result = beforeAfter([...before, ...after, over], SINCE);
+    expect(result.across).toBe(1);
+    expect(result.before.jobs).toBe(3);
+    expect(result.after.jobs).toBe(3);
+  });
+
+  it('shows a node that only ran before the moment with no after side', () => {
+    const lint = jobOf('l', [runEvent('l', T0, T0 + 10 * SEC, { node: 'lint', cost: 0 })]);
+    const before = [lint, plainJob('b2', T0 + 100 * SEC, 0.1), plainJob('b3', T0 + 200 * SEC, 0.1)];
+    const after = [plainJob('a1', SINCE, 0.1)];
+    const result = beforeAfter([...before, ...after], SINCE);
+    const gone = result.nodes.find((n) => n.node === 'lint');
+    expect(gone).toMatchObject({ agent: 'developer', before: { runs: 1, finished: 1 } });
+    expect(gone?.after).toBeUndefined();
+    expect(result.nodes.find((n) => n.node === 'build')).toMatchObject({ before: { runs: 2 }, after: { runs: 1 } });
+  });
+
+  it('lists advice gone before the moment, new after it, and still on both sides', () => {
+    const result = beforeAfter(
+      [
+        cutJob('b1', T0, 'old'),
+        cutJob('b2', T0 + 100 * SEC, 'build'),
+        cutJob('a1', SINCE, 'build'),
+        cutJob('a2', SINCE + 100 * SEC, 'fresh'),
+      ],
+      SINCE,
+    );
+    expect(result.advice.gone.map((a) => a.node)).toEqual(['old']);
+    expect(result.advice.new.map((a) => a.node)).toEqual(['fresh']);
+    expect(result.advice.still.map((a) => [a.node, a.kind])).toEqual([['build', 'cut']]);
+  });
+
+  it('gives a word when the usual cost is zero and the cost now is not', () => {
+    const before = [plainJob('z1', T0, 0), plainJob('z2', T0 + 100 * SEC, 0), plainJob('z3', T0 + 200 * SEC, 0)];
+    const after = [plainJob('a1', SINCE, 0.5), plainJob('a2', SINCE + 100 * SEC, 0.5), plainJob('a3', SINCE + 200 * SEC, 0.5)];
+    const result = beforeAfter([...before, ...after], SINCE);
+    expect(result.rows.find((r) => r.name === 'Cost')).toMatchObject({ before: 0, word: 'more' });
+  });
+
+  it('gives no more or less when the cost is zero on both sides', () => {
+    const before = [plainJob('z1', T0, 0), plainJob('z2', T0 + 100 * SEC, 0), plainJob('z3', T0 + 200 * SEC, 0)];
+    const after = [plainJob('a1', SINCE, 0), plainJob('a2', SINCE + 100 * SEC, 0), plainJob('a3', SINCE + 200 * SEC, 0)];
+    const result = beforeAfter([...before, ...after], SINCE);
+    expect(result.rows.find((r) => r.name === 'Cost')?.word).toBe('about the same');
   });
 });
