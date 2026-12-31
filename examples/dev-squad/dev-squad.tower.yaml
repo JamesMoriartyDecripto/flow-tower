@@ -454,7 +454,7 @@ layers:
         type: tool
         label: flow-tower record
         description: "#588. Writes the jobs of any other tower in the same records: from the log Claude Code keeps of a session, or from the rows of a system that knows its own runs. A job recorded again is replaced, not doubled."
-        meta: { claude_code: "One job per session, one run per turn and per subagent, tied to the node the tower gives that agent", missing: "What the log does not hold, such as the cost, stays empty and is never estimated", refused: "With tracing off, and for the squad's own rows" }
+        meta: { claude_code: "One job per session, one run per turn and per subagent, tied to the node the tower gives that agent", missing: "What the log does not hold, such as the cost, stays empty and is never estimated", outcome: "How the job ended, when the person or the system says it: a report delivered, a case closed", refused: "With tracing off, and for the squad's own rows" }
         files: [README.md]
       - id: decide
         runtime: laptop
@@ -473,7 +473,7 @@ layers:
         type: output
         label: Trace and Analysis
         description: "#525. Two workspaces of the viewer beside Tower, for the jobs of the tower on screen (#530). Trace replays one job on a time bar (#532). Analysis says by fixed rules whether it worked and what to improve (#534), then draws a board of charts, each in the form its question needs: time and waits, money, cut answers, reviews, files, runs, tools, models (#551)."
-        meta: { jobs: "Those that name the tower on screen or one it is nested in. The same tower in another project is listed apart; a tower with no job says so." }
+        meta: { jobs: "Those that name the tower on screen or one it is nested in. The same tower in another project is listed apart; a tower with no job says so.", phases: "#588. Plan, work and review come from the stage of each node in the tower, never from the name of an agent; a run that gave a verdict is a review", ending: "#588. The outcome a job records for itself, a merge, a gate, or the last checks and reviews", waits: "#588. Time spent waiting for a person's next request is not called a delay to cut" }
         files: [README.md]
       - id: trace_file
         runtime: laptop
@@ -493,7 +493,7 @@ layers:
       - "tracing -> record [data]: on"
       - "record -> runs_db [data]: whole jobs, replaced"
       - "runs_db -> trace_route [data]: rows, texts on request"
-      - "trace_route -> trace_view [data]: one job"
+      - "trace_route -> trace_view [data]: one job, staged by its tower"
       - "trace_view -> trace_file [data]: saved by hand"
       - "trace_file -> trace_view [data]: opened from a teammate"
       - "trace_view -> trace_pdf [data]: the view on screen"
