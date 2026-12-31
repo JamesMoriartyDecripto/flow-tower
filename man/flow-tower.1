@@ -22,6 +22,7 @@ Commands
   Agents
     emit           send one event to the running server
     record         keep the runs of a tower for Trace and Analysis
+    analysis       what went well and badly in the recorded jobs of a tower
     hooks          wire coding agents to send events here
   Hub
     connect        make this machine a satellite of a hub
@@ -264,6 +265,23 @@ flow-tower record
     --delivered <what>  the job delivered this: what it did, in a line
     --failed <why>      the job did not work: why, in a line
     <file.json|->       the rows to keep, from a file or from stdin with -
+
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/trace.md
+
+flow-tower analysis
+  Agents: what went well and badly in the recorded jobs of a tower
+
+  usage: flow-tower analysis <tower> [--since <date>] [--last <n>] [--json]
+
+  Examples
+    flow-tower analysis dev-squad
+    flow-tower analysis dev-squad --since 2026-10-01 --json
+
+  Parameters
+    <tower>         the tower: a path or a name
+    --since <date>  compare the jobs before and after this date
+    --last <n>      the most recent jobs of each source, from 1 to 500 (default 20)
+    --json          print the figures as JSON
 
   Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/trace.md
 
