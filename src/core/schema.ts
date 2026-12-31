@@ -33,6 +33,8 @@ export const PER = ['call', 'run', 'session', 'item', 'copy', 'day', 'week', 'mo
 export const CREDENTIALS = ['service', 'author', 'user'] as const;
 /** What running a step changes, after OpenAI's tool risk rating (read-only or write, reversibility). */
 export const EFFECTS = ['read', 'reversible', 'irreversible'] as const;
+/** Which part of a job a run belongs to: planning, the work itself, or the review of it. */
+export const STAGES = ['plan', 'work', 'review'] as const;
 export const NETWORK = ['none', 'allowlist', 'open'] as const;
 
 const id = z.string().regex(/^[A-Za-z0-9_-]+$/, 'ids may only contain letters, digits, "_" and "-"');
@@ -190,6 +192,7 @@ const ops = {
   decision: DecisionSchema.optional().describe('Typed output of a decision (decision models).'),
   credentials: z.enum(CREDENTIALS).optional().describe('Whose credentials the tools use: a service account, the author, or the end user.'),
   effect: z.enum(EFFECTS).optional().describe('What running it changes: read (nothing), reversible (a draft, a paused ad, a change a person can undo), irreversible (a send, a payment, a publish, a delete).'),
+  stage: z.enum(STAGES).optional().describe('Which part of a job its runs are, for Trace and Analysis: plan (before the work), work, review (it checks the work). Without it: review when the node\'s role is a review, else work.'),
   model_varies: z.string().optional().describe('Why no model is pinned: it is chosen at run time by design, e.g. "benchmark candidate", "verifier from another family", "the user\'s own session".'),
   sandbox: SandboxSchema.optional(),
 };

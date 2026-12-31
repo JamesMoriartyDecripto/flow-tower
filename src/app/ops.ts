@@ -97,6 +97,7 @@ export function opsRows(ops: OpsDef): Record<string, string | undefined> {
       r.previous && `(from ${r.previous})`])], ' · '),
     credentials: show(ops.credentials),
     effect: show(ops.effect),
+    stage: show(ops.stage),
     'model varies': ops.model_varies,
     sandbox: s && join([s.network && `network ${s.network}`, s.allow?.length && s.allow.join(', '), s.filesystem && `fs ${s.filesystem}`, s.description && `— ${s.description}`], ' · '),
   };
