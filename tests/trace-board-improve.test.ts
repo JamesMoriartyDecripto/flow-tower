@@ -180,6 +180,21 @@ describe('headline', () => {
     expect(headline(job, undefined)).toMatchObject({ word: 'Delivered', tone: 'good', line: 'Parser fixed.' });
   });
 
+  it('says where the note of a recorded outcome comes from: the job itself, not a check or a review', () => {
+    const job: TraceJob = { id: 'h6', source: 'claude-code', phases: [phase('Work', 'work', [event('o', 0, 1, { kind: 'outcome', title: 'Parser fixed' })])] };
+    expect(headline(job, undefined)).toMatchObject({
+      word: 'Delivered',
+      note: "This is what the job says about itself. Nobody's own trial of the result is recorded.",
+    });
+  });
+
+  it('says the checks and the reviews are the source of a Checks passed note', () => {
+    expect(headline(approved(), undefined)).toMatchObject({
+      word: 'Checks passed',
+      note: "This is what the checks and the reviews say. Nobody's own trial of the result is recorded.",
+    });
+  });
+
   it('says Ready to merge when the gate passed and no merge is recorded', () => {
     const job: TraceJob = { id: 'h4', source: 'squad', phases: [phase('Gate', 'work', [event('g', 0, 1, { kind: 'gate' })])] };
     expect(headline(job, undefined)).toMatchObject({
