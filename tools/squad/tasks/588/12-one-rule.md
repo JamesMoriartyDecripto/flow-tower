@@ -15,5 +15,7 @@ Why (#588): `replaceJobs` also deletes by run id and event id in the same source
 2. src/cli/record.ts: `recordClaude` saves with `anyProject: true`, because a session id is unique; `recordRows` does not.
 3. src/core/claude-log.ts: a prompt line whose text is empty or only spaces opens no turn and is not added to one.
 4. Tests. The case "recorded under another project replaces" now passes `anyProject: true`, and also shows that an event the new recording does not have is gone. New: without the option the same job name and run id under another project throws, and the first job is as it was; through the command, two `record rows` files with the same job and ids and another project: the second exits 1 and the first job is still there. In tests/claude-log.test.ts: a user line with an empty text opens no turn.
+5. Points 1 to 4 are already in the working tree: keep that work, read it, and finish what is missing.
+6. src/cli/record.ts, `towerIn`: a tower that has an issue of level `error` (`tower.issues`, as src/cli/validate.ts reads them) is refused: `<file>: <message of the first error>; run flow-tower validate`, exit 1, nothing written. A broken file is loaded today under its file name, and its job would never be found again. Append a case with the text `name: [broken` to tests/record-cli.test.ts.
 
 Files: tools/squad/trace-store.mjs, src/cli/record.ts, src/core/claude-log.ts, tests/squad-trace-store.test.ts, tests/record-cli.test.ts, tests/claude-log.test.ts
