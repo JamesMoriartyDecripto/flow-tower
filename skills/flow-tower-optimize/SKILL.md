@@ -42,11 +42,11 @@ wired to live events when its nodes light up in the app while the system runs, o
 shows events for it; then add measured cost and latency per node (`history export`). Otherwise say every effect
 below is estimated.
 
-For a system run by the dev squad, look for recorded jobs too: when the tower shows the tabs **Trace** and
+Look for recorded jobs too, whatever runs the tower: when the tower shows the tabs **Trace** and
 **Analysis**, ask the user to open Analysis on a few recent jobs and use its figures as measured evidence (runs that
 failed or went round again, objections that came back, cost and time per node, context of each run), with the number of
-jobs they come from. No tabs: offer to turn the recording on, set up in the
-[squad skill](../flow-tower-squad/SKILL.md), and go on without it.
+jobs they come from. No tabs: offer to record some runs with the
+[trace skill](../flow-tower-trace/SKILL.md), and go on without it.
 
 ## 3 · Structure audit
 

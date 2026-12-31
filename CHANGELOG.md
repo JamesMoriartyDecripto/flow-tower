@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+
+- Any tower can record how it ran, not only the dev squad (#588). `flow-tower record claude-code <session.jsonl> --tower <tower>` reads the log Claude Code keeps of a session, past ones included, with its subagents, and ties each run to its node; `flow-tower record rows <file>` takes the runs of any other system. A job recorded again is replaced. The cost of a Claude Code session is not in its log, so it stays empty.
+- The skill `flow-tower-trace`: turn the recording on, tie the runs to a tower, check them, read them, improve the tower (#588).
+
 ## [0.25.0] - 2026-12-30
 
 ### Added

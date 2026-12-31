@@ -4,9 +4,51 @@ Two workspaces beside the classic tower. **Trace** shows what one recorded job d
 
 ## Turn it on
 
-Recording is off by default. Set `"tracing": true` in `config.json` of the user folder (`~/.config/flow-tower`, or `FLOW_TOWER_HOME`). From then on each run of the [dev squad](../tools/squad/README.md#run-records-off-by-default) writes to `runs.db` in the same folder. The tabs **Tower · Trace · Analysis** appear in the top bar once a job is recorded, or once a timeline file is open (Settings › Open a timeline file).
+They work for every tower. **Tower** is how it is made, **Trace** how it ran, **Analysis** what to improve in it and in its code.
 
-A job is all the runs of one source, project and issue. Each record names its tower: for the dev squad the `tower` of `squad.json`, or `SQUAD_TOWER` when it is set. The tables are neutral, so another system can write its own rows (see the [table list](../tools/squad/README.md#run-records-off-by-default)).
+Recording is off by default. Set `"tracing": true` in `config.json` of the user folder (`~/.config/flow-tower`, or `FLOW_TOWER_HOME`). The runs then go to `runs.db` in the same folder. The tabs **Tower · Trace · Analysis** appear in the top bar once a job is recorded, or once a timeline file is open (Settings › Open a timeline file).
+
+A job is all the runs of one source, project and task. Each record names its tower. The [flow-tower-trace skill](../skills/flow-tower-trace/SKILL.md) guides the whole setup.
+
+| What runs the tower | How its runs are recorded |
+|---|---|
+| The [dev squad](../tools/squad/README.md#run-records-off-by-default) | By itself, at every run, under the `tower` of `squad.json`, or `SQUAD_TOWER` when it is set |
+| Claude Code | `flow-tower record claude-code <session.jsonl> --tower <tower>` |
+| Any other system | `flow-tower record rows <file.json>` |
+
+A job recorded again replaces the one before: nothing is doubled.
+
+### Record a Claude Code session
+
+Claude Code keeps the log of each session in `~/.claude/projects/<project folder, with dashes>/<session>.jsonl`, and the command reads it with the logs of its subagents. No server and no hooks are needed, and past sessions work too.
+
+- **One session is one job**: a run for each turn of the main agent, called `main`, and for each subagent, with its prompt, its requests, its tool calls and its report.
+- **The node** of a run is the first one in the tower that matches its agent, by the same rules as the live events (`match: ["agent:main"]`, or the node's id, label or agent). The command names the agents that have none: they are in Trace, without **Show in the tower**.
+- **The cost is not in that log**, so it stays empty. So do checks and reviews: Analysis says that how the job ended is not recorded.
+- **Texts older than 14 days** are deleted the next time something is recorded: an old session keeps its events and figures, without its prompts and results.
+- The format of the log is Claude Code's own and can change: lines the command does not know are skipped.
+
+### Record your own system
+
+`flow-tower record rows <file.json>`, or `-` to read from stdin. The whole file is checked before anything is written.
+
+```json
+{ "jobs": [ {
+  "source": "my-agent", "project": "my-project", "tower": "My tower", "job": "case-12",
+  "runs": [ { "id": "case-12/1", "agent": "researcher", "node": "work.researcher", "phase": "search", "model": "model-a",
+              "started": 1893492000000, "ended": 1893492060000, "outcome": "finish", "cost": 0.02 } ],
+  "events": [ { "id": "case-12/1#0", "runId": "case-12/1", "kind": "tool", "name": "save_file", "status": "ok",
+                "started": 1893492010000, "ended": 1893492011000, "data": { "target": "report.md", "tone": "edit" } } ]
+} ] }
+```
+
+| Row | Fields |
+|---|---|
+| job | `source` (the system), `job` and `tower` (the `name` of the tower); `project` can be left out |
+| run | `id`, `agent`, `started`; and when known `node` (`layer.node`), `phase`, `model`, `parentId`, `ended`, `outcome`, `mode`, `cost` in dollars, `promptTokens`, `cachedTokens`, `outputTokens` |
+| event | `id`, `kind`, `started`, `ended`; and when known `runId`, `name`, `status` (`ok` or `error`), `data`, `input`, `output` |
+
+Times are milliseconds. An `id` is unique in the whole store: start it with the job. `outcome` is `finish` for a run that ended well; any other word shows it as failed, and a run without an end counts as failed after an hour. The kinds are `input`, `call` (a model request), `tool`, `report`, `finding`, `check`, `commit`, `gate`, `decision`, and `issue` with `data.title` for the title of the job. A tool that changes files says `"tone": "edit"`, one that checks says `"check"`. Leave out what you do not know. The source `dev-squad` belongs to the squad and is refused.
 
 ## Which jobs you see
 
@@ -107,6 +149,7 @@ An opened file is treated as untrusted: size limits before and after unpacking, 
 
 ## When something is missing
 
+- **No node in the tower for an agent**: give a node `match: ["agent:<name>"]` and record the session again.
 - **No tabs**: nothing is recorded yet, `tracing` is off, or Node is older than 22.13 (no `node:sqlite`).
 - **"This one is gone"** under Raw: the text passed its 14 days. The event stays.
 - **"Rebuilt from logs"**: the job was imported from older logs, so single calls have no time and long results are cut.

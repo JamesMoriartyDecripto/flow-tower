@@ -454,7 +454,7 @@ machine only: nothing is sent to a hub, and nothing goes in the repository.
 | `events` | one thing that happened, with start and end: `input`, `call` (a model request), `tool`, `report`, `finding`, `check`, `commit`, `gate`, `decision` |
 | `texts` | one distinct long text (a prompt, an answer, a tool result), stored once and pointed to by the events |
 
-The words are not the squad's, so another system can write the same rows under its own `source`.
+The words are not the squad's, so another system can write the same rows under its own `source`. In a machine with Flow Tower it does so with `flow-tower record`.
 
 What became of each objection is recorded by hand, or by the unattended lead for its own runs:
 
