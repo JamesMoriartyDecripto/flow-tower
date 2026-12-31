@@ -28,6 +28,8 @@ Which file implements each `flow-tower` command: serve, connect, validate, copy,
 | `src/cli/share.ts` | `flow-tower share <dir> [--files] [--name]`, `share --list`, `unshare <name|dir> [--force]` (#164): uploads or removes a tower folder on the hub and records it in the config's `shares`, which the share sync keeps fresh |
 | `src/cli/token.ts` | `flow-tower token add|list|revoke|pause|resume` (#83) over `src/server/tokens.ts`, run with Node type stripping |
 | `src/cli/record.ts` | `flow-tower record claude-code\|rows` (#588): writes whole jobs in `runs.db` with `replaceJobs` of `tools/squad/trace-store.mjs` (kept there because `squad init` copies that folder). `src/core/claude-log.ts` reads a session log as turns, `src/core/claude-job.ts` makes the rows and finds each run's node with `eventMatches` |
+| `src/cli/analysis.ts` | `flow-tower analysis <tower>` (#588): reads `runs.db` read-only, builds each job with the stages of the tower and prints the figures of `src/app/trace/towerFigures.ts`, by the rules of Analysis; `--since` compares two sides |
+| `src/cli/tower-arg.ts` | The tower named on the command line, a path or a name, for `record` and `analysis` |
 | `src/cli/history.ts` | `flow-tower history export|delete|info` (#84): reads and erases the local SQLite history, allow-listed columns only |
 | `src/cli/audit.ts` | `flow-tower audit <tower|dir> [--json]` (#173): inventory, findings, model-fit table |
 | `src/cli/report.ts` | `flow-tower report <type> <input> [--source] [--drafts] [--html] [--out] [--list]` (#174): builds, checks, prints with Chromium; `tower-documentation` runs `export` |

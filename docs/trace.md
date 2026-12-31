@@ -112,6 +112,20 @@ The page follows the range, the hidden roles and the search of the time bar, exc
 - **It is printed by this server**, for this machine only and one PDF at a time. It needs the browser of `npx playwright install chromium`; without one, **Print view** opens the same pages with the browser's print dialog.
 - **A job opened from a `.tower` file** always uses the print dialog, in a new tab. It passes from tab to tab inside the browser, and the server gets nothing.
 
+## All the jobs of a tower, from the terminal
+
+Analysis shows one job. `flow-tower analysis <tower>` reads all of them by the same rules, for a person at a terminal or an agent that has to improve the tower:
+
+```bash
+flow-tower analysis dev-squad                       # the last 20 jobs of each source
+flow-tower analysis dev-squad --last 100 --json
+flow-tower analysis dev-squad --since 2026-12-18    # the jobs before that day beside those after it
+```
+
+For each source it gives how the jobs ended, the usual time, cost and runs, one line for each node, and the advice of Analysis with the number of jobs it comes back in. With `--since` it adds what changed: the usual figures, the nodes, and the advice that is gone, new or still there. A job that ran across that moment is on neither side. With fewer than three jobs on a side the figures are shown without a word on them, and the words are only *less*, *more* and *about the same*: whether that is better is for you to say.
+
+It only reads, also with the recording off, and prints no prompt, answer, title or tool result. The [flow-tower-optimize skill](../skills/flow-tower-optimize/SKILL.md) uses it as evidence.
+
 ## Keys
 
 | Key | Action |
