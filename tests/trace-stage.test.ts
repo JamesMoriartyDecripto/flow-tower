@@ -65,4 +65,16 @@ describe('stagesOf: the stage of a run from its tower and node', () => {
     expect(stagesOf([plain, declared])('Shop', 'main.reviewer')).toBe('work');
     expect(stagesOf([declared, plain])('Shop', 'main.reviewer')).toBe('work');
   });
+
+  it('finds the stage whatever the letter case and outer spaces of the tower name', () => {
+    expect(stagesOf([SHOP])('  shop ', 'main.planner')).toBe('plan');
+    expect(stagesOf([tower(' SYLLABUS Forge ', [node('planner', 'main', 'plan')])])('syllabus forge', 'main.planner')).toBe(
+      'plan',
+    );
+  });
+
+  it('gives undefined for another tower name even when it differs only by spacing or case', () => {
+    expect(stagesOf([SHOP])('Shopper', 'main.planner')).toBeUndefined();
+    expect(stagesOf([SHOP])('Sho p', 'main.planner')).toBeUndefined();
+  });
 });
