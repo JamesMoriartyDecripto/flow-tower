@@ -109,7 +109,13 @@ function towerFileIn(folder: string): string {
 }
 
 async function towerIn(path: string): Promise<{ file: string; tower: ResolvedTower }> {
-  const file = statSync(path).isDirectory() ? towerFileIn(path) : path;
+  let isDirectory: boolean;
+  try {
+    isDirectory = statSync(path).isDirectory();
+  } catch (e) {
+    fail(`${path}: ${messageOf(e)}`);
+  }
+  const file = isDirectory ? towerFileIn(path) : path;
   const { workspace, files } = await loadLibrary([file]);
   const id = [...files].find(([, p]) => p === file)?.[0];
   const tower = id === undefined ? undefined : workspace.towers[id];

@@ -174,9 +174,9 @@ function storeOf(db) {
   const runStmt = db.prepare('SELECT * FROM runs WHERE id = ?');
   const deleteEventsStmt = db.prepare('DELETE FROM events WHERE source IS ? AND project IS ? AND job IS ?');
   const deleteRunsStmt = db.prepare('DELETE FROM runs WHERE source IS ? AND project IS ? AND job IS ?');
-  const deleteEventsOfRunStmt = db.prepare('DELETE FROM events WHERE source = ? AND run_id = ?');
-  const deleteRunByIdStmt = db.prepare('DELETE FROM runs WHERE source = ? AND id = ?');
-  const deleteEventByIdStmt = db.prepare('DELETE FROM events WHERE source = ? AND id = ?');
+  const deleteEventsOfRunStmt = db.prepare('DELETE FROM events WHERE source = ? AND job IS ? AND run_id = ?');
+  const deleteRunByIdStmt = db.prepare('DELETE FROM runs WHERE source = ? AND job IS ? AND id = ?');
+  const deleteEventByIdStmt = db.prepare('DELETE FROM events WHERE source = ? AND job IS ? AND id = ?');
   const runsStmt = db.prepare('SELECT * FROM runs WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
   const eventsStmt = db.prepare('SELECT * FROM events WHERE source IS ? AND project IS ? AND job IS ? ORDER BY started, rowid');
   const textStmt = db.prepare('SELECT body FROM texts WHERE hash = ?');
@@ -184,13 +184,14 @@ function storeOf(db) {
 
   const startRun = (r) => {
     startRunStmt.run(redactAll({
-      ...r, job: asText(r.job), tower: r.tower ?? null, commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null,
+      ...r, job: asText(r.job), tower: r.tower ?? null, phase: r.phase ?? null, project: r.project ?? null, agent: r.agent ?? null,
+      commit: r.commit ?? null, node: r.node ?? null, model: r.model ?? null,
       parentId: r.parentId ?? null, configHash: r.configHash ?? null,
     }));
   };
   const endRun = (id, r) => {
     endRunStmt.run({
-      id, ended: r.ended, outcome: r.outcome ?? null, mode: r.mode ?? null, cost: r.cost ?? null,
+      id, ended: r.ended ?? null, outcome: r.outcome ?? null, mode: r.mode ?? null, cost: r.cost ?? null,
       promptTokens: r.promptTokens ?? null, cachedTokens: r.cachedTokens ?? null, outputTokens: r.outputTokens ?? null,
     });
   };
@@ -226,12 +227,12 @@ function storeOf(db) {
           deleteEventsStmt.run(...key);
           deleteRunsStmt.run(...key);
         }
-        for (const { source, runs, events } of prepared) {
+        for (const { source, job, runs, events } of prepared) {
           for (const { id } of runs) {
-            deleteEventsOfRunStmt.run(source, id);
-            deleteRunByIdStmt.run(source, id);
+            deleteEventsOfRunStmt.run(source, job, id);
+            deleteRunByIdStmt.run(source, job, id);
           }
-          for (const { id } of events) deleteEventByIdStmt.run(source, id);
+          for (const { id } of events) deleteEventByIdStmt.run(source, job, id);
         }
         for (const { source, project, tower, job, runs, events } of prepared) {
           const scope = { source, project, tower, job };

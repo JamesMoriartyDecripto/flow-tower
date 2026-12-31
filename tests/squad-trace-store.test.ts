@@ -384,4 +384,20 @@ describe('replaceJobs (#588)', () => {
     expect(store.events({ source: 'sys-r', project: 'p', job: '~/shop' }).map((e: StoredEvent) => e.id)).toEqual(['~/shop']);
     store.close();
   });
+
+  it('stores a run with only its id, agent and start as a run with no end, outcome or phase', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [], [{ id: 'open', agent: 'coder', started: T0 }])]);
+    expect(store.run('open')).toMatchObject({ id: 'open', agent: 'coder', ended: null, outcome: null, phase: null });
+    store.close();
+  });
+
+  it('refuses a run id that another job of the same source holds, and leaves that job as it was', async () => {
+    const store = await openStore(tempPath(), T0);
+    store.replaceJobs([job('e1', [{ id: 'kept' }], [run])]);
+    expect(() => store.replaceJobs([{ ...job('e2', [], [run]), job: 2 }])).toThrow(/UNIQUE/);
+    expect(store.run('rr')).toMatchObject({ id: 'rr', job: '1' });
+    expect(store.events({ source: 'sys-r', project: 'p', job: 1 }).map((e: StoredEvent) => e.id)).toEqual(['kept']);
+    store.close();
+  });
 });
