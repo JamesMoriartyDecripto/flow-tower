@@ -77,6 +77,7 @@ test('on a phone-sized window the open card stays inside the window', async ({ p
   // On a phone one panel shows at a time, and the tower card sits under the Info tab.
   await page.locator('.phone-tabs button', { hasText: 'Info' }).click();
   await expect(page.locator('.towerinfo')).toBeVisible();
+  await page.locator('.towerinfo').evaluate((card) => Promise.all(card.getAnimations().map((a) => a.finished)));
   const box = await page.locator('.towerinfo').boundingBox();
   expect(box, 'tower card box').not.toBeNull();
   expect(box!.x + box!.width, 'right edge of the tower card').toBeLessThanOrEqual(390);
