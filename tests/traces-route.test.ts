@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { tracesHandler } from '../src/server/traces.ts';
+import type { ResolvedTower } from '../src/core/types.ts';
 // The runner's helper is plain .mjs with no types; the test imports it directly.
 import { openStore } from '../tools/squad/trace-store.mjs';
 
@@ -174,6 +175,20 @@ describe('traces route: one job and its text (#525)', () => {
     expect(text.body).toBe(ANSWER);
     expect((await call(handler, get('/text?hash=abc'))).status).toBe(400);
     expect((await call(handler, get(`/text?hash=${'f'.repeat(64)}`))).status).toBe(404);
+  });
+});
+
+describe('traces route: the phases of a job come from its tower (#588)', () => {
+  it('starts a job whose node declares the plan stage with the phase Plan', async () => {
+    const path = join(tempDir(), 'runs.db');
+    const store = await openStore(path, T0);
+    store.startRun({ id: 'r1', source: 'squad', tower: 'Shop', node: 'main.planner', project: 'p', job: 11, agent: 'planner', started: T0 });
+    store.endRun('r1', { ended: T0 + 5, outcome: 'finish' });
+    store.close();
+    const planner = { name: 'Shop', layers: [{ nodes: [{ key: 'main.planner', ops: { stage: 'plan' } }] }] } as unknown as ResolvedTower;
+    const job = await call(tracesHandler(path, NO_REPOS, () => [planner]), get('/job?source=squad&project=p&job=11'));
+
+    expect(JSON.parse(job.body)).toMatchObject({ phases: [{ name: 'Plan', kind: 'plan' }] });
   });
 });
 

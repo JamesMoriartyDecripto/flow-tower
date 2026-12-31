@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildJob } from '../core/trace-job.ts';
+import { stagesOf } from '../core/trace-stage.ts';
+import type { ResolvedTower } from '../core/types.ts';
 import { isRemote } from './auth.ts';
 import { crossSite } from './guard.ts';
 import { openTraces, type TraceReader } from './trace-db.ts';
@@ -15,13 +17,13 @@ const READ_FAILED = { error: 'the records cannot be read' };
 
 const json = (status: number, body: unknown): Answer => ({ status, type: 'application/json', body: JSON.stringify(body) });
 
-function answer(url: URL, reader: TraceReader | undefined, repos: Record<string, string>): Answer {
+function answer(url: URL, reader: TraceReader | undefined, repos: Record<string, string>, towers: ResolvedTower[]): Answer {
   const params = url.searchParams;
   if (url.pathname === '/') return json(200, { jobs: reader?.jobs() ?? [], repos });
   if (url.pathname === '/job') {
     const key = { source: params.get('source') ?? '', project: params.get('project'), job: params.get('job') };
     const { runs, events } = reader?.rows(key) ?? { runs: [], events: [] };
-    return runs.length === 0 && events.length === 0 ? json(404, { error: 'no such job' }) : json(200, buildJob(key, runs, events));
+    return runs.length === 0 && events.length === 0 ? json(404, { error: 'no such job' }) : json(200, buildJob(key, runs, events, stagesOf(towers)));
   }
   if (url.pathname === '/text') {
     const hash = params.get('hash') ?? '';
@@ -41,11 +43,12 @@ function reply(res: ServerResponse, { status, type, body }: Answer): void {
 }
 
 /**
- * Read-only views of the squad trace store (#525). The records hold prompts and code, so only this machine
+ * Read-only views of the trace store (#525). The records hold prompts and code, so only this machine
  * may read them. A missing store is an empty list; a store that cannot be read answers 500 with no detail.
- * `repos` maps each tower id to its project folder name, read at each request so a reload is seen.
+ * `repos` maps each tower id to its project folder name, and `towers` gives the loaded towers that a job's
+ * phases are read from. Both are read at each request so a reload is seen.
  */
-export function tracesHandler(path: string, repos: () => Record<string, string>): (req: IncomingMessage, res: ServerResponse) => void {
+export function tracesHandler(path: string, repos: () => Record<string, string>, towers: () => ResolvedTower[] = () => []): (req: IncomingMessage, res: ServerResponse) => void {
   return async (req, res) => {
     if (crossSite(req)) return reply(res, json(403, { error: 'cross-site requests are refused' }));
     if (isRemote(req, { hub: true })) return reply(res, json(403, { error: 'the traces are for this machine only' }));
@@ -57,7 +60,7 @@ export function tracesHandler(path: string, repos: () => Record<string, string>)
       const url = new URL(req.url ?? '', 'http://local');
       const reader = await openTraces(path);
       try {
-        reply(res, answer(url, reader, repos()));
+        reply(res, answer(url, reader, repos(), towers()));
       } finally {
         reader?.close();
       }

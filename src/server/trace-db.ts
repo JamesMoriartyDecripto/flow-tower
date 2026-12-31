@@ -1,5 +1,5 @@
 /**
- * Read-only access to the squad trace store (tools/squad/trace-store.mjs). The store is written by the squad
+ * Read-only access to the trace store (tools/squad/trace-store.mjs). The store is written by the squad
  * runner; this reader only opens it, so the web view never creates, changes or locks the user's file.
  */
 import { existsSync } from 'node:fs';
