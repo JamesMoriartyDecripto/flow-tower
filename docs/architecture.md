@@ -37,6 +37,7 @@ Voice commands: the browser records a clip, posts it to `/api/voice`, the server
 | `src/core/identity.ts` | Who, where and what on every event (#82): picks the first set attribute among the names sources use for user, host, runtime, project and session, and clips them. `bin/identity.js` is the plain-JS twin `emit` loads |
 | `src/core/events.ts`, `adapters.ts`, `claudeCode.ts` | Live event shape, matching (with `!` negation), per-harness adapters (Codex, Pi, Hermes); `claudeCode.ts` maps Claude Code / Agent SDK hooks and remembers subagent roles |
 | `src/core/trace.ts`, `trace-run.ts`, `trace-job.ts` | A recorded job (#525): the types, and rows of `runs.db` turned into phases, runs, tool steps and findings |
+| `src/core/trace-stage.ts` | The phase of a run from its tower (#588): the `stage` of its node, or its role in `roles.ts` |
 | `src/core/trace-file.ts` | The `.tower` timeline file (#525): pack with or without prompts, unpack an untrusted one (size limits, every field checked) |
 | `src/core/redact.ts` | Takes known kinds of keys and the home folder's name out of a text. The squad runner keeps its own copy, `tools/squad/redact.mjs`, because it also runs outside this repository; `tests/trace-redact.test.ts` keeps the two equal |
 | `src/core/numbers.ts` | How amounts and counts are written for people, the same everywhere in the app |

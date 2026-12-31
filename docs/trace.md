@@ -25,7 +25,9 @@ Claude Code keeps the log of each session in `~/.claude/projects/<project folder
 - **One session is one job**: a run for each turn of the main agent, called `main`, and for each subagent, with its prompt, its requests, its tool calls and its report.
 - **The node** of a run is the first one in the tower that matches its agent, by the same rules as the live events (`match: ["agent:main"]`, or the node's id, label or agent). The command names the agents that have none: they are in Trace, without **Show in the tower**.
 - **The project** is the git repository the session worked in, also from a sub-folder or a worktree. When it is not the project of the tower, the job is under "Recorded in other projects".
-- **The cost is not in that log**, so it stays empty. So do checks and reviews: Analysis says that how the job ended is not recorded.
+- **The cost is not in that log**, so it stays empty. So do checks and reviews.
+- **How it ended** is not in the log either, so you say it: `--delivered "The report is with the client"`, or `--failed "The source was offline"`. Without it Analysis says that the end is not recorded. Recording the session again replaces it: say it again.
+- **Your own time is not a delay**: a pause that ends with your next request is not in the advice to start sooner.
 - **Texts older than 14 days** are deleted the next time something is recorded: an old session keeps its events and figures, without its prompts and results.
 - The format of the log is Claude Code's own and can change: lines the command does not know are skipped.
 
@@ -49,7 +51,19 @@ Claude Code keeps the log of each session in `~/.claude/projects/<project folder
 | run | `id`, `agent`, `started`; and when known `node` (`layer.node`), `phase`, `model`, `parentId`, `ended`, `outcome`, `mode`, `cost` in dollars, `promptTokens`, `cachedTokens`, `outputTokens` |
 | event | `id`, `kind`, `started`, `ended`; and when known `runId`, `name`, `status` (`ok` or `error`), `data`, `input`, `output` |
 
-Times are milliseconds. An `id` is unique in the whole store: start it with the job. `outcome` is `finish` for a run that ended well; any other word shows it as failed, and a run without an end counts as failed after an hour. The kinds are `input`, `call` (a model request), `tool`, `report`, `finding`, `check`, `commit`, `gate`, `decision`, and `issue` with `data.title` for the title of the job. A tool that changes files says `"tone": "edit"`, one that checks says `"check"`. Leave out what you do not know. The source `dev-squad` belongs to the squad and is refused.
+Times are milliseconds. An `id` is unique in the whole store: start it with the job. `outcome` is `finish` for a run that ended well; any other word shows it as failed, and a run without an end counts as failed after an hour. The kinds are `input`, `call` (a model request), `tool`, `report`, `finding`, `check`, `commit`, `gate`, `decision`, `outcome`, and `issue` with `data.title` for the title of the job. An `outcome` says how the job ended: no `runId`, a `name` with the sentence to show, and `status` `ok` or `error`, both required. An `input` with `"data": { "who": "person" }` was asked by a person, so the pause before it is not a delay. A tool that changes files says `"tone": "edit"`, one that checks says `"check"`. Leave out what you do not know. The source `dev-squad` belongs to the squad and is refused.
+
+## The tower says how it is read
+
+Trace and Analysis know no agent by name. They read three things:
+
+| What | From |
+|---|---|
+| The phase of a run: Plan, Build, Review, Fix | The [`stage`](schema.md) of its node, or of the node's agent: `plan`, `work` or `review`. Without it, a node whose role is a review is `review` and any other is `work`. A run that gave a verdict or an objection is always a review |
+| How the job ended | The last `outcome`, merge or passed gate of the job; without any of them, its last checks and reviews |
+| The order of the roles in the time bar | The person, then the agents as they started, then the scripts |
+
+The stage is read when the job is opened, so a stage added to the tower today also groups the jobs of yesterday. It needs the run's `node`.
 
 ## Which jobs you see
 
@@ -71,7 +85,7 @@ The range, the hidden roles and the search apply everywhere: the tower, the deta
 
 One page of charts, all open. Each has a question as its title, and answers it for the events in view. Every figure and every sentence comes from fixed rules over the records, with no model involved.
 
-**At the top**, how the job ended: *Delivered* when a merge is recorded, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then five figures against the usual ones: the middle value of the earlier jobs of the same tower.
+**At the top**, how the job ended: *Delivered* when a merge or a good outcome is recorded, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then five figures against the usual ones: the middle value of the earlier jobs of the same tower.
 
 | Section | Questions |
 |---|---|

@@ -189,6 +189,7 @@ agents:
     credentials: user
     effect: reversible
   architect:
+    stage: plan
     name: Architect
     model: claude-opus-5-5
     prompt: architect

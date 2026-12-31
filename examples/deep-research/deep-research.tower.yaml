@@ -78,6 +78,7 @@ agents:
     runtime: app
     files: [src/research_pipeline.py]
   briefer:
+    stage: plan
     name: Brief writer
     description: Rewrites the thread as a first-person brief and classifies it simple / comparison / complex.
     model: claude-sonnet-5-5

@@ -33,8 +33,15 @@ logs of its subagents are found by themselves. One session is one job, with a ru
 Record it again after more work: the job is replaced, never doubled. When the command says that an agent has no node in
 the tower, ask the user whether the tower lacks it, or give a node `match: ["agent:<name>"]`, then record again.
 
+The log does not say how the session ended. Ask the user, never guess, and add `--delivered "<what>"` or
+`--failed "<why>"`.
+
 **Your own system.** The fields are in [docs/trace.md](../../docs/trace.md#record-your-own-system). Give each run its
 `node`, and write what is known only: no invented cost, times or tokens.
+
+**Phases.** Trace groups the runs in plan, work and review by the `stage` of their node. Reviewers are found by their
+role; give `stage: plan` to the nodes that plan, and `stage: review` to those that check without a name that says so.
+Jobs already recorded follow the tower as it is now.
 
 Codex, Pi and Hermes light the tower live but have no command for their logs yet: say so, and offer the rows.
 
@@ -49,10 +56,10 @@ No tabs or no job: see "When something is missing" in [docs/trace.md](../../docs
 ## 4 · Read it with the user
 
 - **Trace**: replay the job, stop at the red marks, open a run down to its prompts and tool calls.
-- **Analysis**: how it ended, what to improve first, where time and money went, which files came back.
+- **Analysis**: how it ended (an outcome, a merge, a gate, or the last checks and reviews), what to improve first, where time and money went, which files came back.
 
-Say what the figures cannot tell. A Claude Code job has no cost and no checks, so Analysis says that its outcome is not
-recorded: that is not a failure.
+Say what the figures cannot tell. A Claude Code job has no cost and no checks. "No end recorded" means that
+nobody said how it ended: it is not a failure.
 
 ## 5 · Improve
 

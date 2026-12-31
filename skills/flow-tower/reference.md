@@ -63,6 +63,7 @@ Operational fields (optional, on agents or nodes; nodes inherit from their agent
         rollout: { strategy: staged, steps: [1, 5, 25, 100], guard: "crash-free < 99.5%" }   # all canary staged ab shadow blue-green rainbow; percent, metric, arms, sample, previous
         credentials: service                                 # service | author | user
         # effect: read                                       # read | reversible | irreversible: what running it changes; read/reversible lift the AUD03 gate
+        # stage: plan                                        # plan | work | review: the phase of its runs in Trace and Analysis; without it a reviewer is review, the rest work
         sandbox: { network: allowlist, allow: [api.github.com], filesystem: workspace }   # description: what enforces it
         async: { mode: poll, interval: 10s }                 # long external jobs: poll | callback | both
         exactly_once: true                                   # payouts, filings: never repeated
