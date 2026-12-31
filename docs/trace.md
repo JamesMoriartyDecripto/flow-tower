@@ -24,6 +24,7 @@ Claude Code keeps the log of each session in `~/.claude/projects/<project folder
 
 - **One session is one job**: a run for each turn of the main agent, called `main`, and for each subagent, with its prompt, its requests, its tool calls and its report.
 - **The node** of a run is the first one in the tower that matches its agent, by the same rules as the live events (`match: ["agent:main"]`, or the node's id, label or agent). The command names the agents that have none: they are in Trace, without **Show in the tower**.
+- **The project** is the git repository the session worked in, also from a sub-folder or a worktree. When it is not the project of the tower, the job is under "Recorded in other projects".
 - **The cost is not in that log**, so it stays empty. So do checks and reviews: Analysis says that how the job ended is not recorded.
 - **Texts older than 14 days** are deleted the next time something is recorded: an old session keeps its events and figures, without its prompts and results.
 - The format of the log is Claude Code's own and can change: lines the command does not know are skipped.
