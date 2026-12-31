@@ -393,6 +393,36 @@ describe('record rows (#588)', () => {
     expect(r.stderr).toContain('the source "dev-squad" belongs to the squad');
     expect(existsSync(join(home, 'runs.db'))).toBe(false);
   });
+
+  it('prints the usage and writes nothing when --delivered is given', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const file = join(dir, 'rows.json');
+    writeFileSync(file, JSON.stringify(rows));
+    const r = flow(home, ['rows', file, '--delivered', 'Parser fixed']);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe(USAGE_LINE);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
+  it('prints the usage and writes nothing when --failed is given', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const file = join(dir, 'rows.json');
+    writeFileSync(file, JSON.stringify(rows));
+    const r = flow(home, ['rows', file, '--failed', 'Build broke']);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe(USAGE_LINE);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
+  it('prints the usage and writes nothing when --tower is given', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const file = join(dir, 'rows.json');
+    writeFileSync(file, JSON.stringify(rows));
+    const r = flow(home, ['rows', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe(USAGE_LINE);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
 });
 
 describe('record usage (#588)', () => {

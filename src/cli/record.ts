@@ -109,7 +109,9 @@ function commandOf(args: string[]): Command | undefined {
     if (outcome === null) return undefined;
     return { kind: 'claude-code', file: rest[0], tower, outcome };
   }
-  if (sub === 'rows' && rest.length === 1) return { kind: 'rows', source: rest[0] };
+  if (sub === 'rows' && rest.length === 1 && tower === undefined && delivered === undefined && failed === undefined) {
+    return { kind: 'rows', source: rest[0] };
+  }
   return undefined;
 }
 
