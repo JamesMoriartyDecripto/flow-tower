@@ -4,8 +4,8 @@ import { duration, usd } from './time.ts';
 import { countOf } from './words.ts';
 
 export const MIN_EARLIER = 3;
-export const LOW_RATIO = 0.67;
-export const HIGH_RATIO = 1.5;
+const LOW_RATIO = 0.67;
+const HIGH_RATIO = 1.5;
 
 export type UsualWord = 'as usual' | 'less than usual' | 'more than usual';
 

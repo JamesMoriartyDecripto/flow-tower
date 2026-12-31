@@ -174,8 +174,7 @@ const WORDS: Record<UsualWord, Word> = {
   'as usual': 'about the same',
 };
 
-/** How many jobs of one side have each usual figure, as `towerFigures` medians them. */
-function countsOf(side: TraceJob[]): Record<UsualKey, number> {
+function usualCountsOf(side: TraceJob[]): Record<UsualKey, number> {
   const facts = side.map(factsOf);
   return {
     durationMs: facts.length,
@@ -211,8 +210,8 @@ export function beforeAfter(jobs: TraceJob[], since: number): BeforeAfter {
   const afterJobs = timed.filter((t) => t.start >= since).map((t) => t.job);
   const before = towerFigures(beforeJobs);
   const after = towerFigures(afterJobs);
-  const countB = countsOf(beforeJobs);
-  const countA = countsOf(afterJobs);
+  const countB = usualCountsOf(beforeJobs);
+  const countA = usualCountsOf(afterJobs);
   const rows = USUAL.map(({ key, name }): FigureRow => {
     const row: FigureRow = { name, before: before.usual[key], after: after.usual[key] };
     if (countB[key] < MIN_EARLIER || countA[key] < MIN_EARLIER) return row;

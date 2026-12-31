@@ -62,8 +62,8 @@ async function storeJobs(home: string, jobs: ReturnType<typeof jobRows>[]) {
   }
 }
 
-function analysis(home: string, args: string[]) {
-  const env = cleanEnv({ FLOW_TOWER_HOME: home });
+function analysis(home: string, args: string[], extra: NodeJS.ProcessEnv = {}) {
+  const env = cleanEnv({ FLOW_TOWER_HOME: home, ...extra });
   delete env.SQUAD_LEDGER;
   return spawnSync(process.execPath, [CLI, 'analysis', ...args], { cwd: root, encoding: 'utf8', timeout: 30_000, env });
 }
@@ -130,10 +130,45 @@ describe('analysis (#588): the figures in text and JSON', () => {
     const r = analysis(home, [tower, '--since', since]);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('2 jobs before, 1 job after');
-    expect(r.stdout).toContain('Start to end: too few jobs to compare');
+    expect(r.stdout).toContain('Start to end: before 1 min, after 1 min, too few jobs to compare');
     const json = JSON.parse(analysis(home, [tower, '--since', since, '--json']).stdout);
     expect(json.sources[0].comparison.before.jobs).toBe(2);
     expect(json.sources[0].comparison.after.jobs).toBe(1);
+  });
+
+  it('shows the median cost of a run for each side of a node that changed', { timeout: 30_000 }, async () => {
+    const { home, tower } = caseFolders();
+    await storeJobs(home, threeJobs());
+    const r = analysis(home, [tower, '--since', new Date(NOW + 1.5 * DAY).toISOString()]);
+    expect(r.stdout).toContain('lead: before 2 runs, 100% finished, median cost $0.50, median 1 min');
+    expect(r.stdout).toContain('; after 1 run, 100% finished, median cost $0.50, median 1 min');
+  });
+
+  it('leaves out the failed calls and the objections of a node that has none', { timeout: 30_000 }, async () => {
+    const { home, tower } = caseFolders();
+    await storeJobs(home, threeJobs());
+    const text = analysis(home, [tower]).stdout;
+    expect(text).toContain('lead: in 3 jobs, 3 runs, 3 finished, cost ');
+    expect(text).not.toContain('calls failed');
+    expect(text).not.toContain('objections');
+  });
+
+  it('reads a date alone as midnight on the local clock, so a job at 02:00 UTC is before it', { timeout: 30_000 }, async () => {
+    const { home, tower } = caseFolders();
+    const day = new Date(NOW).toISOString().slice(0, 10);
+    await storeJobs(home, [jobRows('trial-bot', 'run-1', Date.parse(`${day}T02:00:00Z`))]);
+    const json = JSON.parse(analysis(home, [tower, '--since', day, '--json'], { TZ: 'America/New_York' }).stdout);
+    expect(json.sources[0].comparison.before.jobs).toBe(1);
+    expect(json.sources[0].comparison.after.jobs).toBe(0);
+  });
+
+  it('says only the last jobs were read when the limit is reached and a side has fewer than three jobs', { timeout: 30_000 }, async () => {
+    const { home, tower } = caseFolders();
+    await storeJobs(home, threeJobs());
+    const since = new Date(NOW + 1.5 * DAY).toISOString();
+    const line = 'Only the last 3 jobs were read: pass a higher --last to compare more.';
+    expect(analysis(home, [tower, '--since', since, '--last', '3']).stdout).toContain(line);
+    expect(analysis(home, [tower, '--since', since, '--last', '500']).stdout).not.toContain('Only the last');
   });
 
   it('keeps a prompt and a title that the store holds out of the output', { timeout: 30_000 }, async () => {
@@ -188,6 +223,14 @@ describe('analysis (#588): refused input and missing jobs', () => {
     const r = analysis(home, [tower, '--since', 'not-a-date']);
     expect(r.status).toBe(2);
     expect(r.stderr).toBe('--since takes a date that Date.parse reads, not "not-a-date"\n');
+  });
+
+  it('refuses a date the calendar does not have, such as February 31', { timeout: 30_000 }, async () => {
+    const { home, tower } = caseFolders();
+    await storeJobs(home, threeJobs());
+    const r = analysis(home, [tower, '--since', '2026-02-31']);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('--since takes a date that Date.parse reads, not "2026-02-31"\n');
   });
 
   it('says no job names the tower when there is no store, and creates none', { timeout: 30_000 }, () => {
