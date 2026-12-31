@@ -1,0 +1,227 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { openStore } from '../tools/squad/trace-store.mjs';
+import { cleanEnv } from './fixtures/clean-env';
+
+const CLI = resolve('bin/flow-tower.js');
+const root = mkdtempSync(join(tmpdir(), 'flow-tower-record-'));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const NOW = Date.now() - 3_600_000;
+const at = (seconds: number) => new Date(NOW + seconds * 1000).toISOString();
+const SECRET = 'sk-abcdefghijklmnopqrstuvwx';
+
+let cases = 0;
+
+/** A fresh user folder and project folder for one case; tracing is on unless `tracing` is false. */
+function caseFolders({ tracing = true } = {}) {
+  const n = cases++;
+  const home = join(root, `home-${n}`);
+  const dir = join(root, `case-${n}`);
+  mkdirSync(home, { recursive: true });
+  mkdirSync(join(dir, 'towers'), { recursive: true });
+  if (tracing) writeFileSync(join(home, 'config.json'), '{ "tracing": true }\n');
+  writeFileSync(join(dir, 'towers', 'reviewed.tower.yaml'), [
+    'name: Reviewed',
+    'layers:',
+    '  - id: top',
+    '    title: Top',
+    '    nodes:',
+    '      - { id: lead, match: ["agent:main"] }',
+    '  - id: bottom',
+    '    title: Bottom',
+    '    nodes:',
+    '      - { id: review, match: ["agent:code-reviewer"] }',
+    '',
+  ].join('\n'));
+  return { home, dir };
+}
+
+const lines = (rows: object[]) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n';
+
+/** One session with a title, a failing tool, a secret in a result, and two subagents: one with a node, one without. */
+function writeSession(dir: string) {
+  const file = join(dir, 'abc.jsonl');
+  writeFileSync(file, lines([
+    { type: 'ai-title', aiTitle: 'Parser fails' },
+    { type: 'user', timestamp: at(0), cwd: '/work/app', message: { role: 'user', content: 'fix the parser' } },
+    { type: 'assistant', timestamp: at(1), message: { id: 'msg-1', model: 'model-x', stop_reason: 'tool_use', usage: { input_tokens: 10, output_tokens: 5 }, content: [
+      { type: 'tool_use', id: 'call-agent', name: 'Agent', input: { prompt: 'check it' } },
+      { type: 'tool_use', id: 'call-bash', name: 'Bash', input: { command: 'ls' } },
+    ] } },
+    { type: 'user', timestamp: at(2), toolUseResult: { agentId: 'a1' }, message: { role: 'user', content: [
+      { type: 'tool_result', tool_use_id: 'call-agent', content: 'done', is_error: false },
+    ] } },
+    { type: 'user', timestamp: at(3), message: { role: 'user', content: [
+      { type: 'tool_result', tool_use_id: 'call-bash', content: `token ${SECRET} leaked`, is_error: true },
+    ] } },
+    { type: 'assistant', timestamp: at(4), message: { id: 'msg-2', model: 'model-x', stop_reason: 'end_turn', usage: { input_tokens: 12, output_tokens: 6 }, content: [
+      { type: 'text', text: 'all done' },
+    ] } },
+  ]));
+  const sub = join(dir, 'abc', 'subagents');
+  mkdirSync(sub, { recursive: true });
+  for (const [id, agentType] of [['a1', 'code-reviewer'], ['a2', 'planner']]) {
+    writeFileSync(join(sub, `agent-${id}.jsonl`), lines([
+      { type: 'user', timestamp: at(1.5), message: { role: 'user', content: 'check it' } },
+      { type: 'assistant', timestamp: at(1.8), message: { id: `${id}-1`, model: 'model-y', stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 2 }, content: [
+        { type: 'text', text: 'reviewed' },
+      ] } },
+    ]));
+    writeFileSync(join(sub, `agent-${id}.meta.json`), JSON.stringify({ agentType, description: 'check the change' }));
+  }
+  return file;
+}
+
+function flow(home: string, args: string[], input = '') {
+  const env = cleanEnv({ FLOW_TOWER_HOME: home });
+  delete env.SQUAD_LEDGER;
+  return spawnSync(process.execPath, [CLI, 'record', ...args], { cwd: root, encoding: 'utf8', timeout: 30_000, input, env });
+}
+
+async function storedJob(home: string, job: string, project: string | null = 'app', source = 'claude-code') {
+  const store = await openStore(join(home, 'runs.db'));
+  try {
+    return { runs: store.runs({ source, project, job }), events: store.events({ source, project, job }) };
+  } finally {
+    store.close();
+  }
+}
+
+describe('record claude-code (#588)', () => {
+  it('keeps a session with its subagents, their node and their parent run', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const file = writeSession(dir);
+    const r = flow(home, ['claude-code', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('recorded Parser fails: 3 runs, 2 tool calls (1 failed), tower "Reviewed"\n');
+    const { runs } = await storedJob(home, 'abc');
+    const byId = Object.fromEntries(runs.map((row: { id: string }) => [row.id, row]));
+    expect(byId['abc/main/1']).toMatchObject({ agent: 'main', node: 'top.lead', parent_id: null });
+    expect(byId['abc/a1/1']).toMatchObject({ agent: 'code-reviewer', node: 'bottom.review', parent_id: 'abc/main/1' });
+  });
+
+  it('names the agent that has no node in the tower', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const r = flow(home, ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.stdout).toContain('  no node in the tower for: planner\n');
+    expect(r.stdout).toContain('  open the tower, then Trace: ');
+  });
+
+  it('keeps the same number of rows when the same session is recorded twice', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const args = ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml')];
+    expect(flow(home, args).status).toBe(0);
+    const first = await storedJob(home, 'abc');
+    expect(flow(home, args).status).toBe(0);
+    const second = await storedJob(home, 'abc');
+    expect(second.runs).toHaveLength(3);
+    expect(second.events).toHaveLength(first.events.length);
+  });
+
+  it('keeps a secret that a tool printed out of the store', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    flow(home, ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    const { events } = await storedJob(home, 'abc');
+    expect(JSON.stringify(events)).not.toContain(SECRET);
+  });
+
+  it('refuses a session with no turn and writes nothing', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const empty = join(dir, 'empty.jsonl');
+    writeFileSync(empty, '');
+    const r = flow(home, ['claude-code', empty, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe(`${empty}: no turn in the log\n`);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
+  it('names a session file that cannot be read and writes nothing', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const missing = join(dir, 'missing.jsonl');
+    const r = flow(home, ['claude-code', missing, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(1);
+    expect(r.stderr.startsWith(`${missing}: `)).toBe(true);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
+  it('refuses a tower name that matches no tower', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const r = flow(home, ['claude-code', writeSession(dir), '--tower', 'no-such-tower-zq']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('no tower at or named "no-such-tower-zq"');
+  });
+
+  it('records nothing and says so when tracing is off', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders({ tracing: false });
+    const r = flow(home, ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('recording is off: set "tracing": true in ');
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+});
+
+describe('record rows (#588)', () => {
+  // Recent times: the store prunes rows older than a year at every open.
+  const rows = {
+    jobs: [{
+      source: 'trial-bot', job: 'run-1', tower: 'Trial', project: null,
+      runs: [{ id: 'trial-r1', agent: 'coder', started: NOW, ended: NOW + 500, outcome: 'finish' }],
+      events: [{ id: 'trial-e1', runId: 'trial-r1', kind: 'call', started: NOW, ended: NOW + 100, output: 'hi' }],
+    }],
+  };
+
+  it('keeps the rows of a file and reports each job', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const file = join(dir, 'rows.json');
+    writeFileSync(file, JSON.stringify(rows));
+    const r = flow(home, ['rows', file]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('recorded run-1: 1 runs, 1 events, tower "Trial"\n');
+    expect((await storedJob(home, 'run-1', null, 'trial-bot')).runs).toHaveLength(1);
+  });
+
+  it('keeps the rows read from stdin with -', { timeout: 30_000 }, async () => {
+    const { home } = caseFolders();
+    const r = flow(home, ['rows', '-'], JSON.stringify(rows));
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('recorded run-1: 1 runs, 1 events, tower "Trial"\n');
+    expect((await storedJob(home, 'run-1', null, 'trial-bot')).events).toHaveLength(1);
+  });
+
+  it('names the path of a row with a missing field and writes nothing', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const bad = structuredClone(rows);
+    delete (bad.jobs[0].runs[0] as Partial<typeof bad.jobs[0]['runs'][0]>).agent;
+    const file = join(dir, 'bad.json');
+    writeFileSync(file, JSON.stringify(bad));
+    const r = flow(home, ['rows', file]);
+    expect(r.status).toBe(1);
+    expect(r.stderr.startsWith(`${file}: jobs.0.runs.0.agent: `)).toBe(true);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
+  it('refuses the squad source by name', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const squad = structuredClone(rows);
+    squad.jobs[0].source = 'dev-squad';
+    const file = join(dir, 'squad.json');
+    writeFileSync(file, JSON.stringify(squad));
+    const r = flow(home, ['rows', file]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('the source "dev-squad" belongs to the squad');
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+});
+
+describe('record usage (#588)', () => {
+  it('prints the usage and exits 2 with no subcommand', { timeout: 30_000 }, () => {
+    const { home } = caseFolders();
+    const r = flow(home, []);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toBe('usage: flow-tower record claude-code <session.jsonl> --tower <tower> | record rows <file.json|->\n');
+  });
+});

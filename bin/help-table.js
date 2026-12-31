@@ -122,6 +122,17 @@ export const COMMANDS = [
     docs: 'docs/realtime.md',
   },
   {
+    name: 'record', group: 'Agents', summary: 'keep the runs of a tower for Trace and Analysis',
+    usage: 'usage: flow-tower record claude-code <session.jsonl> --tower <tower> | record rows <file.json|->',
+    examples: ['flow-tower record claude-code ./sessions/abc.jsonl --tower dev-squad', 'cat runs.json | flow-tower record rows -'],
+    params: [
+      ['<session.jsonl>', 'a Claude Code session log; its subagents beside it are read too'],
+      ['--tower <tower>', 'the tower the runs belong to: a path or a name'],
+      ['<file.json|->', 'the rows to keep, from a file or from stdin with -'],
+    ],
+    docs: 'docs/trace.md',
+  },
+  {
     name: 'hooks', group: 'Agents', summary: 'wire coding agents to send events here',
     usage: 'usage: flow-tower hooks install|status|uninstall [--target claude-code|codex|pi|hermes|all] [--project] [--port N] [--dry-run]',
     examples: ['flow-tower hooks status', 'flow-tower hooks install --target claude-code --project', 'flow-tower hooks uninstall --dry-run'],
