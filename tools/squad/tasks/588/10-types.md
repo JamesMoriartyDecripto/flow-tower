@@ -8,5 +8,6 @@ Verify: `run check`; `finish` with the output and a `Known gaps:` line.
 Why (#588): two findings of the review.
 1. src/cli/record.ts: `saveJobs` takes `RecordedJob[]` in place of `object[]`. When the rows checked by zod do not fit the type, widen the optional fields of `RecordedRun` or `RecordedEvent` in src/core/claude-job.ts (`mode`, `cost`, tokens that can be absent); no cast.
 2. src/core/trace-run.ts: remove the doc comment on the private function `toneOf`.
+3. The two changes above are already in the working tree: keep that work. What is left is tests/claude-job.test.ts line 209, which no longer passes the typecheck: `promptTokens`, `cachedTokens` and `outputTokens` become `r.promptTokens ?? null`, and the same for the other two. Change nothing else in that file.
 
-Files: src/cli/record.ts, src/core/trace-run.ts, src/core/claude-job.ts (optional)
+Files: tests/claude-job.test.ts, src/cli/record.ts, src/core/trace-run.ts, src/core/claude-job.ts (optional)
