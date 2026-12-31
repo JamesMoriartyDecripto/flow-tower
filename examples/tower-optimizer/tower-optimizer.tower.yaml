@@ -109,11 +109,20 @@ layers:
         type: memory
         label: Measured costs
         description: >-
-          From the history, when the tower is wired: cost, latency and errors per node. Without it, the proposals
-          say their effect is estimated.
+          From the history, when the tower is wired: cost, latency and errors per node. Without it and without
+          recorded jobs, the proposals say their effect is estimated.
+      - id: jobs
+        type: process
+        label: Recorded jobs
+        description: >-
+          `flow-tower analysis <tower>` reads the recorded jobs of the tower and gives, per node, its runs, cost, time,
+          failed calls and objections, and the advice that comes back, each with the number of jobs behind it.
+        runtime: laptop
+        meta: { never: "Prompts, answers and tool results are not read", none: "With no recorded job it says so, and the effect of a proposal is estimated" }
     edges:
       - validate -> snapshot
       - "measured -> snapshot [data]"
+      - validate -> jobs
 
   # 3 ───────────────────────────────────────────────────────────────
   - id: audit
@@ -232,6 +241,13 @@ layers:
         runtime: laptop
         files: [scripts/compare.mjs]
         decision: { output: binary, candidates: [better, regression], fail: closed }
+      - id: jobs_after
+        type: process
+        label: Jobs before / after
+        description: >-
+          `flow-tower analysis <tower> --since <date of the change>` puts the jobs before the change beside those
+          after it. Fewer than three on a side: the figures are shown and no judgement is made.
+        runtime: laptop
       - id: report
         type: output
         label: Before / after
@@ -240,6 +256,7 @@ layers:
     edges:
       - after -> compare
       - "compare -> report [flow]: better"
+      - "jobs_after -> report [data]: when new jobs ran"
 
 links:
   - intake.consent -> inventory.validate
@@ -248,5 +265,7 @@ links:
   - audit.findings -> models.classify
   - audit.findings -> proposals.draft
   - "models.benchmark -> proposals.draft [data]: evidence"
+  - "inventory.jobs -> proposals.draft [data]: figures, with the number of jobs"
   - proposals.apply -> verify.after
+  - "proposals.apply -> verify.jobs_after [flow]: after new runs"
   - "verify.compare -> proposals.draft [return]: regression"
