@@ -48,6 +48,7 @@ agents:
     meta: { pattern: orchestrator-workers }
   triage:
     runtime: laptop
+    stage: plan
     name: Triage
     description: "Read-only classifier: route full / needs_info / reject and the areas touched."
     model: anthropic/claude-haiku-5.5
@@ -56,6 +57,7 @@ agents:
     meta: { pattern: routing }
   architect:
     runtime: laptop
+    stage: plan
     name: Architect
     description: "Read-only planner: criteria, open questions, ordered steps with their Files: lines. With the design skill it names the data shape first, compares two shapes and keeps the one where each piece of state has one owner, and cuts vertical steps: one behaviour and its test each (#457)."
     model: openai/gpt-6.1-terra
@@ -64,6 +66,7 @@ agents:
     meta: { plan: "A step lists the files it edits and, apart, existing files it only reads; criteria say what the finished change does, never the runner's own work (review, PR, records) (#462).", default_model: openai/gpt-6.1-terra, why: "default in squad.json since #320: 9/9 plans at 1.8 cents in the #362 benchmark" }
   lead-judge:
     runtime: laptop
+    stage: work
     name: Lead judge
     description: "#320. Read-only: keeps or drops each review finding with a reason, as the lead does by hand today. Kept findings become fix steps of at most three, the ones on the same file together, that carry each keep reason, so a conditional fix is read the way the judge meant it (#462)."
     model: google/gemini-4-carbon
@@ -72,6 +75,7 @@ agents:
     meta: { why: "18/18 keep/drop decisions on real review findings in the #447 benchmark (Sonnet 5.5: 15/18, one critical finding dropped); reading the code by itself, a round cost 29 to 68 cents. It now gets the code in the request, and what it still asks for in the same conversation, so the provider reads the first part from its cache: five recorded rounds, replayed once with an empty cache, cost 1.58 USD instead of 2.51, with 36 of 41 decisions the same and four of the other five from drop to keep (#559)" }
   researcher:
     runtime: laptop
+    stage: plan
     name: Researcher
     description: "Read-only: answers the plan's open questions with file:line citations. Pinned to its own model since #447: it no longer follows the reviewer's."
     model: z-ai/glm-5.3-flash
@@ -88,6 +92,7 @@ agents:
     files: [roles/coder.md, task-template.md]
   tester:
     runtime: laptop
+    stage: review
     name: Tester
     description: "Runs the project's existing checks and reports; writes nothing."
     model: anthropic/claude-haiku-5.5
