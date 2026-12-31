@@ -202,6 +202,38 @@ describe('record claude-code (#588)', () => {
     expect(runs.find((row: { id: string }) => row.id === 'devops/d1/1')?.node).not.toBeNull();
   });
 
+  it('gives a session in a sub-folder of a git repository the name of the repository', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const shop = join(dir, 'my-shop');
+    const sub = join(shop, 'src', 'pages');
+    mkdirSync(sub, { recursive: true });
+    expect(spawnSync('git', ['init', '-q', shop]).status).toBe(0);
+    const file = join(dir, 'shop.jsonl');
+    writeFileSync(file, lines([
+      { type: 'user', timestamp: at(0), cwd: sub, message: { role: 'user', content: 'add a cart' } },
+      { type: 'assistant', timestamp: at(1), message: { id: 'msg-s1', model: 'model-x', stop_reason: 'end_turn', usage: { input_tokens: 4, output_tokens: 2 }, content: [
+        { type: 'text', text: 'added' },
+      ] } },
+    ]));
+    const r = flow(home, ['claude-code', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(0);
+    expect((await storedJob(home, 'shop', 'my-shop')).runs).toHaveLength(1);
+  });
+
+  it('names a session whose folder is gone by the last folder of its path', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const file = join(dir, 'gone.jsonl');
+    writeFileSync(file, lines([
+      { type: 'user', timestamp: at(0), cwd: join(root, 'deleted-checkout'), message: { role: 'user', content: 'tidy up' } },
+      { type: 'assistant', timestamp: at(1), message: { id: 'msg-g1', model: 'model-x', stop_reason: 'end_turn', usage: { input_tokens: 4, output_tokens: 2 }, content: [
+        { type: 'text', text: 'tidied' },
+      ] } },
+    ]));
+    const r = flow(home, ['claude-code', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(0);
+    expect((await storedJob(home, 'gone', 'deleted-checkout')).runs).toHaveLength(1);
+  });
+
   it('records nothing and says so when tracing is off', { timeout: 30_000 }, () => {
     const { home, dir } = caseFolders({ tracing: false });
     const r = flow(home, ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);

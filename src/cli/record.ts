@@ -17,6 +17,7 @@ import type { ResolvedTower } from '../core/types.ts';
 import { cliName } from '../../bin/cli-name.js';
 import { usageOf } from '../../bin/help-table.js';
 import { towerMatches } from '../../bin/tower-resolver.js';
+import { projectOf } from '../../tools/squad/ledger.mjs';
 import { openStore } from '../../tools/squad/trace-store.mjs';
 import { SOURCE, tracePath, tracingOn } from '../../tools/squad/trace.mjs';
 
@@ -172,7 +173,8 @@ async function recordClaude(file: string, towerArg: string): Promise<void> {
   const main = readLog(file);
   if (main.turns.length === 0) fail(`${file}: no turn in the log`);
   const subagents = subagentsOf(file, session);
-  const job = claudeJob({ session, project: basename(main.cwd ?? dirname(file)), tower, main, subagents });
+  const project = main.cwd ? projectOf(main.cwd) : basename(dirname(file));
+  const job = claudeJob({ session, project, tower, main, subagents });
   await saveJobs([job]);
 
   const calls = job.events.filter((e) => e.kind === 'tool');
