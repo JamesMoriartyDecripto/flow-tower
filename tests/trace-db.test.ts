@@ -101,6 +101,27 @@ describe('trace reader', () => {
     expect(events[0].input).not.toHaveProperty('size');
   });
 
+  it('lists at most 500 jobs without an argument, and every job with Infinity', async () => {
+    const path = join(tempDir(), 'many.db');
+    const store = await openStore(path, T0);
+    store.replaceJobs(Array.from({ length: 501 }, (_, i) => ({
+      source: 'squad',
+      project: 'p',
+      tower: 'Sales',
+      job: `j${i}`,
+      runs: [],
+      events: [{ id: `e${i}`, kind: 'check', started: T0 + i, ended: T0 + i + 1 }],
+    })));
+    store.close();
+    const reader = await openTraces(path);
+    if (!reader) throw new Error('node:sqlite is needed for these tests');
+    const capped = reader.jobs();
+    const all = reader.jobs(Infinity);
+    reader.close();
+    expect(capped).toHaveLength(500);
+    expect(all).toHaveLength(501);
+  });
+
   it('resolves to undefined for a missing file, and creates no file', async () => {
     const path = join(tempDir(), 'absent.db');
     expect(await openTraces(path)).toBeUndefined();

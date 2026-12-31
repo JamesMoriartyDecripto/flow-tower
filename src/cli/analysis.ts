@@ -3,6 +3,7 @@
  * tower, read from the trace store, so a person or an agent reads them without the browser. It writes nothing and
  * works with recording off.
  */
+import { existsSync } from 'node:fs';
 import { argv, exit } from 'node:process';
 import { parseArgs } from 'node:util';
 import { usageOf } from '../../bin/help-table.js';
@@ -34,7 +35,8 @@ const USAGE = usageOf('analysis');
 const LAST_DEFAULT = 20;
 const LAST_MAX = 500;
 const FEW_JOBS = 3;
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_START = /^\d{4}-\d{2}-\d{2}/;
+const UNREADABLE = 'the recorded jobs cannot be read: they need Node 22.13 or later, and a store of this version (recording once updates it)';
 
 const READ: Record<string, (value: number) => string> = {
   'Start to end': duration,
@@ -45,6 +47,8 @@ const READ: Record<string, (value: number) => string> = {
 
 interface SourceBlock {
   source: string;
+  read: number;
+  older: number;
   figures: TowerFigures;
   comparison?: BeforeAfter;
 }
@@ -81,20 +85,21 @@ function localMidnightOfDate(text: string): number {
 
 function sinceOf(text: string | undefined): number | undefined {
   if (text === undefined) return undefined;
-  const at = DATE_ONLY.test(text) ? localMidnightOfDate(text) : Date.parse(text);
-  if (Number.isNaN(at)) refuse(`--since takes a date that Date.parse reads, not "${text}"`);
+  const day = localMidnightOfDate(text.slice(0, 10));
+  const at = !DATE_START.test(text) || Number.isNaN(day) ? NaN : text.length === 10 ? day : Date.parse(text);
+  if (Number.isNaN(at)) refuse(`--since takes a date such as 2026-12-18 or 2026-12-18T15:30, not "${text}"`);
   return at;
 }
 
-function lastJobsBySource(summaries: TraceJobSummary[], tower: string, last: number): [string, TraceJobSummary[]][] {
+function jobsBySource(summaries: TraceJobSummary[], tower: string): [string, TraceJobSummary[]][] {
   const bySource = new Map<string, TraceJobSummary[]>();
   for (const s of summaries) {
     if (s.runs === 0 || !belongs({ names: [tower] }, s.tower)) continue;
     const list = bySource.get(s.source) ?? [];
-    if (list.length < last) list.push(s);
+    list.push(s);
     bySource.set(s.source, list);
   }
-  return [...bySource].sort((a, b) => b[1].length - a[1].length);
+  return [...bySource];
 }
 
 function jobOf(reader: TraceReader, s: TraceJobSummary, stageOf: ReturnType<typeof stagesOf>): TraceJob {
@@ -104,18 +109,24 @@ function jobOf(reader: TraceReader, s: TraceJobSummary, stageOf: ReturnType<type
 }
 
 async function blocksOf(tower: ResolvedTower, last: number, sinceAt: number | undefined): Promise<SourceBlock[]> {
-  const reader = await openTraces(tracePath(process.env));
-  if (!reader) return [];
+  const path = tracePath(process.env);
+  const reader = await openTraces(path);
+  if (!reader) return existsSync(path) ? fail(UNREADABLE) : [];
   try {
     const stageOf = stagesOf([tower]);
-    return lastJobsBySource(reader.jobs(), tower.name, last).map(([source, list]) => {
-      const jobs = list.map((s) => jobOf(reader, s, stageOf));
-      return {
-        source,
-        figures: towerFigures(jobs),
-        comparison: sinceAt === undefined ? undefined : beforeAfter(jobs, sinceAt),
-      };
-    });
+    return jobsBySource(reader.jobs(Infinity), tower.name)
+      .map(([source, all]) => {
+        const list = all.slice(0, last);
+        const jobs = list.map((s) => jobOf(reader, s, stageOf));
+        return {
+          source,
+          read: list.length,
+          older: all.length - list.length,
+          figures: towerFigures(jobs),
+          comparison: sinceAt === undefined ? undefined : beforeAfter(jobs, sinceAt),
+        };
+      })
+      .sort((a, b) => b.read - a.read);
   } finally {
     reader.close();
   }
@@ -182,8 +193,9 @@ function sameSide(a: NodeSide | undefined, b: NodeSide | undefined): boolean {
 function comparisonText(c: BeforeAfter, since: number): string[] {
   const changed = c.nodes.filter((n) => !sameSide(n.before, n.after));
   const unsure = c.advice.unsure.length > 0 ? section('Advice with too few jobs to compare', c.advice.unsure.map(adviceLine)) : [];
+  const across = c.across > 0 ? `, ${c.across} across it` : '';
   return [
-    `  Since ${clock(since)}: ${countOf(c.before.jobs, 'job', 'jobs')} before, ${countOf(c.after.jobs, 'job', 'jobs')} after`,
+    `  Since ${clock(since)}: ${countOf(c.before.jobs, 'job', 'jobs')} before, ${countOf(c.after.jobs, 'job', 'jobs')} after${across}`,
     ...section('Figures', c.rows.map(figureText)),
     ...section('Nodes that changed', changed.map(nodeChangeText)),
     ...section('Advice gone', c.advice.gone.map(adviceLine)),
@@ -193,23 +205,22 @@ function comparisonText(c: BeforeAfter, since: number): string[] {
   ];
 }
 
-function sourceText({ source, figures: f, comparison }: SourceBlock, sinceAt: number | undefined, last: number): string[] {
-  const fewer = comparison !== undefined && (comparison.before.jobs < FEW_JOBS || comparison.after.jobs < FEW_JOBS);
-  const cut = f.jobs === last && fewer ? [`  Only the last ${last} jobs were read: pass a higher --last to compare more.`] : [];
+function sourceText({ source, figures: f, comparison, older }: SourceBlock, sinceAt: number | undefined): string[] {
+  const left = older > 0 ? [`  ${countOf(older, 'older job', 'older jobs')} not read: --last takes up to ${LAST_MAX}`] : [];
   return [
     source,
     `  ${countOf(f.jobs, 'job', 'jobs')}, ${datesOf(f)}`,
+    ...left,
     `  Endings: ${Object.entries(f.endings).map(([answer, n]) => `${answer} ${n}`).join(' · ')}`,
     usualText(f.usual),
     ...section('Nodes', f.nodes.map(nodeText)),
     ...section('Advice', f.advice.map((a) => `${adviceLine(a)}, in ${a.jobs} of ${f.jobs} jobs`)),
     ...(comparison && sinceAt !== undefined ? comparisonText(comparison, sinceAt) : []),
-    ...cut,
   ];
 }
 
-function textOf(blocks: SourceBlock[], sinceAt: number | undefined, last: number): string {
-  const parts = blocks.map((block) => sourceText(block, sinceAt, last).join('\n'));
+function textOf(blocks: SourceBlock[], sinceAt: number | undefined): string {
+  const parts = blocks.map((block) => sourceText(block, sinceAt).join('\n'));
   if (blocks.some((b) => b.figures.jobs < FEW_JOBS)) parts.push('Few jobs: these are examples, not a trend.');
   return parts.join('\n\n');
 }
@@ -222,4 +233,4 @@ const lastCount = lastOf(parsed.values.last);
 const { tower: resolved } = await towerIn(towerOf(tower));
 const blocks = await blocksOf(resolved, lastCount, sinceAt).catch((e: unknown) => fail(`analysis: ${messageOf(e)}`));
 if (blocks.length === 0) fail(`no recorded job names the tower "${resolved.name}": see flow-tower record`);
-console.log(parsed.values.json ? JSON.stringify({ tower: resolved.name, sources: blocks }, null, 2) : textOf(blocks, sinceAt, lastCount));
+console.log(parsed.values.json ? JSON.stringify({ tower: resolved.name, sources: blocks }, null, 2) : textOf(blocks, sinceAt));
