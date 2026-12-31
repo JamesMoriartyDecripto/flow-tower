@@ -166,6 +166,14 @@ describe('claudeJob', () => {
     });
   });
 
+  it('marks the input of a human turn in the main log as asked by a person, and not a subagent turn', () => {
+    const sub = { id: 'a1', type: 'code-reviewer', log: log([turn({ prompt: 'check it' })]) };
+    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub] });
+    const input = (runId: string) => job.events.find((e) => e.kind === 'input' && e.runId === runId);
+    expect(input(`${SESSION}/main/1`)?.data).toEqual({ who: 'person' });
+    expect(input(`${SESSION}/a1/1`)?.data).toBeUndefined();
+  });
+
   it('marks a failed outcome as an error and adds none without one', () => {
     const failed = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [], outcome: { ok: false, line: 'Build broke' } });
     expect(failed.events.find((e) => e.kind === 'outcome')).toMatchObject({ name: 'Build broke', status: 'error' });

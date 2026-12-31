@@ -135,6 +135,20 @@ describe('improvements: waiting', () => {
   });
 });
 
+describe('improvements: waits for a person', () => {
+  it('gives no advice for a wait that ends with a person event or a run a person asked for', () => {
+    const asked = event('b', 20, 30, { who: 'person' });
+    const askedRun = event('c', 40, 50, { run: run({ askedBy: 'person' }) });
+    expect(improvements([phase('Work', 'work', [event('a', 0, 10), asked, event('d', 50, 61), askedRun])])).toEqual([]);
+  });
+
+  it('counts only the waits that were not for a person, in the total and the longest', () => {
+    const asked = event('p', 20, 30, { who: 'person' });
+    const [first] = improvements([phase('Work', 'work', [event('a', 0, 10), asked, event('b', 40, 50), event('c', 60, 70)])]);
+    expect(first).toMatchObject({ text: 'Start the next step sooner.', why: 'Nothing was running for 20 min of 1.2 h, 10 min of them at once.' });
+  });
+});
+
 describe('headline', () => {
   const approved = (): TraceJob => ({
     id: 'h1',

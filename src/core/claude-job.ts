@@ -101,9 +101,9 @@ function toolRow(tool: ClaudeTool, cwd: string | undefined): Row {
   };
 }
 
-function eventsOf(runId: string, agent: string, turn: ClaudeTurn, cwd: string | undefined): RecordedEvent[] {
+function eventsOf(runId: string, agent: string, turn: ClaudeTurn, cwd: string | undefined, asked: boolean): RecordedEvent[] {
   const rows: Row[] = [
-    { kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt },
+    { kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt, data: asked ? { who: 'person' } : undefined },
     ...turn.requests.map(requestRow),
     ...turn.tools.map((tool) => toolRow(tool, cwd)),
   ];
@@ -141,7 +141,7 @@ function recordLane(session: string, lane: Lane, log: ClaudeLog, cwd: string | u
       cachedTokens: sumOf(turn.requests, 'cachedTokens'),
       outputTokens: sumOf(turn.requests, 'outputTokens'),
     });
-    events.push(...eventsOf(id, lane.agent, turn, cwd));
+    events.push(...eventsOf(id, lane.agent, turn, cwd, lane.id === 'main' && turn.origin === 'human'));
   });
   return { runs, events };
 }

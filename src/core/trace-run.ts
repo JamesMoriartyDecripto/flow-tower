@@ -79,6 +79,7 @@ function runOf(row: TraceRunRow, events: TraceEventRow[]): { run: TraceRun; end:
         fix: str(data.fix),
       };
     });
+  const askedBy = events.some((e) => e.kind === 'input' && isObject(e.data) && e.data.who === 'person') ? 'person' : undefined;
   const report = events.find((e) => e.kind === 'report');
   const verdict = report && isObject(report.data) ? str(report.data.verdict) : undefined;
   const files = [...new Set(steps.filter((s) => s.tone === 'edit' && !s.failed && s.target !== undefined).map((s) => s.target as string))];
@@ -98,6 +99,7 @@ function runOf(row: TraceRunRow, events: TraceEventRow[]): { run: TraceRun; end:
       outputTokens: row.outputTokens ?? undefined,
       calls: importedCalls ?? events.filter((e) => e.kind === 'call').length,
       rebuilt: imported !== undefined,
+      askedBy,
       inputs,
       steps,
       files,

@@ -19,6 +19,7 @@ export interface Improvement {
 const MIN = 60e3;
 const MIN_WAIT_SHARE = 0.15;
 const MIN_WAIT = 2 * MIN;
+const SECOND = 1e3;
 
 type Cut = ReturnType<typeof cutCost>;
 
@@ -92,19 +93,25 @@ function lateImprovement(phases: TracePhase[]): Improvement[] {
   ];
 }
 
-function longestWait(events: TraceEvent[]): Pause | undefined {
-  return pauses(events).reduce<Pause | undefined>((best, p) => (!best || p.end - p.start > best.end - best.start ? p : best), undefined);
+function askedByPerson(event: TraceEvent): boolean {
+  return event.who === 'person' || event.run?.askedBy === 'person';
+}
+
+function longestOf(waits: Pause[]): Pause | undefined {
+  return waits.reduce<Pause | undefined>((best, p) => (!best || p.end - p.start > best.end - best.start ? p : best), undefined);
 }
 
 function waitImprovement(events: TraceEvent[]): Improvement[] {
   const shares = timeShares(events);
-  if (shares.waiting < MIN_WAIT || shares.waiting < shares.all * MIN_WAIT_SHARE) return [];
-  const longest = longestWait(events);
+  const waits = pauses(events).filter((p) => p.end - p.start >= SECOND && !askedByPerson(p.before));
+  const waiting = waits.reduce((sum, p) => sum + p.end - p.start, 0);
+  if (waiting < MIN_WAIT || waiting < shares.all * MIN_WAIT_SHARE) return [];
+  const longest = longestOf(waits);
   if (!longest) return [];
   return [
     {
       text: longest.after.failed ? 'Restart sooner when a run is lost.' : 'Start the next step sooner.',
-      why: `Nothing was running for ${duration(shares.waiting)} of ${duration(shares.all)}, ${waitLength(longest.end - longest.start)} of them at once.`,
+      why: `Nothing was running for ${duration(waiting)} of ${duration(shares.all)}, ${waitLength(longest.end - longest.start)} of them at once.`,
       events: [longest.after, longest.before],
     },
   ];
