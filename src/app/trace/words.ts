@@ -1,6 +1,6 @@
-import type { TraceEvent, TraceFinding } from '../../core/trace';
-import { costOf, type Cost } from './stats';
-import { duration, usd } from './time';
+import type { TraceEvent, TraceFinding } from '../../core/trace.ts';
+import { costOf, type Cost } from './stats.ts';
+import { duration, usd } from './time.ts';
 
 const OUTCOME_WORDS: Record<NonNullable<TraceFinding['outcome']> | 'unknown', string> = {
   fixed: 'Fixed',

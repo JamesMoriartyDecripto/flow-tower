@@ -1,4 +1,4 @@
-import { dollars } from '../../core/numbers';
+import { dollars } from '../../core/numbers.ts';
 import type { TraceEvent } from '../../core/trace';
 
 const IDLE_MS = 10 * 60e3;

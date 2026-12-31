@@ -1,5 +1,5 @@
 import type { TraceEvent } from '../../core/trace';
-import { costOf, withRun, type Cost, type RunEvent } from './stats';
+import { costOf, withRun, type Cost, type RunEvent } from './stats.ts';
 
 export interface NodeRow {
   key: string;

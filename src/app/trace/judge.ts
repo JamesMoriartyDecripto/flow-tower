@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceFinding, TraceJob } from '../../core/trace';
-import { countOf, outcomeWords } from './words';
+import { countOf, outcomeWords } from './words.ts';
 
 export interface Judged {
   answer: 'yes' | 'not yet' | 'no' | 'not recorded';

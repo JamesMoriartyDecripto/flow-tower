@@ -1,7 +1,7 @@
 import type { TraceJobKey, TraceJobSummary } from '../../server/trace-db';
-import { belongs } from './scope';
-import { duration, usd } from './time';
-import { countOf } from './words';
+import { belongs } from './scope.ts';
+import { duration, usd } from './time.ts';
+import { countOf } from './words.ts';
 
 const MIN_EARLIER = 3;
 

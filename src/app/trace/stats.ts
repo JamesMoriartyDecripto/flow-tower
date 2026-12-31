@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceJob, TraceRun } from '../../core/trace';
-import { duration } from './time';
+import { duration } from './time.ts';
 
 export interface Outcomes {
   fixed: number;
