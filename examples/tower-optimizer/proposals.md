@@ -17,7 +17,7 @@ Effort: S · Evidence: rule AUD11, best-practices S9
 
 - **One change** per proposal: a reviewer can accept one and reject the next.
 - **Validated**: the diff is applied to a copy and passes `flow-tower validate` before it is shown.
-- **Effect** is measured when history exists (cost, latency per node), else it says "estimated".
+- **Effect** is measured when history exists (cost, latency per node) or jobs were recorded (say how many), else it says "estimated".
 - **A model change** cites a benchmark run on the project's own cases, never a price alone.
 
 ## Ranking

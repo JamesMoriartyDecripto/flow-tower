@@ -24,7 +24,8 @@ agent registry key (`agents.flight_info` is node `flight_info` in layer `agents`
 Ask, before running anything:
 - which tower (path), and its repo if the tower describes code;
 - what matters most: cost, latency, quality or risk;
-- which files you may read for phases 3-5. Phases 2 and 6 are local scripts.
+- which files you may read for phases 3-5, and whether you may read the figures of its recorded jobs (no prompt, no
+  result). Phases 2 and 6 are local scripts.
 
 Starting from a gallery example for their own project? Copy it first
 ([flow-tower-use-example](../flow-tower-use-example/SKILL.md)), then optimize the copy.
@@ -39,8 +40,8 @@ node <flow-tower>/examples/tower-optimizer/scripts/snapshot.mjs <tower> reports/
 Read the inventory (counts, models, which nodes have budget, limits, approval, evals, sandbox) back to the user in a
 few lines (`edges` counts edges inside layers plus cross-layer `links`; `validate` counts links alone). The tower is
 wired to live events when its nodes light up in the app while the system runs, or `{{FLOW_TOWER_CLI}} history info`
-shows events for it; then add measured cost and latency per node (`history export`). Otherwise say every effect
-below is estimated.
+shows events for it; then add measured cost and latency per node (`history export`). Without it and without
+recorded jobs, say every effect below is estimated.
 
 Look for recorded jobs too, whatever runs the tower:
 
@@ -98,7 +99,10 @@ export a PDF of the improved tower.
 
 `compare.mjs` compares two towers, not how they run. Once new jobs have run with the change:
 `{{FLOW_TOWER_CLI}} analysis <tower> --since <date of the change>` puts the jobs before that date beside those after it,
-with the advice that is gone, new or still there. Under three jobs on a side it makes no judgement, and neither do you.
+with the advice that is gone, new or still there; tell these figures beside the report of `compare.mjs`. Under three
+jobs on a side it makes no judgement, and neither do you. "About the same" goes from two thirds to one and a half times:
+read the figures too. A proposal that renames or moves a node, or renames the tower, cuts it off from its older jobs:
+say so before the user accepts it.
 Other things may have changed since then too: say what the figures show, not what caused it.
 
 ## Never

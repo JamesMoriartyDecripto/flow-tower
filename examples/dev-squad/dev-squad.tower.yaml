@@ -485,7 +485,7 @@ layers:
         runtime: laptop
         type: tool
         label: Analysis command
-        description: "#588. The figures of all the recorded jobs of a tower, per node, for a terminal or an agent, by the rules of Analysis; with a date, the jobs before it beside those after it. Reads no prompt and no result."
+        description: "#588. The figures of the last recorded jobs of a tower (20 of each source, or --last), per node, for a terminal or an agent, by the rules of Analysis; with a date, the jobs before it beside those after it. Reads no prompt and no result."
         files: [README.md]
       - id: trace_file
         runtime: laptop

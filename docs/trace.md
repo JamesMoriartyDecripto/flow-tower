@@ -112,17 +112,24 @@ The page follows the range, the hidden roles and the search of the time bar, exc
 - **It is printed by this server**, for this machine only and one PDF at a time. It needs the browser of `npx playwright install chromium`; without one, **Print view** opens the same pages with the browser's print dialog.
 - **A job opened from a `.tower` file** always uses the print dialog, in a new tab. It passes from tab to tab inside the browser, and the server gets nothing.
 
-## All the jobs of a tower, from the terminal
+## The jobs of a tower together, from the terminal
 
-Analysis shows one job. `flow-tower analysis <tower>` reads all of them by the same rules, for a person at a terminal or an agent that has to improve the tower:
+Analysis shows one job. `flow-tower analysis <tower>` reads the recent jobs of a tower together, for a person at a terminal or an agent that has to improve the tower. Endings, node figures and advice come from the same rules:
 
 ```bash
 flow-tower analysis dev-squad                       # the last 20 jobs of each source
-flow-tower analysis dev-squad --last 100 --json
-flow-tower analysis dev-squad --since 2026-12-18    # the jobs before that day beside those after it
+flow-tower analysis dev-squad --last 100 --json     # up to 500
+flow-tower analysis dev-squad --since 2026-12-18    # the jobs before that day beside those from that day on
 ```
 
-For each source it gives how the jobs ended, the usual time, cost and runs, one line for each node, and the advice of Analysis with the number of jobs it comes back in. With `--since` it adds what changed: the usual figures, the nodes, and the advice that is gone, new or still there. A job that ran across that moment is on neither side. With fewer than three jobs on a side the figures are shown without a word on them, and the words are only *less*, *more* and *about the same*: whether that is better is for you to say.
+It takes the jobs with at least one run that name this tower, from every project together, and says how many older ones it did not read. For each source it gives how the jobs ended, the usual time, cost, runs and share of runs that finished, one line for each node, and the advice with the number of jobs it comes back in. A `+` after a cost means that some runs did not record theirs.
+
+With `--since` it adds what changed: the usual figures, the nodes, and the advice that is gone, new or still there.
+
+- **The date.** A day alone starts at midnight on your clock; add the time (`2026-12-18T15:30`) when jobs ran on the day of the change. A job that ran across that moment is on neither side.
+- **Few jobs.** A figure known in fewer than three jobs on a side is shown without a word on it, and so is the advice for a node that ran in fewer than three.
+- **The words** are only *less* (under two thirds), *more* (over one and a half times) and *about the same*: finished runs that go from 100% to 75% are still *about the same*, so read the figures too. Whether a change is better is for you to say.
+- **Names.** A run keeps the node it was recorded with, and a job the tower. After a node is renamed or moved, its old and new names are two nodes; after the tower is renamed, its older jobs are not found.
 
 It only reads, also with the recording off, and prints no prompt, answer, title or tool result. The [flow-tower-optimize skill](../skills/flow-tower-optimize/SKILL.md) uses it as evidence.
 

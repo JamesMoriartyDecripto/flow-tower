@@ -174,7 +174,7 @@ The bottom bar toggles orbit, flow particles and the rendering quality (`eco` / 
 
 ### Trace and Analysis
 
-Tower is how a system is made; these two are how it ran. With `"tracing": true` in the user folder's `config.json`, the dev squad records its jobs by itself, `flow-tower record claude-code` reads a Claude Code session, and `flow-tower record rows` takes those of any other system, on this machine only. **Trace** shows it on a time bar and as a tower of phases, down to each prompt and tool call; **Analysis** shows time, cost, reviews and problems; `flow-tower analysis <tower>` prints the figures of all its jobs, for you or your agent. A job can be saved as one file for a teammate. How to turn it on, keys, privacy: [docs/trace.md](docs/trace.md).
+Tower is how a system is made; these two are how it ran. With `"tracing": true` in the user folder's `config.json`, the dev squad records its jobs by itself, `flow-tower record claude-code` reads a Claude Code session, and `flow-tower record rows` takes those of any other system, on this machine only. **Trace** shows it on a time bar and as a tower of phases, down to each prompt and tool call; **Analysis** shows time, cost, reviews and problems; `flow-tower analysis <tower>` prints the figures of its recent jobs together, for you or your agent. A job can be saved as one file for a teammate. How to turn it on, keys, privacy: [docs/trace.md](docs/trace.md).
 
 ### Documentation as PDF
 

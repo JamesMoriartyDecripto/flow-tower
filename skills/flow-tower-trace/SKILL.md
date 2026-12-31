@@ -57,7 +57,7 @@ No tabs or no job: see "When something is missing" in [docs/trace.md](../../docs
 
 - **Trace**: replay the job, stop at the red marks, open a run down to its prompts and tool calls.
 - **Analysis**: how it ended (an outcome, a merge, a gate, or the last checks and reviews), what to improve first, where time and money went, which files came back.
-- **All the jobs together**: `{{FLOW_TOWER_CLI}} analysis <tower>` prints the figures of each node over the recorded jobs, by the same rules; `--json` for you.
+- **The recent jobs together**: `{{FLOW_TOWER_CLI}} analysis <tower>` prints the figures of each node over the last 20 jobs of each source (`--last` for more), by the same rules; `--json` for you.
 
 Say what the figures cannot tell. A Claude Code job has no cost and no checks. "No end recorded" means that
 nobody said how it ended: it is not a failure.
