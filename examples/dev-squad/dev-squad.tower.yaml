@@ -484,7 +484,7 @@ layers:
       - id: analysis_cli
         runtime: laptop
         type: tool
-        label: flow-tower analysis
+        label: Analysis command
         description: "#588. The figures of all the recorded jobs of a tower, per node, for a terminal or an agent, by the rules of Analysis; with a date, the jobs before it beside those after it. Reads no prompt and no result."
         files: [README.md]
       - id: trace_file

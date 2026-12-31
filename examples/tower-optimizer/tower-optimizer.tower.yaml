@@ -243,7 +243,7 @@ layers:
         decision: { output: binary, candidates: [better, regression], fail: closed }
       - id: jobs_after
         type: process
-        label: Jobs before / after
+        label: Jobs since then
         description: >-
           `flow-tower analysis <tower> --since <date of the change>` puts the jobs before the change beside those
           after it. Fewer than three on a side: the figures are shown and no judgement is made.
