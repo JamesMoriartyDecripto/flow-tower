@@ -29,7 +29,7 @@ A job appears only under the tower it names, so start from the tower: `{{FLOW_TO
 | Your own system | It writes its rows as JSON, then `{{FLOW_TOWER_CLI}} record rows <file.json>` |
 
 **Claude Code.** The log of a session is `~/.claude/projects/<folder of the project, with dashes>/<session>.jsonl`; the
-logs of its subagents are found by themselves. One session is one job, with a run for each turn and each subagent.
+logs of its subagents are found by themselves. One session is one job, with a run for each turn of the main agent and of each subagent.
 Record it again after more work: the job is replaced, never doubled. When the command says that an agent has no node in
 the tower, ask the user whether the tower lacks it, or give a node `match: ["agent:<name>"]`, then record again.
 
@@ -41,7 +41,7 @@ The log does not say how the session ended. Ask the user, never guess, and add `
 
 **Phases.** Trace groups the runs in plan, work and review by the `stage` of their node. Reviewers are found by their
 role; give `stage: plan` to the nodes that plan, and `stage: review` to those that check without a name that says so.
-Jobs already recorded follow the tower as it is now.
+A plan run that starts after the work has begun counts as work. Jobs already recorded follow the tower as it is now.
 
 Codex, Pi and Hermes light the tower live but have no command for their logs yet: say so, and offer the rows.
 
