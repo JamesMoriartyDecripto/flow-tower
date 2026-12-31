@@ -155,6 +155,53 @@ describe('record claude-code (#588)', () => {
     expect(r.stderr).toContain('no tower at or named "no-such-tower-zq"');
   });
 
+  it('records under the one tower in a folder, not under a tower of a sub-folder', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    mkdirSync(join(dir, 'towers', 'nested'), { recursive: true });
+    writeFileSync(join(dir, 'towers', 'nested', 'other.tower.yaml'), 'name: Other\nlayers:\n  - id: top\n    title: Top\n    nodes:\n      - { id: x, match: ["agent:planner"] }\n');
+    const r = flow(home, ['claude-code', writeSession(dir), '--tower', join(dir, 'towers')]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('tower "Reviewed"\n');
+    expect((await storedJob(home, 'abc')).runs).toHaveLength(3);
+  });
+
+  it('names both towers of a folder that holds two, and writes nothing', { timeout: 30_000 }, () => {
+    const { home, dir } = caseFolders();
+    const pair = join(dir, 'pair');
+    mkdirSync(pair);
+    writeFileSync(join(pair, 'b.tower.yaml'), 'name: Beta\nlayers: []\n');
+    writeFileSync(join(pair, 'a.tower.yaml'), 'name: Alpha\nlayers: []\n');
+    const r = flow(home, ['claude-code', writeSession(dir), '--tower', pair]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toBe(`${pair} holds several towers: a.tower.yaml, b.tower.yaml: pass one of them\n`);
+    expect(existsSync(join(home, 'runs.db'))).toBe(false);
+  });
+
+  it('finds the node of a subagent by the description of its Agent call, given by tower name', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const file = join(dir, 'devops.jsonl');
+    writeFileSync(file, lines([
+      { type: 'user', timestamp: at(0), cwd: '/work/app', message: { role: 'user', content: 'ship the pipeline' } },
+      { type: 'assistant', timestamp: at(1), message: { id: 'msg-d1', model: 'model-x', stop_reason: 'end_turn', usage: { input_tokens: 4, output_tokens: 2 }, content: [
+        { type: 'text', text: 'shipped' },
+      ] } },
+    ]));
+    const sub = join(dir, 'devops', 'subagents');
+    mkdirSync(sub, { recursive: true });
+    writeFileSync(join(sub, 'agent-d1.jsonl'), lines([
+      { type: 'user', timestamp: at(0.5), message: { role: 'user', content: 'review the pipeline' } },
+      { type: 'assistant', timestamp: at(0.8), message: { id: 'msg-d2', model: 'model-y', stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 2 }, content: [
+        { type: 'text', text: 'reviewed' },
+      ] } },
+    ]));
+    writeFileSync(join(sub, 'agent-d1.meta.json'), JSON.stringify({ agentType: 'general-purpose', description: 'devops cicd review' }));
+    const r = flow(home, ['claude-code', file, '--tower', 'devops-studio']);
+    expect(r.status).toBe(0);
+    const { runs } = await storedJob(home, 'devops');
+    expect(runs.find((row: { id: string }) => row.id === 'devops/d1/1')).toMatchObject({ agent: 'general-purpose' });
+    expect(runs.find((row: { id: string }) => row.id === 'devops/d1/1')?.node).not.toBeNull();
+  });
+
   it('records nothing and says so when tracing is off', { timeout: 30_000 }, () => {
     const { home, dir } = caseFolders({ tracing: false });
     const r = flow(home, ['claude-code', writeSession(dir), '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);

@@ -4,7 +4,7 @@
  * is off unless config.json sets `"tracing": true`, because the store keeps prompts and tool results.
  * Like the other TypeScript commands, bin/flow-tower.js runs this file with Node's built-in type stripping.
  */
-import { existsSync, createReadStream, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { argv, exit, stdin } from 'node:process';
 import { parseArgs } from 'node:util';
@@ -101,13 +101,22 @@ function towerOf(arg: string): string {
   fail(`"${arg}" matches several towers: ${matches.join(', ')}: pass a path`);
 }
 
-/** The tower that the file names: a folder loads every tower in it, so the one of this file is picked. */
-async function towerIn(towerFile: string): Promise<ResolvedTower> {
-  const { workspace, files } = await loadLibrary([towerFile]);
-  const id = [...files].find(([, path]) => path === towerFile)?.[0];
+/** The one tower file directly in a folder; sub-folders are not searched. */
+function towerFileIn(folder: string): string {
+  const names = readdirSync(folder).filter((name) => name.endsWith('.tower.yaml')).sort();
+  if (names.length === 0) fail(`${folder}: no tower file in this folder`);
+  if (names.length > 1) fail(`${folder} holds several towers: ${names.join(', ')}: pass one of them`);
+  return join(folder, names[0]);
+}
+
+/** The tower of a tower file, or of the tower file in a folder; returns the file it read too. */
+async function towerIn(path: string): Promise<{ file: string; tower: ResolvedTower }> {
+  const file = statSync(path).isDirectory() ? towerFileIn(path) : path;
+  const { workspace, files } = await loadLibrary([file]);
+  const id = [...files].find(([, p]) => p === file)?.[0];
   const tower = id === undefined ? undefined : workspace.towers[id];
-  if (!tower) fail(`${towerFile} is not a tower file`);
-  return tower;
+  if (!tower) fail(`${file} is not a tower file`);
+  return { file, tower };
 }
 
 function readLog(path: string): ClaudeLog {
@@ -158,8 +167,7 @@ async function saveJobs(jobs: object[]): Promise<void> {
 }
 
 async function recordClaude(file: string, towerArg: string): Promise<void> {
-  const towerFile = towerOf(towerArg);
-  const tower = await towerIn(towerFile);
+  const { file: towerFile, tower } = await towerIn(towerOf(towerArg));
   const session = basename(file, '.jsonl');
   const main = readLog(file);
   if (main.turns.length === 0) fail(`${file}: no turn in the log`);

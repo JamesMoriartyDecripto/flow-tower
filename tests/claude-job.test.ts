@@ -170,6 +170,37 @@ describe('claudeJob', () => {
   });
 });
 
+describe('claudeJob matches a subagent by the description of its call', () => {
+  let shop: ResolvedTower;
+
+  beforeAll(async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ft-claude-job-shop-'));
+    writeFileSync(join(dir, 'shop.tower.yaml'), [
+      'name: Shop',
+      'layers:',
+      '  - id: top',
+      '    title: Top',
+      '    nodes:',
+      '      - { id: cart, match: ["role:shop*review*"] }',
+      '',
+    ].join('\n'));
+    shop = (await loadLibrary([dir])).workspace.towers['shop.tower.yaml'];
+  });
+
+  const subagent = (description: string) => ({ id: 'a1', type: 'general-purpose', description, log: log([turn()]) });
+  const nodeOfSub = (description: string) =>
+    claudeJob({ session: SESSION, project: 'app', tower: shop, main: log([turn()]), subagents: [subagent(description)] })
+      .runs.find((r) => r.id === `${SESSION}/a1/1`)?.node;
+
+  it('finds the node whose role pattern matches the description', () => {
+    expect(nodeOfSub('shop cart review')).toBe('top.cart');
+  });
+
+  it('finds no node for a subagent whose description another role names', () => {
+    expect(nodeOfSub('tax audit')).toBeUndefined();
+  });
+});
+
 function runRow(r: RecordedRun): TraceRunRow {
   return {
     id: r.id, source: 'claude-code', tower: 'Reviewed', project: 'app', job: SESSION, phase: r.phase ?? null, agent: r.agent,

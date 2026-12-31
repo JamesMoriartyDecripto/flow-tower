@@ -154,8 +154,8 @@ function mainPhase(turn: ClaudeTurn): string | undefined {
 }
 
 /** The first node, in layer order, that an agent started event of this agent matches. */
-function nodeOf(tower: ResolvedTower, agent: string): string | undefined {
-  const event = FlowEventSchema.parse({ kind: 'agent.start', source: 'claude-code', agent });
+function nodeOf(tower: ResolvedTower, agent: string, description?: string): string | undefined {
+  const event = FlowEventSchema.parse({ kind: 'agent.start', source: 'claude-code', agent, role: description, message: description });
   const nodes = tower.layers.flatMap((layer) => layer.nodes);
   return nodes.find((node) => eventMatches(node, event))?.key;
 }
@@ -181,7 +181,7 @@ export function claudeJob({ session, project, tower, main, subagents }: {
     recordLane(session, { id: 'main', agent: 'main', node: nodeOf(tower, 'main'), phase: mainPhase }, main, main.cwd),
     ...subagents.map((s) => {
       const agent = s.type ?? 'subagent';
-      const lane = { id: s.id, agent, node: nodeOf(tower, agent), parentId: spawnedBy.get(s.id), phase: () => s.description };
+      const lane = { id: s.id, agent, node: nodeOf(tower, agent, s.description), parentId: spawnedBy.get(s.id), phase: () => s.description };
       return recordLane(session, lane, s.log, main.cwd);
     }),
   ];
