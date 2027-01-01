@@ -128,3 +128,72 @@ describe('decide.mjs lists and records objections (#525)', () => {
     expect(lines.join('')).not.toMatch(/\p{Cc}/u);
   });
 });
+
+type Seed = { id: string; name: string; quote?: string; what?: string };
+
+async function addFindings(list: Seed[]) {
+  const store = await openStore(tracePath(env));
+  const now = Date.now();
+  for (const f of list) store.addEvent({
+    id: f.id, source: SOURCE, kind: 'finding', name: f.name, status: null, project: 'repo', job: '525',
+    started: now, ended: now, data: { severity: 'high', what: f.what ?? 'x', quote: f.quote },
+  });
+  store.close();
+}
+
+// The indented line printed right after the objection `id`, or undefined when there is none.
+const lineAfter = (out: string, id: string) => {
+  const lines = out.split('\n');
+  const at = lines.findIndex((l) => l.startsWith(`${id}  `));
+  const next = at >= 0 ? lines[at + 1] : undefined;
+  return next?.startsWith('  ') ? next : undefined;
+};
+
+describe('decide.mjs names an earlier drop on the same line (#593)', () => {
+  it('adds a second line with the dropped objection and its reason, and still counts the objection as open', async () => {
+    await addFindings([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts:12', quote: 'const x = 1;' }]);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded by the caller', '--issue', '525').status).toBe(0);
+    const r = run('--issue', '525');
+    expect(lineAfter(r.stdout, 'run9.1')).toBe('  same line as run7.1, dropped: guarded by the caller');
+    expect(r.stdout).toContain('1 of 2 objections have no outcome');
+  });
+
+  it('adds no line for another file, another quote, no quote, or the same run', async () => {
+    await addFindings([
+      { id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' },
+      { id: 'run8.1', name: 'src/b.ts', quote: 'const x = 1;' },
+      { id: 'run8.2', name: 'src/a.ts', quote: 'const y = 2;' },
+      { id: 'run8.3', name: 'src/a.ts' },
+      { id: 'run7.2', name: 'src/a.ts', quote: 'const x = 1;' },
+    ]);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded', '--issue', '525').status).toBe(0);
+    const r = run('--issue', '525');
+    for (const id of ['run8.1', 'run8.2', 'run8.3', 'run7.2']) {
+      expect(lineAfter(r.stdout, id)).toBeUndefined();
+    }
+  });
+
+  it('adds no line once the earlier drop was later fixed', async () => {
+    await addFindings([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' }]);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded', '--issue', '525').status).toBe(0);
+    expect(run('--finding', 'run7.1', '--outcome', 'fixed', '--reason', 'now checked', '--commit', 'HEAD', '--issue', '525').status).toBe(0);
+    expect(lineAfter(run('--issue', '525').stdout, 'run9.1')).toBeUndefined();
+  });
+
+  it('names the last of two earlier drops', async () => {
+    await addFindings([
+      { id: 'run6.1', name: 'src/a.ts', quote: 'const x = 1;' },
+      { id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' },
+      { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' },
+    ]);
+    expect(run('--finding', 'run6.1', '--outcome', 'dropped', '--reason', 'first reason', '--issue', '525').status).toBe(0);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'second reason', '--issue', '525').status).toBe(0);
+    expect(lineAfter(run('--issue', '525').stdout, 'run9.1')).toBe('  same line as run7.1, dropped: second reason');
+  });
+
+  it('keeps a reason with a newline on the one second line', async () => {
+    await addFindings([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' }]);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded\nby the caller', '--issue', '525').status).toBe(0);
+    expect(lineAfter(run('--issue', '525').stdout, 'run9.1')).toBe('  same line as run7.1, dropped: guarded by the caller');
+  });
+});

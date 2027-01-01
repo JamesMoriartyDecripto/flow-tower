@@ -174,7 +174,7 @@ const insideRepo = (p) => p !== '' && !p.startsWith('/') && !p.startsWith('~') &
 // The finding files without their line suffix, then the supporting files, each once. Only findings inside the repository
 // count, so this is every path the Files line will name; the core checks these on disk before any task is written.
 // The "~" form (file:~200, an approximate line) is stripped too, or the Files line would name a path that does not exist.
-const fileOf = (f) => String(f.file).replace(/:~?\d+(?:-\d+)?$/, '');
+export const fileOf = (f) => String(f.file).replace(/:~?\d+(?:-\d+)?$/, '');
 /**
  * @param {object[]} allKept
  * @param {string[]} [supportingFiles]
