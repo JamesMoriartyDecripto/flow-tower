@@ -215,10 +215,9 @@ function afterLead(text: string): string {
   return words.slice(Math.max(words.findIndex((w) => !LEAD.has(w)), 0)).join(' ');
 }
 
-/** The node on screen whose whole name follows an open verb: "vai al sub tower" selects "Sub-tower", as on main. */
-function openedNode(text: string, tower: ResolvedTower | undefined): VoiceAction | undefined {
+function openedSubTowerNode(text: string, tower: ResolvedTower | undefined): VoiceAction | undefined {
   const open = OPEN.exec(afterLead(text));
-  if (!open || !tower) return undefined;
+  if (!open || !tower || !SUB_TOWER.test(open[1] ?? '')) return undefined;
   return best((open[1] ?? '').split(' ').filter((w) => w && !STOP.has(w)), nodeCandidates(tower), 1);
 }
 
@@ -233,7 +232,7 @@ function enterRest(text: string, tower: ResolvedTower | undefined): string | und
   }
   const open = OPEN.exec(s);
   const rest = open?.[1] ?? '';
-  return open && subTowerFirst(rest) && !openedNode(text, tower) ? rest : undefined;
+  return open && subTowerFirst(rest) && !openedSubTowerNode(text, tower) ? rest : undefined;
 }
 
 function asEnter(action: VoiceAction): VoiceAction {
@@ -261,24 +260,24 @@ export function parseCommand(transcript: string, ctx: VoiceContext): VoiceAction
     const trace = parseTrace(text, space ?? 'tower');
     if (trace) return trace;
   }
-  const parsed = parseTower(transcript, ctx);
-  const action = enterRest(text, ctx.tower) === undefined ? parsed : asEnter(parsed);
+  const entry = enterRest(text, ctx.tower);
+  const parsed = parseTower(transcript, ctx, entry);
+  const action = entry === undefined ? parsed : asEnter(parsed);
   if (space !== 'trace' && space !== 'analysis') return action;
   const kept = action.kind === 'library' || action.kind === 'hub' || action.kind === 'mic-off'
     || (action.kind === 'tower' && TRACE_SPACE_KEEPS.test(text));
   return kept ? action : { kind: 'unknown' };
 }
 
-function parseTower(transcript: string, { ws, tower, library }: VoiceContext): VoiceAction {
+function parseTower(transcript: string, { ws, tower, library }: VoiceContext, entry: string | undefined): VoiceAction {
   const text = norm(transcript);
   const all = text.split(' ').filter(Boolean);
   const words = all.filter((w) => !STOP.has(w) && !VERBS.has(w));
 
   if (phrase(text, /\b(spegni|disattiva|ferma|stop|turn off)\b.*\b(microfono|ascolto|voce|mic|microphone|listening)\b|^stop listening$/)) return { kind: 'mic-off' };
-  const entry = enterRest(text, tower);
   const entered = entry === undefined ? undefined : enterAction(entry, tower);
   if (entered) return entered;
-  const opened = openedNode(text, tower);
+  const opened = openedSubTowerNode(text, tower);
   if (opened) return opened;
   const saysNode = like(all, 'nodo', 'node', 'agente', 'agent');
   // A node named "Home" or "Map view" must stay reachable: the shortcuts below yield to an explicit node.

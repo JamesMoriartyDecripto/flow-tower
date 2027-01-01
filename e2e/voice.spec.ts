@@ -342,26 +342,21 @@ test('voice: "entra nella sottotorre" enters the writer sub-tower and "indietro"
   });
   const hear = (text: string) => page.evaluate((t) => (window as unknown as Hear).__flowTower.hear(t), text);
 
-  // Nothing selected: the caption asks for a node and nothing is entered.
   await hear('entra nella sottotorre di questo nodo');
   await expect(page.locator('.voice-caption .voice-heard')).toContainText('Select a node, or name it');
   expect((await state(page)).stack).toEqual([id]);
 
-  // Named: the sub-tower of the writer opens, and the breadcrumb shows it.
   await hear('entra nella sottotorre del nodo writer');
   await expect.poll(async () => (await state(page)).stack[1]).toBe(writer.tower);
   await expect(page.locator('.crumbs')).toContainText(ws.towers[writer.tower!].name);
 
-  // Back: the user is on the ebook-studio tower again.
   await hear('indietro');
   await expect.poll(async () => (await state(page)).stack).toEqual([id]);
 
-  // Selected, not entered: "vai al nodo writer" leaves the user on the tower with the node selected.
   await hear('vai al nodo writer');
   await expect.poll(async () => (await state(page)).selected).toBe(writer.key);
   expect((await state(page)).stack).toEqual([id]);
 
-  // "this node" now means the writer: it is entered with the agent on.
   await hear('entra nella sottotorre di questo nodo');
   await expect.poll(async () => (await state(page)).stack[1]).toBe(writer.tower);
   await expect(page.locator('.crumbs')).toContainText(ws.towers[writer.tower!].name);

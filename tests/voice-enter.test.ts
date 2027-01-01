@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLibrary } from '../src/core/loader';
 import type { ResolvedTower, Workspace } from '../src/core/types';
 import type { TourDeps } from '../src/app/voice/tour';
-import { isFixed, norm, parseCommand } from '../src/app/voice/commands';
+import { isFixed, norm, parseCommand, type VoiceAction } from '../src/app/voice/commands';
 
 vi.stubGlobal('location', { search: '' }); // the store reads URL parameters at import
 const { execute, NOT_UNDERSTOOD } = await import('../src/app/voice/actions');
@@ -346,6 +346,42 @@ describe('voice enter phrases (#598)', () => {
     it('still enters the selected sub-tower for a sub-tower phrase that names no node', () => {
       expect(inMain('mostrami la sottotorre')).toEqual({ kind: 'enter' });
       expect(inMain('apri la sottotorre di ebook')).toEqual({ kind: 'enter', node: 'l.e' });
+    });
+  });
+
+  describe('open verbs over nodes named like a command (#598)', () => {
+    let lib: Workspace;
+    let main: ResolvedTower;
+    beforeAll(async () => {
+      const d = mkdtempSync(join(tmpdir(), 'flow-tower-open-'));
+      writeFileSync(join(d, 'main.tower.yaml'), 'name: Main\nlayers:\n  - id: l\n    title: L\n    nodes:\n'
+        + '      - { id: a, label: Source library }\n'
+        + '      - { id: b, label: Library }\n'
+        + '      - { id: c, label: Map }\n'
+        + '      - { id: d, label: Research overview }\n'
+        + '      - { id: e, label: Hub }\n'
+        + '      - { id: f, label: Top }\n');
+      lib = (await loadLibrary([join(d, 'main.tower.yaml')])).workspace;
+      main = Object.values(lib.towers).find((t) => t.name === 'Main')!;
+    });
+
+    it('answers each command as on main, with the library closed and open', () => {
+      const cases: [string, VoiceAction][] = [
+        ['open the library', { kind: 'library' }],
+        ['apri la libreria', { kind: 'library' }],
+        ['show me the map', { kind: 'view', view: 'map' }],
+        ['mostrami la mappa', { kind: 'view', view: 'map' }],
+        ['show me the overview', { kind: 'overview' }],
+        ['apri l\'hub', { kind: 'hub', tab: 'now' }],
+        ['open the hub', { kind: 'hub', tab: 'now' }],
+        ['go to the top', { kind: 'scroll', to: 'top' }],
+        ['vai in fondo', { kind: 'scroll', to: 'bottom' }],
+      ];
+      for (const library of [false, true]) {
+        for (const [text, action] of cases) {
+          expect(parseCommand(text, { ws: lib, tower: main, library }), `${text} (library ${library})`).toEqual(action);
+        }
+      }
     });
   });
 });
