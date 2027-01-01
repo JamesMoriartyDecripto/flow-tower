@@ -103,9 +103,17 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       else s.showLibrary(true);
       return 'Back';
     case 'enter': {
-      const node = findNode(tower, s.selected);
-      if (!node?.tower) return 'No sub-tower here';
+      const key = a.node ?? s.selected;
+      const node = findNode(tower, key);
+      if (!node) return key ? NOT_UNDERSTOOD : 'Select a node, or name it';
+      if (!node.tower) {
+        s.select(node.key);
+        s.focusLayer(tower?.layers.findIndex((l) => l.nodes.includes(node)));
+        return `${node.label} has no sub-tower`;
+      }
       if (s.library) s.showLibrary(false);
+      // Selecting first: enterTower records the selected node as the one this sub-tower was entered from.
+      s.select(node.key);
       s.enterTower(node.tower);
       return ws.towers[node.tower]?.name ?? 'Sub-tower';
     }

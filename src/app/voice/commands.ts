@@ -21,7 +21,8 @@ export type VoiceAction =
   | { kind: 'view'; view: 'map' | 'tower' }
   | { kind: 'overview' }
   | { kind: 'back' }
-  | { kind: 'enter' }
+  // "entra" / "enter the coder": the named node of the tower on screen, else the selected one.
+  | { kind: 'enter'; node?: string }
   | { kind: 'close' }
   | { kind: 'close-file' }
   // "apri il suo file": the numbered one of the selected node's files (index 0-based).
