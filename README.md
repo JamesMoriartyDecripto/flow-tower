@@ -38,6 +38,7 @@ Requires Node 22.13 or newer. The app runs locally on `127.0.0.1`. Nothing is up
 npm install -g flow-tower                    # the flow-tower command, in every folder
 flow-tower dev-squad                         # opens an example by its name
 flow-tower help                              # the manual; flow-tower <command> --help for one command
+flow-tower update                            # a newer version, after your yes
 ```
 
 To try it without installing: `npx flow-tower dev-squad`. To run it from a clone, or if the install is refused, see [the flow-tower command](docs/getting-started.md#the-flow-tower-command).
@@ -214,7 +215,7 @@ Flow Tower is meant to run next to busy agents, so it is frugal by design:
 
 ## Privacy and updates
 
-Flow Tower runs on your machine: the server listens on `127.0.0.1` only, reads only inside your projects, and live events never leave your computer. It calls out in two cases only. **Voice** sends speech clips, questions and, if you turn learning on, journal reviews to OpenRouter with zero data retention, only when you use it and have set a key ([details](docs/voice.md)). Your key, journal and voice memory stay in `~/.config/flow-tower` ([where your data lives](docs/voice.md#where-your-data-lives)). The **update check** runs once a day: it asks GitHub for the latest release (`api.github.com/repos/JamesMoriartyDecripto/flow-tower/releases/latest`, nothing about you or your towers is sent). When a newer version exists, the terminal prints how to update and the top bar shows a small `↑ vX.Y.Z` link to the release notes. Turn it off with `--no-update-check` or `FLOW_TOWER_NO_UPDATE_CHECK=1`; it is always off in CI and in the online demo. The update steps (Settings › Updates and the copyable command) live in [docs/getting-started.md § Updating](docs/getting-started.md#updating).
+Flow Tower runs on your machine: the server listens on `127.0.0.1` only, reads only inside your projects, and live events never leave your computer. It calls out in two cases only. **Voice** sends speech clips, questions and, if you turn learning on, journal reviews to OpenRouter with zero data retention, only when you use it and have set a key ([details](docs/voice.md)). Your key, journal and voice memory stay in `~/.config/flow-tower` ([where your data lives](docs/voice.md#where-your-data-lives)). The **update check** runs once a day: it asks GitHub for the latest release (`api.github.com/repos/JamesMoriartyDecripto/flow-tower/releases/latest`, nothing about you or your towers is sent). When a newer version exists, the terminal prints how to update and the top bar shows a small `↑ vX.Y.Z` link to the release notes. Turn it off with `--no-update-check` or `FLOW_TOWER_NO_UPDATE_CHECK=1`; it is always off in CI and in the online demo. `flow-tower update` makes the same request when you run it. The update steps (Settings › Updates and the copyable command) live in [docs/getting-started.md § Updating](docs/getting-started.md#updating).
 
 ## Project layout
 

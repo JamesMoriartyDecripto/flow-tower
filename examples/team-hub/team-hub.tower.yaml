@@ -74,13 +74,13 @@ layers:
         type: tool
         label: update command
         runtime: laptop
-        description: "flow-tower update (#595) asks GitHub for the latest release, shows both versions and the command that fits this copy, and runs it only after a yes in a terminal. It then reads the version again: an unchanged one is a failure, never a success. Last, it says to restart the open servers and which installed skills differ from this version."
+        description: "flow-tower update (#595) asks GitHub for the latest release, shows both versions and the command that fits this copy, and runs it only after a yes in a terminal. It then reads the version again: an unchanged one is a failure, never a success. Last, it says to restart the open servers and which installed skills differ from this version; when already up to date it names those skills too."
         meta:
           exits: "0 up to date or updated; 1 refused or failed; 2 GitHub did not answer; 3 a newer release is there and nothing was changed"
           no_terminal: "--check, --json or no terminal: it only tells, and prints the command"
           clone: "refused with uncommitted changes or on a branch other than main"
-          no_command: "a copy inside a project or an npx run is not updated: it says how to get the new version there"
-        files: [bin/flow-tower.js, bin/commands.js]
+          no_command: "a copy inside a project or an npx run is not updated: it prints the command to use there and exits 3"
+        files: [src/cli/update.ts, bin/commands.js, bin/flow-tower.js]
       - id: update-check
         type: process
         label: Release check
@@ -92,7 +92,7 @@ layers:
         label: Installed skills
         runtime: laptop
         description: "install-skill copies the skills of this version into an agent's folder, with this copy's path in their commands and links. The update command builds the same texts and compares them (#595): it names the skills that differ or are missing, and never overwrites them, since a person may have edited them."
-        files: [bin/flow-tower.js, skills/flow-tower/SKILL.md]
+        files: [bin/skills.js, bin/flow-tower.js, skills/flow-tower/SKILL.md]
       - id: library-watch
         type: hook
         label: Library watch

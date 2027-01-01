@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - `flow-tower analysis <tower>` gives the figures of the recent recorded jobs of a tower, together, in the terminal, node by node, with the advice that comes back most (#588). `--since <date>` puts the jobs before a change beside those after it, `--json` is for an agent. The skill `flow-tower-optimize` uses it as evidence.
 - The skill `flow-tower-trace`: turn the recording on, tie the runs to a tower, check them, read them, improve the tower (#588).
 - The list of open review objections of the squad says when an objection with the same quote was already dropped in that issue, where and why (#593). The reviewers are not told: on nine recorded reviews that made them miss real defects.
+- `flow-tower update` looks for a newer release and installs it after your yes, in a global install or a clone; `--check` only looks, `--json` is for scripts and agents, and without a terminal nothing is ever installed (#595). It also names the installed skills that differ from the version you have. `flow-tower version` prints the version.
 
 ### Changed
 
