@@ -164,4 +164,22 @@ describe('skills module', () => {
       },
     ]);
   });
+
+  it('quotes the CLI path with a space in every text, including the commands of the procedure', () => {
+    const root = otherCopy();
+    const texts = skillTexts(root);
+    for (const text of texts.values()) {
+      expect(text).not.toContain(`node ${root}/bin/flow-tower.js`);
+    }
+    const procedure = texts.get('flow-tower/procedure.md') ?? '';
+    expect(procedure).toContain(`node '${root}/bin/flow-tower.js' validate <tower-file> --json`);
+    expect(procedure).toContain(`node '${root}/bin/flow-tower.js' audit <tower-file>`);
+  });
+
+  it('writes the CLI path of a copy in a folder without a space unquoted into the procedure', () => {
+    const root = otherCopy('flow-tower-plain-');
+    const procedure = skillTexts(root).get('flow-tower/procedure.md') ?? '';
+    expect(procedure).toContain(`node ${root}/bin/flow-tower.js validate <tower-file> --json`);
+    expect(procedure).not.toContain(`'${root}`);
+  });
 });
