@@ -35,12 +35,14 @@ export function openObjections(events) {
 const runOf = (id) => id.replace(/\.\d+$/, '');
 const lastDecision = (events, id) => events.findLast((e) => e.kind === 'decision' && e.name === id);
 
+const quoteOf = (event) => (typeof event.data?.quote === 'string' ? event.data.quote.trim() : '');
+
 /**
  * The last objection before `finding`, on the same file and quote, from another run, that was dropped and never
  * changed since: { id, name, reason }, or undefined. A finding with no quote has none.
  */
 export function droppedBefore(finding, events) {
-  const quote = finding.data?.quote?.trim();
+  const quote = quoteOf(finding);
   if (!quote) return undefined;
   const file = fileOf({ file: finding.name });
   const run = runOf(finding.id);
@@ -48,7 +50,7 @@ export function droppedBefore(finding, events) {
   if (at < 0) return undefined;
   const hit = events.slice(0, at).filter((e) => e.kind === 'finding'
     && fileOf({ file: e.name }) === file
-    && e.data?.quote?.trim() === quote
+    && quoteOf(e) === quote
     && runOf(e.id) !== run
     && lastDecision(events, e.id)?.status === 'dropped').at(-1);
   return hit && { id: hit.id, name: hit.name, reason: lastDecision(events, hit.id).data?.reason };

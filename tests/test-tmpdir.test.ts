@@ -71,4 +71,19 @@ describe('per-run temp folder (#357)', () => {
       rmSync(linkTarget, { recursive: true, force: true });
     }
   });
+
+  it('sets BROWSER to none for the run, and its teardown puts back the value it found', () => {
+    const savedBrowser = env.BROWSER;
+    try {
+      expect(env.BROWSER).toBe('none');
+      env.BROWSER = 'chromium';
+      const teardown = globalTmp();
+      expect(env.BROWSER).toBe('none');
+      teardown();
+      expect(env.BROWSER).toBe('chromium');
+    } finally {
+      if (savedBrowser === undefined) delete env.BROWSER;
+      else env.BROWSER = savedBrowser;
+    }
+  });
 });

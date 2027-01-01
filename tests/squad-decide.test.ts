@@ -34,7 +34,7 @@ beforeEach(() => {
 afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
 
 // Findings written the way run.mjs writes them: id `<run>.<n>`, name the file, data the parsed finding.
-async function seed(list: { id?: string; name?: string; quote?: string; severity?: string; what?: string }[]) {
+async function seed(list: { id?: string; name?: string; quote?: unknown; severity?: string; what?: string }[]) {
   const store = await openStore(tracePath(env));
   const now = Date.now();
   list.forEach((f, i) => store.addEvent({
@@ -192,5 +192,20 @@ describe('decide.mjs names an earlier drop on the same quote (#593)', () => {
       { kind: 'finding', id: 'run9.1', name: 'src/a.ts', data: { quote: 'const x = 1;' } },
     ];
     expect(droppedBefore({ id: 'run10.1', name: 'src/a.ts', data: { quote: 'const x = 1;' } }, events)).toBeUndefined();
+  });
+
+  it('lists every finding and names no drop when a quote is not text', async () => {
+    await seed([
+      { id: 'run6.1', name: 'src/a.ts', quote: 42 },
+      { id: 'run9.1', name: 'src/a.ts', quote: 42 },
+      { id: 'run9.2', name: 'src/a.ts', quote: 'const x = 1;' },
+    ]);
+    expect(run('--finding', 'run6.1', '--outcome', 'dropped', '--reason', 'guarded', '--issue', '525').status).toBe(0);
+    const r = run('--issue', '525');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('run9.1');
+    expect(r.stdout).toContain('run9.2');
+    expect(r.stdout).not.toContain('same quote as');
+    expect(r.stdout).toContain('2 of 3 objections have no outcome');
   });
 });

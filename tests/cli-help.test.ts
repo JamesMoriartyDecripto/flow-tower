@@ -154,7 +154,7 @@ describe('cli help (#563): mistyped commands', () => {
   it('gives no suggestion for an unrelated name, which goes on to tower resolution', { timeout: 30_000 }, () => {
     const r = flow('zzqx');
     expect(r.status).toBe(1);
-    expect(r.stderr).not.toContain('did you mean');
+    expect(r.stderr).not.toMatch(/did you mean/i);
     expect(r.stderr).toMatch(/not found: .*zzqx\n/);
   });
 

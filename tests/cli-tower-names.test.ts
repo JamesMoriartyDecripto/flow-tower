@@ -153,8 +153,10 @@ describe('cli tower names (#563): a close name that is a path', () => {
   it('resolves an existing folder near a command name as a path, with no suggestion', { timeout: 30_000 }, () => {
     const { cwd, flow } = sandbox('serv-folder');
     towerFolder(cwd, 'serv');
-    const r = flow('serv', '--json');
-    expect(r.stderr).not.toContain('did you mean');
+    const r = flow('serv', '--bogus');
+    expect(r.status).toBe(1);
+    expect(r.stderr).not.toMatch(/did you mean/i);
+    expect(r.stderr).toContain('--bogus');
   });
 });
 
@@ -164,7 +166,7 @@ describe('cli tower names (#563): a library name that is close to a command', ()
     const { flow } = sandbox('reports-library', [folder]);
     const r = flow('reports', '--bogus');
     expect(r.status).toBe(1);
-    expect(r.stderr).not.toContain('did you mean');
+    expect(r.stderr).not.toMatch(/did you mean/i);
     expect(r.stderr).toContain('--bogus');
   });
 });
