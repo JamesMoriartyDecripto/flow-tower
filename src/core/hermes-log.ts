@@ -59,6 +59,7 @@ export const toMillis = (seconds: number) => Math.round(seconds * 1000);
 
 /**
  * Reads one Hermes session and its messages (in id order, compacted ones included) into a log.
+ * Hermes writes a message again with the same `message_uid` when it shortens the context; only its first row is read.
  * Hidden rows and compaction summaries are skipped. Totals are given only when the session has one turn.
  */
 export function readHermesSession(session: HermesSession, rows: HermesMessage[]): SessionLog {
@@ -100,7 +101,6 @@ function openTurn(row: HermesMessage, at: number): SessionTurn {
   };
 }
 
-/** The rows of a message_uid once, at its first row: Hermes writes a message again when it shortens the context. */
 function firstOfEachUid(rows: HermesMessage[]): HermesMessage[] {
   const seen = new Set<string>();
   return rows.filter((row) => {
@@ -168,11 +168,14 @@ function toolOf(call: ToolCall, results: Map<string, Result>): SessionTool {
 
 function totalsOf(session: HermesSession): NonNullable<SessionTurn['totals']> {
   const cost = session.actual_cost_usd;
+  const costPart = typeof cost === 'number' && cost > 0 ? { cost } : {};
+  const tokens = session.input_tokens + session.output_tokens + session.cache_read_tokens + session.cache_write_tokens;
+  if (!tokens) return costPart;
   return {
     promptTokens: session.input_tokens + session.cache_read_tokens + session.cache_write_tokens,
     cachedTokens: session.cache_read_tokens,
     outputTokens: session.output_tokens,
-    ...(typeof cost === 'number' && cost > 0 ? { cost } : {}),
+    ...costPart,
   };
 }
 
@@ -200,7 +203,6 @@ function callOf(value: unknown): RawCall | undefined {
   return { id: value.id, name, arguments: args };
 }
 
-/** The parsed arguments, or the text itself when it is not JSON. */
 function argumentsOf(text: string): unknown {
   const parsed = parseJson(text);
   return parsed === undefined ? text : parsed;

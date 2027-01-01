@@ -68,8 +68,8 @@ export function timeOf(line: Raw): number | undefined {
 
 export const count = (v: unknown) => (typeof v === 'number' ? v : 0);
 export const partsOf = (content: unknown): Raw[] => (Array.isArray(content) ? content.filter(isObject) : []);
-export const textsOf = (parts: Raw[]): string[] =>
-  parts.filter((p) => p.type === 'text').map((p) => str(p.text)).filter((t): t is string => t !== undefined);
+export const textsOf = (parts: Raw[], type = 'text'): string[] =>
+  parts.filter((p) => p.type === type).map((p) => str(p.text)).filter((t): t is string => t !== undefined);
 
 export function outputOf(content: unknown): string | undefined {
   if (typeof content === 'string') return content;

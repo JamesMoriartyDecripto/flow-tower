@@ -122,7 +122,6 @@ function outcomeOf(turn: SessionTurn, last: boolean): string | undefined {
   return turn.stopped || !last ? 'stopped' : undefined;
 }
 
-/** The figure of a turn: its own totals, else the sum of its requests when every request has it. */
 function figureOf(turn: SessionTurn, key: Figure): number | undefined {
   const total = turn.totals?.[key];
   if (total !== undefined) return total;
@@ -157,7 +156,6 @@ function recordLane(session: string, lane: Lane, log: SessionLog, cwd: string | 
   return { runs, events };
 }
 
-/** The run of the last turn of the parent that started at or before the time the subagent started. */
 function parentRun(session: string, logs: Map<string, SessionLog>, parent: Subagent['parent']): string | undefined {
   if (parent === undefined) return undefined;
   const turns = logs.get(parent.id)?.turns ?? [];

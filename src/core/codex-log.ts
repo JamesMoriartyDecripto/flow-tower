@@ -1,5 +1,5 @@
 import { isObject, str } from './trace-run.ts';
-import { parseLines, timeOf, type Raw, type SessionLog, type SessionRequest, type SessionTool, type SessionTurn } from './session-log.ts';
+import { parseLines, partsOf, textsOf, timeOf, type Raw, type SessionLog, type SessionRequest, type SessionTool, type SessionTurn } from './session-log.ts';
 
 const KINDS = new Set(['task_started', 'turn_context', 'token_usage_record', 'item_completed', 'task_complete', 'turn_aborted']);
 
@@ -75,11 +75,6 @@ const figure = (v: unknown) => (typeof v === 'number' ? v : undefined);
 const millis = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallback);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
 
-function textsOf(content: unknown, type: string): string[] {
-  const parts = Array.isArray(content) ? content.filter(isObject) : [];
-  return parts.filter((p) => p.type === type).map((p) => str(p.text)).filter((t): t is string => t !== undefined);
-}
-
 function addRequest(current: OpenTurn, payload: Raw, at: number) {
   const usage: Raw = isObject(payload.usage) ? payload.usage : {};
   const request: SessionRequest = {
@@ -104,10 +99,10 @@ function addItem(current: OpenTurn, payload: Raw, at: number) {
   const ended = millis(payload.completed_at_ms, at);
   switch (str(item.type)) {
     case 'UserMessage':
-      current.prompts.push(...textsOf(item.content, 'text'));
+      current.prompts.push(...textsOf(partsOf(item.content), 'text'));
       return;
     case 'AgentMessage':
-      current.texts.push(...textsOf(item.content, 'Text'));
+      current.texts.push(...textsOf(partsOf(item.content), 'Text'));
       return;
   }
   const tool = toolOf(item, started, ended);
