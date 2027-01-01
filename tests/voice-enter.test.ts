@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLibrary } from '../src/core/loader';
 import type { ResolvedTower, Workspace } from '../src/core/types';
 import type { TourDeps } from '../src/app/voice/tour';
-import { isFixed, parseCommand } from '../src/app/voice/commands';
+import { isFixed, norm, parseCommand } from '../src/app/voice/commands';
 
 vi.stubGlobal('location', { search: '' }); // the store reads URL parameters at import
 const { execute, NOT_UNDERSTOOD } = await import('../src/app/voice/actions');
@@ -166,6 +166,43 @@ describe('voice enter phrases (#598)', () => {
           { label: 'Ranger (L)', action: { kind: 'enter', node: 'l.d' } },
         ],
       });
+    });
+  });
+
+  describe('a hyphenated single letter in a node name (#598)', () => {
+    let lib: Workspace;
+    let ebook: ResolvedTower;
+    let hyphen: ResolvedTower;
+    beforeAll(async () => {
+      const d = mkdtempSync(join(tmpdir(), 'flow-tower-ebook-'));
+      writeFileSync(join(d, 'sub.tower.yaml'), 'name: Sub\nlayers:\n  - id: s\n    title: S\n    nodes: [{ id: x, label: X }]\n');
+      writeFileSync(join(d, 'ebook.tower.yaml'), 'name: Books\nlayers:\n  - id: l\n    title: L\n    nodes:\n'
+        + '      - { id: e, label: Ebook, tower: sub.tower.yaml }\n'
+        + '      - { id: p, label: Print }\n');
+      writeFileSync(join(d, 'hyphen.tower.yaml'), 'name: Hyphen\nlayers:\n  - id: l\n    title: L\n    nodes:\n'
+        + '      - { id: h, label: E-book, tower: sub.tower.yaml }\n'
+        + '      - { id: m, label: Sub-tower }\n');
+      lib = (await loadLibrary([join(d, 'sub.tower.yaml'), join(d, 'ebook.tower.yaml'), join(d, 'hyphen.tower.yaml')])).workspace;
+      ebook = Object.values(lib.towers).find((t) => t.name === 'Books')!;
+      hyphen = Object.values(lib.towers).find((t) => t.name === 'Hyphen')!;
+    });
+    const inEbook = (text: string) => parseCommand(text, { ws: lib, tower: ebook });
+    const inHyphen = (text: string) => parseCommand(text, { ws: lib, tower: hyphen });
+
+    it('joins a single letter to the hyphenated word, and keeps longer words split', () => {
+      expect(norm('e-book')).toBe('ebook');
+      expect(norm('E-mail')).toBe('email');
+      expect(norm('x-ray')).toBe('xray');
+      expect(norm('sub-tower')).toBe('sub tower');
+    });
+
+    it('reaches "Ebook" by "e-book" and "E-book" by "ebook"', () => {
+      expect(inEbook('vai al nodo e-book')).toEqual({ kind: 'node', tower: ebook.id, key: 'l.e' });
+      expect(inHyphen('vai al nodo ebook')).toEqual({ kind: 'node', tower: hyphen.id, key: 'l.h' });
+    });
+
+    it('enters the node named "e-book" with a sub-tower', () => {
+      expect(inEbook('entra nella sottotorre del nodo e-book')).toEqual({ kind: 'enter', node: 'l.e' });
     });
   });
 });

@@ -59,8 +59,8 @@ export const FIXED_KINDS = new Set<VoiceAction['kind']>(['close-file', 'close', 
 /** The parser matched a whole fixed phrase: a command, so it must not be sent to the agent. */
 export const isFixed = (action: VoiceAction): boolean => action.kind === 'enter' ? action.node === undefined : FIXED_KINDS.has(action.kind);
 
-/** Lowercase, no accents, no punctuation: "Più Livelli!" → "piu livelli". */
-export const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Lowercase, no accents, no punctuation: "Più Livelli!" → "piu livelli". A single letter joined by a hyphen is one word: "e-book" → "ebook". */
+export const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\b([a-z])-(?=[a-z])/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();
 
 const STOP = new Set(('il lo la i gli le l un una uno del dello della dei degli delle di da al allo alla ai agli alle a in su per con ' +
   'the a an of to on in at for and e ed please per favore mi ci fammi fai vedere puoi potresti vorrei ' +
