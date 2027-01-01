@@ -274,4 +274,30 @@ describe('voice enter phrases (#598)', () => {
       expect(inMain('libreria')).toEqual({ kind: 'library' });
     });
   });
+
+  it('enters the named node for a move verb followed by inside, in both languages', () => {
+    const writer = { kind: 'enter', node: 'drafting.writer' };
+    for (const text of [
+      'portami dentro al writer', 'scendi dentro il writer', 'vai all\'interno del writer',
+      'take me inside the writer', 'go down into the writer',
+    ]) expect(atBooks(text), text).toEqual(writer);
+  });
+
+  it('enters the selected node for a move verb followed by inside and "this one" or "questo nodo"', () => {
+    expect(atBooks('step inside this one')).toEqual({ kind: 'enter' });
+    expect(atBooks('scendi dentro questo nodo')).toEqual({ kind: 'enter' });
+  });
+
+  it('selects the named node for a move verb without inside', () => {
+    expect(atBooks('vai al writer')).toEqual({ kind: 'node', tower: studio.id, key: 'drafting.writer' });
+    expect(atBooks('take me to the writer')).toEqual({ kind: 'node', tower: studio.id, key: 'drafting.writer' });
+  });
+
+  it('focuses the layer for "vai dentro il secondo livello", not a node', () => {
+    expect(at('vai dentro il secondo livello')).toEqual({ kind: 'layer', index: 1 });
+  });
+
+  it('does not enter on a question that asks what is inside', () => {
+    expect(atBooks('cosa c\'è dentro il writer?')).not.toMatchObject({ kind: 'enter' });
+  });
 });

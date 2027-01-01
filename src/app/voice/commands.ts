@@ -204,12 +204,20 @@ function subTowerFirst(rest: string) {
 const nameOf = (s: string) => s.split(' ').filter((w) => w && !STOP.has(w) && !ENTER_FILLER.has(w)).join(' ');
 
 const OPENING_AS_SHOW = /^(?:fammi vedere|vediamo|let me see) /;
+// A verb that moves, then a word that means inside: "portami dentro al writer" is a wish to enter.
+const MOVE_IN = /^(?:vai|andiamo|scendi|portami|go down|go|step|take me|bring me) (?:dentro|all interno|inside|into)(?: (.*))?$/;
+const SELECTED_NODE = /^(?:this one|questo nodo|this node)$/;
 
 function enterRest(text: string): string | undefined {
   const words = text.replace(OPENING_AS_SHOW, 'mostrami ').split(' ');
   const s = words.slice(Math.max(words.findIndex((w) => !LEAD.has(w)), 0)).join(' ');
   const enter = /^(?:dentro|(?:entra|entriamo|entrare|enter|go into|go inside|dive in|dive into)(?: (.*))?)$/.exec(s);
   if (enter) return enter[1] ?? '';
+  const move = MOVE_IN.exec(s);
+  if (move) {
+    const rest = move[1] ?? '';
+    return SELECTED_NODE.test(rest) ? '' : rest;
+  }
   const open = /^(?:apri|open|vai|go to|mostrami|show me|portami|take me)(?: (.*))?$/.exec(s);
   const rest = open?.[1] ?? '';
   return open && subTowerFirst(rest) ? rest : undefined;
