@@ -96,7 +96,7 @@ The range, the hidden roles and the search apply everywhere: the tower, the deta
 
 One page of charts, all open. Each has a question as its title, and answers it for the events in view. Every figure and every sentence comes from fixed rules over the records, with no model involved.
 
-**At the top**, how the job ended: *Delivered* when a merge or a good outcome is recorded, or when only reviews are and they all approved, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then up to five figures. Cost, duration and finished runs are set against the usual one, the middle value of the earlier jobs of the same tower and system, when there are enough. Answers cut short and objections appear only when they are recorded.
+**At the top**, how the job ended: *Delivered* when a merge or a good outcome is recorded, or when only reviews are and they all approved, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. A file edited after the last approval, the gate or the merge makes it *Not ready yet*: nobody has looked at that change. Only the edits an agent made with its edit tools are seen, not those of a shell command. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then up to five figures. Cost, duration and finished runs are set against the usual one, the middle value of the earlier jobs of the same tower and system, when there are enough. Answers cut short and objections appear only when they are recorded.
 
 | Section | Questions |
 |---|---|
