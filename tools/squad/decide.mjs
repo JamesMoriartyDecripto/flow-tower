@@ -45,6 +45,7 @@ export function droppedBefore(finding, events) {
   const file = fileOf({ file: finding.name });
   const run = runOf(finding.id);
   const at = events.findIndex((e) => e.kind === 'finding' && e.id === finding.id);
+  if (at < 0) return undefined;
   const hit = events.slice(0, at).filter((e) => e.kind === 'finding'
     && fileOf({ file: e.name }) === file
     && e.data?.quote?.trim() === quote
