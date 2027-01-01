@@ -85,7 +85,11 @@ layers:
         type: process
         label: Release check
         runtime: laptop
-        description: "One request to the GitHub releases page, 1.5 s at most, with nothing about the user. The daily check of the server uses a one-day cache and can be turned off; the update command and Settings > Updates ask again each time and tell offline from a refusal. The same module decides what kind of copy this is and how it updates: the command to show, and the one to run, which only a clone and npm's global install have. A copy is npm's global one only when npm's own flow-tower command is beside it."
+        description: "One request to the GitHub releases page, with nothing about the user, and the one place that decides how this copy updates: the command to show, and the one to run."
+        meta:
+          when: "the daily check of the server uses a one-day cache and can be turned off; the update command and Settings > Updates ask again each time"
+          limit: "1.5 s at most; offline is told from a refusal"
+          runs: "only a clone and npm's global install have a command to run; a copy is npm's global one only when npm's own flow-tower command is beside it"
         files: [src/server/update.ts, src/server/version-check.ts]
       - id: installed-skills
         type: process
