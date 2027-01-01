@@ -16,8 +16,8 @@ afterAll(() => {
 });
 
 /** A second copy of the package at a folder whose name has a space, holding what skillTexts reads. */
-function otherCopy() {
-  const root = mkdtempSync(join(tmpdir(), 'flow tower copy-'));
+function otherCopy(prefix = 'flow tower copy-') {
+  const root = mkdtempSync(join(tmpdir(), prefix));
   copies.push(root);
   cpSync(SKILLS, join(root, 'skills'), { recursive: true });
   mkdirSync(join(root, 'docs'));
@@ -119,6 +119,34 @@ describe('skills module', () => {
     writeFileSync(join(claude, 'flow-tower-trace', 'SKILL.md'), 'edited');
     expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([
       { target: 'claude', folder: claude, changed: ['flow-tower-trace'], missing: [] },
+    ]);
+  });
+
+  it('writes the CLI path of a copy in a folder with a space single-quoted into the installed skill', () => {
+    const root = otherCopy();
+    expect(skillTexts(root).get('flow-tower/SKILL.md')).toContain(`node '${root}/bin/flow-tower.js'`);
+  });
+
+  it('names nothing for the same version under any pair of roots, with and without a space', () => {
+    const roots = [otherCopy('flow-tower-plain-'), otherCopy()];
+    for (const from of roots) {
+      for (const to of roots) {
+        const userHome = mkdtempSync(join(home, 'pair-'));
+        installSkills({ pkgRoot: from, folder: join(userHome, '.claude', 'skills') });
+        expect(skillsBehind({ pkgRoot: to, home: userHome })).toEqual([]);
+      }
+    }
+  });
+
+  it('names the skill that holds the raw path with a space, since its commands do not run', () => {
+    const root = otherCopy();
+    const userHome = mkdtempSync(join(home, 'raw-'));
+    const claude = join(userHome, '.claude', 'skills');
+    installSkills({ pkgRoot: root, folder: claude });
+    const raw = skillTexts(root).get('flow-tower/SKILL.md')?.replace(`'${root}/bin/flow-tower.js'`, `${root}/bin/flow-tower.js`);
+    writeFileSync(join(claude, 'flow-tower', 'SKILL.md'), raw ?? '');
+    expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([
+      { target: 'claude', folder: claude, changed: ['flow-tower'], missing: [] },
     ]);
   });
 

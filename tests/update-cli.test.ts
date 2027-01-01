@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -36,9 +36,11 @@ function cliAt(dir: string): string {
 /** A folder that looks like a global install: npm's flow-tower command sits in the prefix's bin beside lib. */
 function globalCopy(): string {
   const dir = join(root, 'lib', 'node_modules', 'flow-tower');
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(join(dir, 'bin'), { recursive: true });
+  writeFileSync(join(dir, 'bin', 'flow-tower.js'), '');
   mkdirSync(join(root, 'bin'), { recursive: true });
-  writeFileSync(join(root, 'bin', 'flow-tower'), '');
+  rmSync(join(root, 'bin', 'flow-tower'), { force: true });
+  symlinkSync(join(dir, 'bin', 'flow-tower.js'), join(root, 'bin', 'flow-tower'));
   return dir;
 }
 

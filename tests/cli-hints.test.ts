@@ -140,3 +140,26 @@ describe('shellPath round-trips through the shell (#193)', () => {
     expect(shellPath('/home/me/flow-tower/bin/flow-tower.js')).toBe('/home/me/flow-tower/bin/flow-tower.js');
   });
 });
+
+describe('shellPath on Windows (#595)', () => {
+  it('leaves a plain word unquoted', () => {
+    expect(shellPath('flow-tower', 'win32')).toBe('flow-tower');
+  });
+
+  it('double-quotes a path with a space, which cmd.exe and PowerShell read', () => {
+    expect(shellPath('C:/My Projects/ft/bin/flow-tower.js', 'win32')).toBe('"C:/My Projects/ft/bin/flow-tower.js"');
+  });
+
+  it('double-quotes a path with a backslash', () => {
+    expect(shellPath('C:\\ft\\bin\\flow-tower.js', 'win32')).toBe('"C:\\ft\\bin\\flow-tower.js"');
+  });
+
+  it('keeps single quotes for a path with a dollar sign', () => {
+    expect(shellPath('C:/my $ft/bin/flow-tower.js', 'win32')).toBe("'C:/my $ft/bin/flow-tower.js'");
+  });
+
+  it('keeps the POSIX quotes on linux and macOS', () => {
+    expect(shellPath('/a b/bin/flow-tower.js', 'linux')).toBe("'/a b/bin/flow-tower.js'");
+    expect(shellPath('/a b/bin/flow-tower.js', 'darwin')).toBe("'/a b/bin/flow-tower.js'");
+  });
+});

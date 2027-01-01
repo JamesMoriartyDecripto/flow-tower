@@ -30,48 +30,53 @@ const SKILL_NAMES = ['flow-tower', ...OTHER_SKILLS];
  * `../../<path>` (docs/…, examples/…) only exists in the checkout, which is not shipped: point at it
  * absolutely, keeping any `#anchor`.
  */
-function absolutizeOutboundLinks(md, pkgRoot) {
-  return md.replace(/\]\(\.\.\/\.\.\/([^)\s]+)\)/g, (_, rel) => `](${join(pkgRoot, rel)})`);
+function absolutizeOutboundLinks(md, root) {
+  return md.replace(/\]\(\.\.\/\.\.\/([^)\s]+)\)/g, (_, rel) => `](${join(root, rel)})`);
 }
 
-/** docs/generate-a-tower.md with the checkout path filled in and relative links made absolute. */
-export function procedure(pkgRoot) {
-  const docs = join(pkgRoot, 'docs');
-  return readFileSync(join(docs, 'generate-a-tower.md'), 'utf8')
-    .replaceAll('<flow-tower>/', `${pkgRoot}/`)
+/**
+ * docs/generate-a-tower.md read from `pkgRoot`, with the checkout path of `namedRoot` filled in and relative links
+ * made absolute for it.
+ */
+export function procedure(pkgRoot, namedRoot = pkgRoot) {
+  const docs = join(namedRoot, 'docs');
+  return readFileSync(join(pkgRoot, 'docs', 'generate-a-tower.md'), 'utf8')
+    .replaceAll('<flow-tower>/', `${namedRoot}/`)
     // Once the path is filled in, "where `<flow-tower>` is the absolute path" would read as a
     // placeholder to fill again: say which checkout the commands use instead.
-    .replace(/Commands below are written as `node [^`]*`, where `[^`]*` is the absolute path of a flow-tower checkout\./, () => `Commands below use this checkout: node ${shellPath(join(pkgRoot, 'bin', 'flow-tower.js'))}.`)
+    .replace(/Commands below are written as `node [^`]*`, where `[^`]*` is the absolute path of a flow-tower checkout\./, () => `Commands below use this checkout: node ${shellPath(join(namedRoot, 'bin', 'flow-tower.js'))}.`)
     .replace(/\]\((?!https?:|#|\/)([^)\s]+)\)/g, (_, rel) => `](${resolve(docs, rel)})`);
 }
 
-function installedText(key, text, pkgRoot, cli) {
+function installedText(key, text, root, cli) {
   if (key === FLOW_TOWER_SKILL) {
     return text
       .replaceAll(PLACEHOLDER, cli)
       .replaceAll('](../../docs/generate-a-tower.md)', '](procedure.md)');
   }
   const topLevelMd = key.endsWith('.md') && key.split('/').length === 2;
-  if (topLevelMd && !key.startsWith('flow-tower/')) return absolutizeOutboundLinks(text.replaceAll(PLACEHOLDER, cli), pkgRoot);
+  if (topLevelMd && !key.startsWith('flow-tower/')) return absolutizeOutboundLinks(text.replaceAll(PLACEHOLDER, cli), root);
   return text;
 }
 
 /**
  * Every file of the eleven skills, keyed by its path under skills/ (`flow-tower/SKILL.md`, `flow-tower/procedure.md`,
- * ...), with the final text install-skill writes for it. Files in sub-folders keep their package text.
+ * ...), with the final text install-skill writes for it. The files are read from `pkgRoot`; every path written into
+ * them is the one of `namedRoot`. Files in sub-folders keep their package text.
  */
-export function skillTexts(pkgRoot) {
+export function skillTexts(pkgRoot, { namedRoot = pkgRoot } = {}) {
   const skillsDir = join(pkgRoot, 'skills');
   // The absolute CLI path baked into the installed skill runs without flow-tower on PATH,
   // and the procedure ships next to it so its links work outside the repo.
-  const cli = `node ${join(pkgRoot, 'bin', 'flow-tower.js')}`;
+  const cli = `node ${shellPath(join(namedRoot, 'bin', 'flow-tower.js'))}`;
   const texts = new Map();
   for (const entry of readdirSync(skillsDir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const key = relative(skillsDir, join(entry.parentPath, entry.name)).split(sep).join('/');
-    texts.set(key, installedText(key, readFileSync(join(skillsDir, key), 'utf8'), pkgRoot, cli));
+    texts.set(key, installedText(key, readFileSync(join(skillsDir, key), 'utf8'), namedRoot, cli));
   }
-  texts.set('flow-tower/procedure.md', procedure(pkgRoot).replaceAll(`](${join(skillsDir, 'flow-tower', 'reference.md')})`, '](reference.md)'));
+  const reference = join(namedRoot, 'skills', 'flow-tower', 'reference.md');
+  texts.set('flow-tower/procedure.md', procedure(pkgRoot, namedRoot).replaceAll(`](${reference})`, '](reference.md)'));
   return texts;
 }
 
@@ -87,18 +92,18 @@ export function installSkills({ pkgRoot, folder }) {
   return SKILL_NAMES.map((name) => join(folder, name));
 }
 
-function fileDiffers(file, text, { pkgRoot, otherRoot }) {
-  if (!existsSync(file)) return true;
-  const installed = readFileSync(file, 'utf8');
-  if (!otherRoot) return installed !== text;
-  const cli = (root) => shellPath(join(root, 'bin', 'flow-tower.js'));
-  return installed.replaceAll(cli(otherRoot), cli(pkgRoot)).replaceAll(otherRoot, pkgRoot) !== text;
+function fileDiffers(file, text) {
+  return !existsSync(file) || readFileSync(file, 'utf8') !== text;
 }
 
-function namedRoot(folder, name) {
+// The CLI path an installed skill names: double-quoted, single-quoted (with `'\''` for a `'`), or raw as older versions wrote it.
+const NAMED_CLI = /node (?:"([^"\n]+)[\\/]bin[\\/]flow-tower\.js"|'((?:[^'\n]|'\\'')+)[\\/]bin[\\/]flow-tower\.js'|([^\n]+?)[\\/]bin[\\/]flow-tower\.js)/;
+
+function installedRoot(folder, name) {
   const file = join(folder, name, 'SKILL.md');
   if (!existsSync(file)) return undefined;
-  return /node ([^\n]+?)[\\/]bin[\\/]flow-tower\.js/.exec(readFileSync(file, 'utf8'))?.[1];
+  const [, double, single, raw] = NAMED_CLI.exec(readFileSync(file, 'utf8')) ?? [];
+  return double ?? single?.replaceAll("'\\''", "'") ?? raw;
 }
 
 /**
@@ -108,6 +113,13 @@ function namedRoot(folder, name) {
  */
 export function skillsBehind({ pkgRoot, home }) {
   const texts = skillTexts(pkgRoot);
+  const textsOfRoot = new Map();
+  // The texts a skill is compared with: those of the other copy it names when that copy still exists.
+  const expectedFor = (named) => {
+    if (!named || named === pkgRoot || !existsSync(join(named, 'bin', 'flow-tower.js'))) return texts;
+    if (!textsOfRoot.has(named)) textsOfRoot.set(named, skillTexts(pkgRoot, { namedRoot: named }));
+    return textsOfRoot.get(named);
+  };
   const folders = new Map();
   for (const [target, spec] of Object.entries(SKILL_TARGETS)) {
     const folder = join(home, ...spec.user);
@@ -118,9 +130,8 @@ export function skillsBehind({ pkgRoot, home }) {
     const installed = SKILL_NAMES.filter((name) => existsSync(join(folder, name)));
     if (installed.length === 0) continue;
     const changed = installed.filter((name) => {
-      const named = namedRoot(folder, name);
-      const otherRoot = named && named !== pkgRoot && existsSync(join(named, 'bin', 'flow-tower.js')) ? named : undefined;
-      return [...texts].some(([key, text]) => key.startsWith(`${name}/`) && fileDiffers(join(folder, key), text, { pkgRoot, otherRoot }));
+      const expected = expectedFor(installedRoot(folder, name));
+      return [...expected].some(([key, text]) => key.startsWith(`${name}/`) && fileDiffers(join(folder, key), text));
     });
     const missing = SKILL_NAMES.filter((name) => !installed.includes(name));
     if (changed.length || missing.length) behind.push({ target, folder, changed, missing });

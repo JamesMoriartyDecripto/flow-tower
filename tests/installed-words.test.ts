@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,9 +18,10 @@ import { packageUpdateCommand } from '../src/server/update.ts';
 const NPX_COPY = '/tmp/fake-npm-cache/_npx/1a2b3c/node_modules/flow-tower';
 const scratch = mkdtempSync(join(tmpdir(), 'flow-tower-installed-'));
 const GLOBAL_COPY = join(scratch, 'prefix', 'lib', 'node_modules', 'flow-tower');
-mkdirSync(GLOBAL_COPY, { recursive: true });
+mkdirSync(join(GLOBAL_COPY, 'bin'), { recursive: true });
+writeFileSync(join(GLOBAL_COPY, 'bin', 'flow-tower.js'), '');
 mkdirSync(join(scratch, 'prefix', 'bin'));
-writeFileSync(join(scratch, 'prefix', 'bin', 'flow-tower'), '');
+symlinkSync(join(GLOBAL_COPY, 'bin', 'flow-tower.js'), join(scratch, 'prefix', 'bin', 'flow-tower'));
 const refusal = (command: string) => `this copy of Flow Tower is temporary (npx): install it first with "npm install -g flow-tower", then run "flow-tower ${command}"`;
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));

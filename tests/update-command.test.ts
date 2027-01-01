@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -29,9 +29,11 @@ describe('updatePlan', () => {
     return project;
   };
   const npmPrefix = (name: string) => {
+    const copy = folder(name, 'lib', 'node_modules', 'flow-tower', 'bin');
+    writeFileSync(join(copy, 'flow-tower.js'), '');
     folder(name, 'bin');
-    writeFileSync(join(base, name, 'bin', 'flow-tower'), '');
-    return folder(name, 'lib', 'node_modules', 'flow-tower');
+    symlinkSync(join(copy, 'flow-tower.js'), join(base, name, 'bin', 'flow-tower'));
+    return join(copy, '..');
   };
 
   it('pulls a clone and never puts its path in the run command', () => {
@@ -94,6 +96,14 @@ describe('updatePlan', () => {
   it('is unknown for a lib/node_modules copy without npm\'s flow-tower command beside it', () => {
     const lib = folder('lib3', 'node_modules', 'flow-tower');
     expect(updatePlan(lib)).toEqual({ kind: 'unknown' });
+  });
+
+  it('is unknown for a user script called bin/flow-tower beside node_modules, which is not npm\'s command', () => {
+    const user = folder('user-script');
+    folder('user-script', 'bin');
+    writeFileSync(join(user, 'bin', 'flow-tower'), '#!/bin/sh\n');
+    const copy = folder('user-script', 'lib', 'node_modules', 'flow-tower');
+    expect(updatePlan(copy)).toEqual({ kind: 'unknown' });
   });
 
   it('shows npx for an npx copy, and has no run command', () => {
