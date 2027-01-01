@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { importSqlite } from '../src/server/history/db';
 import { NOW, at, lines, recordHelpers, storedJob } from './fixtures/record-cli';
@@ -32,6 +32,38 @@ const piLog = () => lines([
     usage: { input: 80, output: 30, totalTokens: 110, cost: { total: 0.004, totalFromProvider: true } },
     content: [{ type: 'text', text: 'Parser fixed.' }] } },
 ]);
+
+/** Writes a Pi session as JSON lines at `path`, making its folders. */
+function writePi(path: string, rows: object[]) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, lines(rows));
+}
+
+/** A Pi session `lead` with a subagent, and a fork of that subagent which copies its prompt and answer. */
+function piTree(dir: string) {
+  const main = join(dir, 'lead.jsonl');
+  const child = join(dir, 'lead', 'run-1', 'run-0', 'session.jsonl');
+  const fork = join(dir, 'lead', 'run-1', 'forks', 'pi-fork', 'review.jsonl');
+  writePi(main, [
+    { type: 'session', id: 'pi-lead', timestamp: at(0), cwd: '/work/app' },
+    { type: 'session_info', name: 'Parser work' },
+    { type: 'message', id: 'm1', timestamp: at(0), message: { role: 'user', content: 'Fix the parser' } },
+    { type: 'message', id: 'm2', timestamp: at(1), message: { role: 'assistant', model: 'model-a', responseId: 'resp_1', stopReason: 'stop', content: [{ type: 'text', text: 'Delegating' }] } },
+  ]);
+  writePi(child, [
+    { type: 'session', id: 'pi-child', timestamp: at(1.5), cwd: '/work/app', parentSession: main },
+    { type: 'message', id: 'm3', timestamp: at(2), message: { role: 'user', content: 'Check the parser' } },
+    { type: 'message', id: 'm4', timestamp: at(3), message: { role: 'assistant', model: 'model-a', responseId: 'resp_3', stopReason: 'stop', content: [{ type: 'text', text: 'Checked' }] } },
+  ]);
+  writePi(fork, [
+    { type: 'session', id: 'pi-fork', timestamp: at(3.5), cwd: '/work/app', parentSession: child },
+    { type: 'message', id: 'm3', timestamp: at(2), message: { role: 'user', content: 'Check the parser' } },
+    { type: 'message', id: 'm4', timestamp: at(3), message: { role: 'assistant', model: 'model-a', responseId: 'resp_3', stopReason: 'stop', content: [{ type: 'text', text: 'Checked' }] } },
+    { type: 'message', id: 'm5', timestamp: at(4), message: { role: 'user', content: 'Check the tests' } },
+    { type: 'message', id: 'm6', timestamp: at(5), message: { role: 'assistant', model: 'model-a', responseId: 'resp_5', stopReason: 'stop', content: [{ type: 'text', text: 'Tests pass' }] } },
+  ]);
+  return main;
+}
 
 /** A Hermes home with a state.db: one session, a prompt, a terminal call that succeeds, and a final answer. Recent times. */
 async function hermesHome(dir: string): Promise<string> {
@@ -98,6 +130,47 @@ describe('record codex, pi and hermes (#588)', () => {
     const second = await storedJob(home, 'session-pi', 'app', 'pi');
     expect(second.runs).toHaveLength(1);
     expect(second.events).toHaveLength(first.events.length);
+  });
+
+  it('records a Pi session with its subagents, a fork of one of them, and the copied prompt once', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const file = piTree(dir);
+    const r = flow(home, ['pi', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('recorded Parser work: 3 runs, 0 tool calls (0 failed), tower "Reviewed"\n');
+    const { runs, events } = await storedJob(home, 'pi-lead', 'app', 'pi');
+    expect(runs).toHaveLength(3);
+    expect(runs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'pi-lead/main/1', agent: 'main' }),
+      expect.objectContaining({ id: 'pi-lead/pi-child/1', agent: 'subagent', parent_id: 'pi-lead/main/1' }),
+      expect.objectContaining({ id: 'pi-lead/pi-fork/1', agent: 'subagent', parent_id: 'pi-lead/pi-child/1' }),
+    ]));
+    const prompts = events.filter((e: { kind: string }) => e.kind === 'input').map((e: { input: string }) => e.input).sort();
+    expect(prompts).toEqual(['Check the parser', 'Check the tests', 'Fix the parser']);
+  });
+
+  it('records two sessions that are both called session.jsonl, in two folders, as two jobs', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const tower = join(dir, 'towers', 'reviewed.tower.yaml');
+    const one = join(dir, 'one', 'session.jsonl');
+    const two = join(dir, 'two', 'session.jsonl');
+    writePi(one, [{ type: 'session', id: 'pi-one', cwd: '/work/app' }, { type: 'message', id: 'm1', timestamp: at(0), message: { role: 'user', content: 'First' } }]);
+    writePi(two, [{ type: 'session', id: 'pi-two', cwd: '/work/app' }, { type: 'message', id: 'm1', timestamp: at(0), message: { role: 'user', content: 'Second' } }]);
+    expect(flow(home, ['pi', one, '--tower', tower]).status).toBe(0);
+    expect(flow(home, ['pi', two, '--tower', tower]).status).toBe(0);
+    expect((await storedJob(home, 'pi-one', 'app', 'pi')).runs).toHaveLength(1);
+    expect((await storedJob(home, 'pi-two', 'app', 'pi')).runs).toHaveLength(1);
+  });
+
+  it('keeps a Codex session recorded twice as one job', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const file = join(dir, 'rollout.jsonl');
+    writeFileSync(file, lines([{ timestamp: at(0), type: 'session_meta', payload: { id: 'cx-1' } }]) + codexLog());
+    const args = ['codex', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')];
+    expect(flow(home, args).status).toBe(0);
+    expect(flow(home, args).status).toBe(0);
+    const { runs } = await storedJob(home, 'cx-1', 'app', 'codex');
+    expect(runs).toHaveLength(1);
   });
 
   it('keeps the failed outcome of a Pi session as a person event that says error', { timeout: 30_000 }, async () => {

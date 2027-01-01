@@ -19,6 +19,7 @@ export function readCodexLog(text: string): SessionLog {
     const payload = isObject(line.payload) ? line.payload : undefined;
     if (!payload) continue;
     if (line.type === 'session_meta') {
+      log.id ??= str(payload.id);
       log.cwd ??= str(payload.cwd);
       continue;
     }

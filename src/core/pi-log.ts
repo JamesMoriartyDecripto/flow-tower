@@ -23,20 +23,29 @@ interface OpenTurn {
   calls: Call[];
 }
 
-/** Reads the JSON lines of a Pi session log into turns. Lines it does not understand are skipped. */
-export function readPiLog(text: string): SessionLog {
+/**
+ * Reads the JSON lines of a Pi session log into turns. Lines it does not understand are skipped, and so are the
+ * messages whose `id` is in `known`, the lines a fork copies from its parent.
+ */
+export function readPiLog(text: string, known: ReadonlySet<string> = new Set()): SessionLog {
   const log: SessionLog = { turns: [] };
   const open: OpenTurn[] = [];
   const results = new Map<string, Result>();
   let current: OpenTurn | undefined;
   for (const line of parseLines(text)) {
     if (line.type === 'session') {
+      log.id ??= str(line.id);
       log.cwd ??= str(line.cwd);
+      continue;
+    }
+    if (line.type === 'session_info') {
+      const name = str(line.name);
+      if (name) log.title = name;
       continue;
     }
     const at = timeOf(line);
     const message = isObject(line.message) ? line.message : undefined;
-    if (line.type !== 'message' || at === undefined || !message) continue;
+    if (line.type !== 'message' || at === undefined || !message || known.has(str(line.id) ?? '')) continue;
     if (message.role === 'user') {
       const prompt = promptOf(message.content);
       if (prompt === undefined) continue;

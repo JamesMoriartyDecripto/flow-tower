@@ -233,4 +233,26 @@ describe('readPiLog', () => {
     expect(log.turns).toHaveLength(1);
     expect(log.turns[0]).toMatchObject({ prompt: 'First part\n\nSecond part', report: 'Done.' });
   });
+
+  it('takes the id of the session and the title of its last named session_info', () => {
+    const log = readPiLog([
+      line({ type: 'session', id: 'pi-1', cwd: '/work/shop' }),
+      line({ type: 'session_info', name: 'First name' }),
+      line({ type: 'session_info', name: 'Second name' }),
+      user('10:00:01.000', 'Hi'),
+    ].join('\n'));
+    expect(log).toMatchObject({ id: 'pi-1', title: 'Second name' });
+  });
+
+  it('skips the messages whose id the parent already has, which a fork copies', () => {
+    const text = [
+      line({ type: 'session', id: 'fork-1', cwd: '/work/shop' }),
+      line({ type: 'message', id: 'm-copied', timestamp: stamp('10:00:01.000'), message: { role: 'user', content: 'Copied' } }),
+      line({ type: 'message', id: 'm-own', timestamp: stamp('10:00:02.000'), message: { role: 'user', content: 'Own' } }),
+    ].join('\n');
+    expect(readPiLog(text).turns[0].prompt).toBe('Copied\n\nOwn');
+    const log = readPiLog(text, new Set(['m-copied']));
+    expect(log.turns).toHaveLength(1);
+    expect(log.turns[0]).toMatchObject({ prompt: 'Own', started: at('10:00:02.000') });
+  });
 });

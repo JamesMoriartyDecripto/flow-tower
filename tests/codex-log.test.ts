@@ -68,6 +68,14 @@ describe('readCodexLog', () => {
     });
   });
 
+  it('takes the id of the session from its session_meta', () => {
+    const log = readCodexLog([
+      line({ timestamp: stamp('10:00:00.000'), type: 'session_meta', payload: { id: 'cx-9', cwd: '/work/shop' } }),
+      event('10:00:01.000', 'task_started', 't1'),
+    ].join('\n'));
+    expect(log.id).toBe('cx-9');
+  });
+
   it('skips an unknown line, a broken line and a line of a turn it never opened', () => {
     const log = readCodexLog([
       meta,

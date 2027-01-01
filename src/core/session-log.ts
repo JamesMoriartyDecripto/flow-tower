@@ -2,6 +2,7 @@ import { isObject, str } from './trace-run.ts';
 
 /** The log of one session of a program, or of one of its subagents, as the reader of that program gives it. */
 export interface SessionLog {
+  id?: string;
   title?: string;
   cwd?: string;
   turns: SessionTurn[];

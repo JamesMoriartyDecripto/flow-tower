@@ -15,6 +15,7 @@ import { sessionJob, type RecordedJob, type RecordedRun, type Subagent } from '.
 import { readClaudeLog } from '../core/claude-log.ts';
 import { readCodexLog } from '../core/codex-log.ts';
 import { readPiLog } from '../core/pi-log.ts';
+import { piSubagents } from './pi-subagents.ts';
 import type { SessionLog } from '../core/session-log.ts';
 import { userHome } from '../core/secrets.ts';
 import { cliName } from '../../bin/cli-name.js';
@@ -87,10 +88,11 @@ interface Session {
   folder: string | null;
 }
 
-function fromFile(parse: (text: string) => SessionLog, subagentsIn: (file: string, session: string) => Subagent[]) {
+function fromFile(parse: (text: string) => SessionLog, subagentsIn: (file: string, name: string) => Subagent[]) {
   return async (file: string): Promise<Session> => {
-    const session = basename(file, '.jsonl');
-    return { label: file, session, log: parse(readText(file)), subagents: subagentsIn(file, session), folder: basename(dirname(file)) };
+    const name = basename(file, '.jsonl');
+    const log = parse(readText(file));
+    return { label: file, session: log.id ?? name, log, subagents: subagentsIn(file, name), folder: basename(dirname(file)) };
   };
 }
 
@@ -105,7 +107,7 @@ async function hermesSession(id: string): Promise<Session> {
 const PROGRAMS = {
   'claude-code': fromFile(readClaudeLog, subagentsOf),
   codex: fromFile(readCodexLog, () => []),
-  pi: fromFile(readPiLog, () => []),
+  pi: fromFile(readPiLog, (file) => piSubagents(file, readText)),
   hermes: hermesSession,
 };
 
