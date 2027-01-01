@@ -71,7 +71,7 @@ Trace and Analysis know no agent by name. They read three things:
 | What | From |
 |---|---|
 | The phase of a run: Plan, Build, Review, Fix | The [`stage`](schema.md) of its node, or of the node's agent: `plan`, `work` or `review`. Without it, a node whose role is a review is `review` and any other is `work`. A run that gave a verdict or an objection is always a review, and a `plan` run that starts after the work has begun counts as work |
-| How the job ended | The last `outcome`, merge or passed gate of the job, unless a check failed or a review asked for changes after it. Without one: a gate that said no, then the last checks and reviews, then a last run that did not finish |
+| How the job ended | The last `outcome`, merge or passed gate of the job, unless a check failed, a review asked for changes or a file was edited after it. Without one: a gate that said no, then the last checks and reviews, then a last run that did not finish |
 | The order of the roles in the time bar | The person, then the agents as they started, then the scripts |
 
 The stage is read when the job is opened, so a stage added to the tower today also groups the jobs of yesterday. It needs the run's `node`.
@@ -96,7 +96,7 @@ The range, the hidden roles and the search apply everywhere: the tower, the deta
 
 One page of charts, all open. Each has a question as its title, and answers it for the events in view. Every figure and every sentence comes from fixed rules over the records, with no model involved.
 
-**At the top**, how the job ended: *Delivered* when a merge or a good outcome is recorded, or when only reviews are and they all approved, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. A file edited after the last approval, the gate or the merge makes it *Not ready yet*: nobody has looked at that change. Only the edits an agent made with its edit tools are seen, not those of a shell command. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then up to five figures. Cost, duration and finished runs are set against the usual one, the middle value of the earlier jobs of the same tower and system, when there are enough. Answers cut short and objections appear only when they are recorded.
+**At the top**, how the job ended: *Delivered* when a merge or a good outcome is recorded, or when only reviews are and they all approved, *Ready to merge* when the gate passed, *Checks passed* when only the checks did, or what stopped it. A file edited after the last approval, the gate, the merge or a recorded good outcome makes it *Not ready yet*: nobody has looked at that change. Only edit tools are seen (`"tone": "edit"` in your own rows), not a shell command that writes a file. Beside it, what to improve first, with what it cost and a link to the node in the tower. Then up to five figures. Cost, duration and finished runs are set against the usual one, the middle value of the earlier jobs of the same tower and system, when there are enough. Answers cut short and objections appear only when they are recorded.
 
 | Section | Questions |
 |---|---|
