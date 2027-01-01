@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { updateJson, updateReport } from '../src/cli/update.ts';
+import { runUpdate, updateJson, updateReport, type UpdateIo } from '../src/cli/update.ts';
 import { cleanEnv } from './fixtures/clean-env';
 
 const CLI = resolve('bin/flow-tower.js');
@@ -88,6 +88,98 @@ describe('flow-tower update: --json', () => {
     expect(updateJson({ current: '1.0.0', newer: false, error: 'offline' }, projectCopy())).toEqual({
       current: '1.0.0', newer: false, command: 'npm install flow-tower@latest', error: 'offline',
     });
+  });
+});
+
+/** A fake terminal, shell and git: records the printed lines and the command run, answers the question with `answer`. */
+function fakeIo(over: Partial<UpdateIo> & { answer?: string | undefined; version?: string; code?: number; status?: string; branch?: string } = {}) {
+  const printed: string[] = [];
+  const ran: string[] = [];
+  const io: UpdateIo = {
+    interactive: true,
+    print: (line) => printed.push(line),
+    ask: async () => over.answer,
+    gitOutput: (_cwd, args) => (args[0] === 'status' ? (over.status ?? '') : `${over.branch ?? 'main'}\n`),
+    run: (command) => { ran.push(command); return over.code ?? 0; },
+    readVersion: () => over.version ?? '1.1.0',
+    ...over,
+  };
+  return { io, printed, ran };
+}
+
+describe('flow-tower update: asking before it runs', () => {
+  const plain = () => {
+    const dir = join(root, `plain-${Math.random().toString(36).slice(2)}`);
+    mkdirSync(dir, { recursive: true });
+    return dir;
+  };
+
+  it('runs the shown command on yes, then reports the new version and the two follow-up lines', async () => {
+    const dir = projectCopy();
+    const { io, printed, ran } = fakeIo({ answer: 'yes', version: '1.1.0' });
+    expect(await runUpdate(RELEASE, dir, io)).toBe(0);
+    expect(ran).toEqual(['npm install flow-tower@latest']);
+    expect(printed.slice(-3)).toEqual([
+      'updated 1.0.0 -> 1.1.0',
+      'restart the open servers (flow-tower ps lists them)',
+      'flow-tower squad init <project> --force in the projects that have the squad',
+    ]);
+  });
+
+  it('accepts y in any case', async () => {
+    const { io, ran } = fakeIo({ answer: 'Y' });
+    expect(await runUpdate(RELEASE, plain(), io)).toBe(0);
+    expect(ran).toHaveLength(1);
+  });
+
+  it('changes nothing and exits 3 on no', async () => {
+    const { io, ran } = fakeIo({ answer: 'no' });
+    expect(await runUpdate(RELEASE, plain(), io)).toBe(3);
+    expect(ran).toEqual([]);
+  });
+
+  it('changes nothing and exits 3 at end of input', async () => {
+    const { io, ran } = fakeIo({ answer: undefined });
+    expect(await runUpdate(RELEASE, plain(), io)).toBe(3);
+    expect(ran).toEqual([]);
+  });
+
+  it('does not ask without a terminal, and exits 3', async () => {
+    const { io, ran, printed } = fakeIo({ interactive: false });
+    expect(await runUpdate(RELEASE, plain(), io)).toBe(3);
+    expect(ran).toEqual([]);
+    expect(printed.at(-1)).toBe('update: npm install flow-tower@latest');
+  });
+
+
+  it('refuses a clone with uncommitted changes before asking, exit 1', async () => {
+    const clone = join(root, 'dirty-clone');
+    mkdirSync(join(clone, '.git'), { recursive: true });
+    const { io, ran, printed } = fakeIo({ status: ' M src/a.ts\n' });
+    expect(await runUpdate(RELEASE, clone, io)).toBe(1);
+    expect(printed.at(-1)).toBe('this clone has uncommitted changes: commit or stash them first');
+    expect(ran).toEqual([]);
+  });
+
+  it('refuses a clone on another branch, exit 1', async () => {
+    const clone = join(root, 'branch-clone');
+    mkdirSync(join(clone, '.git'), { recursive: true });
+    const { io, ran, printed } = fakeIo({ branch: 'feature/x' });
+    expect(await runUpdate(RELEASE, clone, io)).toBe(1);
+    expect(printed.at(-1)).toBe('this clone is on feature/x, not on main');
+    expect(ran).toEqual([]);
+  });
+
+  it('exits 1 with the exit code when the command fails', async () => {
+    const { io, printed } = fakeIo({ answer: 'y', code: 7 });
+    expect(await runUpdate(RELEASE, plain(), io)).toBe(1);
+    expect(printed.at(-1)).toBe('the update command failed with exit code 7');
+  });
+
+  it('exits 1 when the version is unchanged after the command', async () => {
+    const { io, printed } = fakeIo({ answer: 'yes', version: '1.0.0' });
+    expect(await runUpdate(RELEASE, plain(), io)).toBe(1);
+    expect(printed.at(-1)).toBe('the command ended but the version is still 1.0.0');
   });
 });
 
