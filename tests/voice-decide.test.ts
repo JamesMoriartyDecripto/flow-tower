@@ -56,6 +56,12 @@ describe('decision model (#518)', () => {
       expect(act({ action: 'go_to_node', target: 'none', p: 1 })).toBeUndefined();
     });
 
+    it('enters the sub-tower of the node the target names, the selected one for "none", and nothing for a layer', () => {
+      expect(act({ action: 'enter_sub_tower', target: key, p: 1 })).toEqual({ kind: 'enter', node: key });
+      expect(act({ action: 'enter_sub_tower', target: 'none', p: 1 })).toEqual({ kind: 'enter' });
+      expect(act({ action: 'enter_sub_tower', target: 'layer_2', p: 1 })).toBeUndefined();
+    });
+
     it('maps the view, library, file, step, scroll, mic and tour actions to their commands', () => {
       expect(act({ action: 'overview', target: 'none', p: 1 })).toEqual({ kind: 'overview' });
       expect(act({ action: 'back', target: 'none', p: 1 })).toEqual({ kind: 'back' });
@@ -142,6 +148,19 @@ describe('decision model (#518)', () => {
       await useVoice.getState().hear('livello 2');
       expect(calls.some((u) => u.endsWith('/api/voice/decide'))).toBe(false);
       expect(useVoice.getState().did).toMatch(/^L02/);
+    });
+
+    it('opens the sub-tower of the named node only on a sure answer', async () => {
+      const coder = tower.layers.flatMap((l) => l.nodes).find((n) => n.key === 'specialists.coder')!;
+      useVoice.setState({ decideAt: 0.7 });
+      decision({ action: 'enter_sub_tower', target: 'specialists.coder', p: 0.9, model: 'd' });
+      await useVoice.getState().hear('mostrami la torre interna di questo nodo');
+      expect(useStore.getState().stack).toContain(coder.tower);
+
+      useStore.getState().openProject(useStore.getState().workspace!.projects[0]);
+      decision({ action: 'enter_sub_tower', target: 'specialists.coder', p: 0.3, model: 'd' });
+      await useVoice.getState().hear('mostrami la torre interna di questo nodo');
+      expect(useStore.getState().stack).not.toContain(coder.tower);
     });
 
     it('asks no decision when the server has no decision model', async () => {

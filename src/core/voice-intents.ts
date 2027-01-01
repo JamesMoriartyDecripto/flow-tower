@@ -12,6 +12,7 @@ export const INTENTS = {
   tower_view: 'Switch to the 3D tower view',
   library: 'Open the library of projects',
   open_node_file: 'Open or show the files, links or Files tab of the selected node',
+  enter_sub_tower: 'Go inside, enter or open the sub-tower (the tower inside a node) of the selected node, or of a named one',
   close_file: 'Close the file that is open',
   next: 'Go to the next item',
   previous: 'Go to the previous item',
@@ -106,7 +107,7 @@ function isAction(choice: string, space: DecisionSpace): choice is Intent | Trac
 }
 
 /** The actions that name a target, so they need the target's probability too. */
-const BOTH_NEEDED = new Set(['go_to_layer', 'go_to_node', 'go_to_phase', 'only_role']);
+const BOTH_NEEDED = new Set(['go_to_layer', 'go_to_node', 'enter_sub_tower', 'go_to_phase', 'only_role']);
 
 function readAnswer(answers: unknown, key: string): { choice: string; p: number } | undefined {
   const answer = (answers as Record<string, unknown> | null | undefined)?.[key];
