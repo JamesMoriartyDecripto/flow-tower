@@ -463,6 +463,9 @@ node tools/squad/decide.mjs --issue 12                     # objections without 
 node tools/squad/decide.mjs --issue 12 --finding <id> --outcome fixed --commit HEAD --reason "…"
 ```
 
+An open objection on the same line of the same file as one already dropped in the issue shows that one and its reason
+(`same line as <id>, dropped: …`). Look at what is new before you drop it again: of 172 such repeats 11 were real (#593).
+
 `fixed` needs the commit; `dropped` and `postponed` need only the reason. Nothing recorded means unknown, never fixed, and the
 merge gate does not look at it.
 

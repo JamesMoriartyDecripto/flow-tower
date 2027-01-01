@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - A tower says how its jobs are read (#588): `stage: plan | work | review` on a node or an agent sets the phase of its runs in Trace and Analysis, for past jobs too. A job can say how it ended, with an `outcome` row, or `--delivered` and `--failed` for a Claude Code session.
 - `flow-tower analysis <tower>` gives the figures of the recent recorded jobs of a tower, together, in the terminal, node by node, with the advice that comes back most (#588). `--since <date>` puts the jobs before a change beside those after it, `--json` is for an agent. The skill `flow-tower-optimize` uses it as evidence.
 - The skill `flow-tower-trace`: turn the recording on, tie the runs to a tower, check them, read them, improve the tower (#588).
+- The list of open review objections of the squad says when the same line was already dropped in that issue, and why (#593). The reviewers are not told: on nine recorded reviews that made them miss real defects.
 
 ### Changed
 

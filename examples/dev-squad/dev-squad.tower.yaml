@@ -252,7 +252,7 @@ layers:
         runtime: laptop
         label: Pack
         description: "pack.mjs: role rules, the brief (what is already decided), the diff from the merge base of the base and the head (a base that moved on is not shown as reverted, #452; when git cannot find one, the pack stops with git's own reason) and the changed files, in one prompt; it records the merge base, and the reviewed commit when the tree is clean (the gate refuses a review without it)."
-        meta: { decided: "#593. With --decided a review started by the lead also gets the medium and low objections already dropped in the same issue, with the reason: one may come back only with new evidence. Critical and high ones are never listed. No records, or tracing off: the review goes on without the list and says so. The unattended runner passes its own list in the brief (#559).", files: "The lead and the unattended runner use --context, and --files adds the guards a security pass relies on; the steward passes changed regular files up to 40 KB. --context packs the diff of the whole change (or of --paths), each changed file in full, then the tracked local files they import, one step deep; a secret path, a link or a binary file is skipped (#559). The diff has the same form on every machine: a/ and b/ prefixes, no color, no external diff tool, paths from the repo root, whatever the user's git config says (#478); the loop's diff tool uses the same form. Without --context the diff covers the squad.json review folders, or --paths, and tests stay out unless --paths names them. Secret paths are dropped from the diff with a stderr line. A --files entry is read at the real path the guard checked, so a link swapped after the check cannot redirect the read (#303).", refusals: "Exit 1, no task printed: bad usage (role, a non-digit issue, a bad --max-kb); a bad squad.json; a base that is an option or not a commit; no merge base; --brief not found; a refused --paths entry; a refused --files path (it throws). A failed gh call gives a placeholder brief instead.", unverified: "The rules tell both passes what the gate does with a misquoted finding: it is listed as unverified, and only a critical, high or unknown-severity one blocks (#464).", proof: "A finding gives the input or the sequence that goes wrong and the lines that show it, names the code it depends on when the task does not show it, and is about something this change introduces, or makes reachable or worse (#559).", size_cut: "Over --max-kb (800 by default, also for the steward and the runner) the full files that do not fit are left out one by one and named in the task (#559); when the diff alone is too big it is cut at the byte budget with a [… cut N KB] marker that the gate reports." }
+        meta: { files: "The lead and the unattended runner use --context, and --files adds the guards a security pass relies on; the steward passes changed regular files up to 40 KB. --context packs the diff of the whole change (or of --paths), each changed file in full, then the tracked local files they import, one step deep; a secret path, a link or a binary file is skipped (#559). The diff has the same form on every machine: a/ and b/ prefixes, no color, no external diff tool, paths from the repo root, whatever the user's git config says (#478); the loop's diff tool uses the same form. Without --context the diff covers the squad.json review folders, or --paths, and tests stay out unless --paths names them. Secret paths are dropped from the diff with a stderr line. A --files entry is read at the real path the guard checked, so a link swapped after the check cannot redirect the read (#303).", refusals: "Exit 1, no task printed: bad usage (role, a non-digit issue, a bad --max-kb); a bad squad.json; a base that is an option or not a commit; no merge base; --brief not found; a refused --paths entry; a refused --files path (it throws). A failed gh call gives a placeholder brief instead.", unverified: "The rules tell both passes what the gate does with a misquoted finding: it is listed as unverified, and only a critical, high or unknown-severity one blocks (#464).", proof: "A finding gives the input or the sequence that goes wrong and the lines that show it, names the code it depends on when the task does not show it, and is about something this change introduces, or makes reachable or worse (#559).", size_cut: "Over --max-kb (800 by default, also for the steward and the runner) the full files that do not fit are left out one by one and named in the task (#559); when the diff alone is too big it is cut at the byte budget with a [… cut N KB] marker that the gate reports." }
         files: [roles/reviewer.md]
       - id: reviewer
         agent: reviewer
@@ -466,7 +466,7 @@ layers:
         type: tool
         label: Record an outcome
         description: "One command lists the objections of an issue that have no outcome and records one: fixed (with the commit), dropped or postponed, always with a reason. Nothing recorded means unknown, never fixed; the merge gate does not check it."
-        meta: { refused: "With tracing off; without an issue or a reason; an unknown finding or commit; fixed without its commit" }
+        meta: { seen_before: "#593. An open objection that quotes the same line of the same file as one already dropped in the issue is listed with that one and its reason. It is only a note for who checks: nothing is closed or hidden, since some of these were real. The passes of a review started by the lead are not told: in the trial on #593 a list made them miss real defects. The unattended runner gives them its own (#559).", refused: "With tracing off; without an issue or a reason; an unknown finding or commit; fixed without its commit" }
         files: [README.md]
       - id: trace_route
         runtime: laptop
@@ -512,7 +512,7 @@ layers:
       - "trace_file -> trace_view [data]: opened from a teammate"
       - "trace_view -> trace_pdf [data]: the view on screen"
       - "trace_route -> trace_pdf [data]: the job, read again to print"
-      - "runs_db -> decide [data]: objections without an outcome"
+      - "runs_db -> decide [data]: open objections, earlier drops"
       - "decide -> runs_db [data]: outcome and reason"
 
   # 8 ───────────────────────────────────────────────────────────────
@@ -670,7 +670,6 @@ links:
   - "runner.steps -> observe.tracing [data]: checks, step commit"
   - "runner.gate_script -> observe.tracing [data]: gate answer"
   - "quality.triage_findings -> observe.decide [data]: fixed, dropped or postponed, and why"
-  - "observe.runs_db -> quality.pack [data]: dropped before, with --decided"
   - "autopilot.driver -> observe.tracing [data]: fixed, dropped or postponed, and why"
   - "runner.run -> models.openrouter [call]: chat completions"
   - "setup.key -> runner.run [data]: key"
