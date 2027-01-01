@@ -1,3 +1,4 @@
+import type { ResolvedNode, ResolvedTower, Workspace } from '../../core/types';
 import { towerPath } from '../graph';
 import { useHub } from '../hud/Hub';
 import { runTraceAction, type TraceAction } from '../trace/keys';
@@ -53,6 +54,19 @@ function runTrace(op: TraceOp): string {
   return traceCaption();
 }
 
+function enterFromNode(node: ResolvedNode, tower: ResolvedTower | undefined, ws: Workspace): string {
+  const s = useStore.getState();
+  if (s.library) s.showLibrary(false);
+  s.select(node.key);
+  if (!node.tower) {
+    s.focusLayer(tower?.layers.findIndex((l) => l.nodes.includes(node)));
+    return `${node.label} has no sub-tower`;
+  }
+  if (!ws.towers[node.tower]) return `The sub-tower of ${node.label} did not load`;
+  s.enterTower(node.tower);
+  return ws.towers[node.tower].name;
+}
+
 /** Applies an action with the same store calls as the keyboard; returns what it did, for the widget. */
 export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
   if (!SPACE_KINDS.has(a.kind) && useTrace.getState().space !== 'tower') void useTrace.getState().goTo('tower');
@@ -103,11 +117,10 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       else s.showLibrary(true);
       return 'Back';
     case 'enter': {
-      const node = findNode(tower, s.selected);
-      if (!node?.tower) return 'No sub-tower here';
-      if (s.library) s.showLibrary(false);
-      s.enterTower(node.tower);
-      return ws.towers[node.tower]?.name ?? 'Sub-tower';
+      const key = a.node ?? s.selected;
+      const node = findNode(tower, key);
+      if (!node) return key ? NOT_UNDERSTOOD : 'Select a node, or name it';
+      return enterFromNode(node, tower, ws);
     }
     case 'close': s.openFile(undefined); s.select(undefined); return 'Closed';
     // Closing the file keeps the selection: the node stays on screen behind the now empty viewer.

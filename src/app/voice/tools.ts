@@ -59,7 +59,7 @@ export const TOOLS: ToolDef[] = [
     source: str("Show only projects from one source: a machine name, or 'this hub', 'this machine', 'this server' or 'local' for the hub's own."),
   }),
   tool('open_project', 'Open a project or a sub-tower by name. Leaves Trace or Analysis.', { name: str('Project or tower name.') }, ['name']),
-  tool('navigate', 'Move the view. back = like Esc: closes the open file first, else deselects the node, else leaves the layer, else goes up one tower, else opens the library. trace and analysis show what a recorded job did: go there for questions about runs, costs, reviews or what the squad did. tower leaves Trace or Analysis.', { to: { type: 'string', enum: ['library', 'overview', 'back', 'map', 'tower', 'enter_sub_tower', 'trace', 'analysis'] } }, ['to']),
+  tool('navigate', 'Move the view. back = like Esc: closes the open file first, else deselects the node, else leaves the layer, else goes up one tower, else opens the library. trace and analysis show what a recorded job did: go there for questions about runs, costs, reviews or what the squad did. tower leaves Trace or Analysis. With enter_sub_tower, node names the node to enter; omit it for the selected node.', { to: { type: 'string', enum: ['library', 'overview', 'back', 'map', 'tower', 'enter_sub_tower', 'trace', 'analysis'] }, node: NODE }, ['to']),
 ];
 
 /** What the Trace panel says when no job is recorded for the tower on screen. */
@@ -364,10 +364,16 @@ export function runTool(name: string, args: Args): string {
         case 'overview': s.showLibrary(false); s.select(undefined); s.resetView(); break;
         case 'map': case 'tower': leaveTrace(); chooseView(args.to); break;
         case 'enter_sub_tower': {
-          const n = findNode(tower, s.selected);
-          if (!n?.tower) return out({ error: 'The selected node has no sub-tower.' });
+          const found = nodeOf(ws, tower, args.node);
+          if (!found) return out({ error: args.node ? `No node named ${String(args.node)} on screen or in the library.` : 'No node is selected: name one.' });
+          const { t, n } = found;
+          if (t.id !== tower?.id && !towerPath(ws, t.id)) return out({ error: `${t.name} is not reachable from the library.` });
+          if (!n.tower) return out({ error: `${n.label} has no sub-tower.` });
+          if (!ws.towers[n.tower]) return out({ error: `The sub-tower of ${n.label} did not load.` });
+          leaveTrace();
+          show(t, n.key);
           s.enterTower(n.tower);
-          break;
+          return out({ done: args.to, tower: ws.towers[n.tower]?.name });
         }
         default:
           if (s.file) s.openFile(undefined);

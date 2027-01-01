@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - The skill `flow-tower-trace`: turn the recording on, tie the runs to a tower, check them, read them, improve the tower (#588).
 - The list of open review objections of the squad says when an objection with the same quote was already dropped in that issue, where and why (#593). The reviewers are not told: on nine recorded reviews that made them miss real defects.
 - `flow-tower update` looks for a newer release and installs it after your yes, in a global install or a clone; `--check` only looks, `--json` is for scripts and agents, and without a terminal nothing is ever installed (#595). It also names the installed skills that differ from the version you have. `flow-tower version` prints the version.
+- By voice you go into the sub-tower of a node, selected or named, in Italian and English (#598): "entra nella sottotorre di questo nodo", "entra nel nodo ebook", "enter the sub-tower of ebook". The decision model and the voice agent can do it too.
 
 ### Changed
 
@@ -24,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 - The commands inside the installed skills run also when Flow Tower is in a folder with a space in its name, and the commands printed on Windows use quotes that cmd.exe reads (#595). Run `flow-tower install-skill` again to fix skills installed from such a folder.
 - The test suite no longer opens a browser window or starts a server on port 5317 (#596).
+- By voice, "e-book" and "ebook" are the same name, as for any word that starts with a letter and a hyphen (#598).
 
 ## [0.25.0] - 2026-12-30
 
