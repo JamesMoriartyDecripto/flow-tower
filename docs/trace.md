@@ -14,22 +14,33 @@ A job is all the runs of one source, project and task. Each record names its tow
 |---|---|
 | The [dev squad](../tools/squad/README.md#run-records-off-by-default) | By itself, at every run, under the `tower` of `squad.json`, or `SQUAD_TOWER` when it is set |
 | Claude Code | `flow-tower record claude-code <session.jsonl> --tower <tower>` |
+| Codex, Pi | `flow-tower record codex <session.jsonl> --tower <tower>`, `record pi …` |
+| Hermes | `flow-tower record hermes <session id> --tower <tower>` |
 | Any other system | `flow-tower record rows <file.json>` |
 
 A job recorded again replaces the one before: nothing is doubled.
 
-### Record a Claude Code session
+### Record a session
 
-Claude Code keeps the log of each session in `~/.claude/projects/<project folder, with dashes>/<session>.jsonl`, and the command reads it with the logs of its subagents. No server and no hooks are needed, and past sessions work too.
+Each program keeps its sessions on this machine, and the command reads one. No server and no hooks are needed, and past sessions work too.
+
+| Program | Where a session is | Subagents | Tokens | Cost |
+|---|---|---|---|---|
+| Claude Code | `~/.claude/projects/<project folder, with dashes>/<session>.jsonl` | found by themselves | of each request | not there |
+| Codex | `~/.codex/sessions/<year>/<month>/<day>/rollout-….jsonl` | not read | of each response | not there |
+| Pi | `~/.pi/agent/sessions/<project folder>/<time>_<id>.jsonl` | not read | of each request | the provider's own; Pi's estimate is left out |
+| Hermes | `state.db` in `~/.hermes`, or `HERMES_HOME`, opened read only; the command takes the id of the session | found by themselves | only when the session has one turn: Hermes keeps one total for the session | the actual one, for the same sessions; its estimate is left out |
+
+A figure that is not there stays empty and is never guessed or counted as 0. The command names what is missing: `not in the session: cost`.
 
 - **One session is one job**: a run for each turn of the main agent, called `main`, and of each subagent, with its prompt, its requests, its tool calls and its report.
 - **The node** of a run is the first one in the tower that matches its agent, by the same rules as the live events (`match: ["agent:main"]`, or the node's id, label or agent). The command names the agents that have none: they are in Trace, without **Show in the tower**.
 - **The project** is the git repository the session worked in, also from a sub-folder or a worktree. When it is not the project of the tower, the job is under "Recorded in other projects".
-- **The cost is not in that log**, so it stays empty. So do checks and reviews.
-- **How it ended** is not in the log either, so you say it: `--delivered "The report is with the client"`, or `--failed "The source was offline"`. Without it Analysis says that the end is not recorded. Recording the session again replaces it: say it again.
+- **Checks and reviews** are in none of them, so they stay empty.
+- **How it ended** is not there either, so you say it: `--delivered "The report is with the client"`, or `--failed "The source was offline"`. Without it Analysis says that the end is not recorded. Recording the session again replaces it: say it again.
 - **Your own time is not a delay**: a pause that ends with your next request is not in the advice to start sooner.
 - **Texts older than 14 days** are deleted the next time something is recorded: an old session keeps its events and figures, without its prompts and results.
-- The format of the log is Claude Code's own and can change: lines the command does not know are skipped.
+- The formats are the programs' own and can change: what the command does not know is skipped. They were read with Codex 0.180 and version 3 of Pi's sessions.
 
 ### Record your own system
 
