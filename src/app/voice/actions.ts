@@ -54,10 +54,6 @@ function runTrace(op: TraceOp): string {
   return traceCaption();
 }
 
-/**
- * Selects a node of the tower on screen, then enters the sub-tower it holds: the store records the
- * selected node as the one the sub-tower was entered from. The library closes whatever the node holds.
- */
 function enterFromNode(node: ResolvedNode, tower: ResolvedTower | undefined, ws: Workspace): string {
   const s = useStore.getState();
   if (s.library) s.showLibrary(false);

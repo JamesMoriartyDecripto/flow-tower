@@ -50,6 +50,7 @@ export interface VoiceContext { ws: Workspace; tower?: ResolvedTower; library?: 
 
 /**
  * Kinds whose phrase regex is anchored to the whole utterance (`^…$`) belong here, and only those.
+ * `enter` counts only when it names no node: a named one is a fuzzy match (see `isFixed`).
  * An anchored match means the user said exactly that command, not asked about it; kinds matched on a
  * keyword anywhere (`overview`, `view`, `mic-off`) would also fire on real questions like "what does
  * the overview show?", so they keep today's routing to the agent, as do the fuzzy name matches.
@@ -207,9 +208,22 @@ const OPENING_AS_SHOW = /^(?:fammi vedere|vediamo|let me see) /;
 const MOVE_INTO = /^(?:vai|andiamo|scendi|portami|go down|go|step|take me|bring me) (?:dentro|all interno|inside|into)(?: (.*))?$/;
 const SELECTED_NODE = /^(?:this one|questo nodo|this node)$/;
 
-function enterRest(text: string): string | undefined {
+const OPEN = /^(?:apri|open|vai|go to|mostrami|show me|portami|take me)(?: (.*))?$/;
+
+function afterLead(text: string): string {
   const words = text.replace(OPENING_AS_SHOW, 'mostrami ').split(' ');
-  const s = words.slice(Math.max(words.findIndex((w) => !LEAD.has(w)), 0)).join(' ');
+  return words.slice(Math.max(words.findIndex((w) => !LEAD.has(w)), 0)).join(' ');
+}
+
+/** The node on screen whose whole name follows an open verb: "vai al sub tower" selects "Sub-tower", as on main. */
+function openedNode(text: string, tower: ResolvedTower | undefined): VoiceAction | undefined {
+  const open = OPEN.exec(afterLead(text));
+  if (!open || !tower) return undefined;
+  return best((open[1] ?? '').split(' ').filter((w) => w && !STOP.has(w)), nodeCandidates(tower), 1);
+}
+
+function enterRest(text: string, tower: ResolvedTower | undefined): string | undefined {
+  const s = afterLead(text);
   const enter = /^(?:dentro|(?:entra|entriamo|entrare|enter|go into|go inside|dive in|dive into)(?: (.*))?)$/.exec(s);
   if (enter) return enter[1] ?? '';
   const move = MOVE_INTO.exec(s);
@@ -217,9 +231,9 @@ function enterRest(text: string): string | undefined {
     const rest = move[1] ?? '';
     return SELECTED_NODE.test(rest) ? '' : rest;
   }
-  const open = /^(?:apri|open|vai|go to|mostrami|show me|portami|take me)(?: (.*))?$/.exec(s);
+  const open = OPEN.exec(s);
   const rest = open?.[1] ?? '';
-  return open && subTowerFirst(rest) ? rest : undefined;
+  return open && subTowerFirst(rest) && !openedNode(text, tower) ? rest : undefined;
 }
 
 function asEnter(action: VoiceAction): VoiceAction {
@@ -248,7 +262,7 @@ export function parseCommand(transcript: string, ctx: VoiceContext): VoiceAction
     if (trace) return trace;
   }
   const parsed = parseTower(transcript, ctx);
-  const action = enterRest(text) === undefined ? parsed : asEnter(parsed);
+  const action = enterRest(text, ctx.tower) === undefined ? parsed : asEnter(parsed);
   if (space !== 'trace' && space !== 'analysis') return action;
   const kept = action.kind === 'library' || action.kind === 'hub' || action.kind === 'mic-off'
     || (action.kind === 'tower' && TRACE_SPACE_KEEPS.test(text));
@@ -261,9 +275,11 @@ function parseTower(transcript: string, { ws, tower, library }: VoiceContext): V
   const words = all.filter((w) => !STOP.has(w) && !VERBS.has(w));
 
   if (phrase(text, /\b(spegni|disattiva|ferma|stop|turn off)\b.*\b(microfono|ascolto|voce|mic|microphone|listening)\b|^stop listening$/)) return { kind: 'mic-off' };
-  const entry = enterRest(text);
+  const entry = enterRest(text, tower);
   const entered = entry === undefined ? undefined : enterAction(entry, tower);
   if (entered) return entered;
+  const opened = openedNode(text, tower);
+  if (opened) return opened;
   const saysNode = like(all, 'nodo', 'node', 'agente', 'agent');
   // A node named "Home" or "Map view" must stay reachable: the shortcuts below yield to an explicit node.
   // "progetti" stays exact: one letter from "progetto", which opens a project.

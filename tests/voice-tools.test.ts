@@ -307,6 +307,22 @@ describe('voice agent tools (#63)', () => {
     useStore.setState({ workspace });
   });
 
+  it('refuses a node of a tower the library cannot reach, and moves nothing (#598)', () => {
+    const { workspace } = useStore.getState();
+    const squad = workspace!.towers[workspace!.projects[0]];
+    // A tower nothing in the library links to, holding a node that does have a sub-tower.
+    const coder = squad.layers.flatMap((l) => l.nodes).find((n) => n.key === 'specialists.coder')!;
+    const orphan = { ...squad, id: 'orphan.tower.yaml', name: 'Orphan', layers: [{ ...squad.layers[0], nodes: [{ ...coder, key: 'o.lone', label: 'Lone' }] }] };
+    useStore.setState({ workspace: { ...workspace!, towers: { ...workspace!.towers, [orphan.id]: orphan } } });
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    useStore.getState().select(undefined);
+    const depth = useStore.getState().stack.length;
+    expect(call('navigate', { to: 'enter_sub_tower', node: 'lone' })).toEqual({ error: 'Orphan is not reachable from the library.' });
+    expect(useStore.getState().stack.length).toBe(depth);
+    expect(useStore.getState().selected).toBeUndefined();
+    useStore.setState({ workspace });
+  });
+
   it('says to name a node when none is named and none is selected (#598)', () => {
     useStore.getState().openProject(useStore.getState().stack[0]);
     useStore.getState().select(undefined);

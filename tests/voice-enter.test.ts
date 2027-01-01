@@ -321,4 +321,31 @@ describe('voice enter phrases (#598)', () => {
   it('does not enter on a question that asks what is inside', () => {
     expect(atBooks('cosa c\'è dentro il writer?')).not.toMatchObject({ kind: 'enter' });
   });
+
+  describe('a node named like a sub-tower (#598)', () => {
+    let lib: Workspace;
+    let main: ResolvedTower;
+    beforeAll(async () => {
+      const d = mkdtempSync(join(tmpdir(), 'flow-tower-named-'));
+      writeFileSync(join(d, 'sub.tower.yaml'), 'name: Sub\nlayers:\n  - id: s\n    title: S\n    nodes: [{ id: x, label: X }]\n');
+      writeFileSync(join(d, 'main.tower.yaml'), 'name: Main\nlayers:\n  - id: l\n    title: L\n    nodes:\n'
+        + '      - { id: t, label: Sub-tower, tower: sub.tower.yaml }\n'
+        + '      - { id: b, label: Sub-tower builder, tower: sub.tower.yaml }\n'
+        + '      - { id: e, label: Ebook, tower: sub.tower.yaml }\n');
+      lib = (await loadLibrary([join(d, 'sub.tower.yaml'), join(d, 'main.tower.yaml')])).workspace;
+      main = Object.values(lib.towers).find((t) => t.name === 'Main')!;
+    });
+    const inMain = (text: string) => parseCommand(text, { ws: lib, tower: main });
+
+    it('selects the node a show or go verb names, as on main', () => {
+      expect(inMain('vai al sub tower')).toEqual({ kind: 'node', tower: main.id, key: 'l.t' });
+      expect(inMain('mostrami sub tower builder')).toEqual({ kind: 'node', tower: main.id, key: 'l.b' });
+      expect(inMain('apri sub tower builder')).toEqual({ kind: 'node', tower: main.id, key: 'l.b' });
+    });
+
+    it('still enters the selected sub-tower for a sub-tower phrase that names no node', () => {
+      expect(inMain('mostrami la sottotorre')).toEqual({ kind: 'enter' });
+      expect(inMain('apri la sottotorre di ebook')).toEqual({ kind: 'enter', node: 'l.e' });
+    });
+  });
 });

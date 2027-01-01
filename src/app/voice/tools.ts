@@ -367,6 +367,7 @@ export function runTool(name: string, args: Args): string {
           const found = nodeOf(ws, tower, args.node);
           if (!found) return out({ error: args.node ? `No node named ${String(args.node)} on screen or in the library.` : 'No node is selected: name one.' });
           const { t, n } = found;
+          if (t.id !== tower?.id && !towerPath(ws, t.id)) return out({ error: `${t.name} is not reachable from the library.` });
           if (!n.tower) return out({ error: `${n.label} has no sub-tower.` });
           if (!ws.towers[n.tower]) return out({ error: `The sub-tower of ${n.label} did not load.` });
           leaveTrace();
