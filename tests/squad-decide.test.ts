@@ -34,7 +34,6 @@ beforeEach(() => {
 afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
 
 // Findings written the way run.mjs writes them: id `<run>.<n>`, name the file, data the parsed finding.
-// Each field defaults to the value the first tests use: id run7.<n>, file src/a.ts, severity high, what x, no quote.
 async function seed(list: { id?: string; name?: string; quote?: string; severity?: string; what?: string }[]) {
   const store = await openStore(tracePath(env));
   const now = Date.now();
