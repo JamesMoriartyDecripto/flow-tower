@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { droppedList, fixPaths, fixTasks, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
+import { REPEAT_RULE, droppedList, fixPaths, fixTasks, judgePrompt, numberFindings, parseJudgement } from './runner-judge.mjs';
 import { SENSITIVE, controlEntry, isNotRegular, oneLine, stop } from './runner-rules.mjs';
 import { findingId } from './trace.mjs';
 
 export const FIX_SENSITIVE = 'sensitive area in a fix round: a person must lead this issue';
 const FILES_NOT_REGULAR = 'fix files must name regular files, not directories or links';
-const REPEAT_RULE = 'Raise one of them again only with evidence the earlier one did not have, and say in why what is new.';
 
 async function askJudge(deps, ids, req, path, n, mayOpen) {
   const r = await deps.role('lead-judge', req.prompt, path, n, { files: req.files, session: req.session, then: req.then });

@@ -1,18 +1,24 @@
 // Packs a review task file for --oneshot and --batch reviews (#169): those runs have no tools, so the file
 // must carry the role's instructions, the brief, the answer format, the diff and the files that matter.
-// node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800]
+// node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800] [--files-only] [--decided]
 // Prints the task on stdout. A warning on stderr says when the output was trimmed to fit --max-kb.
+// --decided (reviewer, security) adds the findings this issue already dropped, from the trace store (#593).
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { argv, exit, stderr, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.mjs';
+import { droppedObjections } from './decide.mjs';
 import { realRelIfAllowed, relPosix } from './guard.mjs';
+import { projectOf } from './ledger.mjs';
 import { localImports } from './pack-context.mjs';
+import { REPEAT_RULE, droppedList } from './runner-judge.mjs';
+import { openStore } from './trace-store.mjs';
+import { SOURCE, tracePath, tracingOn } from './trace.mjs';
 
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i > 0 ? argv[i + 1] : d; };
-const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800] [--files-only]';
+const USAGE = 'usage: node tools/squad/pack.mjs --role reviewer|security|lead-judge --issue <n> [--base origin/main] [--repo <path>] [--files a,b] [--paths a,b] [--context] [--brief <file>] [--max-kb 800] [--files-only] [--decided]';
 if (argv.includes('--help')) { stdout.write(`${USAGE}\n`); exit(0); }
 
 const role = arg('role');
@@ -23,6 +29,8 @@ if (!['reviewer', 'security', 'lead-judge'].includes(role) || !/^\d+$/.test(Stri
 if (judge && arg('brief') === undefined) { stderr.write(`${USAGE}\n`); exit(1); }
 const filesOnly = argv.includes('--files-only');
 if (filesOnly && !judge) { stderr.write(`${USAGE}\n`); exit(1); }
+const decidedFlag = argv.includes('--decided');
+if (decidedFlag && judge) { stderr.write(`${USAGE}\n`); exit(1); }
 const context = argv.includes('--context');
 const maxKb = Number(arg('max-kb', '800'));
 if (!Number.isFinite(maxKb) || maxKb <= 0) { stderr.write(`${USAGE}\n`); exit(1); }
@@ -167,6 +175,34 @@ const reviewedLines = [
   '',
 ];
 
+// The dropped objections of this issue in this project. The store is read only when its file exists: it is never created here.
+async function droppedFromStore() {
+  if (!tracingOn(process.env)) return { reason: 'tracing is off' };
+  const path = tracePath(process.env);
+  if (!existsSync(path)) return { reason: 'no store file' };
+  let store;
+  try {
+    store = await openStore(path);
+  } catch (e) {
+    return { reason: `the store does not open: ${String(e.message).replace(/\s*\r?\n\s*/g, ' ')}` };
+  }
+  try {
+    return { list: droppedObjections(store.events({ source: SOURCE, project: projectOf(REPO), job: issue })) };
+  } finally {
+    store.close();
+  }
+}
+
+async function decidedSection() {
+  const { list, reason } = await droppedFromStore();
+  if (!list?.length) {
+    stderr.write(`pack: no list of dropped objections (${reason ?? 'nothing dropped'})\n`);
+    return [];
+  }
+  return ['## Already decided', '', droppedList(list), '', REPEAT_RULE, ''];
+}
+
+const decidedPart = decidedFlag ? await decidedSection() : [];
 const head = judge ? `${brief()}\n` : [
   `# ${issue} ${role} review`,
   '',
@@ -179,6 +215,7 @@ const head = judge ? `${brief()}\n` : [
   '',
   brief(),
   '',
+  ...decidedPart,
   '## Answer format',
   '',
   ...FORMAT,
