@@ -78,14 +78,14 @@ layers:
         meta:
           exits: "0 up to date or updated; 1 refused or failed; 2 GitHub did not answer; 3 a newer release is there and nothing was changed"
           no_terminal: "--check, --json or no terminal: it only tells, and prints the command"
-          clone: "refused with uncommitted changes or on a branch other than main"
+          clone: "refused when git cannot read it, with uncommitted changes, or on a branch other than main"
           no_command: "a copy inside a project or an npx run is not updated: it prints the command to use there and exits 3"
         files: [src/cli/update.ts, bin/commands.js, bin/flow-tower.js]
       - id: update-check
         type: process
         label: Release check
         runtime: laptop
-        description: "One request to the GitHub releases page, 1.5 s at most, with nothing about the user. The daily check of the server uses a one-day cache and can be turned off; the update command and Settings > Updates ask again each time and tell offline from a refusal. The same module picks the update command of a clone or a global install."
+        description: "One request to the GitHub releases page, 1.5 s at most, with nothing about the user. The daily check of the server uses a one-day cache and can be turned off; the update command and Settings > Updates ask again each time and tell offline from a refusal. The same module decides how each copy updates: the command to show, and the one to run, which only a clone and a global install have."
         files: [src/server/update.ts, src/server/version-check.ts]
       - id: installed-skills
         type: process

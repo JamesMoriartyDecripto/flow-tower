@@ -219,7 +219,7 @@ flow-tower update --check   # only looks; --json for a script or an agent
 flow-tower version          # the version you have
 ```
 
-In a clone it stops when there are uncommitted changes or the branch is not `main`. Without a terminal it never updates: it
+In a clone it stops when git cannot read it, when there are uncommitted changes or when the branch is not `main`. Without a terminal it never updates: it
 prints the command. Inside a project, or with npx, it prints the command to use there. After an update it names the installed
 skills that differ from the new version; `flow-tower install-skill` replaces them, edits included. Exit codes: 0 up to date
 or updated, 1 refused or failed, 2 GitHub did not answer, 3 a newer release that was not installed.
