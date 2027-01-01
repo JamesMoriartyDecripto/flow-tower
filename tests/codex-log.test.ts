@@ -97,6 +97,34 @@ describe('readCodexLog', () => {
     expect(log.turns[0]).toMatchObject({ ended: at('10:00:01.000'), requests: [], tools: [] });
   });
 
+  it('skips the lines a subagent copied from its parent, and reads its own turns', () => {
+    const log = readCodexLog([
+      line({ ordinal: 0, timestamp: stamp('10:00:00.000'), type: 'session_meta', payload: { id: 'cx-child', cwd: '/work/shop', agent_path: '/root/cart', agent_role: null, subagent_history_start_ordinal: 4 } }),
+      line({ ordinal: 1, timestamp: stamp('10:00:01.000'), type: 'event_msg', payload: { type: 'task_started', turn_id: 't-copy' } }),
+      line({ ordinal: 2, timestamp: stamp('10:00:02.000'), type: 'session_meta', payload: { id: 'cx-parent' } }),
+      line({ ordinal: 3, timestamp: stamp('10:00:03.000'), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't-copy', item: { type: 'UserMessage', id: 'u-copy', content: [{ type: 'text', text: 'Copied prompt' }] } } }),
+      line({ ordinal: 4, timestamp: stamp('10:00:04.000'), type: 'event_msg', payload: { type: 'task_started', turn_id: 't-own' } }),
+      line({ ordinal: 5, timestamp: stamp('10:00:05.000'), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't-own', item: { type: 'UserMessage', id: 'u-own', content: [{ type: 'text', text: 'Own prompt' }] } } }),
+      line({ ordinal: 6, timestamp: stamp('10:00:06.000'), type: 'event_msg', payload: { type: 'task_complete', turn_id: 't-own', last_agent_message: 'Done' } }),
+    ].join('\n'));
+    expect(log.id).toBe('cx-child');
+    expect(log.turns).toEqual([
+      { started: at('10:00:04.000'), ended: at('10:00:06.000'), finished: true, prompt: 'Own prompt', origin: 'human', report: 'Done', requests: [], tools: [] },
+    ]);
+  });
+
+  it('makes a started subagent a tool named subagent with its agent id, and adds nothing when it completes', () => {
+    const log = readCodexLog([
+      meta,
+      event('10:00:01.000', 'task_started', 't1'),
+      item('10:00:02.000', 't1', { type: 'SubAgentActivity', id: 'sa-1', kind: 'started', agent_thread_id: 'ag-1', agent_path: '/root/cart' }),
+      item('10:00:03.000', 't1', { type: 'SubAgentActivity', id: 'sa-2', kind: 'completed', agent_thread_id: 'ag-1', agent_path: '/root/cart' }),
+    ].join('\n'));
+    expect(log.turns[0].tools).toEqual([
+      { id: 'sa-1', name: 'subagent', input: { agent: '/root/cart' }, started: at('10:00:02.000'), ended: at('10:00:02.000'), done: true, failed: false, agentId: 'ag-1' },
+    ]);
+  });
+
   it('leaves the tokens of a usage without numbers undefined', () => {
     const log = readCodexLog([
       event('10:00:01.000', 'task_started', 't1'),

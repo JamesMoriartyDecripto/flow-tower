@@ -80,6 +80,12 @@ describe('sessionJob', () => {
     ]);
   });
 
+  it('gives a turn with no prompt no input event', () => {
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([turn({ prompt: '', origin: 'codex' })]), subagents: [] });
+    expect(job.events.filter((e) => e.kind === 'input')).toEqual([]);
+    expect(job.runs).toHaveLength(1);
+  });
+
   it('gives the job the source it is given', () => {
     const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [] });
     expect(job.source).toBe(SOURCE);

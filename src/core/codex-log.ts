@@ -15,10 +15,16 @@ interface OpenTurn {
 export function readCodexLog(text: string): SessionLog {
   const log: SessionLog = { turns: [] };
   const open = new Map<string, OpenTurn>();
+  let metaSeen = false;
+  let copiesBelow: number | undefined;
   for (const line of parseLines(text)) {
     const payload = isObject(line.payload) ? line.payload : undefined;
     if (!payload) continue;
+    const ordinal = figure(line.ordinal);
+    if (copiesBelow !== undefined && ordinal !== undefined && ordinal < copiesBelow) continue;
     if (line.type === 'session_meta') {
+      if (!metaSeen) copiesBelow = figure(payload.subagent_history_start_ordinal);
+      metaSeen = true;
       log.id ??= str(payload.id);
       log.cwd ??= str(payload.cwd);
       continue;
@@ -128,6 +134,10 @@ function toolOf(item: Raw, started: number, ended: number): SessionTool | undefi
       return { ...base, name: str(item.kind) ?? '', input: { query: item.query } };
     case 'ImageView':
       return { ...base, name: 'view_image', input: { path: item.path } };
+    case 'SubAgentActivity':
+      return str(item.kind) === 'started'
+        ? { ...base, name: 'subagent', input: { agent: str(item.agent_path) }, agentId: str(item.agent_thread_id) }
+        : undefined;
     default:
       return undefined;
   }

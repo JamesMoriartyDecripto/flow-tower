@@ -149,6 +149,62 @@ describe('record codex, pi and hermes (#588)', () => {
     expect(prompts).toEqual(['Check the parser', 'Check the tests', 'Fix the parser']);
   });
 
+  it('records a Codex session with the subagents it started, one on the day after, each under its parent', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const sessions = join(dir, 'sessions');
+    const file = join(sessions, '2030', '01', '01', 'rollout-2030-01-01T10-00-00-cx-main.jsonl');
+    writePi(file, [
+      { ordinal: 0, timestamp: at(0), type: 'session_meta', payload: { id: 'cx-main', cwd: '/work/app' } },
+      { ordinal: 1, timestamp: at(1), type: 'event_msg', payload: { type: 'task_started', turn_id: 't1' } },
+      { ordinal: 2, timestamp: at(2), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't1', item: { type: 'UserMessage', id: 'u1', content: [{ type: 'text', text: 'Fix the parser' }] } } },
+      { ordinal: 3, timestamp: at(3), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't1', item: { type: 'SubAgentActivity', id: 'sa-1', kind: 'started', agent_thread_id: 'ag-1', agent_path: '/root/cart' } } },
+      { ordinal: 4, timestamp: at(6), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't1', item: { type: 'SubAgentActivity', id: 'sa-2', kind: 'completed', agent_thread_id: 'ag-1', agent_path: '/root/cart' } } },
+      { ordinal: 5, timestamp: at(7), type: 'event_msg', payload: { type: 'task_complete', turn_id: 't1', last_agent_message: 'Parser fixed.' } },
+    ]);
+    writePi(join(sessions, '2030', '01', '02', 'rollout-2030-01-02T09-00-00-ag-1.jsonl'), [
+      { ordinal: 0, timestamp: at(3.5), type: 'session_meta', payload: { id: 'ag-1', cwd: '/work/app', parent_thread_id: 'cx-main', agent_path: '/root/cart', agent_role: 'reviewer', subagent_history_start_ordinal: 5 } },
+      { ordinal: 1, timestamp: at(1), type: 'event_msg', payload: { type: 'task_started', turn_id: 't1' } },
+      { ordinal: 2, timestamp: at(2), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't1', item: { type: 'UserMessage', id: 'u1', content: [{ type: 'text', text: 'Fix the parser' }] } } },
+      { ordinal: 3, timestamp: at(3), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't1', item: { type: 'SubAgentActivity', id: 'sa-1', kind: 'started', agent_thread_id: 'ag-1', agent_path: '/root/cart' } } },
+      { ordinal: 4, timestamp: at(3.2), type: 'event_msg', payload: { type: 'turn_aborted', turn_id: 't1' } },
+      { ordinal: 5, timestamp: at(4), type: 'event_msg', payload: { type: 'task_started', turn_id: 't2' } },
+      { ordinal: 6, timestamp: at(4.5), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't2', item: { type: 'SubAgentActivity', id: 'sa-2', kind: 'started', agent_thread_id: 'ag-2', agent_path: '/root/cart/lint' } } },
+      { ordinal: 7, timestamp: at(5), type: 'event_msg', payload: { type: 'task_complete', turn_id: 't2', last_agent_message: 'Reviewed' } },
+    ]);
+    writePi(join(sessions, '2030', '01', '01', 'rollout-2030-01-01T09-00-00-ag-2.jsonl'), [
+      { ordinal: 0, timestamp: at(4.6), type: 'session_meta', payload: { id: 'ag-2', cwd: '/work/app', parent_thread_id: 'ag-1', agent_path: '/root/cart/lint', agent_role: null, subagent_history_start_ordinal: 2 } },
+      { ordinal: 1, timestamp: at(4), type: 'event_msg', payload: { type: 'task_started', turn_id: 't-old' } },
+      { ordinal: 2, timestamp: at(5), type: 'event_msg', payload: { type: 'task_started', turn_id: 't3' } },
+      { ordinal: 3, timestamp: at(5.5), type: 'event_msg', payload: { type: 'task_complete', turn_id: 't3', last_agent_message: 'Lint ok' } },
+    ]);
+    const r = flow(home, ['codex', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('recorded cx-main: 3 runs, 2 tool calls (0 failed), tower "Reviewed"\n');
+    const { runs, events } = await storedJob(home, 'cx-main', 'app', 'codex');
+    expect(runs).toHaveLength(3);
+    expect(runs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'cx-main/main/1', agent: 'main' }),
+      expect.objectContaining({ id: 'cx-main/ag-1/1', agent: 'reviewer', parent_id: 'cx-main/main/1' }),
+      expect.objectContaining({ id: 'cx-main/ag-2/1', agent: 'subagent', parent_id: 'cx-main/ag-1/1' }),
+    ]));
+    const prompts = events.filter((e: { kind: string }) => e.kind === 'input').map((e: { input: string }) => e.input);
+    expect(prompts).toEqual(['Fix the parser']);
+  });
+
+  it('keeps a Codex session whose subagent file is missing, with the subagent left out', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const file = join(dir, 'sessions', '2030', '01', '01', 'rollout-2030-01-01T10-00-00-cx-solo.jsonl');
+    writePi(file, [
+      { ordinal: 0, timestamp: at(0), type: 'session_meta', payload: { id: 'cx-solo', cwd: '/work/app' } },
+      { ordinal: 1, timestamp: at(1), type: 'event_msg', payload: { type: 'task_started', turn_id: 't1' } },
+      { ordinal: 2, timestamp: at(2), type: 'event_msg', payload: { type: 'item_completed', turn_id: 't1', item: { type: 'SubAgentActivity', id: 'sa-1', kind: 'started', agent_thread_id: 'ag-9', agent_path: '/root/cart' } } },
+      { ordinal: 3, timestamp: at(3), type: 'event_msg', payload: { type: 'task_complete', turn_id: 't1', last_agent_message: 'Done' } },
+    ]);
+    const r = flow(home, ['codex', file, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('recorded cx-solo: 1 runs, 1 tool calls (0 failed), tower "Reviewed"\n');
+  });
+
   it('records two sessions that are both called session.jsonl, in two folders, as two jobs', { timeout: 30_000 }, async () => {
     const { home, dir } = caseFolders();
     const tower = join(dir, 'towers', 'reviewed.tower.yaml');

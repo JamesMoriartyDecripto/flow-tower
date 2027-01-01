@@ -106,8 +106,11 @@ function toolRow(tool: SessionTool, cwd: string | undefined): Row {
 }
 
 function eventsOf(runId: string, agent: string, turn: SessionTurn, cwd: string | undefined, asked: boolean): RecordedEvent[] {
+  const prompt: Row[] = turn.prompt === ''
+    ? []
+    : [{ kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt, data: asked ? { who: 'person' } : undefined }];
   const rows: Row[] = [
-    { kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt, data: asked ? { who: 'person' } : undefined },
+    ...prompt,
     ...turn.requests.map(requestRow),
     ...turn.tools.map((tool) => toolRow(tool, cwd)),
   ];
