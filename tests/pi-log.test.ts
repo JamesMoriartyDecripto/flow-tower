@@ -256,4 +256,47 @@ describe('readPiLog', () => {
     expect(log.turns).toHaveLength(1);
     expect(log.turns[0]).toMatchObject({ prompt: 'Own', started: at('10:00:02.000') });
   });
+
+  it('marks a turn whose last request errored with zero usage as stopped, not finished, with no tokens counted', () => {
+    const log = readPiLog([
+      user('10:00:01.000', 'Build it'),
+      assistant('10:00:02.000', {
+        responseId: 'resp_1',
+        timestamp: at('10:00:01.000'),
+        stopReason: 'error',
+        usage: usage({}),
+        content: [],
+      }),
+    ].join('\n'));
+    expect(log.turns[0]).toMatchObject({ finished: false, stopped: true, report: undefined });
+    expect(log.turns[0].requests[0]).toMatchObject({ stopReason: 'error', failed: true });
+    expect(log.turns[0].requests[0].promptTokens).toBeUndefined();
+    expect(log.turns[0].requests[0].cachedTokens).toBeUndefined();
+    expect(log.turns[0].requests[0].outputTokens).toBeUndefined();
+  });
+
+  it('keeps a turn finished when a request after an errored one stops well, and the errored request stays failed', () => {
+    const log = readPiLog([
+      user('10:00:01.000', 'Retry'),
+      assistant('10:00:02.000', {
+        responseId: 'resp_1',
+        timestamp: at('10:00:01.000'),
+        stopReason: 'error',
+        usage: usage({}),
+        content: [],
+      }),
+      assistant('10:00:04.000', {
+        responseId: 'resp_2',
+        timestamp: at('10:00:02.500'),
+        stopReason: 'stop',
+        usage: usage({ input: 5, output: 3, totalTokens: 8 }),
+        content: [{ type: 'text', text: 'Retried.' }],
+      }),
+    ].join('\n'));
+    expect(log.turns[0]).toMatchObject({ finished: true, report: 'Retried.' });
+    expect(log.turns[0].stopped).toBeUndefined();
+    expect(log.turns[0].requests[0]).toMatchObject({ id: 'resp_1', stopReason: 'error', failed: true });
+    expect(log.turns[0].requests[1]).toMatchObject({ id: 'resp_2', stopReason: 'stop' });
+    expect(log.turns[0].requests[1].failed).toBeUndefined();
+  });
 });
