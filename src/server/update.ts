@@ -51,9 +51,17 @@ export function updatePlan(root: string): UpdatePlan {
     const add = LOCK_ADDS.find(([lock]) => existsSync(join(folder, lock)))?.[1] ?? 'npm install';
     return { kind: 'project', shown: `cd ${shellPath(folder)} && ${add} flow-tower@latest` };
   }
-  const npmCommand = npmLinkTo(folder, root) || existsSync(join(folder, 'flow-tower.cmd'));
+  const npmCommand = npmLinkTo(folder, root) || npmCmdNamesCli(folder);
   if (root === join(folder, 'node_modules', 'flow-tower') && npmCommand) return { kind: 'global', shown: GLOBAL_UPDATE, run: GLOBAL_UPDATE };
   return { kind: 'unknown' };
+}
+
+function npmCmdNamesCli(folder: string): boolean {
+  try {
+    return readFileSync(join(folder, 'flow-tower.cmd'), 'utf8').includes('node_modules\\flow-tower\\bin\\flow-tower.js');
+  } catch {
+    return false;
+  }
 }
 
 /** True when npm's `flow-tower` command beside `folder` is a link to the CLI of the copy at `root`. */

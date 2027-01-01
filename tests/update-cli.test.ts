@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { TS_COMMANDS } from '../bin/commands.js';
@@ -130,11 +130,12 @@ describe('flow-tower update: --json', () => {
 });
 
 /** A fake terminal, shell and git: records the printed lines and the command run, answers the question with `answer`. */
-function fakeIo(over: Partial<UpdateIo> & { answer?: string | undefined; version?: string; code?: number; status?: string; branch?: string; gitError?: string } = {}) {
+function fakeIo(over: Partial<UpdateIo> & { answer?: string | undefined; version?: string; code?: number; status?: string; branch?: string; gitError?: string; at?: string } = {}) {
   const printed: string[] = [];
   const ran: string[] = [];
   const ranIn: string[] = [];
   const asked: string[] = [];
+  const moved: string[] = [];
   const io: UpdateIo = {
     interactive: true,
     skillsBehind: async () => [],
@@ -143,10 +144,12 @@ function fakeIo(over: Partial<UpdateIo> & { answer?: string | undefined; version
     gitOutput: (_cwd, args) => (over.gitError ? { stdout: '', error: over.gitError }
       : { stdout: args[0] === 'status' ? (over.status ?? '') : `${over.branch ?? 'main'}\n` }),
     run: (command, cwd) => { ran.push(command); ranIn.push(cwd); return over.code ?? 0; },
+    cwd: () => over.at ?? join(root, 'elsewhere'),
+    chdir: (dir) => moved.push(dir),
     readVersion: () => over.version ?? '1.1.0',
     ...over,
   };
-  return { io, printed, ran, ranIn, asked };
+  return { io, printed, ran, ranIn, asked, moved };
 }
 
 describe('flow-tower update: asking before it runs', () => {
@@ -246,6 +249,37 @@ describe('flow-tower update: asking before it runs', () => {
     expect(await runUpdate(RELEASE, clone, io)).toBe(0);
     expect(ran).toEqual(['git pull && npm install']);
     expect(ranIn).toEqual([clone]);
+  });
+
+  it('runs a global reinstall from the home folder, never from the package root', async () => {
+    const dir = globalCopy();
+    const { io, ranIn } = fakeIo({ answer: 'yes', version: '1.1.0' });
+    expect(await runUpdate(RELEASE, dir, io)).toBe(0);
+    expect(ranIn).toEqual([homedir()]);
+  });
+
+  it('moves out of the package root of a global install before the reinstall when it is the working folder', async () => {
+    const dir = globalCopy();
+    const { io, moved, ranIn } = fakeIo({ answer: 'yes', version: '1.1.0', at: join(dir, 'bin') });
+    expect(await runUpdate(RELEASE, dir, io)).toBe(0);
+    expect(moved).toEqual([homedir()]);
+    expect(ranIn).toEqual([homedir()]);
+  });
+
+  it('does not move when the working folder is outside the package root of a global install', async () => {
+    const dir = globalCopy();
+    const { io, moved } = fakeIo({ answer: 'yes', version: '1.1.0', at: root });
+    expect(await runUpdate(RELEASE, dir, io)).toBe(0);
+    expect(moved).toEqual([]);
+  });
+
+  it('runs a clone in the package root and does not move it', async () => {
+    const clone = join(root, 'inside-clone');
+    mkdirSync(join(clone, '.git'), { recursive: true });
+    const { io, moved, ranIn } = fakeIo({ answer: 'yes', version: '1.1.0', at: clone });
+    expect(await runUpdate(RELEASE, clone, io)).toBe(0);
+    expect(ranIn).toEqual([clone]);
+    expect(moved).toEqual([]);
   });
 
   it('refuses a clone when git cannot answer, with its first line, exit 1', async () => {

@@ -116,8 +116,7 @@ function installedRoot(folder, name) {
 export function skillsBehind({ pkgRoot, home }) {
   const texts = skillTexts(pkgRoot);
   const textsOfRoot = new Map();
-  // The texts a skill is compared with: those of the other copy it names when that copy still exists.
-  const expectedFor = (named) => {
+  const textsForCopyNamedBy = (named) => {
     if (!named || named === pkgRoot || !existsSync(join(named, 'bin', 'flow-tower.js'))) return texts;
     if (!textsOfRoot.has(named)) textsOfRoot.set(named, skillTexts(pkgRoot, { namedRoot: named }));
     return textsOfRoot.get(named);
@@ -132,7 +131,7 @@ export function skillsBehind({ pkgRoot, home }) {
     const installed = SKILL_NAMES.filter((name) => existsSync(join(folder, name)));
     if (installed.length === 0) continue;
     const changed = installed.filter((name) => {
-      const expected = expectedFor(installedRoot(folder, name));
+      const expected = textsForCopyNamedBy(installedRoot(folder, name));
       return [...expected].some(([key, text]) => key.startsWith(`${name}/`) && fileDiffers(join(folder, key), text));
     });
     const missing = SKILL_NAMES.filter((name) => !installed.includes(name));

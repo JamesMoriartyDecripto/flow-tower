@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
-import { dirname, join } from 'node:path';
-import { argv, exit, stdin, stdout } from 'node:process';
+import { dirname, join, sep } from 'node:path';
+import { argv, chdir, cwd as workingFolder, exit, stdin, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { cliName } from '../../bin/cli-name.js';
 import { checkForUpdate, updatePlan, type UpdateInfo } from '../server/update.ts';
@@ -57,6 +57,8 @@ export interface UpdateIo {
   ask: (question: string) => Promise<string | undefined>;
   gitOutput: (cwd: string, args: string[]) => { stdout: string; error?: string };
   run: (command: string, cwd: string) => number;
+  cwd: () => string;
+  chdir: (dir: string) => void;
   readVersion: (root: string) => string;
   skillsBehind: () => Promise<SkillsBehind[]>;
 }
@@ -102,7 +104,9 @@ export function terminalIo(interactive: boolean): UpdateIo {
       if (r.status !== 0) return { stdout: '', error: r.stderr.split('\n')[0] || `exit code ${r.status}` };
       return { stdout: r.stdout };
     },
-    run: (command, cwd) => spawnSync(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1,
+    run: (command, folder) => spawnSync(command, { cwd: folder, shell: true, stdio: 'inherit' }).status ?? 1,
+    cwd: () => workingFolder(),
+    chdir,
     readVersion: (root) => (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }).version,
   };
 }
@@ -139,7 +143,9 @@ export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): P
   }
   const answer = await io.ask('Run it now? [y/N] ');
   if (!/^y(es)?$/i.test(answer?.trim() ?? '')) return 3;
-  const code = io.run(run, root);
+  const runIn = kind === 'global' ? homedir() : root;
+  if (runIn !== root && isInside(io.cwd(), root)) io.chdir(runIn);
+  const code = io.run(run, runIn);
   if (code !== 0) {
     io.print(`the update command failed with exit code ${code}`);
     return 1;
@@ -155,6 +161,10 @@ export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): P
   io.print(`${cli} squad init <project> --force in the projects that have the squad`);
   await printSkillsBehind(io, cli);
   return 0;
+}
+
+function isInside(folder: string, root: string): boolean {
+  return folder === root || folder.startsWith(root + sep);
 }
 
 /** One line per skill folder that is behind, with the install command that brings it up to date. */

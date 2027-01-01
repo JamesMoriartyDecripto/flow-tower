@@ -49,9 +49,16 @@ describe('updatePlan', () => {
 
   it('reinstalls a Windows global copy with flow-tower.cmd beside node_modules', () => {
     const prefix = folder('win-prefix');
-    writeFileSync(join(prefix, 'flow-tower.cmd'), '');
+    writeFileSync(join(prefix, 'flow-tower.cmd'), '"%~dp0\\node_modules\\flow-tower\\bin\\flow-tower.js" %*\r\n');
     const global = folder('win-prefix', 'node_modules', 'flow-tower');
     expect(updatePlan(global)).toEqual({ kind: 'global', shown: 'npm install -g flow-tower@latest', run: 'npm install -g flow-tower@latest' });
+  });
+
+  it('is unknown for a flow-tower.cmd beside node_modules whose text does not name this CLI', () => {
+    const prefix = folder('other-cmd-prefix');
+    writeFileSync(join(prefix, 'flow-tower.cmd'), '@echo off\r\necho hello\r\n');
+    const copy = folder('other-cmd-prefix', 'node_modules', 'flow-tower');
+    expect(updatePlan(copy)).toEqual({ kind: 'unknown' });
   });
 
   it('shows the project install for a copy inside a project, and has no run command', () => {
