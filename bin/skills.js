@@ -87,8 +87,18 @@ export function installSkills({ pkgRoot, folder }) {
   return SKILL_NAMES.map((name) => join(folder, name));
 }
 
-function fileDiffers(file, text) {
-  return !existsSync(file) || readFileSync(file, 'utf8') !== text;
+function fileDiffers(file, text, { pkgRoot, otherRoot }) {
+  if (!existsSync(file)) return true;
+  const installed = readFileSync(file, 'utf8');
+  if (!otherRoot) return installed !== text;
+  const cli = (root) => shellPath(join(root, 'bin', 'flow-tower.js'));
+  return installed.replaceAll(cli(otherRoot), cli(pkgRoot)).replaceAll(otherRoot, pkgRoot) !== text;
+}
+
+function namedRoot(folder, name) {
+  const file = join(folder, name, 'SKILL.md');
+  if (!existsSync(file)) return undefined;
+  return /node ([^\n]+?)[\\/]bin[\\/]flow-tower\.js/.exec(readFileSync(file, 'utf8'))?.[1];
 }
 
 /**
@@ -107,7 +117,11 @@ export function skillsBehind({ pkgRoot, home }) {
   for (const [folder, target] of folders) {
     const installed = SKILL_NAMES.filter((name) => existsSync(join(folder, name)));
     if (installed.length === 0) continue;
-    const changed = installed.filter((name) => [...texts].some(([key, text]) => key.startsWith(`${name}/`) && fileDiffers(join(folder, key), text)));
+    const changed = installed.filter((name) => {
+      const named = namedRoot(folder, name);
+      const otherRoot = named && named !== pkgRoot && existsSync(join(named, 'bin', 'flow-tower.js')) ? named : undefined;
+      return [...texts].some(([key, text]) => key.startsWith(`${name}/`) && fileDiffers(join(folder, key), text, { pkgRoot, otherRoot }));
+    });
     const missing = SKILL_NAMES.filter((name) => !installed.includes(name));
     if (changed.length || missing.length) behind.push({ target, folder, changed, missing });
   }

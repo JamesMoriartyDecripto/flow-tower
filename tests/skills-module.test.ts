@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -8,10 +8,24 @@ const PKG_ROOT = resolve('.');
 const SKILLS = resolve('skills');
 const folder = mkdtempSync(join(tmpdir(), 'flow-tower-skills-'));
 const home = mkdtempSync(join(tmpdir(), 'flow-tower-home-'));
+const copies: string[] = [];
 afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
   rmSync(home, { recursive: true, force: true });
+  for (const copy of copies) rmSync(copy, { recursive: true, force: true });
 });
+
+/** A second copy of the package at a folder whose name has a space, holding what skillTexts reads. */
+function otherCopy() {
+  const root = mkdtempSync(join(tmpdir(), 'flow tower copy-'));
+  copies.push(root);
+  cpSync(SKILLS, join(root, 'skills'), { recursive: true });
+  mkdirSync(join(root, 'docs'));
+  writeFileSync(join(root, 'docs', 'generate-a-tower.md'), readFileSync(resolve('docs', 'generate-a-tower.md'), 'utf8'));
+  mkdirSync(join(root, 'bin'));
+  writeFileSync(join(root, 'bin', 'flow-tower.js'), '');
+  return root;
+}
 
 describe('skills module', () => {
   it('installs every file with the text skillTexts gives it', () => {
@@ -88,5 +102,38 @@ describe('skills module', () => {
     const texts = skillTexts(PKG_ROOT);
     expect(existsSync(join(SKILLS, 'flow-tower-costs', 'models.mjs'))).toBe(true);
     expect(texts.get('flow-tower-costs/models.mjs')).toBe(readFileSync(join(SKILLS, 'flow-tower-costs', 'models.mjs'), 'utf8'));
+  });
+
+  it('does not count skills installed from another copy with the same texts as behind', () => {
+    const root = otherCopy();
+    const userHome = mkdtempSync(join(home, 'copy-same-'));
+    installSkills({ pkgRoot: root, folder: join(userHome, '.claude', 'skills') });
+    expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([]);
+  });
+
+  it('names only the skill edited in another copy as behind', () => {
+    const root = otherCopy();
+    const userHome = mkdtempSync(join(home, 'copy-edit-'));
+    const claude = join(userHome, '.claude', 'skills');
+    installSkills({ pkgRoot: root, folder: claude });
+    writeFileSync(join(claude, 'flow-tower-trace', 'SKILL.md'), 'edited');
+    expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([
+      { target: 'claude', folder: claude, changed: ['flow-tower-trace'], missing: [] },
+    ]);
+  });
+
+  it('names every skill as behind once the other copy is removed', () => {
+    const root = otherCopy();
+    const userHome = mkdtempSync(join(home, 'copy-gone-'));
+    const claude = join(userHome, '.claude', 'skills');
+    installSkills({ pkgRoot: root, folder: claude });
+    rmSync(root, { recursive: true, force: true });
+    expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([
+      {
+        target: 'claude', folder: claude, missing: [],
+        changed: ['flow-tower', 'flow-tower-costs', 'flow-tower-use-example', 'flow-tower-contribute', 'flow-tower-my-library',
+          'flow-tower-command-center', 'flow-tower-satellite', 'flow-tower-report', 'flow-tower-optimize', 'flow-tower-trace', 'flow-tower-squad'],
+      },
+    ]);
   });
 });
