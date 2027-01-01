@@ -65,3 +65,16 @@ export function timeOf(line: Raw): number | undefined {
   const at = Date.parse(str(line.timestamp) ?? '');
   return Number.isNaN(at) ? undefined : at;
 }
+
+export const count = (v: unknown) => (typeof v === 'number' ? v : 0);
+export const partsOf = (content: unknown): Raw[] => (Array.isArray(content) ? content.filter(isObject) : []);
+export const textsOf = (parts: Raw[]): string[] =>
+  parts.filter((p) => p.type === 'text').map((p) => str(p.text)).filter((t): t is string => t !== undefined);
+
+export function outputOf(content: unknown): string | undefined {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return undefined;
+  return partsOf(content)
+    .map((p) => (p.type === 'text' ? (str(p.text) ?? '') : `[${str(p.type) ?? 'unknown'}]`))
+    .join('\n');
+}

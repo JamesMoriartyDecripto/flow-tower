@@ -1,5 +1,5 @@
 import { isObject, str } from './trace-run.ts';
-import { parseLines, timeOf, type Raw, type SessionLog, type SessionRequest, type SessionTool, type SessionTurn } from './session-log.ts';
+import { count, outputOf, parseLines, partsOf, textsOf, timeOf, type Raw, type SessionLog, type SessionRequest, type SessionTool, type SessionTurn } from './session-log.ts';
 
 interface Result {
   ended: number;
@@ -62,19 +62,6 @@ export function readClaudeLog(text: string): SessionLog {
   }
   log.turns = open.map((turn) => toTurn(turn, results));
   return log;
-}
-
-const count = (v: unknown) => (typeof v === 'number' ? v : 0);
-const partsOf = (content: unknown): Raw[] => (Array.isArray(content) ? content.filter(isObject) : []);
-const textsOf = (parts: Raw[]): string[] =>
-  parts.filter((p) => p.type === 'text').map((p) => str(p.text)).filter((t): t is string => t !== undefined);
-
-function outputOf(content: unknown): string | undefined {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return undefined;
-  return partsOf(content)
-    .map((p) => (p.type === 'text' ? (str(p.text) ?? '') : `[${str(p.type) ?? 'unknown'}]`))
-    .join('\n');
 }
 
 function promptOf(line: Raw, content: unknown, parts: Raw[]): { prompt: string; origin: string } | undefined {
