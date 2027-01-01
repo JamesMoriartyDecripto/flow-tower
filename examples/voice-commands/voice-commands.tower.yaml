@@ -269,9 +269,9 @@ layers:
         runtime: browser
         description: >-
           Offline parser for Italian and English: fixed phrases, layer numbers and fuzzy names of projects, layers and
-          nodes. Phrases such as "chiudi il file" or "il prossimo" stay here even with the agent on (#128, #130).
-          "entra nella sottotorre di questo nodo" and "entra nel nodo ebook" go into a sub-tower, of the selected node or
-          of the one named (#598). In Trace and Analysis (#529) its own phrases apply instead: "prossima fase", "riproduci".
+          nodes. "chiudi il file" or "il prossimo" stay here even with the agent on (#128, #130). "entra nel nodo ebook"
+          goes into a sub-tower, of the selected node or the one named (#598). Trace and Analysis have their own
+          phrases (#529): "prossima fase", "riproduci".
         files: [src/app/voice/commands.ts, src/app/voice/referents.ts, tests/voice-commands.test.ts, tests/voice-enter.test.ts]
       - id: ambiguous
         type: decision
@@ -349,9 +349,9 @@ layers:
         tools: [screen, list_layers, layer_nodes, search, node_info, connections, compare_nodes, live_status, node_files, read_file, focus_layer, select_node, open_file, close_file, scroll_file, hub_panel, filter_nodes, library_filter, open_project, navigate]
         description: >-
           20 tools run in the page on the tower on screen, so answers match what the user sees. Read tools include
-          screen, layer_nodes, connections, node_files (files and links, shown in the Files tab) and read_file, which uses the
-          viewer's file guards. Act tools make the same store calls as the keyboard, such as select_node and open_file;
-          navigate also enters the sub-tower of a named node. Errors return as JSON the model can recover from.
+          screen, connections, node_files (shown in the Files tab) and read_file, which uses the viewer's file guards.
+          Act tools make the same store calls as the keyboard: select_node, open_file, navigate (also into the
+          sub-tower of a named node). Errors return as JSON the model can recover from.
         files: [src/app/voice/tools.ts, src/app/voice/node-files.ts, tests/voice-tools.test.ts]
       - id: job_tools
         type: tool
@@ -459,7 +459,7 @@ layers:
         type: process
         label: Run action
         runtime: browser
-        description: "execute(): library, open a tower, focus a layer, select a node (opening its tower first), map or tower view, overview, back, enter the sub-tower of the selected or named node (without one, the node is selected and the caption says so), close, close the file, scroll the viewer, the Hub panel, the node-type filter, mic off. Returns the text for the caption. Kept in its own module (actions.ts) so the parser, the agent tools and the tests share one place where an action runs."
+        description: "execute(): library, open a tower, focus a layer, select a node, change view, overview, back, enter the sub-tower of the selected or named node, close, scroll the viewer, the Hub panel, the type filter, mic off. Returns the text for the caption, also when there is nothing to enter. One module, so the parser, the decision model and the tests share one place where an action runs."
         files: [src/app/voice/actions.ts, src/app/voice/voice.ts, tests/voice-commands.test.ts]
       - id: store
         type: memory
