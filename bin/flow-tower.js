@@ -57,7 +57,6 @@ function parseOrExit(config) {
   }
 }
 
-// `--update` is not an option: `update` checks for a newer release and runs its command only after a yes in a terminal.
 if (process.argv.includes('--update')) {
   process.stderr.write('flow-tower: there is no --update: run "flow-tower update" to check for a newer release\n');
   process.exit(1);

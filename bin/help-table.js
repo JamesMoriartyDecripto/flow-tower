@@ -249,7 +249,7 @@ export const COMMANDS = [
   {
     name: 'update', group: 'Setup', summary: 'update to the latest release, after a yes',
     usage: 'usage: flow-tower update [--check] [--json]\n\n'
-      + 'Exit codes: 0 up to date, 1 the update refused or failed, 2 the check failed, 3 a newer release (not installed).',
+      + 'Exit codes: 0 up to date or updated, 1 the update refused or failed, 2 the check failed, 3 a newer release (not installed).',
     examples: ['flow-tower update', 'flow-tower update --check', 'flow-tower update --json'],
     params: [
       ['--check', 'only look: never ask, never change'],

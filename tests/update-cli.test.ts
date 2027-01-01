@@ -120,21 +120,23 @@ describe('flow-tower update: --json', () => {
 });
 
 /** A fake terminal, shell and git: records the printed lines and the command run, answers the question with `answer`. */
-function fakeIo(over: Partial<UpdateIo> & { answer?: string | undefined; version?: string; code?: number; status?: string; branch?: string } = {}) {
+function fakeIo(over: Partial<UpdateIo> & { answer?: string | undefined; version?: string; code?: number; status?: string; branch?: string; gitError?: string } = {}) {
   const printed: string[] = [];
   const ran: string[] = [];
+  const ranIn: string[] = [];
   const asked: string[] = [];
   const io: UpdateIo = {
     interactive: true,
     skillsBehind: async () => [],
     print: (line) => printed.push(line),
     ask: async (question) => { asked.push(question); return over.answer; },
-    gitOutput: (_cwd, args) => (args[0] === 'status' ? (over.status ?? '') : `${over.branch ?? 'main'}\n`),
-    run: (command) => { ran.push(command); return over.code ?? 0; },
+    gitOutput: (_cwd, args) => (over.gitError ? { stdout: '', error: over.gitError }
+      : { stdout: args[0] === 'status' ? (over.status ?? '') : `${over.branch ?? 'main'}\n` }),
+    run: (command, cwd) => { ran.push(command); ranIn.push(cwd); return over.code ?? 0; },
     readVersion: () => over.version ?? '1.1.0',
     ...over,
   };
-  return { io, printed, ran, asked };
+  return { io, printed, ran, ranIn, asked };
 }
 
 describe('flow-tower update: asking before it runs', () => {
@@ -214,6 +216,25 @@ describe('flow-tower update: asking before it runs', () => {
     const { io, ran, printed } = fakeIo({ branch: 'feature/x' });
     expect(await runUpdate(RELEASE, clone, io)).toBe(1);
     expect(printed.at(-1)).toBe('this clone is on feature/x, not on main');
+    expect(ran).toEqual([]);
+  });
+
+  it('runs the plain command in the package root, never a command with the root in it', async () => {
+    const clone = join(root, 'my clone & co');
+    mkdirSync(join(clone, '.git'), { recursive: true });
+    const { io, ran, ranIn } = fakeIo({ answer: 'yes', version: '1.1.0' });
+    expect(await runUpdate(RELEASE, clone, io)).toBe(0);
+    expect(ran).toEqual(['git pull && npm install']);
+    expect(ranIn).toEqual([clone]);
+  });
+
+  it('refuses a clone when git cannot answer, with its first line, exit 1', async () => {
+    const clone = join(root, 'broken-clone');
+    mkdirSync(join(clone, '.git'), { recursive: true });
+    const { io, ran, asked, printed } = fakeIo({ answer: 'yes', gitError: 'fatal: not a git repository' });
+    expect(await runUpdate(RELEASE, clone, io)).toBe(1);
+    expect(printed.at(-1)).toBe('git could not read this clone: fatal: not a git repository');
+    expect(asked).toEqual([]);
     expect(ran).toEqual([]);
   });
 

@@ -2,25 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { argv, exit, stdin, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { cliName, shellPath } from '../../bin/cli-name.js';
-import { isNpxCopy } from '../../bin/ts-script.js';
-import { checkForUpdate, packageUpdateCommand, type UpdateInfo } from '../server/update.ts';
+import { cliName } from '../../bin/cli-name.js';
+import { checkForUpdate, updatePlan, type UpdateInfo } from '../server/update.ts';
 import { isMainModule } from './main-module.ts';
 
 const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-function updateCommandFor(root: string): string {
-  const own = packageUpdateCommand(root);
-  if (own) return own;
-  if (isNpxCopy(root)) return 'npx flow-tower@latest';
-  const modules = dirname(root);
-  return basename(modules) === 'node_modules'
-    ? `cd ${shellPath(dirname(modules))} && npm install flow-tower@latest`
-    : 'npm install flow-tower@latest';
-}
 
 const ERROR_LINES: Record<NonNullable<UpdateInfo['error']>, string> = {
   offline: 'could not reach GitHub: check the network and try again',
@@ -37,7 +26,7 @@ export function updateReport(info: UpdateInfo, root: string): { exit: number; li
       `installed: ${info.current}`,
       `new: ${info.latest}`,
       `release: ${info.url}`,
-      `update: ${updateCommandFor(root)}`,
+      `update: ${updatePlan(root).shown}`,
     ],
   };
 }
@@ -45,7 +34,7 @@ export function updateReport(info: UpdateInfo, root: string): { exit: number; li
 /** The `--json` object of `flow-tower update`: the fields that are set, the update command included, and the skills behind when there are any. */
 export function updateJson(info: UpdateInfo, root: string, skills: SkillsBehind[] = []): Record<string, unknown> {
   const fields = {
-    current: info.current, latest: info.latest, newer: info.newer, url: info.url, command: updateCommandFor(root), error: info.error,
+    current: info.current, latest: info.latest, newer: info.newer, url: info.url, command: updatePlan(root).shown, error: info.error,
   };
   const json = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
   return skills.length ? { ...json, skills } : json;
@@ -64,7 +53,7 @@ export interface UpdateIo {
   interactive: boolean;
   print: (line: string) => void;
   ask: (question: string) => Promise<string | undefined>;
-  gitOutput: (cwd: string, args: string[]) => string;
+  gitOutput: (cwd: string, args: string[]) => { stdout: string; error?: string };
   run: (command: string, cwd: string) => number;
   readVersion: (root: string) => string;
   skillsBehind: () => Promise<SkillsBehind[]>;
@@ -105,7 +94,12 @@ export function terminalIo(interactive: boolean): UpdateIo {
         rl.close();
       }
     },
-    gitOutput: (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8' }).stdout ?? '',
+    gitOutput: (cwd, args) => {
+      const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+      if (r.error) return { stdout: '', error: r.error.message };
+      if (r.status !== 0) return { stdout: '', error: r.stderr.split('\n')[0] || `exit code ${r.status}` };
+      return { stdout: r.stdout };
+    },
     run: (command, cwd) => spawnSync(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1,
     readVersion: (root) => (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }).version,
   };
@@ -122,22 +116,28 @@ export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): P
     await printSkillsBehind(io, cliName({ checkout: root }));
     return 0;
   }
-  const command = packageUpdateCommand(root);
-  if (report.exit !== 3 || !io.interactive || !command) return report.exit;
+  const { run } = updatePlan(root);
+  if (report.exit !== 3 || !io.interactive || !run) return report.exit;
   if (existsSync(join(root, '.git'))) {
-    if (io.gitOutput(root, ['status', '--porcelain']).trim()) {
+    const status = io.gitOutput(root, ['status', '--porcelain']);
+    const branch = io.gitOutput(root, ['rev-parse', '--abbrev-ref', 'HEAD']);
+    const failure = status.error ?? branch.error;
+    if (failure !== undefined) {
+      io.print(`git could not read this clone: ${failure}`);
+      return 1;
+    }
+    if (status.stdout.trim()) {
       io.print('this clone has uncommitted changes: commit or stash them first');
       return 1;
     }
-    const branch = io.gitOutput(root, ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
-    if (branch !== 'main') {
-      io.print(`this clone is on ${branch}, not on main`);
+    if (branch.stdout.trim() !== 'main') {
+      io.print(`this clone is on ${branch.stdout.trim()}, not on main`);
       return 1;
     }
   }
   const answer = await io.ask('Run it now? [y/N] ');
   if (!/^y(es)?$/i.test(answer?.trim() ?? '')) return 3;
-  const code = io.run(command, root);
+  const code = io.run(run, root);
   if (code !== 0) {
     io.print(`the update command failed with exit code ${code}`);
     return 1;

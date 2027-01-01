@@ -18,15 +18,27 @@ const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // A git checkout updates with git; anything else (a package install) points to the release page.
 // The path is quoted when it has a space or shell metacharacter, so the pasted command stays one word.
 export const updateCommand = (root: string): string => `cd ${shellPath(root)} && git pull && npm install`;
+const GLOBAL_UPDATE = 'npm install -g flow-tower@latest';
+
 /**
- * The update command for a copy at `root`: a checkout pulls, a global install (its node_modules has no project
- * package.json beside it) reinstalls, and a copy inside a project or an npx run has none.
+ * How a copy at `root` updates: `shown` is the text printed for it; `run` is the command the package root runs,
+ * present only when this copy can update itself (a checkout pulls, a global install reinstalls).
+ */
+export function updatePlan(root: string): { shown: string; run?: string } {
+  if (existsSync(join(root, '.git'))) return { shown: updateCommand(root), run: 'git pull && npm install' };
+  if (isNpxCopy(root)) return { shown: 'npx flow-tower@latest' };
+  const modules = dirname(root);
+  if (basename(modules) !== 'node_modules') return { shown: 'npm install flow-tower@latest' };
+  if (!existsSync(join(dirname(modules), 'package.json'))) return { shown: GLOBAL_UPDATE, run: GLOBAL_UPDATE };
+  return { shown: `cd ${shellPath(dirname(modules))} && npm install flow-tower@latest` };
+}
+
+/**
+ * The update command for a copy at `root` when this copy can update itself; a copy inside a project or an npx run has none.
  */
 export function packageUpdateCommand(root: string): string | undefined {
-  if (existsSync(join(root, '.git'))) return updateCommand(root);
-  const modules = dirname(root);
-  const isGlobal = !isNpxCopy(root) && basename(modules) === 'node_modules' && !existsSync(join(dirname(modules), 'package.json'));
-  return isGlobal ? 'npm install -g flow-tower@latest' : undefined;
+  const plan = updatePlan(root);
+  return plan.run ? plan.shown : undefined;
 }
 export const UPDATE_COMMAND = packageUpdateCommand(PKG_ROOT);
 
