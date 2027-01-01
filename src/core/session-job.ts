@@ -80,7 +80,7 @@ function requestRow(r: SessionRequest): Row {
     name: r.model,
     started: r.started,
     ended: r.ended,
-    status: 'ok',
+    status: r.failed ? 'error' : 'ok',
     output: r.text,
     data: {
       promptTokens: r.promptTokens,
@@ -125,8 +125,9 @@ function outcomeOf(turn: SessionTurn, last: boolean): string | undefined {
 function figureOf(turn: SessionTurn, key: Figure): number | undefined {
   const total = turn.totals?.[key];
   if (total !== undefined) return total;
-  const known = turn.requests.map((r) => r[key]).filter((v): v is number => v !== undefined);
-  if (turn.requests.length === 0 || known.length !== turn.requests.length) return undefined;
+  const figured = turn.requests.filter((r) => !r.failed || r[key] !== undefined);
+  const known = figured.map((r) => r[key]).filter((v): v is number => v !== undefined);
+  if (known.length === 0 || known.length !== figured.length) return undefined;
   return known.reduce((sum, v) => sum + v, 0);
 }
 

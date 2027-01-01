@@ -256,6 +256,35 @@ describe('sessionJob', () => {
     const [run] = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([halted]), subagents: [] }).runs;
     expect(run).toMatchObject({ ended: 1400, outcome: 'stopped' });
   });
+
+  it('sums the counted requests of a turn and leaves out a failed request that has no figures', () => {
+    const lost = turn({ requests: [
+      request({ id: 'm1', promptTokens: 10, cachedTokens: 4, outputTokens: 5, cost: 0.25 }),
+      request({ id: 'm2', promptTokens: 20, cachedTokens: 6, outputTokens: 7, cost: 0.5 }),
+      request({ id: 'm3', stopReason: 'error', failed: true, promptTokens: undefined, cachedTokens: undefined, outputTokens: undefined, cost: undefined }),
+    ] });
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([lost]), subagents: [] });
+    expect(job.runs[0]).toMatchObject({ promptTokens: 30, cachedTokens: 10, outputTokens: 12, cost: 0.75 });
+  });
+
+  it('leaves the figures of a turn with only failed requests without figures undefined', () => {
+    const lost = turn({ requests: [
+      request({ id: 'm1', stopReason: 'aborted', failed: true, promptTokens: undefined, cachedTokens: undefined, outputTokens: undefined, cost: undefined }),
+    ] });
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([lost]), subagents: [] });
+    expect(job.runs[0]).toMatchObject({ promptTokens: undefined, cachedTokens: undefined, outputTokens: undefined, cost: undefined });
+  });
+
+  it('sums a failed request that has tokens, and marks its event as an error', () => {
+    const failed = turn({ requests: [
+      request({ id: 'm1', promptTokens: 10, cachedTokens: 4, outputTokens: 5 }),
+      request({ id: 'm2', stopReason: 'error', failed: true, promptTokens: 20, cachedTokens: 6, outputTokens: 7 }),
+    ] });
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([failed]), subagents: [] });
+    expect(job.runs[0]).toMatchObject({ promptTokens: 30, cachedTokens: 10, outputTokens: 12 });
+    const calls = job.events.filter((e) => e.kind === 'call');
+    expect(calls.map((e) => e.status)).toEqual(['ok', 'error']);
+  });
 });
 
 describe('sessionJob matches a subagent by the description of its call', () => {

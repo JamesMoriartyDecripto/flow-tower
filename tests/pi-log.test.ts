@@ -181,6 +181,7 @@ describe('readPiLog', () => {
       started: at('10:00:01.000'),
       ended: at('10:00:02.000'),
       stopReason: 'aborted',
+      failed: true,
       promptTokens: undefined,
       cachedTokens: undefined,
       outputTokens: undefined,

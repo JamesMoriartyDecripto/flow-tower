@@ -28,6 +28,7 @@ export interface SessionRequest {
   started: number;
   ended: number;
   stopReason?: string;
+  failed?: boolean;
   promptTokens?: number;
   cachedTokens?: number;
   outputTokens?: number;

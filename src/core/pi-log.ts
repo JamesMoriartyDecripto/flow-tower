@@ -70,6 +70,8 @@ function promptOf(content: unknown): string | undefined {
   return texts.length > 0 ? texts.join('\n') : undefined;
 }
 
+const FAILED_REASONS = new Set(['error', 'aborted']);
+
 function stopOf(reason: string | undefined): string | undefined {
   if (reason === 'toolUse') return 'tool_use';
   if (reason === 'length') return 'max_tokens';
@@ -95,6 +97,7 @@ function addRequest(turn: OpenTurn, line: Raw, message: Raw, at: number) {
     started: typeof message.timestamp === 'number' ? message.timestamp : at,
     ended: at,
     stopReason: stopOf(str(message.stopReason)),
+    failed: FAILED_REASONS.has(str(message.stopReason) ?? '') || undefined,
     promptTokens: counted ? count(usage.input) + count(usage.cacheRead) + count(usage.cacheWrite) : undefined,
     cachedTokens: counted ? count(usage.cacheRead) : undefined,
     outputTokens: counted ? count(usage.output) : undefined,
@@ -128,7 +131,7 @@ function toTurn(turn: OpenTurn, results: Map<string, Result>): SessionTurn {
     };
   });
   const last = turn.requests.at(-1);
-  const stopped = last?.stopReason === 'error' || last?.stopReason === 'aborted';
+  const stopped = last?.failed === true;
   const finished = last?.stopReason !== undefined && !stopped && last.stopReason !== 'tool_use';
   return {
     started: turn.started,
