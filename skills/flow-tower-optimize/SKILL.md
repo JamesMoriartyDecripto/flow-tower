@@ -24,7 +24,8 @@ agent registry key (`agents.flight_info` is node `flight_info` in layer `agents`
 Ask, before running anything:
 - which tower (path), and its repo if the tower describes code;
 - what matters most: cost, latency, quality or risk;
-- which files you may read for phases 3-5. Phases 2 and 6 are local scripts.
+- which files you may read for phases 3-5, and whether you may read the figures of its recorded jobs (no prompt, no
+  result). Phases 2 and 6 are local scripts.
 
 Starting from a gallery example for their own project? Copy it first
 ([flow-tower-use-example](../flow-tower-use-example/SKILL.md)), then optimize the copy.
@@ -39,14 +40,20 @@ node <flow-tower>/examples/tower-optimizer/scripts/snapshot.mjs <tower> reports/
 Read the inventory (counts, models, which nodes have budget, limits, approval, evals, sandbox) back to the user in a
 few lines (`edges` counts edges inside layers plus cross-layer `links`; `validate` counts links alone). The tower is
 wired to live events when its nodes light up in the app while the system runs, or `{{FLOW_TOWER_CLI}} history info`
-shows events for it; then add measured cost and latency per node (`history export`). Otherwise say every effect
-below is estimated.
+shows events for it; then add measured cost and latency per node (`history export`). Without it and without
+recorded jobs, say every effect below is estimated.
 
-Look for recorded jobs too, whatever runs the tower: when the tower shows the tabs **Trace** and
-**Analysis**, ask the user to open Analysis on a few recent jobs and use its figures as measured evidence (runs that
-failed or went round again, objections that came back, cost and time per node, context of each run), with the number of
-jobs they come from. No tabs: offer to record some runs with the
-[trace skill](../flow-tower-trace/SKILL.md), and go on without it.
+Look for recorded jobs too, whatever runs the tower:
+
+```bash
+{{FLOW_TOWER_CLI}} analysis <tower> --json      # without --json for a person
+```
+
+It gives, per node, the runs, how many finished, cost, time, failed calls and objections, and the advice that comes
+back, with the number of jobs. Use them as measured evidence and always say how many jobs they come from: under three
+they are examples, not a trend. It prints no prompt and no result; to see why a run went wrong, ask the user to open
+that job in Trace. No recorded job: offer to record some runs with the [trace skill](../flow-tower-trace/SKILL.md), and
+go on without it.
 
 ## 3 · Structure audit
 
@@ -89,6 +96,14 @@ node <flow-tower>/examples/tower-optimizer/scripts/compare.mjs reports/<name>.be
 `compare.mjs` writes the report to the `--md` file (without `--md` it prints it) and exits 1 on a new warning: that is a regression, go back to phase 5. Report fixed, new and open
 findings, the inventory deltas and model changes; re-run evals and the benchmark when a model changed. Optionally
 export a PDF of the improved tower.
+
+`compare.mjs` compares two towers, not how they run. Once new jobs have run with the change:
+`{{FLOW_TOWER_CLI}} analysis <tower> --since <date of the change>` puts the jobs before that date beside those after it,
+with the advice that is gone, new or still there; tell these figures beside the report of `compare.mjs`. Under three
+jobs on a side it makes no judgement, and neither do you. "About the same" goes from two thirds to one and a half times:
+read the figures too. A proposal that renames or moves a node, or renames the tower, cuts it off from its older jobs:
+say so before the user accepts it.
+Other things may have changed since then too: say what the figures show, not what caused it.
 
 ## Never
 

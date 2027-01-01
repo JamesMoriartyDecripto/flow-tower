@@ -135,6 +135,18 @@ export const COMMANDS = [
     docs: 'docs/trace.md',
   },
   {
+    name: 'analysis', group: 'Agents', summary: 'what went well and badly in the recorded jobs of a tower',
+    usage: 'usage: flow-tower analysis <tower> [--since <date>] [--last <n>] [--json]',
+    examples: ['flow-tower analysis dev-squad', 'flow-tower analysis dev-squad --since 2026-10-01 --json'],
+    params: [
+      ['<tower>', 'the tower: a path or a name'],
+      ['--since <date>', 'compare the jobs before and after this date'],
+      ['--last <n>', 'the most recent jobs of each source, from 1 to 500', '20'],
+      ['--json', 'print the figures as JSON'],
+    ],
+    docs: 'docs/trace.md',
+  },
+  {
     name: 'hooks', group: 'Agents', summary: 'wire coding agents to send events here',
     usage: 'usage: flow-tower hooks install|status|uninstall [--target claude-code|codex|pi|hermes|all] [--project] [--port N] [--dry-run]',
     examples: ['flow-tower hooks status', 'flow-tower hooks install --target claude-code --project', 'flow-tower hooks uninstall --dry-run'],

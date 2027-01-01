@@ -4,22 +4,20 @@
  * is off unless config.json sets `"tracing": true`, because the store keeps prompts and tool results.
  * Like the other TypeScript commands, bin/flow-tower.js runs this file with Node's built-in type stripping.
  */
-import { existsSync, createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, createReadStream, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { argv, exit, stdin } from 'node:process';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { claudeJob, type ClaudeSubagent, type RecordedJob } from '../core/claude-job.ts';
 import { readClaudeLog, type ClaudeLog } from '../core/claude-log.ts';
-import { loadLibrary } from '../core/loader.ts';
 import { userHome } from '../core/secrets.ts';
-import type { ResolvedTower } from '../core/types.ts';
 import { cliName } from '../../bin/cli-name.js';
 import { usageOf } from '../../bin/help-table.js';
-import { towerMatches } from '../../bin/tower-resolver.js';
 import { projectOf } from '../../tools/squad/ledger.mjs';
 import { openStore } from '../../tools/squad/trace-store.mjs';
 import { SOURCE, tracePath, tracingOn } from '../../tools/squad/trace.mjs';
+import { fail, messageOf, towerIn, towerOf } from './tower-arg.ts';
 
 const USAGE = usageOf('record');
 const ROWS_MAX_BYTES = 50 * 1024 * 1024;
@@ -77,13 +75,6 @@ const META = z.object({ agentType: z.string().optional(), description: z.string(
 
 type Command = { kind: 'claude-code'; file: string; tower: string; outcome?: { ok: boolean; line: string } } | { kind: 'rows'; source: string };
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function fail(message: string): never {
-  console.error(message);
-  exit(1);
-}
-
 function outcomeOf(delivered: string | undefined, failed: string | undefined): { ok: boolean; line: string } | null | undefined {
   if (delivered === undefined && failed === undefined) return undefined;
   if (delivered !== undefined && failed !== undefined) return null;
@@ -113,37 +104,6 @@ function commandOf(args: string[]): Command | undefined {
     return { kind: 'rows', source: rest[0] };
   }
   return undefined;
-}
-
-function towerOf(arg: string): string {
-  const matches = towerMatches(arg);
-  if (matches.length === 1) return matches[0];
-  if (matches.length === 0) fail(`no tower at or named "${arg}": pass a path, or a name from flow-tower library list`);
-  fail(`"${arg}" matches several towers: ${matches.join(', ')}: pass a path`);
-}
-
-function towerFileIn(folder: string): string {
-  const names = readdirSync(folder).filter((name) => name.endsWith('.tower.yaml')).sort();
-  if (names.length === 0) fail(`${folder}: no tower file in this folder`);
-  if (names.length > 1) fail(`${folder} holds several towers: ${names.join(', ')}: pass one of them`);
-  return join(folder, names[0]);
-}
-
-async function towerIn(path: string): Promise<{ file: string; tower: ResolvedTower }> {
-  let isDirectory: boolean;
-  try {
-    isDirectory = statSync(path).isDirectory();
-  } catch (e) {
-    fail(`${path}: ${messageOf(e)}`);
-  }
-  const file = isDirectory ? towerFileIn(path) : path;
-  const { workspace, files } = await loadLibrary([file]);
-  const id = [...files].find(([, p]) => p === file)?.[0];
-  const tower = id === undefined ? undefined : workspace.towers[id];
-  if (!tower) fail(`${file} is not a tower file`);
-  const broken = tower.issues.find((i) => i.level === 'error');
-  if (broken) fail(`${file}: ${broken.message}; run flow-tower validate`);
-  return { file, tower };
 }
 
 function readLog(path: string): ClaudeLog {

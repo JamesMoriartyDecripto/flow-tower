@@ -1,4 +1,4 @@
-import { towerKey } from '../../core/trace-stage';
+import { towerKey } from '../../core/trace-stage.ts';
 import type { Workspace } from '../../core/types';
 
 /** The tower on screen and the towers it is nested in (by name), and the folder name of its project. */

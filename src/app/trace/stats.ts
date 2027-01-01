@@ -1,5 +1,5 @@
 import type { TraceEvent, TraceJob, TraceRun } from '../../core/trace';
-import { duration } from './time';
+import { duration } from './time.ts';
 
 export interface Outcomes {
   fixed: number;
@@ -44,10 +44,22 @@ export function busy(events: Timed[]): number {
   return total;
 }
 
-/** From the first start to the last end. */
+/** From the first start to the last end, or undefined for no event. */
+export function bounds(events: Timed[]): { start: number; end: number } | undefined {
+  if (events.length === 0) return undefined;
+  let start = events[0].start;
+  let end = events[0].end;
+  for (const e of events) {
+    if (e.start < start) start = e.start;
+    if (e.end > end) end = e.end;
+  }
+  return { start, end };
+}
+
+/** From the first start to the last end; 0 for no event. */
 export function span(events: Timed[]): number {
-  if (events.length === 0) return 0;
-  return Math.max(...events.map((e) => e.end)) - Math.min(...events.map((e) => e.start));
+  const at = bounds(events);
+  return at ? at.end - at.start : 0;
 }
 
 /** The checks of a run in order: passed at once, passed after a failure, or still failing at the end. */

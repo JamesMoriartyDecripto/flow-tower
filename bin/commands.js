@@ -25,6 +25,15 @@ export const TS_COMMANDS = [
     script: 'record.ts',
     extra: (values) => ['tower', 'delivered', 'failed'].flatMap((name) => (values[name] === undefined ? [] : [`--${name}`, values[name]])),
   },
+  // `--since` and `--last` take their exact values, as the empty string too; `--json` is stripped and appended back.
+  {
+    name: 'analysis',
+    script: 'analysis.ts',
+    extra: (values) => [
+      ...['since', 'last'].flatMap((name) => (values[name] === undefined ? [] : [`--${name}`, values[name]])),
+      ...(values.json ? ['--json'] : []),
+    ],
+  },
   // --token/--user/--machine: each one with its exact value, so `--user ''` survives.
   {
     name: 'connect',

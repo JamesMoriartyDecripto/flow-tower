@@ -5,7 +5,7 @@ the questions of [issue #173](https://github.com/JamesMoriartyDecripto/flow-towe
 flows are built, which practices of complex agentic systems apply, how to pick a model per role, and how a user takes a
 gallery example and makes it fit their own project.
 
-Facts come from code (`flow-tower audit`, the scripts here). A model only reviews the pattern against a written rubric
+Facts come from code (`flow-tower audit`, `flow-tower analysis`, the scripts here). A model only reviews the pattern against a written rubric
 and drafts changes, and a person approves each one. The [flow-tower-optimize skill](../../skills/flow-tower-optimize/SKILL.md)
 walks an agent through it.
 
@@ -14,11 +14,11 @@ walks an agent through it.
 | Layer | What happens there |
 |---|---|
 | 1 · Intake | Which tower, what matters (cost, latency, quality, risk), which files a model may read |
-| 2 · Inventory (scripted) | `validate`, then `audit --json` saved as the "before". [scripts/snapshot.mjs](scripts/snapshot.mjs) |
+| 2 · Inventory (scripted) | `validate`, then `audit --json` saved as the "before", and the figures of the recorded jobs (`flow-tower analysis`). [scripts/snapshot.mjs](scripts/snapshot.mjs) |
 | 3 · Structure audit | Rules AUD01-AUD11 ([docs/best-practices.md](../../docs/best-practices.md)), then a pattern review against [rubric.md](rubric.md); a guard drops findings whose quote is not at the node ([scripts/check-quotes.mjs](scripts/check-quotes.mjs)) |
 | 4 · Model fit per role | Role classes from facts in the tower, OpenRouter categories, shortlist, benchmark. [categories.md](categories.md) |
 | 5 · Proposals | One validated diff per change, ranked, approved one by one. [proposals.md](proposals.md) |
-| 6 · Verify (scripted) | The same audit again; fixed, new and open findings, deltas, model changes. A new warning fails. [scripts/compare.mjs](scripts/compare.mjs) |
+| 6 · Verify (scripted) | The same audit again; fixed, new and open findings, deltas, model changes. A new warning fails. Once new jobs have run, `flow-tower analysis --since` puts them beside the older ones. [scripts/compare.mjs](scripts/compare.mjs) |
 
 ## Run it
 

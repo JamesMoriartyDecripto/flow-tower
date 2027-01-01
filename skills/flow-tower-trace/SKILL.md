@@ -57,6 +57,7 @@ No tabs or no job: see "When something is missing" in [docs/trace.md](../../docs
 
 - **Trace**: replay the job, stop at the red marks, open a run down to its prompts and tool calls.
 - **Analysis**: how it ended (an outcome, a merge, a gate, or the last checks and reviews), what to improve first, where time and money went, which files came back.
+- **The recent jobs together**: `{{FLOW_TOWER_CLI}} analysis <tower>` prints the figures of each node over the last 20 jobs of each source (`--last` for more), by the same rules; `--json` for you.
 
 Say what the figures cannot tell. A Claude Code job has no cost and no checks. "No end recorded" means that
 nobody said how it ended: it is not a failure.
@@ -65,6 +66,7 @@ nobody said how it ended: it is not a failure.
 
 Use the figures as evidence in the [optimize skill](../flow-tower-optimize/SKILL.md): which node was slow, failed or
 went round again, and in how many jobs. Change the tower and the code only with the user's approval, run again, record
-again, and compare the two jobs. One job is an example, not a trend.
+again, and compare with `{{FLOW_TOWER_CLI}} analysis <tower> --since <date of the change>`. Under three jobs on a side they
+are examples, not a trend.
 
 **Never** send `runs.db` or a saved job anywhere: the texts can hold secrets that no filter knows.

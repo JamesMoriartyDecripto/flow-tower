@@ -47,6 +47,9 @@ export const OPTIONS = {
   files: { type: 'boolean', default: false },
   force: { type: 'boolean', default: false },
   project: { type: 'boolean', default: false },
+  // analysis (src/cli/analysis.ts): --since and --last take their values as typed; --json is read in the table's extra.
+  since: { type: 'string' },
+  last: { type: 'string' },
   target: { type: 'string', default: 'claude' },
   // record claude-code (src/cli/record.ts): how the job ended; both are re-appended in commands.js with their values.
   delivered: { type: 'string' },

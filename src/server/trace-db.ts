@@ -36,7 +36,8 @@ export interface TraceRows {
 }
 
 export interface TraceReader {
-  jobs(): TraceJobSummary[];
+  /** The latest jobs first, at most `limit` of them: 500 by default, `Infinity` for all. */
+  jobs(limit?: number): TraceJobSummary[];
   rows(key: TraceJobKey): TraceRows;
   text(hash: string): string | undefined;
   close(): void;
@@ -97,7 +98,7 @@ function readerOf(db: DatabaseSync): TraceReader {
       UNION ALL
       SELECT source, tower, project, job, started, ended, 0, NULL, NULL FROM events
     )
-    GROUP BY source, project, job ORDER BY "end" DESC LIMIT ${JOB_LIMIT}`);
+    GROUP BY source, project, job ORDER BY "end" DESC LIMIT ?`);
   const runsStmt = db.prepare(`
     SELECT id, source, tower, project, job, phase, agent, model, node, commit_sha AS commitSha, parent_id AS parentId,
       config_hash AS configHash, started, ended, outcome, mode, cost, prompt_tokens AS promptTokens,
@@ -111,8 +112,8 @@ function readerOf(db: DatabaseSync): TraceReader {
   const textStmt = db.prepare('SELECT body FROM texts WHERE hash = ?');
 
   return {
-    jobs() {
-      return jobsStmt.all() as unknown as TraceJobSummary[];
+    jobs(limit = JOB_LIMIT) {
+      return jobsStmt.all(limit === Infinity ? -1 : limit) as unknown as TraceJobSummary[];
     },
     rows({ source, project, job }) {
       const bind = [source, project ?? null, job ?? null];
