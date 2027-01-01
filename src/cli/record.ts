@@ -205,10 +205,7 @@ async function recordSession(command: SessionCommand): Promise<void> {
   const found = await PROGRAMS[command.program](command.target);
   if (found.log.turns.length === 0) fail(`${found.label}: no turn in the log`);
   const project = found.log.cwd ? projectOf(found.log.cwd) : found.folder;
-  const job: RecordedJob = {
-    ...sessionJob({ source: command.program, session: found.session, project: project ?? '', tower, main: found.log, subagents: found.subagents, outcome: command.outcome }),
-    project,
-  };
+  const job = sessionJob({ source: command.program, session: found.session, project, tower, main: found.log, subagents: found.subagents, outcome: command.outcome });
   await saveJobs([job], true);
 
   const calls = job.events.filter((e) => e.kind === 'tool');

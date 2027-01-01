@@ -13,11 +13,13 @@ export interface HermesSession {
   cache_read_tokens: number;
   cache_write_tokens: number;
   actual_cost_usd: number | null;
+  started_at: number;
 }
 
 /** A row of the `messages` table of Hermes, with the columns the reader uses. Times are seconds. */
 export interface HermesMessage {
   id: number;
+  message_uid?: string | null;
   session_id: string;
   role: string;
   content: string | null;
@@ -53,14 +55,16 @@ interface RawCall {
   arguments: string;
 }
 
-const toMillis = (seconds: number) => Math.round(seconds * 1000);
+export const toMillis = (seconds: number) => Math.round(seconds * 1000);
 
 /**
  * Reads one Hermes session and its messages (in id order, compacted ones included) into a log.
  * Hidden rows and compaction summaries are skipped. Totals are given only when the session has one turn.
  */
-export function readHermesSession(session: HermesSession, messages: HermesMessage[]): SessionLog {
+export function readHermesSession(session: HermesSession, rows: HermesMessage[]): SessionLog {
+  const messages = firstOfEachUid(rows);
   const results = resultsOf(messages);
+  const callIds = new Set<string>();
   const open: OpenTurn[] = [];
   let current: OpenTurn | undefined;
   for (const row of messages) {
@@ -73,7 +77,7 @@ export function readHermesSession(session: HermesSession, messages: HermesMessag
     }
     if (current === undefined) continue;
     if (row.role === 'user') current.turn.prompt += `\n\n${row.content ?? ''}`;
-    else if (row.role === 'assistant') addRequest(current, session, row, at);
+    else if (row.role === 'assistant') addRequest(current, session, row, at, callIds);
     current.turn.ended = at;
   }
   const turns = open.map((o) => closeTurn(o, results));
@@ -96,7 +100,19 @@ function openTurn(row: HermesMessage, at: number): SessionTurn {
   };
 }
 
-function addRequest(open: OpenTurn, session: HermesSession, row: HermesMessage, at: number) {
+/** The rows of a message_uid once, at its first row: Hermes writes a message again when it shortens the context. */
+function firstOfEachUid(rows: HermesMessage[]): HermesMessage[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const uid = row.message_uid;
+    if (!uid) return true;
+    if (seen.has(uid)) return false;
+    seen.add(uid);
+    return true;
+  });
+}
+
+function addRequest(open: OpenTurn, session: HermesSession, row: HermesMessage, at: number, callIds: Set<string>) {
   open.turn.requests.push({
     id: String(row.id),
     model: session.model ?? undefined,
@@ -106,6 +122,8 @@ function addRequest(open: OpenTurn, session: HermesSession, row: HermesMessage, 
     text: row.content || undefined,
   });
   for (const call of callsOf(row.tool_calls)) {
+    if (callIds.has(call.id)) continue;
+    callIds.add(call.id);
     open.calls.push({ id: call.id, name: call.name, input: argumentsOf(call.arguments), started: at });
   }
 }
@@ -113,7 +131,7 @@ function addRequest(open: OpenTurn, session: HermesSession, row: HermesMessage, 
 function resultsOf(messages: HermesMessage[]): Map<string, Result> {
   const results = new Map<string, Result>();
   for (const row of messages) {
-    if (row.role !== 'tool' || row.tool_call_id === null) continue;
+    if (row.role !== 'tool' || row.tool_call_id === null || results.has(row.tool_call_id)) continue;
     results.set(row.tool_call_id, {
       ended: toMillis(row.timestamp),
       output: row.content ?? undefined,

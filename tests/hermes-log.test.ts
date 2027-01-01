@@ -17,6 +17,7 @@ const session = (over: Partial<HermesSession> = {}): HermesSession => ({
   cache_read_tokens: 0,
   cache_write_tokens: 0,
   actual_cost_usd: null,
+  started_at: 0,
   ...over,
 });
 
@@ -123,6 +124,35 @@ describe('readHermesSession', () => {
     ]);
     expect(log.turns[0].finished).toBe(false);
   });
+
+  it('counts a message written again with the same uid once, with its first text', () => {
+    const log = readHermesSession(session(), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Run' }),
+      message({ id: 2, message_uid: 'u2', role: 'assistant', timestamp: 2, finish_reason: 'tool_calls', content: 'Long text', tool_calls: toolCalls(['call_1', 'terminal', '{}']) }),
+      message({ id: 3, message_uid: 'u2', role: 'assistant', timestamp: 2.5, finish_reason: 'tool_calls', content: 'Short', tool_calls: toolCalls(['call_1', 'terminal', '{}']) }),
+    ]);
+    expect(log.turns[0].tools.map((t) => t.id)).toEqual(['call_1']);
+    expect(log.turns[0].requests.map((r) => [r.id, r.text])).toEqual([['2', 'Long text']]);
+  });
+
+  it('keeps every row that has no uid', () => {
+    const log = readHermesSession(session(), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Hi' }),
+      message({ id: 2, role: 'assistant', timestamp: 2, finish_reason: 'stop', content: 'One' }),
+      message({ id: 3, role: 'assistant', timestamp: 3, finish_reason: 'stop', content: 'Two' }),
+    ]);
+    expect(log.turns[0].requests.map((r) => r.id)).toEqual(['2', '3']);
+  });
+
+  it('keeps the first result of a tool call and ignores a later one', () => {
+    const log = readHermesSession(session(), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Run' }),
+      message({ id: 2, role: 'assistant', timestamp: 2, finish_reason: 'tool_calls', tool_calls: toolCalls(['call_1', 'read_file', '{}']) }),
+      message({ id: 3, role: 'tool', timestamp: 3, tool_call_id: 'call_1', content: 'first' }),
+      message({ id: 4, role: 'tool', timestamp: 4, tool_call_id: 'call_1', content: 'second' }),
+    ]);
+    expect(log.turns[0].tools[0]).toMatchObject({ output: 'first', ended: 3000 });
+  });
 });
 
 describe('readHermes', () => {
@@ -166,6 +196,26 @@ describe('readHermes', () => {
     expect(found?.subagents.map((s) => [s.id, s.type, s.description, s.log.turns[0].report])).toEqual([
       ['child', 'subagent', 'Child task', 'Looked.'],
       ['grand', 'subagent', undefined, 'Checked.'],
+    ]);
+  });
+
+  it('gives each subagent the turn of its parent that was running when it started', async () => {
+    const sqlite = await importSqlite();
+    if (!sqlite) throw new Error('node:sqlite is not available');
+    const db = new sqlite.DatabaseSync(path);
+    db.exec(`
+      INSERT INTO messages (id, session_id, role, content, timestamp, finish_reason) VALUES
+        (7, 'root', 'user', 'Again', 30.0, NULL),
+        (8, 'root', 'assistant', 'Again.', 31.0, 'stop');
+      UPDATE sessions SET started_at = 20 WHERE id = 'child';
+      UPDATE sessions SET started_at = 40 WHERE id = 'grand';
+    `);
+    db.close();
+    const found = await readHermes(path, 'root');
+    expect(found?.log.turns).toHaveLength(2);
+    expect(found?.subagents.map((s) => [s.id, s.parent])).toEqual([
+      ['child', { id: 'main', at: 20000 }],
+      ['grand', { id: 'child', at: 40000 }],
     ]);
   });
 

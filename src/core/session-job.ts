@@ -48,6 +48,7 @@ export interface Subagent {
   id: string;
   type?: string;
   description?: string;
+  parent?: { id: string; at: number };
   log: SessionLog;
 }
 
@@ -156,6 +157,14 @@ function recordLane(session: string, lane: Lane, log: SessionLog, cwd: string | 
   return { runs, events };
 }
 
+/** The run of the last turn of the parent that started at or before the time the subagent started. */
+function parentRun(session: string, logs: Map<string, SessionLog>, parent: Subagent['parent']): string | undefined {
+  if (parent === undefined) return undefined;
+  const turns = logs.get(parent.id)?.turns ?? [];
+  const index = turns.findLastIndex((turn) => turn.started <= parent.at);
+  return index < 0 ? undefined : `${session}/${parent.id}/${index + 1}`;
+}
+
 function mainPhase(turn: SessionTurn): string | undefined {
   return turn.origin === 'human' ? turn.prompt.split('\n')[0].slice(0, 80) : turn.origin;
 }
@@ -170,7 +179,7 @@ function nodeOf(tower: ResolvedTower, source: string, agent: string, description
 export function sessionJob({ source, session, project, tower, main, subagents, outcome }: {
   source: string;
   session: string;
-  project: string;
+  project: string | null;
   tower: ResolvedTower;
   main: SessionLog;
   subagents: Subagent[];
@@ -185,11 +194,13 @@ export function sessionJob({ source, session, project, tower, main, subagents, o
       }
     });
   }
+  const byId = new Map(logs.map(({ id, log }) => [id, log]));
   const recorded = [
     recordLane(session, { id: 'main', agent: 'main', node: nodeOf(tower, source, 'main'), phase: mainPhase }, main, main.cwd),
     ...subagents.map((s) => {
       const agent = s.type ?? 'subagent';
-      const lane = { id: s.id, agent, node: nodeOf(tower, source, agent, s.description), parentId: spawnedBy.get(s.id), phase: () => s.description };
+      const parentId = spawnedBy.get(s.id) ?? parentRun(session, byId, s.parent);
+      const lane = { id: s.id, agent, node: nodeOf(tower, source, agent, s.description), parentId, phase: () => s.description };
       return recordLane(session, lane, s.log, main.cwd);
     }),
   ];

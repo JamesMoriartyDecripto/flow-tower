@@ -100,6 +100,20 @@ describe('sessionJob', () => {
     expect(job.runs.find((r) => r.id === `${SESSION}/a1/1`)?.parentId).toBe(`${SESSION}/main/1`);
   });
 
+  it('gives a subagent no tool call names the last turn of its parent that started by its start, or none', () => {
+    const main = log([turn({ started: 1000 }), turn({ started: 2000 })]);
+    const subagents = [
+      { id: 'a1', type: 'planner', parent: { id: 'main', at: 2500 }, log: log([turn({ started: 1000 }), turn({ started: 1300 })]) },
+      { id: 'a2', type: 'planner', parent: { id: 'a1', at: 1200 }, log: log([turn()]) },
+      { id: 'a3', type: 'planner', parent: { id: 'main', at: 500 }, log: log([turn()]) },
+    ];
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main, subagents });
+    const parentOf = (id: string) => job.runs.find((r) => r.id === `${SESSION}/${id}/1`)?.parentId;
+    expect(parentOf('a1')).toBe(`${SESSION}/main/2`);
+    expect(parentOf('a2')).toBe(`${SESSION}/a1/1`);
+    expect(parentOf('a3')).toBeUndefined();
+  });
+
   it('leaves an unfinished last turn with no end and no outcome', () => {
     const open = turn({ finished: false, ended: 1400, requests: [request({ stopReason: 'tool_use' })] });
     const [run] = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([open]), subagents: [] }).runs;

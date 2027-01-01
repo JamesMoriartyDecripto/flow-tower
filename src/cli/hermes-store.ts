@@ -1,5 +1,5 @@
 import { DISABLED_MESSAGE, importSqlite } from '../server/history/db.ts';
-import { readHermesSession, type HermesMessage, type HermesSession } from '../core/hermes-log.ts';
+import { readHermesSession, toMillis, type HermesMessage, type HermesSession } from '../core/hermes-log.ts';
 import type { SessionLog } from '../core/session-log.ts';
 import type { Subagent } from '../core/session-job.ts';
 
@@ -31,7 +31,8 @@ export async function readHermes(path: string, id: string): Promise<{ log: Sessi
         seen.add(child.id);
         queue.push(child);
         const log = readHermesSession(child, rowsOf<HermesMessage>(messagesOf.all(child.id)));
-        subagents.push({ id: child.id, type: 'subagent', description: child.title ?? undefined, log });
+        const parent = { id: next.id === id ? 'main' : next.id, at: toMillis(child.started_at) };
+        subagents.push({ id: child.id, type: 'subagent', description: child.title ?? undefined, parent, log });
       }
     }
     return { log: readHermesSession(main, rowsOf<HermesMessage>(messagesOf.all(id))), subagents };
