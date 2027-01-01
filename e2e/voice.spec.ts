@@ -321,3 +321,49 @@ test('voice: Esc silences the reply still being written, and the turn is journal
   expect((await state(page)).focusedLayer).toBe(0); // Esc silenced the reply instead of leaving the layer
   await expect.poll(() => entries.map((e) => e.outcome)).toEqual(['interrupted']);
 });
+
+test('voice: "entra nella sottotorre" enters the writer sub-tower and "indietro" comes back, all on the parser (#598)', async ({ page }) => {
+  const id = ws.projects.find((p) => p.startsWith('ebook-studio/'))!;
+  const writer = tower(id).layers.flatMap((l) => l.nodes).find((n) => n.key === 'drafting.writer')!;
+  // The parser handles every phrase here; a request to the decision model or the agent would be recorded and must stay at zero.
+  let modelCalls = 0;
+  await page.route(/\/api\/voice(\/|\?|$)/, (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === '/api/voice/decide' || path === '/api/voice/chat') { modelCalls++; return r.fulfill({ status: 500, json: { error: 'the parser should have handled this' } }); }
+    return r.fulfill({ json: { cloud: true, model: 'stt', agent: 'test-model', tts: 'test-tts', journal: false } });
+  });
+
+  await openProject(page, id);
+  await page.evaluate(async () => {
+    const { useVoice } = await import(String('/src/app/voice/voice.ts'));
+    const { usePrefs } = await import(String('/src/app/settings.ts'));
+    usePrefs.getState().set({ voiceReplies: false }); // no audio element in a headless test
+    useVoice.setState({ status: 'listening', agent: true });
+  });
+  const hear = (text: string) => page.evaluate((t) => (window as unknown as Hear).__flowTower.hear(t), text);
+
+  // Nothing selected: the caption asks for a node and nothing is entered.
+  await hear('entra nella sottotorre di questo nodo');
+  await expect(page.locator('.voice-caption .voice-heard')).toContainText('Select a node, or name it');
+  expect((await state(page)).stack).toEqual([id]);
+
+  // Named: the sub-tower of the writer opens, and the breadcrumb shows it.
+  await hear('entra nella sottotorre del nodo writer');
+  await expect.poll(async () => (await state(page)).stack[1]).toBe(writer.tower);
+  await expect(page.locator('.crumbs')).toContainText(ws.towers[writer.tower!].name);
+
+  // Back: the user is on the ebook-studio tower again.
+  await hear('indietro');
+  await expect.poll(async () => (await state(page)).stack).toEqual([id]);
+
+  // Selected, not entered: "vai al nodo writer" leaves the user on the tower with the node selected.
+  await hear('vai al nodo writer');
+  await expect.poll(async () => (await state(page)).selected).toBe(writer.key);
+  expect((await state(page)).stack).toEqual([id]);
+
+  // "this node" now means the writer: it is entered with the agent on.
+  await hear('entra nella sottotorre di questo nodo');
+  await expect.poll(async () => (await state(page)).stack[1]).toBe(writer.tower);
+  await expect(page.locator('.crumbs')).toContainText(ws.towers[writer.tower!].name);
+  expect(modelCalls).toBe(0);
+});
