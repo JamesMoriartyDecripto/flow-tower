@@ -458,8 +458,8 @@ layers:
         runtime: laptop
         type: tool
         label: flow-tower record
-        description: "#588. Writes the jobs of any other tower in the same records: from the log Claude Code keeps of a session, or from the rows of a system that knows its own runs. A job recorded again is replaced, not doubled."
-        meta: { claude_code: "One job per session, one run per turn of the main agent and of each subagent, tied to the node the tower gives that agent", missing: "What the log does not hold, such as the cost, stays empty and is never estimated", outcome: "How the job ended, when the person or the system says it: a report delivered, a case closed", refused: "With tracing off, and for the squad's own rows" }
+        description: "#588. Writes the jobs of any other tower in the same records: from the session that Claude Code, Codex, Pi or Hermes keeps on this machine, or from the rows of a system that knows its own runs. A job recorded again is replaced, not doubled."
+        meta: { sessions: "One job per session, one run per turn of the main agent and of each subagent found, tied to the node the tower gives that agent. Each program has its own reader; all give the same turns", missing: "What the session does not hold stays empty and is never estimated: no cost from Claude Code and Codex, only the provider's own from Pi and the actual one from Hermes, whose tokens are per session and so are kept only when it has one turn", outcome: "How the job ended, when the person or the system says it: a report delivered, a case closed", refused: "With tracing off, and for the squad's own rows" }
         files: [README.md]
       - id: decide
         runtime: laptop
