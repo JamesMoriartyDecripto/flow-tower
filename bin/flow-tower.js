@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname, homedir, userInfo } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from 'node:process';
 import { parseArgs } from 'node:util';
@@ -14,47 +14,16 @@ import { findTsCommand, runTsCommand } from './commands.js';
 import { isNpxCopy, tsScript } from './ts-script.js';
 import { STARTER } from './starter.js';
 import { clipIdentity, identityDefaults } from './identity.js';
-import { cliName, npxRefusal, shellPath } from './cli-name.js';
+import { cliName, npxRefusal } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
 import { resolveTowerArgs } from './tower-resolver.js';
 import { helpFor, isCommand, mistypedCommand, openManual, overview, typedCommand } from './help.js';
-import { OPTIONS } from './options.js';
+import { OPTIONS, UPDATE_OPTIONS } from './options.js';
 import { usageOf } from './help-table.js';
+import { SKILL_TARGETS, installSkills, procedure } from './skills.js';
 import { cacheDirFor, serveConfig, viewerAssets } from './vite-config.js';
 
 const manPage = join(dirname(fileURLToPath(import.meta.url)), '..', 'man', 'flow-tower.1');
-
-// Agent Skills folders (SKILL.md standard, agentskills.io), verified against each harness's docs.
-// user = under $HOME, project = under the current directory.
-const SKILL_TARGETS = {
-  claude: { user: ['.claude', 'skills'], project: ['.claude', 'skills'], note: 'ask Claude Code: "map this agent system into a flow tower"' },
-  codex: { user: ['.agents', 'skills'], project: ['.agents', 'skills'], note: 'restart Codex, then ask "map this agent system into a flow tower" or mention $flow-tower' },
-  pi: { user: ['.pi', 'agent', 'skills'], project: ['.pi', 'skills'], note: 'restart Pi (project skills load once the project is trusted), then ask "map this agent system into a flow tower"' },
-  hermes: { user: ['.hermes', 'skills'], project: ['.hermes', 'skills'], note: 'project skills need a git repo and "hermes skills trust"; then ask Hermes "map this agent system into a flow tower" or use /flow-tower' },
-  cursor: { user: ['.cursor', 'skills'], project: ['.cursor', 'skills'], note: 'ask the Cursor agent: "map this agent system into a flow tower"' },
-  agents: { user: ['.agents', 'skills'], project: ['.agents', 'skills'], note: 'shared .agents/skills folder, read by Codex, Pi, Cursor and other Agent Skills clients (Hermes: project only)' },
-};
-
-/**
- * Rewrites the links of an installed skill so they keep working outside this repo.
- * `../flow-tower/...` points at the sibling skill, which install-skill copies next to this one: it stays.
- * `../../<path>` (docs/…, examples/…) only exists in the checkout, which is not shipped: point at it
- * absolutely, keeping any `#anchor`.
- */
-function absolutizeOutboundLinks(md) {
-  return md.replace(/\]\(\.\.\/\.\.\/([^)\s]+)\)/g, (_, rel) => `](${join(pkgRoot, rel)})`);
-}
-
-/** docs/generate-a-tower.md with the checkout path filled in and relative links made absolute. */
-function procedure() {
-  const docs = join(pkgRoot, 'docs');
-  return readFileSync(join(docs, 'generate-a-tower.md'), 'utf8')
-    .replaceAll('<flow-tower>/', `${pkgRoot}/`)
-    // Once the path is filled in, "where `<flow-tower>` is the absolute path" would read as a
-    // placeholder to fill again: say which checkout the commands use instead.
-    .replace(/Commands below are written as `node [^`]*`, where `[^`]*` is the absolute path of a flow-tower checkout\./, () => `Commands below use this checkout: node ${shellPath(join(pkgRoot, 'bin', 'flow-tower.js'))}.`)
-    .replace(/\]\((?!https?:|#|\/)([^)\s]+)\)/g, (_, rel) => `](${resolve(docs, rel)})`);
-}
 
 function answerHelp(args) {
   if (args.length === 1 && args[0] === 'help' && openManual(manPage)) process.exit(0);
@@ -88,16 +57,21 @@ function parseOrExit(config) {
   }
 }
 
+if (process.argv.includes('--update')) {
+  process.stderr.write('flow-tower: there is no --update: run "flow-tower update" to check for a newer release\n');
+  process.exit(1);
+}
+
 const { values, positionals: typedPositionals } = parseOrExit({
   allowPositionals: true,
-  options: OPTIONS,
+  options: typedCommand(process.argv.slice(2)) === 'update' ? UPDATE_OPTIONS : OPTIONS,
 });
 
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Before the help check: `--version` has no positionals, so it would otherwise print help and exit 1.
 // Read from this package's own package.json, not the cwd, so it names the checkout that is running.
-if (values.version) {
+if (values.version || typedPositionals[0] === 'version') {
   console.log(JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8')).version);
   process.exit(0);
 }
@@ -146,7 +120,7 @@ const tsCommand = findTsCommand(positionals);
 if (tsCommand) process.exit(runTsCommand(pkgRoot, tsCommand, positionals, values));
 
 if (positionals[0] === 'guide') {
-  console.log(procedure());
+  console.log(procedure(pkgRoot));
   process.exit(0);
 }
 
@@ -164,31 +138,8 @@ or have them run "node ${join(pkgRoot, 'bin', 'flow-tower.js')} guide" and follo
   }
   const skills = values.project ? spec.project : spec.user;
   const base = values.project ? resolve('.') : homedir();
-  const target = join(base, ...skills, 'flow-tower');
-  mkdirSync(dirname(target), { recursive: true });
-  cpSync(join(pkgRoot, 'skills', 'flow-tower'), target, { recursive: true });
-  // The absolute CLI path baked into the installed skill runs without flow-tower on PATH,
-  // and the procedure ships next to it so its links work outside the repo.
-  const cli = `node ${join(pkgRoot, 'bin', 'flow-tower.js')}`;
-  const skillFile = join(target, 'SKILL.md');
-  writeFileSync(
-    skillFile,
-    readFileSync(skillFile, 'utf8')
-      .replaceAll('{{FLOW_TOWER_CLI}}', cli)
-      .replaceAll('](../../docs/generate-a-tower.md)', '](procedure.md)'),
-  );
-  writeFileSync(join(target, 'procedure.md'), procedure().replaceAll(`](${join(pkgRoot, 'skills', 'flow-tower', 'reference.md')})`, '](reference.md)'));
-
-  // Install the other skills next to flow-tower: their `../flow-tower/...` links then resolve as is.
-  const others = ['flow-tower-costs', 'flow-tower-use-example', 'flow-tower-contribute', 'flow-tower-my-library', 'flow-tower-command-center', 'flow-tower-satellite', 'flow-tower-report', 'flow-tower-optimize', 'flow-tower-trace', 'flow-tower-squad'].map((name) => join(base, ...skills, name));
-  for (const dir of others) {
-    cpSync(join(pkgRoot, 'skills', basename(dir)), dir, { recursive: true });
-    for (const f of readdirSync(dir).filter((f) => f.endsWith('.md'))) {
-      const file = join(dir, f);
-      writeFileSync(file, absolutizeOutboundLinks(readFileSync(file, 'utf8').replaceAll('{{FLOW_TOWER_CLI}}', cli)));
-    }
-  }
-  console.log(`installed the flow-tower skills for ${values.target}:\n  ${[target, ...others].join('\n  ')}\n${spec.note}`);
+  const folders = installSkills({ pkgRoot, folder: join(base, ...skills) });
+  console.log(`installed the flow-tower skills for ${values.target}:\n  ${folders.join('\n  ')}\n${spec.note}`);
   process.exit(0);
 }
 

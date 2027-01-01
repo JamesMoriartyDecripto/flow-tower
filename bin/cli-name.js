@@ -27,10 +27,13 @@ export function shellQuote(value) {
 
 /**
  * A path as one shell word. Only characters outside the safe set get quoted: a plain path stays readable in
- * the hint, and a path with a space, `"`, `$` or `'` still pastes as the same single word.
+ * the hint, and a path with a space, `"`, `$` or `'` still pastes as the same single word. On win32 the quotes
+ * are double, which cmd.exe, PowerShell and Git Bash all read; a `$` or a backtick keeps the POSIX single quotes.
  */
-export function shellPath(path) {
-  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(path) ? path : shellQuote(path);
+export function shellPath(path, platform = process.platform) {
+  if (/^[A-Za-z0-9_@%+=:,./-]+$/.test(path)) return path;
+  if (platform === 'win32' && !/[$`]/.test(path)) return `"${path}"`;
+  return shellQuote(path);
 }
 
 /**

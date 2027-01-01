@@ -213,11 +213,23 @@ Contributing a tower back goes through the [contribute skill](../skills/flow-tow
 
 ## Updating
 
+```bash
+flow-tower update           # shows the new version and the command, and runs it after your yes
+flow-tower update --check   # only looks; --json for a script or an agent
+flow-tower version          # the version you have
+```
+
+In a clone it stops when git cannot read it, when there are uncommitted changes or when the branch is not `main`. Without a terminal it never updates: it
+prints the command. Inside a project, or with npx, it prints the command to use there, for npm, pnpm, yarn or bun. When it cannot tell who installed the
+copy, such as a pnpm global install, it says so and runs nothing. After an update it names the installed
+skills that differ from the new version; `flow-tower install-skill` replaces them, edits included. Exit codes: 0 up to date
+or updated, 1 refused or failed, 2 GitHub did not answer, 3 a newer release that was not installed.
+
 The server checks GitHub for a newer release once a day (nothing about you is sent); a release shows in
 the top bar as a small `↑ vX.Y.Z` link to its notes. **Settings** (`,`) › **Updates** shows the installed
 version, when the last check ran, a **Check for updates** button to ask right now, and the exact command to
 run (`npm install -g flow-tower@latest`, or git pull and npm install in a clone) with a **Copy** button. Turn the daily check off
-with `FLOW_TOWER_NO_UPDATE_CHECK=1` (or `--no-update-check`). A remote viewer of a shared hub never sees
+with `FLOW_TOWER_NO_UPDATE_CHECK=1` (or `--no-update-check`); `flow-tower update` still asks. A remote viewer of a shared hub never sees
 the command, since it may hold a path of this machine.
 
 ## Where your data lives

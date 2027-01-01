@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpat
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 
@@ -39,8 +39,10 @@ export function shipProblems(files, tracked) {
   return problems;
 }
 
-function run(file, args, cwd, env, timeout = 180_000) {
-  const r = spawnSync(shellWord(file), args.map(shellWord), { cwd, env, encoding: 'utf8', shell: WINDOWS, timeout });
+function run(file, args, cwd, env, timeout = 180_000, direct = false) {
+  const r = direct
+    ? spawnSync(file, args, { cwd, env, encoding: 'utf8', timeout })
+    : spawnSync(shellWord(file), args.map(shellWord), { cwd, env, encoding: 'utf8', shell: WINDOWS, timeout });
   return {
     status: r.status,
     stdout: r.stdout ?? '',
@@ -241,6 +243,25 @@ async function main() {
     });
     await step('the app opens and shows an emitted event', () => openApp(bin, cli, work, env));
     await step('a remote viewer of an installed hub sees the page', () => remoteViewerSeesPage(cli, work, env, tmp));
+    const prefix = join(tmp, 'global prefix');
+    const globalEnv = { ...env, npm_config_prefix: prefix };
+    const globalCopy = join(WINDOWS ? join(prefix, 'node_modules') : join(prefix, 'lib', 'node_modules'), 'flow-tower');
+    await step('a global install updates itself from inside its own folder', () => {
+      must(run('npm', ['install', '-g', '--no-audit', '--no-fund', '--prefer-offline', tarball], installDir, globalEnv, 480_000), 'npm install -g');
+      const manifest = join(globalCopy, 'package.json');
+      writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf8')), version: '0.0.1' }, null, 2));
+      const script = join(work, 'update-check.mjs');
+      const updateModule = pathToFileURL(join(globalCopy, 'lib', 'cli', 'update.js')).href;
+      writeFileSync(script, [
+        `const { runUpdate, terminalIo } = await import(${JSON.stringify(updateModule)});`,
+        `const info = { current: '0.0.1', latest: '9.9.9', url: 'https://example.invalid/release', newer: true };`,
+        `process.exitCode = await runUpdate(info, ${JSON.stringify(globalCopy)}, { ...terminalIo(true), ask: async () => 'y' });`,
+        '',
+      ].join('\n'));
+      const out = must(run(process.execPath, [script], globalCopy, globalEnv, 480_000, true), 'the update');
+      if (!out.includes('updated 0.0.1 -> ')) throw new Error('the output does not say "updated 0.0.1 -> "');
+      if (JSON.parse(readFileSync(manifest, 'utf8')).version === '0.0.1') throw new Error('package.json still says 0.0.1');
+    });
     if (!failures && values.out) {
       mkdirSync(resolve(values.out), { recursive: true });
       copyFileSync(tarball, join(resolve(values.out), basename(tarball)));

@@ -36,6 +36,8 @@ Commands
     guide          print the procedure to generate a tower from code
     install-skill  install the skills for your coding agent
     squad          set up and check a dev squad in a git repo
+    update         update to the latest release, after a yes
+    version        print the version, the same as --version
     help           the full manual, or the page of one command
     config         the config files in use and the effective settings
 
@@ -449,6 +451,34 @@ flow-tower squad
     --force            overwrite an existing setup
 
   Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/dev-squad-harness-trial.md
+
+flow-tower update
+  Setup: update to the latest release, after a yes
+
+  usage: flow-tower update [--check] [--json]
+
+  Exit codes: 0 up to date or updated, 1 the update refused or failed, 2 the check failed, 3 a newer release (not installed).
+
+  Examples
+    flow-tower update
+    flow-tower update --check
+    flow-tower update --json
+
+  Parameters
+    --check  only look: never ask, never change
+    --json   print the answer as JSON
+
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
+
+flow-tower version
+  Setup: print the version, the same as --version
+
+  usage: flow-tower version
+
+  Examples
+    flow-tower version
+
+  Docs: https://github.com/JamesMoriartyDecripto/flow-tower/blob/main/docs/getting-started.md
 
 flow-tower help
   Setup: the full manual, or the page of one command

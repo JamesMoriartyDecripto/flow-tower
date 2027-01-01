@@ -247,6 +247,24 @@ export const COMMANDS = [
     docs: 'docs/dev-squad-harness-trial.md',
   },
   {
+    name: 'update', group: 'Setup', summary: 'update to the latest release, after a yes',
+    usage: 'usage: flow-tower update [--check] [--json]\n\n'
+      + 'Exit codes: 0 up to date or updated, 1 the update refused or failed, 2 the check failed, 3 a newer release (not installed).',
+    examples: ['flow-tower update', 'flow-tower update --check', 'flow-tower update --json'],
+    params: [
+      ['--check', 'only look: never ask, never change'],
+      ['--json', 'print the answer as JSON'],
+    ],
+    docs: 'docs/getting-started.md',
+  },
+  {
+    name: 'version', group: 'Setup', summary: 'print the version, the same as --version',
+    usage: 'usage: flow-tower version',
+    examples: ['flow-tower version'],
+    params: [],
+    docs: 'docs/getting-started.md',
+  },
+  {
     name: 'help', group: 'Setup', summary: 'the full manual, or the page of one command',
     usage: 'usage: flow-tower help [command]',
     examples: ['flow-tower help', 'flow-tower help serve'],
