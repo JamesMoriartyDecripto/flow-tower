@@ -266,6 +266,33 @@ describe('voice agent tools (#63)', () => {
     }, 20));
   });
 
+  it('enters the sub-tower of a named node, the selected one, or refuses (#598)', () => {
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    const top = useStore.getState().stack.length;
+    // A named node with a sub-tower is shown and entered, and the answer names that tower.
+    const named = call('navigate', { to: 'enter_sub_tower', node: 'run' });
+    expect(named).toEqual({ done: 'enter_sub_tower', tower: 'Runner loop' });
+    expect(useStore.getState().stack.length).toBe(top + 1);
+    expect(useStore.getState().stack.at(-1)).toBe('towers/runner-loop.tower.yaml');
+    expect(useStore.getState().selected).toBeUndefined();
+    // The selected node is entered when no node is named.
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    call('select_node', { node: 'run' });
+    expect(call('navigate', { to: 'enter_sub_tower' })).toEqual({ done: 'enter_sub_tower', tower: 'Runner loop' });
+    // A node with no sub-tower is refused and the stack is untouched.
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    const depth = useStore.getState().stack.length;
+    expect(call('navigate', { to: 'enter_sub_tower', node: 'triage' }).error).toBe('Triage has no sub-tower.');
+    expect(useStore.getState().stack.length).toBe(depth);
+    // A name that is nobody's is refused.
+    expect(call('navigate', { to: 'enter_sub_tower', node: 'pizza' }).error).toMatch(/pizza/);
+    expect(useStore.getState().stack.length).toBe(depth);
+    // With another destination, a node name changes nothing.
+    call('navigate', { to: 'overview', node: 'run' });
+    expect(useStore.getState().stack.length).toBe(depth);
+    expect(useStore.getState().selected).toBeUndefined();
+  });
+
   it('scrolls the open file by dispatching the viewer event (#145b)', () => {
     const seen: string[] = [];
     window.addEventListener('flow-tower:viewer-scroll', (e) => seen.push((e as CustomEvent<string>).detail));
