@@ -63,13 +63,12 @@ export const toMillis = (seconds: number) => Math.round(seconds * 1000);
  * Hidden rows and compaction summaries are skipped. Totals are given only when the session has one turn.
  */
 export function readHermesSession(session: HermesSession, rows: HermesMessage[]): SessionLog {
-  const messages = firstOfEachUid(rows);
+  const messages = firstOfEachUid(rows.filter((row) => row.display_kind !== 'hidden' && row._compressed_summary !== 1));
   const results = resultsOf(messages);
   const callIds = new Set<string>();
   const open: OpenTurn[] = [];
   let current: OpenTurn | undefined;
   for (const row of messages) {
-    if (row.display_kind === 'hidden' || row._compressed_summary === 1) continue;
     const at = toMillis(row.timestamp);
     if (row.role === 'user' && (current === undefined || row.display_kind !== 'steer')) {
       current = { turn: openTurn(row, at), calls: [] };

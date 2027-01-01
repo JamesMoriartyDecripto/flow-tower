@@ -33,12 +33,11 @@ function startedIds(log: SessionLog): string[] {
 }
 
 function roleOf(text: string): { type: string; description?: string } {
-  const payload = parseLines(text).find((line) => line.type === 'session_meta')?.payload;
+  const payload = parseLines(text.split('\n', 1)[0]).find((line) => line.type === 'session_meta')?.payload;
   const meta: Raw = isObject(payload) ? payload : {};
   return { type: str(meta.agent_role) ?? 'subagent', description: str(meta.agent_path)?.split('/').at(-1) };
 }
 
-/** The session files under the sessions folder of `file`, when `file` sits in year/month/day folders; none otherwise. */
 function dayFilesIn(file: string): string[] {
   const day = dirname(file);
   const month = dirname(day);

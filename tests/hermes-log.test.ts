@@ -96,6 +96,24 @@ describe('readHermesSession', () => {
     expect(log.turns.map((t) => t.totals)).toEqual([undefined, undefined]);
   });
 
+  it('keeps the visible prompt when a hidden row has the same time as it', () => {
+    const log = readHermesSession(session(), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Hidden', display_kind: 'hidden' }),
+      message({ id: 2, role: 'user', timestamp: 1, content: 'Visible' }),
+      message({ id: 3, role: 'assistant', timestamp: 2, finish_reason: 'stop', content: 'Done.' }),
+    ]);
+    expect(log.turns.map((t) => t.prompt)).toEqual(['Visible']);
+  });
+
+  it('keeps the visible prompt when a compaction summary has the same time as it', () => {
+    const log = readHermesSession(session(), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Summary', _compressed_summary: 1 }),
+      message({ id: 2, role: 'user', timestamp: 1, content: 'Visible' }),
+      message({ id: 3, role: 'assistant', timestamp: 2, finish_reason: 'stop', content: 'Done.' }),
+    ]);
+    expect(log.turns.map((t) => t.prompt)).toEqual(['Visible']);
+  });
+
   it('joins a steer to the open turn and skips hidden rows and compaction summaries', () => {
     const log = readHermesSession(session({ input_tokens: 4 }), [
       message({ id: 1, role: 'user', timestamp: 1, content: 'Add a test' }),
