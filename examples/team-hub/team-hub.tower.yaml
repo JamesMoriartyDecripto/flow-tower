@@ -79,19 +79,19 @@ layers:
           exits: "0 up to date or updated; 1 refused or failed; 2 GitHub did not answer; 3 a newer release is there and nothing was changed"
           no_terminal: "--check, --json or no terminal: it only tells, and prints the command"
           clone: "refused when git cannot read it, with uncommitted changes, or on a branch other than main"
-          no_command: "a copy inside a project or an npx run is not updated: it prints the command to use there and exits 3"
+          no_command: "a copy inside a project or an npx run is not updated: it prints the command to use there, with the package manager of its lock file, and exits 3. When nothing tells who installed the copy, such as a pnpm global install, it says to use that package manager"
         files: [src/cli/update.ts, bin/commands.js, bin/flow-tower.js]
       - id: update-check
         type: process
         label: Release check
         runtime: laptop
-        description: "One request to the GitHub releases page, 1.5 s at most, with nothing about the user. The daily check of the server uses a one-day cache and can be turned off; the update command and Settings > Updates ask again each time and tell offline from a refusal. The same module decides how each copy updates: the command to show, and the one to run, which only a clone and a global install have."
+        description: "One request to the GitHub releases page, 1.5 s at most, with nothing about the user. The daily check of the server uses a one-day cache and can be turned off; the update command and Settings > Updates ask again each time and tell offline from a refusal. The same module decides what kind of copy this is and how it updates: the command to show, and the one to run, which only a clone and npm's global install have. A copy is npm's global one only when npm's own flow-tower command is beside it."
         files: [src/server/update.ts, src/server/version-check.ts]
       - id: installed-skills
         type: process
         label: Installed skills
         runtime: laptop
-        description: "install-skill copies the skills of this version into an agent's folder, with this copy's path in their commands and links. The update command builds the same texts and compares them (#595): it names the skills that differ or are missing, and never overwrites them, since a person may have edited them."
+        description: "install-skill copies the skills of this version into an agent's folder, with this copy's path in their commands and links. The update command builds the same texts and compares them (#595): it names the skills that differ or are missing, and never overwrites them, since a person may have edited them. The path of another copy that still exists is not a difference."
         files: [bin/skills.js, bin/flow-tower.js, skills/flow-tower/SKILL.md]
       - id: library-watch
         type: hook

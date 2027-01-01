@@ -220,7 +220,8 @@ flow-tower version          # the version you have
 ```
 
 In a clone it stops when git cannot read it, when there are uncommitted changes or when the branch is not `main`. Without a terminal it never updates: it
-prints the command. Inside a project, or with npx, it prints the command to use there. After an update it names the installed
+prints the command. Inside a project, or with npx, it prints the command to use there, for npm, pnpm, yarn or bun. When it cannot tell who installed the
+copy, such as a pnpm global install, it says so and runs nothing. After an update it names the installed
 skills that differ from the new version; `flow-tower install-skill` replaces them, edits included. Exit codes: 0 up to date
 or updated, 1 refused or failed, 2 GitHub did not answer, 3 a newer release that was not installed.
 
