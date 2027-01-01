@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { dirname, join } from 'node:path';
 import { argv, exit, stdin, stdout } from 'node:process';
@@ -42,6 +43,14 @@ export function updateJson(info: UpdateInfo, root: string): Record<string, unkno
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }
 
+/** A user skill folder with installed Flow Tower skills that differ from this package: the names that are behind. */
+export interface SkillsBehind {
+  target: string;
+  folder: string;
+  changed: string[];
+  missing: string[];
+}
+
 /** The outside world of `flow-tower update`: every call that reads or changes something beyond the arguments. */
 export interface UpdateIo {
   interactive: boolean;
@@ -50,12 +59,20 @@ export interface UpdateIo {
   gitOutput: (cwd: string, args: string[]) => string;
   run: (command: string, cwd: string) => number;
   readVersion: (root: string) => string;
+  skillsBehind: () => Promise<SkillsBehind[]>;
+}
+
+/** The skills of the package as it is on disk now: a dynamic import, so an update that just ran is seen. */
+async function behindSkills(): Promise<SkillsBehind[]> {
+  const { skillsBehind } = await import('../../bin/skills.js');
+  return skillsBehind({ pkgRoot: PKG_ROOT, home: homedir() });
 }
 
 /** The real outside world: the terminal, the shell, git and the package.json on disk. */
 export function terminalIo(interactive: boolean): UpdateIo {
   return {
     interactive,
+    skillsBehind: behindSkills,
     print: (line) => console.log(line),
     ask: async (question) => {
       const rl = createInterface({ input: stdin, output: stdout });
@@ -81,6 +98,10 @@ export function terminalIo(interactive: boolean): UpdateIo {
 export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): Promise<number> {
   const report = updateReport(info, root);
   report.lines.forEach(io.print);
+  if (report.exit === 0) {
+    await printSkillsBehind(io);
+    return 0;
+  }
   if (report.exit !== 3 || !io.interactive) return report.exit;
   if (existsSync(join(root, '.git'))) {
     if (io.gitOutput(root, ['status', '--porcelain']).trim()) {
@@ -108,14 +129,24 @@ export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): P
   io.print(`updated ${info.current} -> ${version}`);
   io.print('restart the open servers (flow-tower ps lists them)');
   io.print('flow-tower squad init <project> --force in the projects that have the squad');
+  await printSkillsBehind(io);
   return 0;
+}
+
+/** One line per skill folder that is behind, with the install command that brings it up to date. */
+async function printSkillsBehind(io: UpdateIo): Promise<void> {
+  for (const { target, folder, changed, missing } of await io.skillsBehind()) {
+    io.print(`skills behind in ${folder}: ${[...changed, ...missing].join(', ')}`);
+    io.print(`  flow-tower install-skill --target ${target} replaces those files, edits included`);
+  }
 }
 
 if (isMainModule(import.meta.url)) {
   const { version } = JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version: string };
   const info = await checkForUpdate({ current: version, force: true });
   if (argv.includes('--json')) {
-    console.log(JSON.stringify(updateJson(info, PKG_ROOT)));
+    const skills = await behindSkills();
+    console.log(JSON.stringify(skills.length ? { ...updateJson(info, PKG_ROOT), skills } : updateJson(info, PKG_ROOT)));
     exit(updateReport(info, PKG_ROOT).exit);
   }
   const interactive = !argv.includes('--check') && Boolean(stdin.isTTY && stdout.isTTY);

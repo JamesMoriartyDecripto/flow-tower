@@ -97,6 +97,7 @@ function fakeIo(over: Partial<UpdateIo> & { answer?: string | undefined; version
   const ran: string[] = [];
   const io: UpdateIo = {
     interactive: true,
+    skillsBehind: async () => [],
     print: (line) => printed.push(line),
     ask: async () => over.answer,
     gitOutput: (_cwd, args) => (args[0] === 'status' ? (over.status ?? '') : `${over.branch ?? 'main'}\n`),
@@ -168,6 +169,33 @@ describe('flow-tower update: asking before it runs', () => {
     expect(await runUpdate(RELEASE, clone, io)).toBe(1);
     expect(printed.at(-1)).toBe('this clone is on feature/x, not on main');
     expect(ran).toEqual([]);
+  });
+
+  it('names the skill folders that are behind after an update, with the install command', async () => {
+    const behind = [{ target: 'claude', folder: '/home/u/.claude/skills', changed: ['flow-tower'], missing: ['flow-tower-trace'] }];
+    const { io, printed } = fakeIo({ answer: 'yes', version: '1.1.0', skillsBehind: async () => behind });
+    expect(await runUpdate(RELEASE, projectCopy(), io)).toBe(0);
+    expect(printed.slice(-2)).toEqual([
+      'skills behind in /home/u/.claude/skills: flow-tower, flow-tower-trace',
+      '  flow-tower install-skill --target claude replaces those files, edits included',
+    ]);
+  });
+
+  it('names the skill folders that are behind when already up to date, exit 0', async () => {
+    const behind = [{ target: 'codex', folder: '/home/u/.agents/skills', changed: [], missing: ['flow-tower-squad'] }];
+    const { io, printed } = fakeIo({ skillsBehind: async () => behind });
+    expect(await runUpdate({ current: '1.0.0', newer: false }, plain(), io)).toBe(0);
+    expect(printed).toEqual([
+      'flow-tower 1.0.0 is up to date',
+      'skills behind in /home/u/.agents/skills: flow-tower-squad',
+      '  flow-tower install-skill --target codex replaces those files, edits included',
+    ]);
+  });
+
+  it('prints no skill line when nothing is behind', async () => {
+    const { io, printed } = fakeIo();
+    expect(await runUpdate({ current: '1.0.0', newer: false }, plain(), io)).toBe(0);
+    expect(printed).toEqual(['flow-tower 1.0.0 is up to date']);
   });
 
   it('exits 1 with the exit code when the command fails', async () => {

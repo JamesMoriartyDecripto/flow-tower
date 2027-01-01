@@ -22,6 +22,7 @@ export const SKILL_TARGETS = {
 
 // Installed next to flow-tower, in this order: their `../flow-tower/...` links then resolve as is.
 const OTHER_SKILLS = ['flow-tower-costs', 'flow-tower-use-example', 'flow-tower-contribute', 'flow-tower-my-library', 'flow-tower-command-center', 'flow-tower-satellite', 'flow-tower-report', 'flow-tower-optimize', 'flow-tower-trace', 'flow-tower-squad'];
+const SKILL_NAMES = ['flow-tower', ...OTHER_SKILLS];
 
 /**
  * Rewrites the links of an installed skill so they keep working outside this repo.
@@ -83,5 +84,32 @@ export function installSkills({ pkgRoot, folder }) {
     const source = join(pkgRoot, 'skills', key);
     if (existsSync(source)) chmodSync(file, statSync(source).mode & 0o777);
   }
-  return ['flow-tower', ...OTHER_SKILLS].map((name) => join(folder, name));
+  return SKILL_NAMES.map((name) => join(folder, name));
+}
+
+function fileDiffers(file, text) {
+  return !existsSync(file) || readFileSync(file, 'utf8') !== text;
+}
+
+/**
+ * The user folders where a Flow Tower skill is installed and some skill is behind: per folder, the target that names
+ * it first in SKILL_TARGETS, the installed skills with a file that differs from the package or is missing, and the
+ * skills not installed. A folder shared by two targets is listed once.
+ */
+export function skillsBehind({ pkgRoot, home }) {
+  const texts = skillTexts(pkgRoot);
+  const folders = new Map();
+  for (const [target, spec] of Object.entries(SKILL_TARGETS)) {
+    const folder = join(home, ...spec.user);
+    if (!folders.has(folder)) folders.set(folder, target);
+  }
+  const behind = [];
+  for (const [folder, target] of folders) {
+    const installed = SKILL_NAMES.filter((name) => existsSync(join(folder, name)));
+    if (installed.length === 0) continue;
+    const changed = installed.filter((name) => [...texts].some(([key, text]) => key.startsWith(`${name}/`) && fileDiffers(join(folder, key), text)));
+    const missing = SKILL_NAMES.filter((name) => !installed.includes(name));
+    if (changed.length || missing.length) behind.push({ target, folder, changed, missing });
+  }
+  return behind;
 }

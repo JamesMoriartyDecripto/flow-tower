@@ -1,13 +1,17 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { installSkills, skillTexts } from '../bin/skills.js';
+import { installSkills, skillsBehind, skillTexts } from '../bin/skills.js';
 
 const PKG_ROOT = resolve('.');
 const SKILLS = resolve('skills');
 const folder = mkdtempSync(join(tmpdir(), 'flow-tower-skills-'));
-afterAll(() => rmSync(folder, { recursive: true, force: true }));
+const home = mkdtempSync(join(tmpdir(), 'flow-tower-home-'));
+afterAll(() => {
+  rmSync(folder, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true });
+});
 
 describe('skills module', () => {
   it('installs every file with the text skillTexts gives it', () => {
@@ -45,6 +49,39 @@ describe('skills module', () => {
     for (const text of skillTexts(PKG_ROOT).values()) {
       expect(text).not.toContain('{{FLOW_TOWER_CLI}}');
     }
+  });
+
+  it('has nothing behind right after a fresh install', () => {
+    const userHome = mkdtempSync(join(home, 'fresh-'));
+    installSkills({ pkgRoot: PKG_ROOT, folder: join(userHome, '.claude', 'skills') });
+    expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([]);
+  });
+
+  it('names the installed skill whose file was changed, and the skill that is not installed', () => {
+    const userHome = mkdtempSync(join(home, 'stale-'));
+    const claude = join(userHome, '.claude', 'skills');
+    installSkills({ pkgRoot: PKG_ROOT, folder: claude });
+    writeFileSync(join(claude, 'flow-tower', 'SKILL.md'), 'edited');
+    rmSync(join(claude, 'flow-tower-trace'), { recursive: true });
+    expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([
+      { target: 'claude', folder: claude, changed: ['flow-tower'], missing: ['flow-tower-trace'] },
+    ]);
+  });
+
+  it('leaves out a folder that has no Flow Tower skill', () => {
+    const userHome = mkdtempSync(join(home, 'other-'));
+    mkdirSync(join(userHome, '.pi', 'agent', 'skills', 'something-else'), { recursive: true });
+    expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([]);
+  });
+
+  it('lists a folder shared by two targets once, under the first target', () => {
+    const userHome = mkdtempSync(join(home, 'shared-'));
+    const shared = join(userHome, '.agents', 'skills');
+    installSkills({ pkgRoot: PKG_ROOT, folder: shared });
+    writeFileSync(join(shared, 'flow-tower', 'SKILL.md'), 'edited');
+    expect(skillsBehind({ pkgRoot: PKG_ROOT, home: userHome })).toEqual([
+      { target: 'codex', folder: shared, changed: ['flow-tower'], missing: [] },
+    ]);
   });
 
   it('keeps the package text of a file in a sub-folder', () => {
