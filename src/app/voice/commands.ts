@@ -54,10 +54,10 @@ export interface VoiceContext { ws: Workspace; tower?: ResolvedTower; library?: 
  * keyword anywhere (`overview`, `view`, `mic-off`) would also fire on real questions like "what does
  * the overview show?", so they keep today's routing to the agent, as do the fuzzy name matches.
  */
-export const FIXED_KINDS = new Set<VoiceAction['kind']>(['close-file', 'close', 'back', 'its-file', 'step', 'scroll', 'hub', 'types', 'tour', 'space', 'trace']);
+export const FIXED_KINDS = new Set<VoiceAction['kind']>(['close-file', 'close', 'back', 'its-file', 'step', 'scroll', 'hub', 'types', 'tour', 'space', 'trace', 'enter']);
 
 /** The parser matched a whole fixed phrase: a command, so it must not be sent to the agent. */
-export const isFixed = (action: VoiceAction): boolean => action.kind === 'enter' ? action.node === undefined : FIXED_KINDS.has(action.kind);
+export const isFixed = (action: VoiceAction): boolean => FIXED_KINDS.has(action.kind) && !(action.kind === 'enter' && action.node !== undefined);
 
 /** Lowercase, no accents, no punctuation: "Più Livelli!" → "piu livelli". A single letter joined by a hyphen is one word: "e-book" → "ebook". */
 export const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\b([a-z])-(?=[a-z])/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -204,8 +204,7 @@ function subTowerFirst(rest: string) {
 const nameOf = (s: string) => s.split(' ').filter((w) => w && !STOP.has(w) && !ENTER_FILLER.has(w)).join(' ');
 
 const OPENING_AS_SHOW = /^(?:fammi vedere|vediamo|let me see) /;
-// A verb that moves, then a word that means inside: "portami dentro al writer" is a wish to enter.
-const MOVE_IN = /^(?:vai|andiamo|scendi|portami|go down|go|step|take me|bring me) (?:dentro|all interno|inside|into)(?: (.*))?$/;
+const MOVE_INTO = /^(?:vai|andiamo|scendi|portami|go down|go|step|take me|bring me) (?:dentro|all interno|inside|into)(?: (.*))?$/;
 const SELECTED_NODE = /^(?:this one|questo nodo|this node)$/;
 
 function enterRest(text: string): string | undefined {
@@ -213,7 +212,7 @@ function enterRest(text: string): string | undefined {
   const s = words.slice(Math.max(words.findIndex((w) => !LEAD.has(w)), 0)).join(' ');
   const enter = /^(?:dentro|(?:entra|entriamo|entrare|enter|go into|go inside|dive in|dive into)(?: (.*))?)$/.exec(s);
   if (enter) return enter[1] ?? '';
-  const move = MOVE_IN.exec(s);
+  const move = MOVE_INTO.exec(s);
   if (move) {
     const rest = move[1] ?? '';
     return SELECTED_NODE.test(rest) ? '' : rest;

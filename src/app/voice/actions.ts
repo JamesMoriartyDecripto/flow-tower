@@ -1,3 +1,4 @@
+import type { ResolvedNode, ResolvedTower, Workspace } from '../../core/types';
 import { towerPath } from '../graph';
 import { useHub } from '../hud/Hub';
 import { runTraceAction, type TraceAction } from '../trace/keys';
@@ -53,6 +54,23 @@ function runTrace(op: TraceOp): string {
   return traceCaption();
 }
 
+/**
+ * Selects a node of the tower on screen, then enters the sub-tower it holds: the store records the
+ * selected node as the one the sub-tower was entered from. The library closes whatever the node holds.
+ */
+function enterFromNode(node: ResolvedNode, tower: ResolvedTower | undefined, ws: Workspace): string {
+  const s = useStore.getState();
+  if (s.library) s.showLibrary(false);
+  s.select(node.key);
+  if (!node.tower) {
+    s.focusLayer(tower?.layers.findIndex((l) => l.nodes.includes(node)));
+    return `${node.label} has no sub-tower`;
+  }
+  if (!ws.towers[node.tower]) return `The sub-tower of ${node.label} did not load`;
+  s.enterTower(node.tower);
+  return ws.towers[node.tower].name;
+}
+
 /** Applies an action with the same store calls as the keyboard; returns what it did, for the widget. */
 export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
   if (!SPACE_KINDS.has(a.kind) && useTrace.getState().space !== 'tower') void useTrace.getState().goTo('tower');
@@ -106,16 +124,7 @@ export function execute(a: VoiceAction, { stop, tour }: ActionDeps): string {
       const key = a.node ?? s.selected;
       const node = findNode(tower, key);
       if (!node) return key ? NOT_UNDERSTOOD : 'Select a node, or name it';
-      if (!node.tower) {
-        s.select(node.key);
-        s.focusLayer(tower?.layers.findIndex((l) => l.nodes.includes(node)));
-        return `${node.label} has no sub-tower`;
-      }
-      if (s.library) s.showLibrary(false);
-      // Selecting first: enterTower records the selected node as the one this sub-tower was entered from.
-      s.select(node.key);
-      s.enterTower(node.tower);
-      return ws.towers[node.tower]?.name ?? 'Sub-tower';
+      return enterFromNode(node, tower, ws);
     }
     case 'close': s.openFile(undefined); s.select(undefined); return 'Closed';
     // Closing the file keeps the selection: the node stays on screen behind the now empty viewer.

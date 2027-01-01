@@ -71,6 +71,27 @@ describe('voice enter (#598)', () => {
     expect(useStore.getState().stack).toEqual([squad.id]);
     expect(useStore.getState().selected).toBe('intake.triage');
   });
+
+  it('closes the library when the named node has no sub-tower', () => {
+    reset();
+    useStore.setState({ library: true });
+    expect(execute({ kind: 'enter', node: 'intake.triage' }, deps)).toBe('Triage has no sub-tower');
+    expect(useStore.getState().library).toBe(false);
+    expect(useStore.getState().selected).toBe('intake.triage');
+  });
+
+  it('says the sub-tower did not load, selects the node and stays on the tower', () => {
+    const coder = squad.layers.flatMap((l) => l.nodes).find((n) => n.key === 'specialists.coder')!;
+    const towers = { ...ws.towers };
+    delete towers[coder.tower!];
+    reset();
+    useStore.setState({ workspace: { ...ws, towers }, library: true });
+    expect(execute({ kind: 'enter', node: 'specialists.coder' }, deps)).toBe('The sub-tower of Coder did not load');
+    expect(useStore.getState().stack).toEqual([squad.id]);
+    expect(useStore.getState().owners).toEqual([]);
+    expect(useStore.getState().selected).toBe('specialists.coder');
+    expect(useStore.getState().library).toBe(false);
+  });
 });
 
 describe('voice enter phrases (#598)', () => {

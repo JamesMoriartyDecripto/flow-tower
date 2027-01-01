@@ -293,6 +293,20 @@ describe('voice agent tools (#63)', () => {
     expect(useStore.getState().selected).toBeUndefined();
   });
 
+  it('refuses a sub-tower that did not load and leaves the stack and library alone (#598)', () => {
+    const { workspace } = useStore.getState();
+    const subTower = workspace!.towers[useStore.getState().stack[0]].layers.flatMap((l) => l.nodes).find((n) => n.key === 'specialists.coder')!.tower!;
+    const { [subTower]: _missing, ...towers } = workspace!.towers;
+    useStore.setState({ workspace: { ...workspace!, towers } });
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    useStore.getState().showLibrary(true);
+    const depth = useStore.getState().stack.length;
+    expect(call('navigate', { to: 'enter_sub_tower', node: 'coder' })).toEqual({ error: 'The sub-tower of Coder did not load.' });
+    expect(useStore.getState().stack.length).toBe(depth);
+    expect(useStore.getState().library).toBe(true);
+    useStore.setState({ workspace });
+  });
+
   it('says to name a node when none is named and none is selected (#598)', () => {
     useStore.getState().openProject(useStore.getState().stack[0]);
     useStore.getState().select(undefined);
