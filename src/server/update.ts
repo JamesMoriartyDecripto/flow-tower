@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { env } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { shellPath } from '../../bin/cli-name.js';
@@ -20,17 +20,40 @@ const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const updateCommand = (root: string): string => `cd ${shellPath(root)} && git pull && npm install`;
 const GLOBAL_UPDATE = 'npm install -g flow-tower@latest';
 
+export type UpdateKind = 'clone' | 'npx' | 'project' | 'global' | 'unknown';
+
+export interface UpdatePlan {
+  kind: UpdateKind;
+  /** The text printed for this copy: absent when Flow Tower cannot tell how it was installed. */
+  shown?: string;
+  /** The command the package root runs: present only for a checkout (pulls) and a global install (reinstalls). */
+  run?: string;
+}
+
+const LOCK_ADDS: [lock: string, add: string][] = [
+  ['pnpm-lock.yaml', 'pnpm add'],
+  ['yarn.lock', 'yarn add'],
+  ['bun.lock', 'bun add'],
+  ['bun.lockb', 'bun add'],
+];
+const BEFORE_NODE_MODULES = /^(.*?)[\\/]node_modules(?:[\\/]|$)/;
+
 /**
- * How a copy at `root` updates: `shown` is the text printed for it; `run` is the command the package root runs,
- * present only when this copy can update itself (a checkout pulls, a global install reinstalls).
+ * How a copy at `root` updates. The folder that holds its first node_modules is the project when it has a
+ * package.json; a global install sits in npm's prefix, beside npm's own flow-tower command.
  */
-export function updatePlan(root: string): { shown: string; run?: string } {
-  if (existsSync(join(root, '.git'))) return { shown: updateCommand(root), run: 'git pull && npm install' };
-  if (isNpxCopy(root)) return { shown: 'npx flow-tower@latest' };
-  const modules = dirname(root);
-  if (basename(modules) !== 'node_modules') return { shown: 'npm install flow-tower@latest' };
-  if (!existsSync(join(dirname(modules), 'package.json'))) return { shown: GLOBAL_UPDATE, run: GLOBAL_UPDATE };
-  return { shown: `cd ${shellPath(dirname(modules))} && npm install flow-tower@latest` };
+export function updatePlan(root: string): UpdatePlan {
+  if (existsSync(join(root, '.git'))) return { kind: 'clone', shown: updateCommand(root), run: 'git pull && npm install' };
+  if (isNpxCopy(root)) return { kind: 'npx', shown: 'npx flow-tower@latest' };
+  const folder = BEFORE_NODE_MODULES.exec(root)?.[1];
+  if (folder === undefined) return { kind: 'unknown' };
+  if (existsSync(join(folder, 'package.json'))) {
+    const add = LOCK_ADDS.find(([lock]) => existsSync(join(folder, lock)))?.[1] ?? 'npm install';
+    return { kind: 'project', shown: `cd ${shellPath(folder)} && ${add} flow-tower@latest` };
+  }
+  const npmCommand = existsSync(join(folder, '..', 'bin', 'flow-tower')) || existsSync(join(folder, 'flow-tower.cmd'));
+  if (root === join(folder, 'node_modules', 'flow-tower') && npmCommand) return { kind: 'global', shown: GLOBAL_UPDATE, run: GLOBAL_UPDATE };
+  return { kind: 'unknown' };
 }
 
 /**

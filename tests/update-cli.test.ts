@@ -33,9 +33,17 @@ function cliAt(dir: string): string {
   return `node ${join(dir, 'bin', 'flow-tower.js')}`;
 }
 
-/** A folder that looks like a global install: its node_modules has no package.json beside it. */
+/** A folder that looks like a global install: npm's flow-tower command sits in the prefix's bin beside lib. */
 function globalCopy(): string {
   const dir = join(root, 'lib', 'node_modules', 'flow-tower');
+  mkdirSync(dir, { recursive: true });
+  mkdirSync(join(root, 'bin'), { recursive: true });
+  writeFileSync(join(root, 'bin', 'flow-tower'), '');
+  return dir;
+}
+
+function unknownCopy(): string {
+  const dir = join(root, 'unknown-prefix', 'lib', 'node_modules', 'flow-tower');
   mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -190,6 +198,16 @@ describe('flow-tower update: asking before it runs', () => {
     expect(asked).toEqual([]);
     expect(ran).toEqual([]);
     expect(printed.at(-1)).toBe(`update: cd ${join(root, 'my-app')} && npm install flow-tower@latest`);
+  });
+
+  it('never asks and never runs in an unknown copy, and exits 3 with the package manager line', async () => {
+    const dir = unknownCopy();
+    const { io, ran, asked, printed } = fakeIo({ answer: 'yes' });
+    expect(await runUpdate(RELEASE, dir, io)).toBe(3);
+    expect(asked).toEqual([]);
+    expect(ran).toEqual([]);
+    expect(printed.at(-1)).toBe('update: with the package manager that installed this copy, such as pnpm add -g flow-tower@latest');
+    expect(updateJson(RELEASE, dir)).not.toHaveProperty('command');
   });
 
   it('never asks and never runs in an npx copy, and exits 3', async () => {

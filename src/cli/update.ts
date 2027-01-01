@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { dirname, join } from 'node:path';
@@ -10,6 +10,8 @@ import { checkForUpdate, updatePlan, type UpdateInfo } from '../server/update.ts
 import { isMainModule } from './main-module.ts';
 
 const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const UNKNOWN_UPDATE = 'with the package manager that installed this copy, such as pnpm add -g flow-tower@latest';
 
 const ERROR_LINES: Record<NonNullable<UpdateInfo['error']>, string> = {
   offline: 'could not reach GitHub: check the network and try again',
@@ -26,7 +28,7 @@ export function updateReport(info: UpdateInfo, root: string): { exit: number; li
       `installed: ${info.current}`,
       `new: ${info.latest}`,
       `release: ${info.url}`,
-      `update: ${updatePlan(root).shown}`,
+      `update: ${updatePlan(root).shown ?? UNKNOWN_UPDATE}`,
     ],
   };
 }
@@ -116,9 +118,9 @@ export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): P
     await printSkillsBehind(io, cliName({ checkout: root }));
     return 0;
   }
-  const { run } = updatePlan(root);
+  const { kind, run } = updatePlan(root);
   if (report.exit !== 3 || !io.interactive || !run) return report.exit;
-  if (existsSync(join(root, '.git'))) {
+  if (kind === 'clone') {
     const status = io.gitOutput(root, ['status', '--porcelain']);
     const branch = io.gitOutput(root, ['rev-parse', '--abbrev-ref', 'HEAD']);
     const failure = status.error ?? branch.error;
