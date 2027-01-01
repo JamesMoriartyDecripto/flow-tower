@@ -211,6 +211,14 @@ describe('readHermesSession', () => {
     expect(log.turns[0].totals).toEqual({ cost: 0.01 });
   });
 
+  it('gives no token figures for a one-turn session with a null token column', () => {
+    const log = readHermesSession(session({ input_tokens: null, output_tokens: 7, actual_cost_usd: 0.01 }), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Hi' }),
+      message({ id: 2, role: 'assistant', timestamp: 2, finish_reason: 'stop', content: 'Hello' }),
+    ]);
+    expect(log.turns[0].totals).toEqual({ cost: 0.01 });
+  });
+
   it('keeps the three token figures of a one-turn session with only output tokens', () => {
     const log = readHermesSession(session({ output_tokens: 7 }), [
       message({ id: 1, role: 'user', timestamp: 1, content: 'Hi' }),

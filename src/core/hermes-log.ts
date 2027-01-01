@@ -8,10 +8,10 @@ export interface HermesSession {
   parent_session_id: string | null;
   title: string | null;
   cwd: string | null;
-  input_tokens: number;
-  output_tokens: number;
-  cache_read_tokens: number;
-  cache_write_tokens: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
   actual_cost_usd: number | null;
   started_at: number;
 }
@@ -175,6 +175,9 @@ function toolOf(call: ToolCall, results: Map<string, Result>): SessionTool {
 function totalsOf(session: HermesSession): NonNullable<SessionTurn['totals']> {
   const cost = session.actual_cost_usd;
   const costPart = typeof cost === 'number' && cost > 0 ? { cost } : {};
+  if (session.input_tokens === null || session.output_tokens === null || session.cache_read_tokens === null || session.cache_write_tokens === null) {
+    return costPart;
+  }
   const tokens = session.input_tokens + session.output_tokens + session.cache_read_tokens + session.cache_write_tokens;
   if (!tokens) return costPart;
   return {

@@ -24,7 +24,7 @@ export function piSubagents(file: string, readText: (path: string) => string): S
     const parentPath = str(first?.parentSession);
     const at = first === undefined ? undefined : timeOf(first);
     if (first?.type !== 'session' || parentPath === undefined) return [];
-    const parent = files.find((f) => isSameFile(f.path, parentPath));
+    const parent = parentFile(files, parentPath);
     const known = new Set((parent?.lines ?? []).flatMap((line) => str(line.id) ?? []));
     const log = readPiLog(subagent.text, known);
     return [{ id: str(first.id) ?? '', type: 'subagent', description: log.title, parent: parentOf(parent, main, at), log }];
@@ -39,9 +39,11 @@ function jsonlBelow(folder: string): string[] {
     .sort();
 }
 
-function isSameFile(path: string, parentPath: string): boolean {
-  if (resolve(path) === resolve(parentPath)) return true;
-  return basename(path) === basename(parentPath) && basename(dirname(path)) === basename(dirname(parentPath));
+function parentFile(files: PiFile[], parentPath: string): PiFile | undefined {
+  const exact = files.find((f) => resolve(f.path) === resolve(parentPath));
+  if (exact !== undefined) return exact;
+  const named = files.filter((f) => basename(f.path) === basename(parentPath) && basename(dirname(f.path)) === basename(dirname(parentPath)));
+  return named.length === 1 ? named[0] : undefined;
 }
 
 function parentOf(parent: PiFile | undefined, main: PiFile, at: number | undefined): Subagent['parent'] {

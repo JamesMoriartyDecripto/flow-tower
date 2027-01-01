@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { importSqlite } from '../src/server/history/db';
 import { NOW, at, lines, recordHelpers, storedJob } from './fixtures/record-cli';
@@ -147,6 +147,73 @@ describe('record codex, pi and hermes (#588)', () => {
     ]));
     const prompts = events.filter((e: { kind: string }) => e.kind === 'input').map((e: { input: string }) => e.input).sort();
     expect(prompts).toEqual(['Check the parser', 'Check the tests', 'Fix the parser']);
+  });
+
+  it('ties a subagent started by the second of two same-named subagents to that one, not the first', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const main = join(dir, 'lead.jsonl');
+    const a = join(dir, 'lead', 'run-1', 'run-0', 'session.jsonl');
+    const b = join(dir, 'lead', 'run-2', 'run-0', 'session.jsonl');
+    const c = join(dir, 'lead', 'run-3', 'run-0', 'session.jsonl');
+    writePi(main, [
+      { type: 'session', id: 'pi-lead', timestamp: at(0), cwd: '/work/app' },
+      { type: 'message', id: 'm1', timestamp: at(0), message: { role: 'user', content: 'Fix the parser' } },
+      { type: 'message', id: 'm2', timestamp: at(1), message: { role: 'assistant', model: 'model-a', responseId: 'resp_1', stopReason: 'stop', content: [{ type: 'text', text: 'Delegating' }] } },
+    ]);
+    writePi(a, [
+      { type: 'session', id: 'pi-a', timestamp: at(1.1), cwd: '/work/app', parentSession: main },
+      { type: 'message', id: 'a1', timestamp: at(1.2), message: { role: 'user', content: 'Check A' } },
+    ]);
+    writePi(b, [
+      { type: 'session', id: 'pi-b', timestamp: at(1.3), cwd: '/work/app', parentSession: main },
+      { type: 'message', id: 'b1', timestamp: at(1.4), message: { role: 'user', content: 'Check B' } },
+    ]);
+    writePi(c, [
+      { type: 'session', id: 'pi-c', timestamp: at(1.5), cwd: '/work/app', parentSession: b },
+      { type: 'message', id: 'c1', timestamp: at(1.6), message: { role: 'user', content: 'Check C' } },
+    ]);
+    const r = flow(home, ['pi', main, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(0);
+    const { runs } = await storedJob(home, 'pi-lead', 'app', 'pi');
+    expect(runs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'pi-lead/pi-a/1', parent_id: 'pi-lead/main/1' }),
+      expect.objectContaining({ id: 'pi-lead/pi-b/1', parent_id: 'pi-lead/main/1' }),
+      expect.objectContaining({ id: 'pi-lead/pi-c/1', parent_id: 'pi-lead/pi-b/1' }),
+    ]));
+  });
+
+  it('gives no parent to a subagent whose parent path moved and whose parent name fits two files', { timeout: 30_000 }, async () => {
+    const { home, dir } = caseFolders();
+    const moved = join('/elsewhere', basename(dir));
+    const main = join(dir, 'lead.jsonl');
+    const a = join(dir, 'lead', 'run-1', 'run-0', 'session.jsonl');
+    const b = join(dir, 'lead', 'run-2', 'run-0', 'session.jsonl');
+    const c = join(dir, 'lead', 'run-3', 'run-0', 'session.jsonl');
+    writePi(main, [
+      { type: 'session', id: 'pi-lead', timestamp: at(0), cwd: '/work/app' },
+      { type: 'message', id: 'm1', timestamp: at(0), message: { role: 'user', content: 'Fix the parser' } },
+      { type: 'message', id: 'm2', timestamp: at(1), message: { role: 'assistant', model: 'model-a', responseId: 'resp_1', stopReason: 'stop', content: [{ type: 'text', text: 'Delegating' }] } },
+    ]);
+    writePi(a, [
+      { type: 'session', id: 'pi-a', timestamp: at(1.1), cwd: '/work/app', parentSession: join(moved, 'lead.jsonl') },
+      { type: 'message', id: 'a1', timestamp: at(1.2), message: { role: 'user', content: 'Check A' } },
+    ]);
+    writePi(b, [
+      { type: 'session', id: 'pi-b', timestamp: at(1.3), cwd: '/work/app', parentSession: join(moved, 'lead.jsonl') },
+      { type: 'message', id: 'b1', timestamp: at(1.4), message: { role: 'user', content: 'Check B' } },
+    ]);
+    writePi(c, [
+      { type: 'session', id: 'pi-c', timestamp: at(1.5), cwd: '/work/app', parentSession: join(moved, 'lead', 'run-1', 'run-0', 'session.jsonl') },
+      { type: 'message', id: 'c1', timestamp: at(1.6), message: { role: 'user', content: 'Check C' } },
+    ]);
+    const r = flow(home, ['pi', main, '--tower', join(dir, 'towers', 'reviewed.tower.yaml')]);
+    expect(r.status).toBe(0);
+    const { runs } = await storedJob(home, 'pi-lead', 'app', 'pi');
+    expect(runs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'pi-lead/pi-a/1', parent_id: 'pi-lead/main/1' }),
+      expect.objectContaining({ id: 'pi-lead/pi-b/1', parent_id: 'pi-lead/main/1' }),
+    ]));
+    expect(runs.find((run: { id: string }) => run.id === 'pi-lead/pi-c/1')?.parent_id ?? null).toBeNull();
   });
 
   it('records a Codex session with the subagents it started, one on the day after, each under its parent', { timeout: 30_000 }, async () => {
