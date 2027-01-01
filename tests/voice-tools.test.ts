@@ -266,6 +266,71 @@ describe('voice agent tools (#63)', () => {
     }, 20));
   });
 
+  it('enters the sub-tower of a named node, the selected one, or refuses (#598)', () => {
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    const top = useStore.getState().stack.length;
+    // A named node with a sub-tower is shown and entered, and the answer names that tower.
+    const named = call('navigate', { to: 'enter_sub_tower', node: 'run' });
+    expect(named).toEqual({ done: 'enter_sub_tower', tower: 'Runner loop' });
+    expect(useStore.getState().stack.length).toBe(top + 1);
+    expect(useStore.getState().stack.at(-1)).toBe('towers/runner-loop.tower.yaml');
+    expect(useStore.getState().selected).toBeUndefined();
+    // The selected node is entered when no node is named.
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    call('select_node', { node: 'run' });
+    expect(call('navigate', { to: 'enter_sub_tower' })).toEqual({ done: 'enter_sub_tower', tower: 'Runner loop' });
+    // A node with no sub-tower is refused and the stack is untouched.
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    const depth = useStore.getState().stack.length;
+    expect(call('navigate', { to: 'enter_sub_tower', node: 'triage' }).error).toBe('Triage has no sub-tower.');
+    expect(useStore.getState().stack.length).toBe(depth);
+    // A name that is nobody's is refused.
+    expect(call('navigate', { to: 'enter_sub_tower', node: 'pizza' }).error).toMatch(/pizza/);
+    expect(useStore.getState().stack.length).toBe(depth);
+    // With another destination, a node name changes nothing.
+    call('navigate', { to: 'overview', node: 'run' });
+    expect(useStore.getState().stack.length).toBe(depth);
+    expect(useStore.getState().selected).toBeUndefined();
+  });
+
+  it('refuses a sub-tower that did not load and leaves the stack and library alone (#598)', () => {
+    const { workspace } = useStore.getState();
+    const subTower = workspace!.towers[useStore.getState().stack[0]].layers.flatMap((l) => l.nodes).find((n) => n.key === 'specialists.coder')!.tower!;
+    const { [subTower]: _missing, ...towers } = workspace!.towers;
+    useStore.setState({ workspace: { ...workspace!, towers } });
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    useStore.getState().showLibrary(true);
+    const depth = useStore.getState().stack.length;
+    expect(call('navigate', { to: 'enter_sub_tower', node: 'coder' })).toEqual({ error: 'The sub-tower of Coder did not load.' });
+    expect(useStore.getState().stack.length).toBe(depth);
+    expect(useStore.getState().library).toBe(true);
+    useStore.setState({ workspace });
+  });
+
+  it('refuses a node of a tower the library cannot reach, and moves nothing (#598)', () => {
+    const { workspace } = useStore.getState();
+    const squad = workspace!.towers[workspace!.projects[0]];
+    // A tower nothing in the library links to, holding a node that does have a sub-tower.
+    const coder = squad.layers.flatMap((l) => l.nodes).find((n) => n.key === 'specialists.coder')!;
+    const orphan = { ...squad, id: 'orphan.tower.yaml', name: 'Orphan', layers: [{ ...squad.layers[0], nodes: [{ ...coder, key: 'o.lone', label: 'Lone' }] }] };
+    useStore.setState({ workspace: { ...workspace!, towers: { ...workspace!.towers, [orphan.id]: orphan } } });
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    useStore.getState().select(undefined);
+    const depth = useStore.getState().stack.length;
+    expect(call('navigate', { to: 'enter_sub_tower', node: 'lone' })).toEqual({ error: 'Orphan is not reachable from the library.' });
+    expect(useStore.getState().stack.length).toBe(depth);
+    expect(useStore.getState().selected).toBeUndefined();
+    useStore.setState({ workspace });
+  });
+
+  it('says to name a node when none is named and none is selected (#598)', () => {
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    useStore.getState().select(undefined);
+    const depth = useStore.getState().stack.length;
+    expect(call('navigate', { to: 'enter_sub_tower' })).toEqual({ error: 'No node is selected: name one.' });
+    expect(useStore.getState().stack.length).toBe(depth);
+  });
+
   it('scrolls the open file by dispatching the viewer event (#145b)', () => {
     const seen: string[] = [];
     window.addEventListener('flow-tower:viewer-scroll', (e) => seen.push((e as CustomEvent<string>).detail));

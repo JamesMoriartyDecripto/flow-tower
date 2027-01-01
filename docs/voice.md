@@ -14,6 +14,8 @@ Press **V** or the **MIC** button (top bar or library header) and say where to g
 | "livello 3", "il terzo livello", "ultimo livello" | "layer 3", "third layer", "last layer" | Focus a layer by number |
 | "livello memoria" | "memory layer" | Focus a layer by name |
 | "vai al nodo triage", "agente reviewer" | "node triage", "agent reviewer" | Select a node or an agent |
+| "entra nella sottotorre di questo nodo", "entra" | "enter the sub-tower of this node", "enter" | Go into the sub-tower of the selected node |
+| "entra nella sottotorre del nodo ebook", "entra nel nodo ebook" | "enter the sub-tower of ebook", "enter the ebook node" | Find the node and go into its sub-tower |
 | "vista mappa", "vista torre" | "map view", "tower view" | Switch view |
 | "panoramica" | "overview" | The whole tower |
 | "panoramica guidata", "spiegami la torre" | "guided tour", "walk me through the tower" | A spoken tour of the tower, layer by layer ([below](#guided-tour)) |
@@ -28,7 +30,7 @@ Press **V** or the **MIC** button (top bar or library header) and say where to g
 | "mostra solo gli agenti", "mostra tutto" | "show only agents", "show everything" | Show only the named node types (Italian: agente, strumento, modello, decisione, umano, guardia, hook, ingresso, uscita, memoria, processo; English: agent, tool, model, decision, human, guard, hook, entry, output, memory, process), or every type again |
 | "spegni il microfono" | "stop listening" | Microphone off |
 
-A name alone works too ("triage"). Names come from what is on screen: projects, layers, nodes and agents. They match loosely, so a misheard word still finds its target. When a name fits several things, the caption numbers them: say "il primo" or "two" to pick. "Entra" / "enter" opens the selected node's sub-tower, "chiudi" / "close" closes the panel. Listening stops by itself after 2 minutes without a command.
+A name alone works too ("triage"). Names come from what is on screen: projects, layers, nodes and agents. They match loosely, so a misheard word still finds its target. When a name fits several things, the caption numbers them: say "il primo" or "two" to pick. To enter a node with no sub-tower selects it, and the caption says it has none; "indietro" / "back" comes out again. "Chiudi" / "close" closes the panel. Listening stops by itself after 2 minutes without a command.
 
 "apri il suo file" / "open its file", "il prossimo" / "next", "il precedente" / "previous", "file successivo" / "next file", the scroll, hub and "mostra solo …" / "show only …" phrases are whole fixed phrases: they are handled by the local parser even when the voice agent is on, so "chiudi il file" closes the viewer, "il prossimo" steps through files, lists or layer nodes, and "mostra solo gli agenti" filters without a model call.
 

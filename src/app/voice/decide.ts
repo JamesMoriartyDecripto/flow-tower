@@ -1,6 +1,6 @@
 import type { ResolvedTower } from '../../core/types';
 import type { TraceJob } from '../../core/trace';
-import { MAX_HEARD, MAX_LAST, MAX_TARGETS, targetsOf, type Decision, type DecisionSpace } from '../../core/voice-intents';
+import { MAX_HEARD, MAX_LAST, MAX_TARGETS, NO_TARGET, targetsOf, type Decision, type DecisionSpace } from '../../core/voice-intents';
 import { traceTargetsOf, type JobNames } from '../../core/voice-trace-intents';
 import { nodeTypeOf, norm, type VoiceAction } from './commands';
 import type { TraceVoice } from './trace-commands';
@@ -75,6 +75,11 @@ export function toAction(d: Decision, text: string, tower: ResolvedTower): Voice
     case 'open_node_file': {
       const target = targetAction(d.target, tower);
       return target?.kind === 'node' ? { kind: 'its-file', index: 0, node: target.key } : { kind: 'its-file', index: 0 };
+    }
+    case 'enter_sub_tower': {
+      if (d.target === NO_TARGET) return { kind: 'enter' };
+      const target = targetAction(d.target, tower);
+      return target?.kind === 'node' ? { kind: 'enter', node: target.key } : undefined;
     }
     case 'close_file': return { kind: 'close-file' };
     case 'next': return { kind: 'step', dir: 1, what: 'auto' };
