@@ -20,11 +20,6 @@ export function numberFindings(review, security) {
   return out;
 }
 
-export const REPEAT_RULE = 'Raise one of them again only with evidence the earlier one did not have, and say in why what is new.';
-
-// The file of a finding without its line: "src/a.ts:12" and "src/a.ts:~40" name the same file.
-export const stripLine = (file) => String(file).replace(/:~?\d+(?:-\d+)?$/, '');
-
 export function droppedList(dropped) {
   if (!dropped.length) return '';
   const lines = dropped.map((d) => stripFence(`- \`${d.file}\`: ${d.what} Dropped because: ${d.reason}`).replace(/\r?\n|\r/g, ' '));
@@ -179,7 +174,7 @@ const insideRepo = (p) => p !== '' && !p.startsWith('/') && !p.startsWith('~') &
 // The finding files without their line suffix, then the supporting files, each once. Only findings inside the repository
 // count, so this is every path the Files line will name; the core checks these on disk before any task is written.
 // The "~" form (file:~200, an approximate line) is stripped too, or the Files line would name a path that does not exist.
-const fileOf = (f) => stripLine(f.file);
+const fileOf = (f) => String(f.file).replace(/:~?\d+(?:-\d+)?$/, '');
 /**
  * @param {object[]} allKept
  * @param {string[]} [supportingFiles]

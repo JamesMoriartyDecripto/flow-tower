@@ -5,7 +5,6 @@ import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { issueOf, projectOf } from './ledger.mjs';
-import { stripLine } from './runner-judge.mjs';
 import { openStore } from './trace-store.mjs';
 import { SOURCE, tracePath, tracingOn } from './trace.mjs';
 
@@ -30,28 +29,6 @@ function git(repo, args) {
 export function openObjections(events) {
   const decided = new Set(events.filter((e) => e.kind === 'decision').map((e) => e.name));
   return events.filter((e) => e.kind === 'finding' && !decided.has(e.id));
-}
-
-/**
- * The medium and low findings whose last decision is dropped, as { file, what, reason } in the order they were written.
- * Findings with the same file (without its line) and the same quote count once, the last one written.
- */
-export function droppedObjections(events) {
-  const decisions = new Map();
-  for (const e of events) if (e.kind === 'decision') decisions.set(e.name, e);
-  const picked = new Map();
-  for (const f of events) {
-    if (f.kind !== 'finding') continue;
-    const decision = decisions.get(f.id);
-    if (decision?.status !== 'dropped') continue;
-    const severity = f.data?.severity;
-    if (severity !== 'medium' && severity !== 'low') continue;
-    const quote = f.data?.quote;
-    const key = quote ? `${stripLine(f.name)}\u0000${quote}` : {};
-    picked.delete(key);
-    picked.set(key, { file: f.name, what: f.data.what, reason: decision.data?.reason });
-  }
-  return [...picked.values()];
 }
 
 const oneLine = (text) => (text == null ? '-' : String(text).replace(/\p{Cc}/gu, ' ').slice(0, TEXT_MAX));
