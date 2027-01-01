@@ -88,9 +88,12 @@ export const TS_COMMANDS = [
       ...(typedPort(process.argv) ? ['--port', values.port] : []),
     ],
   },
-  // `--json` is one of this parser's own options, so it is stripped from the positionals: append it back.
-  // `--check` is only a flag here: the command always checks, so it needs no re-append.
-  { name: 'update', script: 'update.ts', extra: (values) => (values.json ? ['--json'] : []) },
+  // `--json` and `--check` are this parser's own options (UPDATE_OPTIONS), so they are stripped from the positionals: append them back.
+  {
+    name: 'update',
+    script: 'update.ts',
+    extra: (values) => [...(values.check ? ['--check'] : []), ...(values.json ? ['--json'] : [])],
+  },
   // `--check <command>` is stripped from the positionals by parseArgs, so it goes back with its exact value.
   // `--force` is also a parseArgs option (boolean) and is stripped, so it is appended too.
   {

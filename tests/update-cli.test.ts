@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { runUpdate, updateJson, updateReport, type UpdateIo } from '../src/cli/update.ts';
+import { TS_COMMANDS } from '../bin/commands.js';
+import { loadSkillsBehind, runUpdate, updateJson, updateReport, type UpdateIo } from '../src/cli/update.ts';
 import { cleanEnv } from './fixtures/clean-env';
 
 const CLI = resolve('bin/flow-tower.js');
@@ -27,6 +28,18 @@ function projectCopy(): string {
   return join(project, 'node_modules', 'flow-tower');
 }
 
+/** The node form of the CLI for a copy at `dir`, which is not on PATH: the form the hints print there. */
+function cliAt(dir: string): string {
+  return `node ${join(dir, 'bin', 'flow-tower.js')}`;
+}
+
+/** A folder that looks like a global install: its node_modules has no package.json beside it. */
+function globalCopy(): string {
+  const dir = join(root, 'lib', 'node_modules', 'flow-tower');
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 describe('flow-tower update: the report', () => {
   it('says up to date and exits 0 when the running version is the newest', () => {
     const r = updateReport({ current: '1.0.0', newer: false }, root);
@@ -47,9 +60,7 @@ describe('flow-tower update: the report', () => {
   });
 
   it('names the global reinstall for a global install', () => {
-    const global = join(root, 'lib', 'node_modules', 'flow-tower');
-    mkdirSync(global, { recursive: true });
-    expect(updateReport(RELEASE, global).lines.at(-1)).toBe('update: npm install -g flow-tower@latest');
+    expect(updateReport(RELEASE, globalCopy()).lines.at(-1)).toBe('update: npm install -g flow-tower@latest');
   });
 
   it('names npx for an npx copy, which has no command of its own', () => {
@@ -58,8 +69,8 @@ describe('flow-tower update: the report', () => {
     expect(updateReport(RELEASE, npx).lines.at(-1)).toBe('update: npx flow-tower@latest');
   });
 
-  it('names the project install for a copy inside a project', () => {
-    expect(updateReport(RELEASE, projectCopy()).lines.at(-1)).toBe('update: npm install flow-tower@latest');
+  it('names the project install in that project for a copy inside a project', () => {
+    expect(updateReport(RELEASE, projectCopy()).lines.at(-1)).toBe(`update: cd ${join(root, 'my-app')} && npm install flow-tower@latest`);
   });
 
   it('exits 2 with the network line when the check could not reach GitHub, never "up to date"', () => {
@@ -80,14 +91,31 @@ describe('flow-tower update: --json', () => {
       latest: 'v1.1.0',
       newer: true,
       url: 'https://example.test/releases/v1.1.0',
-      command: 'npm install flow-tower@latest',
+      command: `cd ${join(root, 'my-app')} && npm install flow-tower@latest`,
     });
   });
 
   it('carries the error and leaves out latest and url when the check failed', () => {
-    expect(updateJson({ current: '1.0.0', newer: false, error: 'offline' }, projectCopy())).toEqual({
-      current: '1.0.0', newer: false, command: 'npm install flow-tower@latest', error: 'offline',
+    expect(updateJson({ current: '1.0.0', newer: false, error: 'offline' }, globalCopy())).toEqual({
+      current: '1.0.0', newer: false, command: 'npm install -g flow-tower@latest', error: 'offline',
     });
+  });
+
+  it('carries the skills behind when there are some', () => {
+    const skills = [{ target: 'codex', folder: '/home/u/.agents/skills', changed: [], missing: ['flow-tower-squad'] }];
+    expect(updateJson({ current: '1.0.0', newer: false }, globalCopy(), skills)).toEqual({
+      current: '1.0.0', newer: false, command: 'npm install -g flow-tower@latest', skills,
+    });
+  });
+
+  it('leaves out skills when none are behind', () => {
+    expect(updateJson({ current: '1.0.0', newer: false }, globalCopy(), [])).not.toHaveProperty('skills');
+  });
+
+  it('gives the update entry of the table --check and --json back to the script', () => {
+    const entry = TS_COMMANDS.find((c) => c.name === 'update');
+    expect(entry?.extra({ check: true, json: true })).toEqual(['--check', '--json']);
+    expect(entry?.extra({ check: false, json: false })).toEqual([]);
   });
 });
 
@@ -95,17 +123,18 @@ describe('flow-tower update: --json', () => {
 function fakeIo(over: Partial<UpdateIo> & { answer?: string | undefined; version?: string; code?: number; status?: string; branch?: string } = {}) {
   const printed: string[] = [];
   const ran: string[] = [];
+  const asked: string[] = [];
   const io: UpdateIo = {
     interactive: true,
     skillsBehind: async () => [],
     print: (line) => printed.push(line),
-    ask: async () => over.answer,
+    ask: async (question) => { asked.push(question); return over.answer; },
     gitOutput: (_cwd, args) => (args[0] === 'status' ? (over.status ?? '') : `${over.branch ?? 'main'}\n`),
     run: (command) => { ran.push(command); return over.code ?? 0; },
     readVersion: () => over.version ?? '1.1.0',
     ...over,
   };
-  return { io, printed, ran };
+  return { io, printed, ran, asked };
 }
 
 describe('flow-tower update: asking before it runs', () => {
@@ -115,43 +144,60 @@ describe('flow-tower update: asking before it runs', () => {
     return dir;
   };
 
-  it('runs the shown command on yes, then reports the new version and the two follow-up lines', async () => {
-    const dir = projectCopy();
+  it('runs the shown command on yes, then reports the new version and the follow-up lines', async () => {
+    const dir = globalCopy();
     const { io, printed, ran } = fakeIo({ answer: 'yes', version: '1.1.0' });
     expect(await runUpdate(RELEASE, dir, io)).toBe(0);
-    expect(ran).toEqual(['npm install flow-tower@latest']);
+    expect(ran).toEqual(['npm install -g flow-tower@latest']);
+    const cli = cliAt(dir);
     expect(printed.slice(-3)).toEqual([
       'updated 1.0.0 -> 1.1.0',
-      'restart the open servers (flow-tower ps lists them)',
-      'flow-tower squad init <project> --force in the projects that have the squad',
+      `restart the open servers (${cli} ps lists them)`,
+      `${cli} squad init <project> --force in the projects that have the squad`,
     ]);
   });
 
   it('accepts y in any case', async () => {
     const { io, ran } = fakeIo({ answer: 'Y' });
-    expect(await runUpdate(RELEASE, plain(), io)).toBe(0);
+    expect(await runUpdate(RELEASE, globalCopy(), io)).toBe(0);
     expect(ran).toHaveLength(1);
   });
 
   it('changes nothing and exits 3 on no', async () => {
     const { io, ran } = fakeIo({ answer: 'no' });
-    expect(await runUpdate(RELEASE, plain(), io)).toBe(3);
+    expect(await runUpdate(RELEASE, globalCopy(), io)).toBe(3);
     expect(ran).toEqual([]);
   });
 
   it('changes nothing and exits 3 at end of input', async () => {
     const { io, ran } = fakeIo({ answer: undefined });
-    expect(await runUpdate(RELEASE, plain(), io)).toBe(3);
+    expect(await runUpdate(RELEASE, globalCopy(), io)).toBe(3);
     expect(ran).toEqual([]);
   });
 
   it('does not ask without a terminal, and exits 3', async () => {
     const { io, ran, printed } = fakeIo({ interactive: false });
-    expect(await runUpdate(RELEASE, plain(), io)).toBe(3);
+    expect(await runUpdate(RELEASE, globalCopy(), io)).toBe(3);
     expect(ran).toEqual([]);
-    expect(printed.at(-1)).toBe('update: npm install flow-tower@latest');
+    expect(printed.at(-1)).toBe('update: npm install -g flow-tower@latest');
   });
 
+  it('never asks and never runs in a project copy, and exits 3', async () => {
+    const { io, ran, asked, printed } = fakeIo({ answer: 'yes' });
+    expect(await runUpdate(RELEASE, projectCopy(), io)).toBe(3);
+    expect(asked).toEqual([]);
+    expect(ran).toEqual([]);
+    expect(printed.at(-1)).toBe(`update: cd ${join(root, 'my-app')} && npm install flow-tower@latest`);
+  });
+
+  it('never asks and never runs in an npx copy, and exits 3', async () => {
+    const npx = join(root, '_npx', '456', 'node_modules', 'flow-tower');
+    mkdirSync(npx, { recursive: true });
+    const { io, ran, asked } = fakeIo({ answer: 'yes' });
+    expect(await runUpdate(RELEASE, npx, io)).toBe(3);
+    expect(asked).toEqual([]);
+    expect(ran).toEqual([]);
+  });
 
   it('refuses a clone with uncommitted changes before asking, exit 1', async () => {
     const clone = join(root, 'dirty-clone');
@@ -171,24 +217,24 @@ describe('flow-tower update: asking before it runs', () => {
     expect(ran).toEqual([]);
   });
 
-  it('names the skill folders that are behind after an update, with the install command', async () => {
+  it('names the skill folders that differ from this version after an update, with the install command', async () => {
     const behind = [{ target: 'claude', folder: '/home/u/.claude/skills', changed: ['flow-tower'], missing: ['flow-tower-trace'] }];
     const { io, printed } = fakeIo({ answer: 'yes', version: '1.1.0', skillsBehind: async () => behind });
-    expect(await runUpdate(RELEASE, projectCopy(), io)).toBe(0);
+    expect(await runUpdate(RELEASE, globalCopy(), io)).toBe(0);
     expect(printed.slice(-2)).toEqual([
-      'skills behind in /home/u/.claude/skills: flow-tower, flow-tower-trace',
-      '  flow-tower install-skill --target claude replaces those files, edits included',
+      'installed skills that differ from this version, in /home/u/.claude/skills: flow-tower, flow-tower-trace',
+      `  ${cliAt(globalCopy())} install-skill --target claude replaces those files, edits included`,
     ]);
   });
 
-  it('names the skill folders that are behind when already up to date, exit 0', async () => {
+  it('names the skill folders that differ when already up to date, exit 0', async () => {
     const behind = [{ target: 'codex', folder: '/home/u/.agents/skills', changed: [], missing: ['flow-tower-squad'] }];
     const { io, printed } = fakeIo({ skillsBehind: async () => behind });
-    expect(await runUpdate({ current: '1.0.0', newer: false }, plain(), io)).toBe(0);
-    expect(printed).toEqual([
-      'flow-tower 1.0.0 is up to date',
-      'skills behind in /home/u/.agents/skills: flow-tower-squad',
-      '  flow-tower install-skill --target codex replaces those files, edits included',
+    const dir = plain();
+    expect(await runUpdate({ current: '1.0.0', newer: false }, dir, io)).toBe(0);
+    expect(printed.slice(1)).toEqual([
+      'installed skills that differ from this version, in /home/u/.agents/skills: flow-tower-squad',
+      `  ${cliAt(dir)} install-skill --target codex replaces those files, edits included`,
     ]);
   });
 
@@ -200,14 +246,26 @@ describe('flow-tower update: asking before it runs', () => {
 
   it('exits 1 with the exit code when the command fails', async () => {
     const { io, printed } = fakeIo({ answer: 'y', code: 7 });
-    expect(await runUpdate(RELEASE, plain(), io)).toBe(1);
+    expect(await runUpdate(RELEASE, globalCopy(), io)).toBe(1);
     expect(printed.at(-1)).toBe('the update command failed with exit code 7');
   });
 
   it('exits 1 when the version is unchanged after the command', async () => {
     const { io, printed } = fakeIo({ answer: 'yes', version: '1.0.0' });
-    expect(await runUpdate(RELEASE, plain(), io)).toBe(1);
+    expect(await runUpdate(RELEASE, globalCopy(), io)).toBe(1);
     expect(printed.at(-1)).toBe('the command ended but the version is still 1.0.0');
+  });
+});
+
+describe('flow-tower update: a package without the skills module', () => {
+  it('names no skills and keeps exit 0 when bin/skills.js cannot be loaded', async () => {
+    const missing = Object.assign(new Error('Cannot find module'), { code: 'ERR_MODULE_NOT_FOUND' });
+    expect(await loadSkillsBehind(() => Promise.reject(missing))).toEqual([]);
+  });
+
+  it('does not hide any other error of the skills module', async () => {
+    const broken = Object.assign(new Error('boom'), { code: 'ERR_INVALID_ARG_TYPE' });
+    await expect(loadSkillsBehind(() => Promise.reject(broken))).rejects.toThrow('boom');
   });
 });
 

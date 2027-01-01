@@ -2,9 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { argv, exit, stdin, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { cliName, shellPath } from '../../bin/cli-name.js';
 import { isNpxCopy } from '../../bin/ts-script.js';
 import { checkForUpdate, packageUpdateCommand, type UpdateInfo } from '../server/update.ts';
 import { isMainModule } from './main-module.ts';
@@ -12,7 +13,13 @@ import { isMainModule } from './main-module.ts';
 const PKG_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function updateCommandFor(root: string): string {
-  return packageUpdateCommand(root) ?? (isNpxCopy(root) ? 'npx flow-tower@latest' : 'npm install flow-tower@latest');
+  const own = packageUpdateCommand(root);
+  if (own) return own;
+  if (isNpxCopy(root)) return 'npx flow-tower@latest';
+  const modules = dirname(root);
+  return basename(modules) === 'node_modules'
+    ? `cd ${shellPath(dirname(modules))} && npm install flow-tower@latest`
+    : 'npm install flow-tower@latest';
 }
 
 const ERROR_LINES: Record<NonNullable<UpdateInfo['error']>, string> = {
@@ -20,7 +27,7 @@ const ERROR_LINES: Record<NonNullable<UpdateInfo['error']>, string> = {
   unavailable: 'GitHub did not answer the request: try again later',
 };
 
-/** What `flow-tower update` prints and its exit code: 0 up to date, 2 the check failed, 3 a newer release (nothing changed). */
+/** What `flow-tower update` prints and its exit code: 0 up to date, 2 the check failed, 3 a newer release that was not installed. */
 export function updateReport(info: UpdateInfo, root: string): { exit: number; lines: string[] } {
   if (info.error) return { exit: 2, lines: [ERROR_LINES[info.error]] };
   if (!info.newer) return { exit: 0, lines: [`flow-tower ${info.current} is up to date`] };
@@ -35,12 +42,13 @@ export function updateReport(info: UpdateInfo, root: string): { exit: number; li
   };
 }
 
-/** The `--json` object of `flow-tower update`: the fields that are set, the update command included. */
-export function updateJson(info: UpdateInfo, root: string): Record<string, unknown> {
+/** The `--json` object of `flow-tower update`: the fields that are set, the update command included, and the skills behind when there are any. */
+export function updateJson(info: UpdateInfo, root: string, skills: SkillsBehind[] = []): Record<string, unknown> {
   const fields = {
     current: info.current, latest: info.latest, newer: info.newer, url: info.url, command: updateCommandFor(root), error: info.error,
   };
-  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+  const json = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+  return skills.length ? { ...json, skills } : json;
 }
 
 /** A user skill folder with installed Flow Tower skills that differ from this package: the names that are behind. */
@@ -62,10 +70,22 @@ export interface UpdateIo {
   skillsBehind: () => Promise<SkillsBehind[]>;
 }
 
-/** The skills of the package as it is on disk now: a dynamic import, so an update that just ran is seen. */
-async function behindSkills(): Promise<SkillsBehind[]> {
-  const { skillsBehind } = await import('../../bin/skills.js');
-  return skillsBehind({ pkgRoot: PKG_ROOT, home: homedir() });
+type SkillsModule = { skillsBehind: (opts: { pkgRoot: string; home: string }) => SkillsBehind[] };
+
+/**
+ * The skills behind, from a module loaded now: an update that just ran is seen. A package from before the skills
+ * module has none, so a missing module names no skills; any other error of the module is raised.
+ */
+export async function loadSkillsBehind(load: () => Promise<SkillsModule>): Promise<SkillsBehind[]> {
+  const skills = await load().catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ERR_MODULE_NOT_FOUND') return undefined;
+    throw err;
+  });
+  return skills ? skills.skillsBehind({ pkgRoot: PKG_ROOT, home: homedir() }) : [];
+}
+
+function behindSkills(): Promise<SkillsBehind[]> {
+  return loadSkillsBehind(() => import('../../bin/skills.js'));
 }
 
 /** The real outside world: the terminal, the shell, git and the package.json on disk. */
@@ -99,10 +119,11 @@ export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): P
   const report = updateReport(info, root);
   report.lines.forEach(io.print);
   if (report.exit === 0) {
-    await printSkillsBehind(io);
+    await printSkillsBehind(io, cliName({ checkout: root }));
     return 0;
   }
-  if (report.exit !== 3 || !io.interactive) return report.exit;
+  const command = packageUpdateCommand(root);
+  if (report.exit !== 3 || !io.interactive || !command) return report.exit;
   if (existsSync(join(root, '.git'))) {
     if (io.gitOutput(root, ['status', '--porcelain']).trim()) {
       io.print('this clone has uncommitted changes: commit or stash them first');
@@ -116,7 +137,7 @@ export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): P
   }
   const answer = await io.ask('Run it now? [y/N] ');
   if (!/^y(es)?$/i.test(answer?.trim() ?? '')) return 3;
-  const code = io.run(updateCommandFor(root), root);
+  const code = io.run(command, root);
   if (code !== 0) {
     io.print(`the update command failed with exit code ${code}`);
     return 1;
@@ -126,18 +147,19 @@ export async function runUpdate(info: UpdateInfo, root: string, io: UpdateIo): P
     io.print(`the command ended but the version is still ${version}`);
     return 1;
   }
+  const cli = cliName({ checkout: root });
   io.print(`updated ${info.current} -> ${version}`);
-  io.print('restart the open servers (flow-tower ps lists them)');
-  io.print('flow-tower squad init <project> --force in the projects that have the squad');
-  await printSkillsBehind(io);
+  io.print(`restart the open servers (${cli} ps lists them)`);
+  io.print(`${cli} squad init <project> --force in the projects that have the squad`);
+  await printSkillsBehind(io, cli);
   return 0;
 }
 
 /** One line per skill folder that is behind, with the install command that brings it up to date. */
-async function printSkillsBehind(io: UpdateIo): Promise<void> {
+async function printSkillsBehind(io: UpdateIo, cli: string): Promise<void> {
   for (const { target, folder, changed, missing } of await io.skillsBehind()) {
-    io.print(`skills behind in ${folder}: ${[...changed, ...missing].join(', ')}`);
-    io.print(`  flow-tower install-skill --target ${target} replaces those files, edits included`);
+    io.print(`installed skills that differ from this version, in ${folder}: ${[...changed, ...missing].join(', ')}`);
+    io.print(`  ${cli} install-skill --target ${target} replaces those files, edits included`);
   }
 }
 
@@ -145,8 +167,7 @@ if (isMainModule(import.meta.url)) {
   const { version } = JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version: string };
   const info = await checkForUpdate({ current: version, force: true });
   if (argv.includes('--json')) {
-    const skills = await behindSkills();
-    console.log(JSON.stringify(skills.length ? { ...updateJson(info, PKG_ROOT), skills } : updateJson(info, PKG_ROOT)));
+    console.log(JSON.stringify(updateJson(info, PKG_ROOT, await behindSkills())));
     exit(updateReport(info, PKG_ROOT).exit);
   }
   const interactive = !argv.includes('--check') && Boolean(stdin.isTTY && stdout.isTTY);
