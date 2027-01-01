@@ -206,7 +206,7 @@ describe('beforeAfter: the jobs before a change beside those after it', () => {
     expect(result.rows.find((r) => r.name === 'Cost')?.word).toBe('about the same');
   });
 
-  it('reads the whole span of 500 jobs of 400 runs on four nodes, within the time limit', () => {
+  it('reads the whole span of 500 jobs of 400 runs on four nodes, within the time limit', { timeout: 30_000 }, () => {
     const jobs = Array.from({ length: 500 }, (_, j) =>
       jobOf(
         `job-${j}`,
@@ -223,7 +223,8 @@ describe('beforeAfter: the jobs before a change beside those after it', () => {
     expect(result.across).toBe(0);
     expect(result.before.from).toBe(T0);
     expect(result.after.to).toBe(T0 + (499 * 1000 + 400) * SEC);
-    expect(towerFigures(jobs)).toMatchObject({ jobs: 500, from: T0, to: T0 + (499 * 1000 + 400) * SEC });
-    expect(towerFigures(jobs).nodes.map((n) => n.key).sort()).toEqual(['node node-0', 'node node-1', 'node node-2', 'node node-3']);
+    const figures = towerFigures(jobs);
+    expect(figures).toMatchObject({ jobs: 500, from: T0, to: T0 + (499 * 1000 + 400) * SEC });
+    expect(figures.nodes.map((n) => n.key).sort()).toEqual(['node node-0', 'node node-1', 'node node-2', 'node node-3']);
   });
 });

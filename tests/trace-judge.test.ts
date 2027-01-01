@@ -380,4 +380,25 @@ describe('judge of edits after the approval', () => {
     const check = ev('c', 6, 7, { kind: 'check', failed: true });
     expect(judge(job([gate, edit, check]))).toEqual({ answer: 'not yet', line: 'The gate passed, but a later check failed.', events: [gate, check] });
   });
+
+  it('says yes with the merge as proof when a merge, an edit and a second merge came in that order', () => {
+    const merge = ev('m1', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });
+    const again = ev('m2', 6, 7, { kind: 'merge', title: 'Merge PR #6' });
+    expect(judge(job([merge, edit, again]))).toMatchObject({ answer: 'yes', proof: 'merge' });
+  });
+
+  it('says yes with the merge as proof when an approval, an edit and a merge came in that order', () => {
+    const approve = ev('r', 1, 2, { run: run({ verdict: 'approve' }) });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });
+    const merge = ev('m', 6, 7, { kind: 'merge', title: 'Merge PR #5' });
+    expect(judge(job([approve, edit, merge]))).toMatchObject({ answer: 'yes', proof: 'merge' });
+  });
+
+  it('says yes with the gate as proof when an approval, an edit and a passed gate came in that order', () => {
+    const approve = ev('r', 1, 2, { run: run({ verdict: 'approve' }) });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });
+    const gate = ev('g', 6, 7, { kind: 'gate' });
+    expect(judge(job([approve, edit, gate]))).toMatchObject({ answer: 'yes', proof: 'gate' });
+  });
 });
