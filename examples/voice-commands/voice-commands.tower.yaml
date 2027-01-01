@@ -349,7 +349,7 @@ layers:
         tools: [screen, list_layers, layer_nodes, search, node_info, connections, compare_nodes, live_status, node_files, read_file, focus_layer, select_node, open_file, close_file, scroll_file, hub_panel, filter_nodes, library_filter, open_project, navigate]
         description: >-
           20 tools run in the page on the tower on screen, so answers match what the user sees. Read tools include
-          screen, connections, node_files (shown in the Files tab) and read_file, which uses the viewer's file guards.
+          screen, layer_nodes, connections, node_files (in the Files tab) and read_file, which uses the viewer's file guards.
           Act tools make the same store calls as the keyboard: select_node, open_file, navigate (also into the
           sub-tower of a named node). Errors return as JSON the model can recover from.
         files: [src/app/voice/tools.ts, src/app/voice/node-files.ts, tests/voice-tools.test.ts]
