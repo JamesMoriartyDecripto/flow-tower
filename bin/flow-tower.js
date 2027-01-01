@@ -18,7 +18,7 @@ import { cliName, npxRefusal } from './cli-name.js';
 import { EMPTY_LIBRARY, libraryEntries, warnInCheckout } from './library.js';
 import { resolveTowerArgs } from './tower-resolver.js';
 import { helpFor, isCommand, mistypedCommand, openManual, overview, typedCommand } from './help.js';
-import { OPTIONS } from './options.js';
+import { OPTIONS, UPDATE_OPTIONS } from './options.js';
 import { usageOf } from './help-table.js';
 import { SKILL_TARGETS, installSkills, procedure } from './skills.js';
 import { cacheDirFor, serveConfig, viewerAssets } from './vite-config.js';
@@ -57,16 +57,22 @@ function parseOrExit(config) {
   }
 }
 
+// `--update` is not an option: the update check is the `update` command, which never installs anything.
+if (process.argv.includes('--update')) {
+  process.stderr.write('flow-tower: there is no --update: run "flow-tower update" to check for a newer release\n');
+  process.exit(1);
+}
+
 const { values, positionals: typedPositionals } = parseOrExit({
   allowPositionals: true,
-  options: OPTIONS,
+  options: typedCommand(process.argv.slice(2)) === 'update' ? UPDATE_OPTIONS : OPTIONS,
 });
 
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Before the help check: `--version` has no positionals, so it would otherwise print help and exit 1.
 // Read from this package's own package.json, not the cwd, so it names the checkout that is running.
-if (values.version) {
+if (values.version || typedPositionals[0] === 'version') {
   console.log(JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8')).version);
   process.exit(0);
 }

@@ -60,3 +60,6 @@ export const OPTIONS = {
   'dry-run': { type: 'boolean', default: false },
   all: { type: 'boolean', default: false },
 };
+
+/** `update` takes `--check` as a flag (squad init takes its command as a value), so its parse reads it as one. */
+export const UPDATE_OPTIONS = { ...OPTIONS, check: { type: 'boolean', default: false } };
