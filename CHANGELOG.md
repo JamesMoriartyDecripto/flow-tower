@@ -18,6 +18,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - Trace and Analysis no longer know the dev squad's agents by name (#588): the phases come from the tower, and the rows of the time bar follow the order in which the agents started. A squad tower installed before this version needs `stage: plan` on its triage, architect and researcher and `stage: review` on its tester and `stage: work` on its lead judge to show them as before.
 - Analysis no longer calls the time before a person's next request a delay (#588).
 
+### Fixed
+
+- The test suite no longer opens a browser window or starts a server on port 5317 (#596).
+
 ## [0.25.0] - 2026-12-30
 
 ### Added
