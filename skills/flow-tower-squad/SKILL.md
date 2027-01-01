@@ -140,7 +140,7 @@ run and stop for approval before exceeding the agreed budget. Do not advertise p
    Every finding quotes its line. Verify each one in the code: keep the real ones, say why the others do not apply.
 10. **Fix steps** for the kept findings (same format, new folder), then verify again. With `"tracing": true` in the user's
    `config.json`, record what became of each one: `node tools/squad/decide.mjs --issue <n>` lists the open ones
-   (with the earlier one, when that line was already dropped: a hint, not a verdict),
+   (with the earlier one, when the same quote was already dropped: a hint, not a verdict),
    `--finding <id> --outcome fixed|dropped|postponed --reason "…" [--commit <rev>]` closes one.
 11. **Merge gate**: push, open the pull request, wait for CI, then
     `node tools/squad/gate.mjs --pr <PR> --review /tmp/<n>-review.out --security /tmp/<n>-security.out --repo ../wt-<n>`.
