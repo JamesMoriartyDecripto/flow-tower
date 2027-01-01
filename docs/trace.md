@@ -28,10 +28,10 @@ Each program keeps its sessions on this machine, and the command reads one. No s
 |---|---|---|---|---|
 | Claude Code | `~/.claude/projects/<project folder, with dashes>/<session>.jsonl` | found by themselves | of each request | not there |
 | Codex | `~/.codex/sessions/<year>/<month>/<day>/rollout-….jsonl` | not read | of each response | not there |
-| Pi | `~/.pi/agent/sessions/<project folder>/<time>_<id>.jsonl` | not read | of each request | the provider's own; Pi's estimate is left out |
+| Pi | `~/.pi/agent/sessions/<project folder>/<time>_<id>.jsonl` | found by themselves, in the folder named after the session | of each request | the provider's own; Pi's estimate is left out |
 | Hermes | `state.db` in `~/.hermes`, or `HERMES_HOME`, opened read only; the command takes the id of the session | found by themselves | only when the session has one turn: Hermes keeps one total for the session | the actual one, for the same sessions; its estimate is left out |
 
-A figure that is not there stays empty and is never guessed or counted as 0. The command names what is missing: `not in the session: cost`.
+A figure that is not there stays empty and is never guessed or counted as 0. A request that failed and was not counted does not hide the others of its turn. The command names what is missing: `not in the session: cost`.
 
 - **One session is one job**: a run for each turn of the main agent, called `main`, and of each subagent, with its prompt, its requests, its tool calls and its report.
 - **The node** of a run is the first one in the tower that matches its agent, by the same rules as the live events (`match: ["agent:main"]`, or the node's id, label or agent). The command names the agents that have none: they are in Trace, without **Show in the tower**.
