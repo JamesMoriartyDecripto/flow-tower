@@ -135,6 +135,37 @@ describe('readHermesSession', () => {
     expect(log.turns[0].requests.map((r) => [r.id, r.text])).toEqual([['2', 'Long text']]);
   });
 
+  it('counts an assistant row with a new uid and the same time as one before as one request', () => {
+    const log = readHermesSession(session(), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Hi' }),
+      message({ id: 2, message_uid: 'u2', role: 'assistant', timestamp: 2, finish_reason: 'stop', content: 'Same' }),
+      message({ id: 3, message_uid: 'u3', role: 'assistant', timestamp: 2, finish_reason: 'stop', content: 'Same' }),
+    ]);
+    expect(log.turns[0].requests.map((r) => r.id)).toEqual(['2']);
+  });
+
+  it('counts two assistant rows at different times with the same text as two requests', () => {
+    const log = readHermesSession(session(), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Hi' }),
+      message({ id: 2, role: 'assistant', timestamp: 2, finish_reason: 'stop', content: 'Again' }),
+      message({ id: 3, role: 'assistant', timestamp: 3, finish_reason: 'stop', content: 'Again' }),
+    ]);
+    expect(log.turns[0].requests.map((r) => r.id)).toEqual(['2', '3']);
+  });
+
+  it('keeps two tool rows at the same time, one for each of two calls', () => {
+    const log = readHermesSession(session(), [
+      message({ id: 1, role: 'user', timestamp: 1, content: 'Run' }),
+      message({ id: 2, role: 'assistant', timestamp: 2, finish_reason: 'tool_calls', tool_calls: toolCalls(['call_1', 'read_file', '{}'], ['call_2', 'read_file', '{}']) }),
+      message({ id: 3, role: 'tool', timestamp: 3, tool_call_id: 'call_1', content: 'one' }),
+      message({ id: 4, role: 'tool', timestamp: 3, tool_call_id: 'call_2', content: 'two' }),
+    ]);
+    expect(log.turns[0].tools.map((t) => [t.id, t.done, t.output])).toEqual([
+      ['call_1', true, 'one'],
+      ['call_2', true, 'two'],
+    ]);
+  });
+
   it('keeps every row that has no uid', () => {
     const log = readHermesSession(session(), [
       message({ id: 1, role: 'user', timestamp: 1, content: 'Hi' }),

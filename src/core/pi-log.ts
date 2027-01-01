@@ -6,6 +6,7 @@ interface Call {
   name: string;
   input: unknown;
   started: number;
+  result?: Result;
 }
 
 interface Result {
@@ -30,7 +31,6 @@ interface OpenTurn {
 export function readPiLog(text: string, known: ReadonlySet<string> = new Set()): SessionLog {
   const log: SessionLog = { turns: [] };
   const open: OpenTurn[] = [];
-  const results = new Map<string, Result>();
   let current: OpenTurn | undefined;
   for (const line of parseLines(text)) {
     if (line.type === 'session') {
@@ -59,9 +59,9 @@ export function readPiLog(text: string, known: ReadonlySet<string> = new Set()):
     if (!current) continue;
     current.lineEnd = Math.max(current.lineEnd, at);
     if (message.role === 'assistant') addRequest(current, line, message, at);
-    else if (message.role === 'toolResult') recordResult(results, message, at);
+    else if (message.role === 'toolResult') recordResult(open, message, at);
   }
-  log.turns = open.map((turn) => toTurn(turn, results));
+  log.turns = open.map(toTurn);
   return log;
 }
 
@@ -106,25 +106,30 @@ function addRequest(turn: OpenTurn, line: Raw, message: Raw, at: number) {
   });
 }
 
-function recordResult(results: Map<string, Result>, message: Raw, at: number) {
+function recordResult(open: OpenTurn[], message: Raw, at: number) {
   const id = str(message.toolCallId);
-  if (id === undefined) return;
+  const call = open
+    .flatMap((turn) => turn.calls)
+    .findLast((c) => c.id === id && c.result === undefined);
+  if (!call) return;
   const durationMs = message.durationMs;
-  results.set(id, {
+  call.result = {
     ended: at,
     started: typeof durationMs === 'number' ? at - durationMs : undefined,
     failed: message.isError === true,
     output: outputOf(message.content),
-  });
+  };
 }
 
-function toTurn(turn: OpenTurn, results: Map<string, Result>): SessionTurn {
+function toTurn(turn: OpenTurn): SessionTurn {
   const tools = turn.calls.map((call): SessionTool => {
-    const result = results.get(call.id);
+    const { id, name, input, started, result } = call;
     return {
-      ...call,
-      started: result?.started ?? call.started,
-      ended: result?.ended ?? call.started,
+      id,
+      name,
+      input,
+      started: result?.started ?? started,
+      ended: result?.ended ?? started,
       done: result !== undefined,
       failed: result?.failed ?? false,
       output: result?.output,

@@ -275,6 +275,95 @@ describe('readPiLog', () => {
     expect(log.turns[0].requests[0].outputTokens).toBeUndefined();
   });
 
+  it('gives a reused call id in a later turn its own result, not the result of the earlier call', () => {
+    const log = readPiLog([
+      user('10:00:01.000', 'First'),
+      assistant('10:00:02.000', {
+        responseId: 'resp_1',
+        timestamp: at('10:00:01.500'),
+        stopReason: 'toolUse',
+        usage: usage({}),
+        content: [{ type: 'toolCall', id: 'call_x', name: 'bash', arguments: { command: 'one' } }],
+      }),
+      line({
+        type: 'message',
+        timestamp: stamp('10:00:03.000'),
+        message: { role: 'toolResult', toolCallId: 'call_x', isError: true, durationMs: 500, content: [{ type: 'text', text: 'boom' }] },
+      }),
+      assistant('10:00:04.000', {
+        responseId: 'resp_2',
+        timestamp: at('10:00:03.500'),
+        stopReason: 'stop',
+        usage: usage({}),
+        content: [],
+      }),
+      user('10:00:10.000', 'Second'),
+      assistant('10:00:11.000', {
+        responseId: 'resp_3',
+        timestamp: at('10:00:10.500'),
+        stopReason: 'toolUse',
+        usage: usage({}),
+        content: [{ type: 'toolCall', id: 'call_x', name: 'bash', arguments: { command: 'two' } }],
+      }),
+      line({
+        type: 'message',
+        timestamp: stamp('10:00:12.000'),
+        message: { role: 'toolResult', toolCallId: 'call_x', isError: false, durationMs: 200, content: [{ type: 'text', text: 'ok' }] },
+      }),
+    ].join('\n'));
+    expect(log.turns[0].tools).toMatchObject([{ id: 'call_x', done: true, failed: true, output: 'boom', ended: at('10:00:03.000') }]);
+    expect(log.turns[1].tools).toMatchObject([{ id: 'call_x', done: true, failed: false, output: 'ok', ended: at('10:00:12.000') }]);
+  });
+
+  it('leaves the second of two calls with one id open when only the first has a result', () => {
+    const log = readPiLog([
+      user('10:00:01.000', 'Twice'),
+      assistant('10:00:02.000', {
+        responseId: 'resp_1',
+        timestamp: at('10:00:01.500'),
+        stopReason: 'toolUse',
+        usage: usage({}),
+        content: [{ type: 'toolCall', id: 'call_y', name: 'read', arguments: { path: 'a' } }],
+      }),
+      line({
+        type: 'message',
+        timestamp: stamp('10:00:03.000'),
+        message: { role: 'toolResult', toolCallId: 'call_y', isError: false, durationMs: 100, content: [{ type: 'text', text: 'alpha' }] },
+      }),
+      assistant('10:00:04.000', {
+        responseId: 'resp_2',
+        timestamp: at('10:00:03.500'),
+        stopReason: 'toolUse',
+        usage: usage({}),
+        content: [{ type: 'toolCall', id: 'call_y', name: 'read', arguments: { path: 'b' } }],
+      }),
+    ].join('\n'));
+    expect(log.turns[0].tools).toMatchObject([
+      { input: { path: 'a' }, done: true, output: 'alpha' },
+      { input: { path: 'b' }, done: false, output: undefined },
+    ]);
+  });
+
+  it('ignores a result whose call is not in the log', () => {
+    const log = readPiLog([
+      user('10:00:01.000', 'Orphan'),
+      line({
+        type: 'message',
+        timestamp: stamp('10:00:02.000'),
+        message: { role: 'toolResult', toolCallId: 'call_ghost', isError: false, durationMs: 100, content: [{ type: 'text', text: 'lost' }] },
+      }),
+      assistant('10:00:03.000', {
+        responseId: 'resp_1',
+        timestamp: at('10:00:02.500'),
+        stopReason: 'stop',
+        usage: usage({}),
+        content: [{ type: 'text', text: 'Nothing.' }],
+      }),
+    ].join('\n'));
+    expect(log.turns[0].tools).toEqual([]);
+    expect(log.turns[0].report).toBe('Nothing.');
+  });
+
   it('keeps a turn finished when a request after an errored one stops well, and the errored request stays failed', () => {
     const log = readPiLog([
       user('10:00:01.000', 'Retry'),

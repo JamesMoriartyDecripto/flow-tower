@@ -103,11 +103,18 @@ function openTurn(row: HermesMessage, at: number): SessionTurn {
 
 function firstOfEachUid(rows: HermesMessage[]): HermesMessage[] {
   const seen = new Set<string>();
+  const turnSeen = new Set<string>();
   return rows.filter((row) => {
     const uid = row.message_uid;
-    if (!uid) return true;
-    if (seen.has(uid)) return false;
-    seen.add(uid);
+    if (uid) {
+      if (seen.has(uid)) return false;
+      seen.add(uid);
+    }
+    if (row.role === 'user' || row.role === 'assistant') {
+      const key = `${row.role} ${row.timestamp}`;
+      if (turnSeen.has(key)) return false;
+      turnSeen.add(key);
+    }
     return true;
   });
 }
