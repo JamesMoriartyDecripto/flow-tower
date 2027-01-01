@@ -27,7 +27,7 @@ Each program keeps its sessions on this machine, and the command reads one. No s
 | Program | Where a session is | Subagents | Tokens | Cost |
 |---|---|---|---|---|
 | Claude Code | `~/.claude/projects/<project folder, with dashes>/<session>.jsonl` | found by themselves | of each request | not there |
-| Codex | `~/.codex/sessions/<year>/<month>/<day>/rollout-….jsonl` | not read | of each response | not there |
+| Codex | `~/.codex/sessions/<year>/<month>/<day>/rollout-….jsonl` | found by themselves; the task given to one is encrypted, so its prompt is not recorded | of each response | not there |
 | Pi | `~/.pi/agent/sessions/<project folder>/<time>_<id>.jsonl` | found by themselves, in the folder named after the session | of each request | the provider's own; Pi's estimate is left out |
 | Hermes | `state.db` in `~/.hermes`, or `HERMES_HOME`, opened read only; the command takes the id of the session | found by themselves | only when the session has one turn: Hermes keeps one total for the session | the actual one, for the same sessions; its estimate is left out |
 
