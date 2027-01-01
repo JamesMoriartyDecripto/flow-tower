@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { droppedBefore } from '../tools/squad/decide.mjs';
 import { openStore } from '../tools/squad/trace-store.mjs';
 import { SOURCE, tracePath } from '../tools/squad/trace.mjs';
 
@@ -32,13 +33,13 @@ beforeEach(() => {
 
 afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
 
-// Two findings written the way run.mjs writes them: id `<run>.<n>`, name the file, data the parsed finding.
-async function seed(texts: { severity: string; what: string }[]) {
+// Findings written the way run.mjs writes them: id `<run>.<n>`, name the file, data the parsed finding.
+async function seed(list: { id?: string; name?: string; quote?: unknown; severity?: string; what?: string }[]) {
   const store = await openStore(tracePath(env));
   const now = Date.now();
-  texts.forEach((f, i) => store.addEvent({
-    id: `run7.${i + 1}`, source: SOURCE, kind: 'finding', name: 'src/a.ts', status: null, project: 'repo', job: '525',
-    started: now, ended: now, data: { severity: f.severity, what: f.what },
+  list.forEach((f, i) => store.addEvent({
+    id: f.id ?? `run7.${i + 1}`, source: SOURCE, kind: 'finding', name: f.name ?? 'src/a.ts', status: null, project: 'repo', job: '525',
+    started: now, ended: now, data: { severity: f.severity ?? 'high', what: f.what ?? 'x', quote: f.quote },
   }));
   store.close();
 }
@@ -126,5 +127,85 @@ describe('decide.mjs lists and records objections (#525)', () => {
     expect(lines[0]).toBe('run7.1  -  src [2J/a.ts  cleared');
     expect(lines).toHaveLength(2);
     expect(lines.join('')).not.toMatch(/\p{Cc}/u);
+  });
+});
+
+const indentedLineAfter = (out: string, id: string) => {
+  const lines = out.split('\n');
+  const at = lines.findIndex((l) => l.startsWith(`${id}  `));
+  const next = at >= 0 ? lines[at + 1] : undefined;
+  return next?.startsWith('  ') ? next : undefined;
+};
+
+describe('decide.mjs names an earlier drop on the same quote (#593)', () => {
+  it('adds a second line naming the dropped objection, its file and line, and its reason, and still counts the objection as open', async () => {
+    await seed([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts:12', quote: 'const x = 1;' }]);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded by the caller', '--issue', '525').status).toBe(0);
+    const r = run('--issue', '525');
+    expect(indentedLineAfter(r.stdout, 'run9.1')).toBe('  same quote as run7.1 at src/a.ts, dropped: guarded by the caller');
+    expect(r.stdout).toContain('1 of 2 objections have no outcome');
+  });
+
+  it('adds no line for another file, another quote, no quote, or the same run', async () => {
+    await seed([
+      { id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' },
+      { id: 'run8.1', name: 'src/b.ts', quote: 'const x = 1;' },
+      { id: 'run8.2', name: 'src/a.ts', quote: 'const y = 2;' },
+      { id: 'run8.3', name: 'src/a.ts' },
+      { id: 'run7.2', name: 'src/a.ts', quote: 'const x = 1;' },
+    ]);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded', '--issue', '525').status).toBe(0);
+    const r = run('--issue', '525');
+    for (const id of ['run8.1', 'run8.2', 'run8.3', 'run7.2']) {
+      expect(indentedLineAfter(r.stdout, id)).toBeUndefined();
+    }
+  });
+
+  it('adds no line once the earlier drop was later fixed', async () => {
+    await seed([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' }]);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded', '--issue', '525').status).toBe(0);
+    expect(run('--finding', 'run7.1', '--outcome', 'fixed', '--reason', 'now checked', '--commit', 'HEAD', '--issue', '525').status).toBe(0);
+    expect(indentedLineAfter(run('--issue', '525').stdout, 'run9.1')).toBeUndefined();
+  });
+
+  it('names the last of two earlier drops', async () => {
+    await seed([
+      { id: 'run6.1', name: 'src/a.ts', quote: 'const x = 1;' },
+      { id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' },
+      { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' },
+    ]);
+    expect(run('--finding', 'run6.1', '--outcome', 'dropped', '--reason', 'first reason', '--issue', '525').status).toBe(0);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'second reason', '--issue', '525').status).toBe(0);
+    expect(indentedLineAfter(run('--issue', '525').stdout, 'run9.1')).toBe('  same quote as run7.1 at src/a.ts, dropped: second reason');
+  });
+
+  it('keeps a reason with a newline on the one second line', async () => {
+    await seed([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' }]);
+    expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded\nby the caller', '--issue', '525').status).toBe(0);
+    expect(indentedLineAfter(run('--issue', '525').stdout, 'run9.1')).toBe('  same quote as run7.1 at src/a.ts, dropped: guarded by the caller');
+  });
+
+  it('names no earlier drop for a finding that is not in the list', () => {
+    const events = [
+      { kind: 'finding', id: 'run7.1', name: 'src/a.ts', data: { quote: 'const x = 1;' } },
+      { kind: 'decision', name: 'run7.1', status: 'dropped', data: { reason: 'guarded' } },
+      { kind: 'finding', id: 'run9.1', name: 'src/a.ts', data: { quote: 'const x = 1;' } },
+    ];
+    expect(droppedBefore({ id: 'run10.1', name: 'src/a.ts', data: { quote: 'const x = 1;' } }, events)).toBeUndefined();
+  });
+
+  it('lists every finding and names no drop when a quote is not text', async () => {
+    await seed([
+      { id: 'run6.1', name: 'src/a.ts', quote: 42 },
+      { id: 'run9.1', name: 'src/a.ts', quote: 42 },
+      { id: 'run9.2', name: 'src/a.ts', quote: 'const x = 1;' },
+    ]);
+    expect(run('--finding', 'run6.1', '--outcome', 'dropped', '--reason', 'guarded', '--issue', '525').status).toBe(0);
+    const r = run('--issue', '525');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('run9.1');
+    expect(r.stdout).toContain('run9.2');
+    expect(r.stdout).not.toContain('same quote as');
+    expect(r.stdout).toContain('2 of 3 objections have no outcome');
   });
 });

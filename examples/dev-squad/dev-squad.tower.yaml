@@ -466,7 +466,7 @@ layers:
         type: tool
         label: Record an outcome
         description: "One command lists the objections of an issue that have no outcome and records one: fixed (with the commit), dropped or postponed, always with a reason. Nothing recorded means unknown, never fixed; the merge gate does not check it."
-        meta: { refused: "With tracing off; without an issue or a reason; an unknown finding or commit; fixed without its commit" }
+        meta: { seen_before: "#593. An open objection with the same quote, in the same file, as one already dropped in the issue is listed with that one, its place and its reason; the line number may differ, since code moves between rounds. It is only a note for who checks: nothing is closed or hidden, since some of these were real. The passes of a review started by the lead are not told: in the trial on #593 a list made them miss real defects. The unattended runner gives them its own (#559).", refused: "With tracing off; without an issue or a reason; an unknown finding or commit; fixed without its commit" }
         files: [README.md]
       - id: trace_route
         runtime: laptop
@@ -512,7 +512,7 @@ layers:
       - "trace_file -> trace_view [data]: opened from a teammate"
       - "trace_view -> trace_pdf [data]: the view on screen"
       - "trace_route -> trace_pdf [data]: the job, read again to print"
-      - "runs_db -> decide [data]: objections without an outcome"
+      - "runs_db -> decide [data]: open objections, earlier drops"
       - "decide -> runs_db [data]: outcome and reason"
 
   # 8 ───────────────────────────────────────────────────────────────

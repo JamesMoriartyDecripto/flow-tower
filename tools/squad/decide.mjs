@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { issueOf, projectOf } from './ledger.mjs';
+import { fileOf } from './runner-judge.mjs';
 import { openStore } from './trace-store.mjs';
 import { SOURCE, tracePath, tracingOn } from './trace.mjs';
 
@@ -29,6 +30,30 @@ function git(repo, args) {
 export function openObjections(events) {
   const decided = new Set(events.filter((e) => e.kind === 'decision').map((e) => e.name));
   return events.filter((e) => e.kind === 'finding' && !decided.has(e.id));
+}
+
+const runOf = (id) => id.replace(/\.\d+$/, '');
+const lastDecision = (events, id) => events.findLast((e) => e.kind === 'decision' && e.name === id);
+
+const quoteOf = (event) => (typeof event.data?.quote === 'string' ? event.data.quote.trim() : '');
+
+/**
+ * The last objection before `finding`, on the same file and quote, from another run, that was dropped and never
+ * changed since: { id, name, reason }, or undefined. A finding with no quote has none.
+ */
+export function droppedBefore(finding, events) {
+  const quote = quoteOf(finding);
+  if (!quote) return undefined;
+  const file = fileOf({ file: finding.name });
+  const run = runOf(finding.id);
+  const at = events.findIndex((e) => e.kind === 'finding' && e.id === finding.id);
+  if (at < 0) return undefined;
+  const hit = events.slice(0, at).filter((e) => e.kind === 'finding'
+    && fileOf({ file: e.name }) === file
+    && quoteOf(e) === quote
+    && runOf(e.id) !== run
+    && lastDecision(events, e.id)?.status === 'dropped').at(-1);
+  return hit && { id: hit.id, name: hit.name, reason: lastDecision(events, hit.id).data?.reason };
 }
 
 const oneLine = (text) => (text == null ? '-' : String(text).replace(/\p{Cc}/gu, ' ').slice(0, TEXT_MAX));
@@ -71,7 +96,11 @@ async function main(args) {
       const findings = events.filter((e) => e.kind === 'finding');
       if (findings.length === 0) return console.log(`no objections recorded for #${issue}`);
       const open = openObjections(events);
-      for (const f of open) console.log(`${oneLine(f.id)}  ${oneLine(f.data?.severity)}  ${oneLine(f.name)}  ${oneLine(f.data?.what)}`);
+      for (const f of open) {
+        console.log(`${oneLine(f.id)}  ${oneLine(f.data?.severity)}  ${oneLine(f.name)}  ${oneLine(f.data?.what)}`);
+        const same = droppedBefore(f, events);
+        if (same) console.log(`  same quote as ${oneLine(same.id)} at ${oneLine(same.name)}, dropped: ${oneLine(same.reason)}`);
+      }
       return console.log(`${open.length} of ${findings.length} objections have no outcome`);
     }
     if (!events.some((e) => e.kind === 'finding' && e.id === finding)) {
