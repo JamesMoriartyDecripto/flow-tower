@@ -37,7 +37,7 @@ const lastDecision = (events, id) => events.findLast((e) => e.kind === 'decision
 
 /**
  * The last objection before `finding`, on the same file and quote, from another run, that was dropped and never
- * changed since: { id, reason }, or undefined. A finding with no quote has none.
+ * changed since: { id, name, reason }, or undefined. A finding with no quote has none.
  */
 export function droppedBefore(finding, events) {
   const quote = finding.data?.quote?.trim();
@@ -51,7 +51,7 @@ export function droppedBefore(finding, events) {
     && e.data?.quote?.trim() === quote
     && runOf(e.id) !== run
     && lastDecision(events, e.id)?.status === 'dropped').at(-1);
-  return hit && { id: hit.id, reason: lastDecision(events, hit.id).data?.reason };
+  return hit && { id: hit.id, name: hit.name, reason: lastDecision(events, hit.id).data?.reason };
 }
 
 const oneLine = (text) => (text == null ? '-' : String(text).replace(/\p{Cc}/gu, ' ').slice(0, TEXT_MAX));
@@ -97,7 +97,7 @@ async function main(args) {
       for (const f of open) {
         console.log(`${oneLine(f.id)}  ${oneLine(f.data?.severity)}  ${oneLine(f.name)}  ${oneLine(f.data?.what)}`);
         const same = droppedBefore(f, events);
-        if (same) console.log(`  same line as ${oneLine(same.id)}, dropped: ${oneLine(same.reason)}`);
+        if (same) console.log(`  same quote as ${oneLine(same.id)} at ${oneLine(same.name)}, dropped: ${oneLine(same.reason)}`);
       }
       return console.log(`${open.length} of ${findings.length} objections have no outcome`);
     }

@@ -33,13 +33,14 @@ beforeEach(() => {
 
 afterEach(() => { rmSync(tmp, { recursive: true, force: true }); });
 
-// Two findings written the way run.mjs writes them: id `<run>.<n>`, name the file, data the parsed finding.
-async function seed(texts: { severity: string; what: string }[]) {
+// Findings written the way run.mjs writes them: id `<run>.<n>`, name the file, data the parsed finding.
+// Each field defaults to the value the first tests use: id run7.<n>, file src/a.ts, severity high, what x, no quote.
+async function seed(list: { id?: string; name?: string; quote?: string; severity?: string; what?: string }[]) {
   const store = await openStore(tracePath(env));
   const now = Date.now();
-  texts.forEach((f, i) => store.addEvent({
-    id: `run7.${i + 1}`, source: SOURCE, kind: 'finding', name: 'src/a.ts', status: null, project: 'repo', job: '525',
-    started: now, ended: now, data: { severity: f.severity, what: f.what },
+  list.forEach((f, i) => store.addEvent({
+    id: f.id ?? `run7.${i + 1}`, source: SOURCE, kind: 'finding', name: f.name ?? 'src/a.ts', status: null, project: 'repo', job: '525',
+    started: now, ended: now, data: { severity: f.severity ?? 'high', what: f.what ?? 'x', quote: f.quote },
   }));
   store.close();
 }
@@ -130,18 +131,6 @@ describe('decide.mjs lists and records objections (#525)', () => {
   });
 });
 
-type Seed = { id: string; name: string; quote?: string; what?: string };
-
-async function addFindings(list: Seed[]) {
-  const store = await openStore(tracePath(env));
-  const now = Date.now();
-  for (const f of list) store.addEvent({
-    id: f.id, source: SOURCE, kind: 'finding', name: f.name, status: null, project: 'repo', job: '525',
-    started: now, ended: now, data: { severity: 'high', what: f.what ?? 'x', quote: f.quote },
-  });
-  store.close();
-}
-
 const indentedLineAfter = (out: string, id: string) => {
   const lines = out.split('\n');
   const at = lines.findIndex((l) => l.startsWith(`${id}  `));
@@ -149,17 +138,17 @@ const indentedLineAfter = (out: string, id: string) => {
   return next?.startsWith('  ') ? next : undefined;
 };
 
-describe('decide.mjs names an earlier drop on the same line (#593)', () => {
-  it('adds a second line with the dropped objection and its reason, and still counts the objection as open', async () => {
-    await addFindings([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts:12', quote: 'const x = 1;' }]);
+describe('decide.mjs names an earlier drop on the same quote (#593)', () => {
+  it('adds a second line naming the dropped objection, its file and line, and its reason, and still counts the objection as open', async () => {
+    await seed([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts:12', quote: 'const x = 1;' }]);
     expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded by the caller', '--issue', '525').status).toBe(0);
     const r = run('--issue', '525');
-    expect(indentedLineAfter(r.stdout, 'run9.1')).toBe('  same line as run7.1, dropped: guarded by the caller');
+    expect(indentedLineAfter(r.stdout, 'run9.1')).toBe('  same quote as run7.1 at src/a.ts, dropped: guarded by the caller');
     expect(r.stdout).toContain('1 of 2 objections have no outcome');
   });
 
   it('adds no line for another file, another quote, no quote, or the same run', async () => {
-    await addFindings([
+    await seed([
       { id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' },
       { id: 'run8.1', name: 'src/b.ts', quote: 'const x = 1;' },
       { id: 'run8.2', name: 'src/a.ts', quote: 'const y = 2;' },
@@ -174,27 +163,27 @@ describe('decide.mjs names an earlier drop on the same line (#593)', () => {
   });
 
   it('adds no line once the earlier drop was later fixed', async () => {
-    await addFindings([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' }]);
+    await seed([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' }]);
     expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded', '--issue', '525').status).toBe(0);
     expect(run('--finding', 'run7.1', '--outcome', 'fixed', '--reason', 'now checked', '--commit', 'HEAD', '--issue', '525').status).toBe(0);
     expect(indentedLineAfter(run('--issue', '525').stdout, 'run9.1')).toBeUndefined();
   });
 
   it('names the last of two earlier drops', async () => {
-    await addFindings([
+    await seed([
       { id: 'run6.1', name: 'src/a.ts', quote: 'const x = 1;' },
       { id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' },
       { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' },
     ]);
     expect(run('--finding', 'run6.1', '--outcome', 'dropped', '--reason', 'first reason', '--issue', '525').status).toBe(0);
     expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'second reason', '--issue', '525').status).toBe(0);
-    expect(indentedLineAfter(run('--issue', '525').stdout, 'run9.1')).toBe('  same line as run7.1, dropped: second reason');
+    expect(indentedLineAfter(run('--issue', '525').stdout, 'run9.1')).toBe('  same quote as run7.1 at src/a.ts, dropped: second reason');
   });
 
   it('keeps a reason with a newline on the one second line', async () => {
-    await addFindings([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' }]);
+    await seed([{ id: 'run7.1', name: 'src/a.ts', quote: 'const x = 1;' }, { id: 'run9.1', name: 'src/a.ts', quote: 'const x = 1;' }]);
     expect(run('--finding', 'run7.1', '--outcome', 'dropped', '--reason', 'guarded\nby the caller', '--issue', '525').status).toBe(0);
-    expect(indentedLineAfter(run('--issue', '525').stdout, 'run9.1')).toBe('  same line as run7.1, dropped: guarded by the caller');
+    expect(indentedLineAfter(run('--issue', '525').stdout, 'run9.1')).toBe('  same quote as run7.1 at src/a.ts, dropped: guarded by the caller');
   });
 
   it('names no earlier drop for a finding that is not in the list', () => {
