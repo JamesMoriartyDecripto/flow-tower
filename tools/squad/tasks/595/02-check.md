@@ -17,4 +17,4 @@ Why (#595): `flow-tower update` and `flow-tower version` are read as tower names
 4. bin/help-table.js, group Setup: `update` (usage `flow-tower update [--check] [--json]`, its exit codes in the params or the summary as the table allows) and `version`; then `npm run man`.
 5. New tests/update-cli.test.ts: `updateReport` for each case above; `version` equals `--version`; `--update` names `update`; `squad init --check` still takes its value. No test calls GitHub.
 
-Files: + src/cli/update.ts, bin/commands.js, bin/flow-tower.js, bin/help-table.js, man/flow-tower.1, bin/options.js (optional), bin/help.js (optional), bin/tower-resolver.js (optional), tests/cli-help.test.ts (optional), + tests/update-cli.test.ts
+Files: src/cli/update.ts+, bin/commands.js, bin/flow-tower.js, bin/help-table.js, man/flow-tower.1, bin/options.js (optional), bin/help.js (optional), bin/tower-resolver.js (optional), tests/cli-help.test.ts (optional), tests/update-cli.test.ts+
