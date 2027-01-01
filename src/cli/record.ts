@@ -9,8 +9,9 @@ import { basename, dirname, join } from 'node:path';
 import { argv, exit, stdin } from 'node:process';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { claudeJob, type ClaudeSubagent, type RecordedJob } from '../core/claude-job.ts';
-import { readClaudeLog, type ClaudeLog } from '../core/claude-log.ts';
+import { sessionJob, type Subagent, type RecordedJob } from '../core/session-job.ts';
+import { readClaudeLog } from '../core/claude-log.ts';
+import type { SessionLog } from '../core/session-log.ts';
 import { userHome } from '../core/secrets.ts';
 import { cliName } from '../../bin/cli-name.js';
 import { usageOf } from '../../bin/help-table.js';
@@ -106,7 +107,7 @@ function commandOf(args: string[]): Command | undefined {
   return undefined;
 }
 
-function readLog(path: string): ClaudeLog {
+function readLog(path: string): SessionLog {
   let raw: string;
   try {
     raw = readFileSync(path, 'utf8');
@@ -125,7 +126,7 @@ function metaOf(path: string): { type?: string; description?: string } {
   }
 }
 
-function subagentsOf(file: string, session: string): ClaudeSubagent[] {
+function subagentsOf(file: string, session: string): Subagent[] {
   const dir = join(dirname(file), session, 'subagents');
   if (!existsSync(dir)) return [];
   let names: string[];
@@ -158,7 +159,7 @@ async function recordClaude(file: string, towerArg: string, outcome: { ok: boole
   if (main.turns.length === 0) fail(`${file}: no turn in the log`);
   const subagents = subagentsOf(file, session);
   const project = main.cwd ? projectOf(main.cwd) : basename(dirname(file));
-  const job = claudeJob({ session, project, tower, main, subagents, outcome });
+  const job = sessionJob({ source: 'claude-code', session, project, tower, main, subagents, outcome });
   await saveJobs([job], true);
 
   const calls = job.events.filter((e) => e.kind === 'tool');

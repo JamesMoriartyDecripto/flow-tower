@@ -1,47 +1,5 @@
 import { isObject, str } from './trace-run.ts';
-
-/** The log of one Claude Code session or subagent, read by `readClaudeLog`. */
-export interface ClaudeLog {
-  title?: string;
-  cwd?: string;
-  turns: ClaudeTurn[];
-}
-
-/** A prompt and what Claude Code did for it, up to the next prompt. */
-export interface ClaudeTurn {
-  started: number;
-  ended: number;
-  finished: boolean;
-  prompt: string;
-  origin: string;
-  requests: ClaudeRequest[];
-  tools: ClaudeTool[];
-  report?: string;
-}
-
-export interface ClaudeRequest {
-  id: string;
-  model?: string;
-  started: number;
-  ended: number;
-  stopReason?: string;
-  promptTokens: number;
-  cachedTokens: number;
-  outputTokens: number;
-  text?: string;
-}
-
-export interface ClaudeTool {
-  id: string;
-  name: string;
-  input: unknown;
-  started: number;
-  ended: number;
-  done: boolean;
-  failed: boolean;
-  output?: string;
-  agentId?: string;
-}
+import type { SessionLog, SessionRequest, SessionTool, SessionTurn } from './session-log.ts';
 
 type Raw = Record<string, unknown>;
 
@@ -65,13 +23,13 @@ interface OpenTurn {
   lineEnd: number;
   prompt: string;
   origin: string;
-  requests: Map<string, { request: ClaudeRequest; texts: string[] }>;
+  requests: Map<string, { request: SessionRequest; texts: string[] }>;
   calls: Call[];
 }
 
 /** Reads the JSON lines of a session log into turns. Lines it does not understand are skipped. */
-export function readClaudeLog(text: string): ClaudeLog {
-  const log: ClaudeLog = { turns: [] };
+export function readClaudeLog(text: string): SessionLog {
+  const log: SessionLog = { turns: [] };
   const open: OpenTurn[] = [];
   const results = new Map<string, Result>();
   let current: OpenTurn | undefined;
@@ -183,12 +141,12 @@ function addRequest(turn: OpenTurn, message: Raw, parts: Raw[], at: number) {
   });
 }
 
-function toTurn(turn: OpenTurn, results: Map<string, Result>): ClaudeTurn {
+function toTurn(turn: OpenTurn, results: Map<string, Result>): SessionTurn {
   const requests = [...turn.requests.values()].map(({ request, texts }) => ({
     ...request,
     text: texts.length > 0 ? texts.join('\n') : undefined,
   }));
-  const tools = turn.calls.map((call): ClaudeTool => {
+  const tools = turn.calls.map((call): SessionTool => {
     const result = results.get(call.id);
     return result
       ? { ...call, done: true, ended: result.ended, failed: result.failed, output: result.output, agentId: result.agentId }
@@ -210,6 +168,6 @@ function toTurn(turn: OpenTurn, results: Map<string, Result>): ClaudeTurn {
   };
 }
 
-function handbackMessage(tool: ClaudeTool): string | undefined {
+function handbackMessage(tool: SessionTool): string | undefined {
   return isObject(tool.input) ? str(tool.input.message) : undefined;
 }

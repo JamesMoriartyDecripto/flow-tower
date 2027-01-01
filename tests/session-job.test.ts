@@ -2,8 +2,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type ClaudeLog, type ClaudeRequest, type ClaudeTool, type ClaudeTurn, readClaudeLog } from '../src/core/claude-log';
-import { claudeJob, type RecordedEvent, type RecordedRun } from '../src/core/claude-job';
+import { readClaudeLog } from '../src/core/claude-log';
+import type { SessionLog, SessionRequest, SessionTool, SessionTurn } from '../src/core/session-log';
+import { sessionJob, type RecordedEvent, type RecordedRun } from '../src/core/session-job';
 import { loadLibrary } from '../src/core/loader';
 import { buildJob } from '../src/core/trace-job';
 import type { TraceEventRow, TraceRunRow } from '../src/core/trace';
@@ -11,8 +12,9 @@ import type { ResolvedTower } from '../src/core/types';
 
 const SESSION = 'sess-7';
 const CWD = '/work/app';
+const SOURCE = 'codex';
 
-function request(over: Partial<ClaudeRequest> = {}): ClaudeRequest {
+function request(over: Partial<SessionRequest> = {}): SessionRequest {
   return {
     id: 'msg-1',
     model: 'model-x',
@@ -27,11 +29,11 @@ function request(over: Partial<ClaudeRequest> = {}): ClaudeRequest {
   };
 }
 
-function tool(over: Partial<ClaudeTool> = {}): ClaudeTool {
+function tool(over: Partial<SessionTool> = {}): SessionTool {
   return { id: 'call-1', name: 'Read', input: {}, started: 1150, ended: 1160, done: true, failed: false, output: 'ok', ...over };
 }
 
-function turn(over: Partial<ClaudeTurn> = {}): ClaudeTurn {
+function turn(over: Partial<SessionTurn> = {}): SessionTurn {
   return {
     started: 1000,
     ended: 1300,
@@ -44,12 +46,12 @@ function turn(over: Partial<ClaudeTurn> = {}): ClaudeTurn {
   };
 }
 
-const log = (turns: ClaudeTurn[], extra: Partial<ClaudeLog> = {}): ClaudeLog => ({ turns, ...extra });
+const log = (turns: SessionTurn[], extra: Partial<SessionLog> = {}): SessionLog => ({ turns, ...extra });
 
 let tower: ResolvedTower;
 
 beforeAll(async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ft-claude-job-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ft-session-job-'));
   writeFileSync(join(dir, 'reviewed.tower.yaml'), [
     'name: Reviewed',
     'layers:',
@@ -66,9 +68,9 @@ beforeAll(async () => {
   tower = (await loadLibrary([dir])).workspace.towers['reviewed.tower.yaml'];
 });
 
-describe('claudeJob', () => {
+describe('sessionJob', () => {
   it('names runs and events by session, lane and turn number', () => {
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn({ tools: [tool()] })]), subagents: [] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn({ tools: [tool()] })]), subagents: [] });
     expect(job).toMatchObject({ source: 'claude-code', project: 'app', tower: 'Reviewed', job: SESSION });
     expect(job.runs.map((r) => r.id)).toEqual([`${SESSION}/main/1`]);
     expect(job.events.map((e) => [e.id, e.runId, e.kind])).toEqual([
@@ -78,9 +80,14 @@ describe('claudeJob', () => {
     ]);
   });
 
+  it('gives the job the source it is given', () => {
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [] });
+    expect(job.source).toBe(SOURCE);
+  });
+
   it('gives main the node that matches agent main, and a subagent the node of its type, or none', () => {
     const sub = (id: string, type: string) => ({ id, type, log: log([turn({ prompt: 'check it' })]) });
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub('a1', 'code-reviewer'), sub('a2', 'planner')] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub('a1', 'code-reviewer'), sub('a2', 'planner')] });
     const byId = Object.fromEntries(job.runs.map((r) => [r.id, r]));
     expect(byId[`${SESSION}/main/1`].node).toBe('top.lead');
     expect(byId[`${SESSION}/a1/1`]).toMatchObject({ node: 'bottom.review', agent: 'code-reviewer' });
@@ -89,45 +96,45 @@ describe('claudeJob', () => {
 
   it('makes the subagent run a child of the run whose tool started it', () => {
     const main = log([turn({ tools: [tool({ name: 'Agent', agentId: 'a1' })] })]);
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main, subagents: [{ id: 'a1', type: 'code-reviewer', log: log([turn()]) }] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main, subagents: [{ id: 'a1', type: 'code-reviewer', log: log([turn()]) }] });
     expect(job.runs.find((r) => r.id === `${SESSION}/a1/1`)?.parentId).toBe(`${SESSION}/main/1`);
   });
 
   it('leaves an unfinished last turn with no end and no outcome', () => {
     const open = turn({ finished: false, ended: 1400, requests: [request({ stopReason: 'tool_use' })] });
-    const [run] = claudeJob({ session: SESSION, project: 'app', tower, main: log([open]), subagents: [] }).runs;
+    const [run] = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([open]), subagents: [] }).runs;
     expect(run).toMatchObject({ started: 1000, ended: undefined, outcome: undefined });
   });
 
   it('marks an unfinished turn that a later turn follows as stopped, and keeps its end', () => {
     const cut = turn({ finished: false, ended: 1400, requests: [request({ stopReason: 'tool_use' })] });
     const next = turn({ started: 2000, ended: 2500, prompt: 'try again' });
-    const [first, second] = claudeJob({ session: SESSION, project: 'app', tower, main: log([cut, next]), subagents: [] }).runs;
+    const [first, second] = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([cut, next]), subagents: [] }).runs;
     expect(first).toMatchObject({ ended: 1400, outcome: 'stopped' });
     expect(second).toMatchObject({ ended: 2500, outcome: 'finish' });
   });
 
-  it('sums the tokens of the requests of a turn, and never writes a cost', () => {
+  it('sums the tokens of the requests of a turn, and writes no cost when no request has one', () => {
     const two = turn({ requests: [
       request({ id: 'm1', promptTokens: 10, cachedTokens: 4, outputTokens: 5 }),
       request({ id: 'm2', promptTokens: 20, cachedTokens: 6, outputTokens: 7 }),
     ] });
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([two]), subagents: [] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([two]), subagents: [] });
     expect(job.runs[0]).toMatchObject({ promptTokens: 30, cachedTokens: 10, outputTokens: 12, model: 'model-x' });
-    for (const run of job.runs) expect('cost' in run).toBe(false);
+    expect(job.runs[0].cost).toBeUndefined();
   });
 
   it('makes a file under the folder relative to it, and a Write an edit', () => {
     const write = tool({ name: 'Write', input: { file_path: `${CWD}/src/a.ts`, content: 'x' } });
     const read = tool({ id: 'call-2', name: 'Read', input: { file_path: '/etc/hosts' } });
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn({ tools: [write, read] })], { cwd: CWD }), subagents: [] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn({ tools: [write, read] })], { cwd: CWD }), subagents: [] });
     const tools = job.events.filter((e) => e.kind === 'tool');
     expect(tools[0].data).toEqual({ target: 'src/a.ts', tone: 'edit' });
     expect(tools[1].data).toEqual({ target: '/etc/hosts', tone: 'read' });
   });
 
   it('gives the title as an issue event without a run, and the prompt as the phase of main', () => {
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()], { title: 'Parser fails' }), subagents: [] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn()], { title: 'Parser fails' }), subagents: [] });
     const title = job.events.find((e) => e.kind === 'issue');
     expect(title).toEqual({ id: `${SESSION}#title`, kind: 'issue', name: 'Parser fails', started: 1000, ended: 1000, data: { title: 'Parser fails' } });
     expect(title).not.toHaveProperty('runId');
@@ -150,7 +157,7 @@ describe('claudeJob', () => {
       prompt('10:00:00.000', 'check the cart'), handback('m1', 'Cart ok'), handbackResult('m1'),
       prompt('10:01:00.000', 'check the tax'), handback('m2', 'Tax ok'), handbackResult('m2'),
     ].join('\n'));
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [{ id: 'a1', type: 'code-reviewer', log: subLog }] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [{ id: 'a1', type: 'code-reviewer', log: subLog }] });
     const runs = job.runs.filter((r) => r.id.startsWith(`${SESSION}/a1/`));
     expect(runs.map((r) => r.outcome)).toEqual(['finish', 'finish']);
     expect(runs.every((r) => r.ended !== undefined)).toBe(true);
@@ -160,7 +167,7 @@ describe('claudeJob', () => {
 
   it('adds the outcome as a person event at the end of the last turn of any lane', () => {
     const sub = { id: 'a1', type: 'code-reviewer', log: log([turn({ started: 1500, ended: 1900 })]) };
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub], outcome: { ok: true, line: 'Parser fixed' } });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub], outcome: { ok: true, line: 'Parser fixed' } });
     expect(job.events.find((e) => e.kind === 'outcome')).toEqual({
       id: `${SESSION}#outcome`, kind: 'outcome', name: 'Parser fixed', started: 1900, ended: 1900, status: 'ok', data: { who: 'person' },
     });
@@ -168,22 +175,22 @@ describe('claudeJob', () => {
 
   it('marks the input of a human turn in the main log as asked by a person, and not a subagent turn', () => {
     const sub = { id: 'a1', type: 'code-reviewer', log: log([turn({ prompt: 'check it' })]) };
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [sub] });
     const input = (runId: string) => job.events.find((e) => e.kind === 'input' && e.runId === runId);
     expect(input(`${SESSION}/main/1`)?.data).toEqual({ who: 'person' });
     expect(input(`${SESSION}/a1/1`)?.data).toBeUndefined();
   });
 
   it('marks a failed outcome as an error and adds none without one', () => {
-    const failed = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [], outcome: { ok: false, line: 'Build broke' } });
+    const failed = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [], outcome: { ok: false, line: 'Build broke' } });
     expect(failed.events.find((e) => e.kind === 'outcome')).toMatchObject({ name: 'Build broke', status: 'error' });
-    const plain = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [] });
+    const plain = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn()]), subagents: [] });
     expect(plain.events.some((e) => e.kind === 'outcome')).toBe(false);
   });
 
   it('feeds buildJob a job with its title, its tower and the files it edited', () => {
     const write = tool({ name: 'Write', input: { file_path: `${CWD}/src/a.ts` } });
-    const job = claudeJob({ session: SESSION, project: 'app', tower, main: log([turn({ tools: [write] })], { cwd: CWD, title: 'Parser fails' }), subagents: [] });
+    const job = sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower, main: log([turn({ tools: [write] })], { cwd: CWD, title: 'Parser fails' }), subagents: [] });
     const runRows: TraceRunRow[] = job.runs.map(runRow);
     const eventRows: TraceEventRow[] = job.events.map(eventRow);
     const built = buildJob({ source: 'claude-code', project: 'app', job: SESSION }, runRows, eventRows);
@@ -191,13 +198,57 @@ describe('claudeJob', () => {
     expect(built.tower).toBe('Reviewed');
     expect(built.phases[0].events[0].run?.files).toEqual(['src/a.ts']);
   });
+
+  it('sums the requests of a turn into its tokens and cost, with a cost on each request event', () => {
+    const paid = turn({ requests: [
+      request({ id: 'm1', promptTokens: 10, cachedTokens: 4, outputTokens: 5, cost: 0.25 }),
+      request({ id: 'm2', promptTokens: 20, cachedTokens: 6, outputTokens: 7, cost: 0.5 }),
+    ] });
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([paid]), subagents: [] });
+    expect(job.runs[0]).toMatchObject({ promptTokens: 30, cachedTokens: 10, outputTokens: 12, cost: 0.75 });
+    const calls = job.events.filter((e) => e.kind === 'call');
+    expect(calls.map((e) => e.data?.cost)).toEqual([0.25, 0.5]);
+  });
+
+  it('leaves the cost of the run undefined when one request has none, and sums its tokens', () => {
+    const partial = turn({ requests: [
+      request({ id: 'm1', promptTokens: 10, cachedTokens: 4, outputTokens: 5, cost: 0.25 }),
+      request({ id: 'm2', promptTokens: 20, cachedTokens: 6, outputTokens: 7 }),
+    ] });
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([partial]), subagents: [] });
+    expect(job.runs[0]).toMatchObject({ promptTokens: 30, cachedTokens: 10, outputTokens: 12 });
+    expect(job.runs[0].cost).toBeUndefined();
+    const calls = job.events.filter((e) => e.kind === 'call');
+    expect(calls[1].data).not.toHaveProperty('cost');
+  });
+
+  it('takes the totals of a turn over the sum of its requests', () => {
+    const totaled = turn({
+      requests: [request({ id: 'm1', promptTokens: 10, cachedTokens: 4, outputTokens: 5 })],
+      totals: { promptTokens: 100, cachedTokens: 40, outputTokens: 50, cost: 1.5 },
+    });
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([totaled]), subagents: [] });
+    expect(job.runs[0]).toMatchObject({ promptTokens: 100, cachedTokens: 40, outputTokens: 50, cost: 1.5 });
+  });
+
+  it('leaves the figures of a turn without requests and without totals undefined', () => {
+    const bare = turn({ requests: [] });
+    const job = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([bare]), subagents: [] });
+    expect(job.runs[0]).toMatchObject({ promptTokens: undefined, cachedTokens: undefined, outputTokens: undefined, cost: undefined });
+  });
+
+  it('stops a last turn that the program says was stopped, with its end', () => {
+    const halted = turn({ finished: false, stopped: true, ended: 1400 });
+    const [run] = sessionJob({ source: SOURCE, session: SESSION, project: 'app', tower, main: log([halted]), subagents: [] }).runs;
+    expect(run).toMatchObject({ ended: 1400, outcome: 'stopped' });
+  });
 });
 
-describe('claudeJob matches a subagent by the description of its call', () => {
+describe('sessionJob matches a subagent by the description of its call', () => {
   let shop: ResolvedTower;
 
   beforeAll(async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ft-claude-job-shop-'));
+    const dir = mkdtempSync(join(tmpdir(), 'ft-session-job-shop-'));
     writeFileSync(join(dir, 'shop.tower.yaml'), [
       'name: Shop',
       'layers:',
@@ -212,7 +263,7 @@ describe('claudeJob matches a subagent by the description of its call', () => {
 
   const subagent = (description: string) => ({ id: 'a1', type: 'general-purpose', description, log: log([turn()]) });
   const nodeOfSub = (description: string) =>
-    claudeJob({ session: SESSION, project: 'app', tower: shop, main: log([turn()]), subagents: [subagent(description)] })
+    sessionJob({ source: 'claude-code', session: SESSION, project: 'app', tower: shop, main: log([turn()]), subagents: [subagent(description)] })
       .runs.find((r) => r.id === `${SESSION}/a1/1`)?.node;
 
   it('finds the node whose role pattern matches the description', () => {
