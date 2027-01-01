@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TraceEvent, TraceFinding, TraceJob, TraceRun } from '../src/core/trace';
+import type { TraceEvent, TraceFinding, TraceJob, TraceRun, TraceStep } from '../src/core/trace';
 import { judge, openItems } from '../src/app/trace/judge';
 
 function ev(id: string, start: number, end: number, over: Partial<TraceEvent> = {}): TraceEvent {
@@ -268,5 +268,84 @@ describe('judge of a recorded outcome', () => {
 
   it('adds no full stop after an outcome that already ends with an exclamation mark', () => {
     expect(judge(job([ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed!' })])).line).toBe('Parser fixed!');
+  });
+});
+
+function step(over: Partial<TraceStep> = {}): TraceStep {
+  return { kind: 'tool', name: 'write', failed: false, start: 0, end: 0, tone: 'edit', cut: false, ...over };
+}
+
+describe('judge of edits after the approval', () => {
+  it('says not yet when files changed after a passed gate', () => {
+    const gate = ev('g', 1, 2, { kind: 'gate' });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });
+    expect(judge(job([gate, edit]))).toEqual({ answer: 'not yet', line: 'The gate passed, but files changed later.', events: [gate, edit] });
+  });
+
+  it('says not yet when files changed after a merge', () => {
+    const merge = ev('m', 1, 2, { kind: 'merge', title: 'Merge PR #5' });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });
+    expect(judge(job([merge, edit]))).toEqual({ answer: 'not yet', line: 'Merged, but files changed later.', events: [merge, edit] });
+  });
+
+  it('says not yet when files changed after a good outcome', () => {
+    const out = ev('o', 1, 2, { kind: 'outcome', title: 'Parser fixed' });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });
+    expect(judge(job([out, edit]))).toEqual({ answer: 'not yet', line: 'Recorded as done, but files changed later.', events: [out, edit] });
+  });
+
+  it('says not yet when files changed after the last of two approvals with a passed check', () => {
+    const check = ev('c', 1, 2, { kind: 'check' });
+    const first = ev('r1', 3, 4, { run: run({ agent: 'reviewer', verdict: 'approve' }) });
+    const last = ev('r2', 5, 6, { run: run({ agent: 'security', verdict: 'approve' }) });
+    const edit = ev('e', 7, 8, { run: run({ steps: [step({ end: 8 })] }) });
+    expect(judge(job([check, first, last, edit]))).toEqual({
+      answer: 'not yet',
+      line: 'The reviews approved, but files changed later.',
+      events: [last, edit],
+    });
+  });
+
+  it('says yes when the edit came before the approval in a run that ended after it', () => {
+    const approve = ev('r', 1, 6, { run: run({ verdict: 'approve', steps: [step({ end: 4 })] }) });
+    expect(judge(job([approve])).answer).toBe('yes');
+  });
+
+  it('says yes when the edit after the approval failed', () => {
+    const approve = ev('r', 1, 2, { run: run({ verdict: 'approve' }) });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4, failed: true })] }) });
+    expect(judge(job([approve, edit])).answer).toBe('yes');
+  });
+
+  it('says yes when only a read came after the approval', () => {
+    const approve = ev('r', 1, 2, { run: run({ verdict: 'approve' }) });
+    const read = ev('e', 3, 5, { run: run({ steps: [step({ end: 4, tone: 'read' })] }) });
+    expect(judge(job([approve, read])).answer).toBe('yes');
+  });
+
+  it('says yes when only a commit came after the approval', () => {
+    const approve = ev('r', 1, 2, { run: run({ verdict: 'approve' }) });
+    const commit = ev('k', 3, 4, { kind: 'commit' });
+    expect(judge(job([approve, commit])).answer).toBe('yes');
+  });
+
+  it('says yes when the edit came between two approvals', () => {
+    const first = ev('r1', 1, 2, { run: run({ agent: 'reviewer', verdict: 'approve' }) });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });
+    const last = ev('r2', 6, 7, { run: run({ agent: 'security', verdict: 'approve' }) });
+    expect(judge(job([first, edit, last])).answer).toBe('yes');
+  });
+
+  it('says yes when a new gate passed after the edit', () => {
+    const edit = ev('e', 1, 4, { run: run({ steps: [step({ end: 3 })] }) });
+    const gate = ev('g', 5, 6, { kind: 'gate' });
+    expect(judge(job([edit, gate])).answer).toBe('yes');
+  });
+
+  it('keeps the failed check line when a check failed after the gate despite an edit', () => {
+    const gate = ev('g', 1, 2, { kind: 'gate' });
+    const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });
+    const check = ev('c', 6, 7, { kind: 'check', failed: true });
+    expect(judge(job([gate, edit, check]))).toEqual({ answer: 'not yet', line: 'The gate passed, but a later check failed.', events: [gate, check] });
   });
 });
