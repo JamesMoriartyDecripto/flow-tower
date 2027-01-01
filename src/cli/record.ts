@@ -1,16 +1,23 @@
 /**
- * `flow-tower record claude-code <session.jsonl> --tower <tower>` and `flow-tower record rows <file.json|->` (#588):
+ * `flow-tower record claude-code|codex|pi <session file> --tower <tower>`, `record hermes <session id> --tower <tower>`
+ * and `record rows <file.json|->` (#588):
  * keeps the runs and events of a tower's agents in the trace store, where Trace and Analysis read them. Recording
  * is off unless config.json sets `"tracing": true`, because the store keeps prompts and tool results.
  * Like the other TypeScript commands, bin/flow-tower.js runs this file with Node's built-in type stripping.
  */
 import { existsSync, createReadStream, readdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { argv, exit, stdin } from 'node:process';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { claudeJob, type ClaudeSubagent, type RecordedJob } from '../core/claude-job.ts';
-import { readClaudeLog, type ClaudeLog } from '../core/claude-log.ts';
+import { sessionJob, type RecordedJob, type RecordedRun, type Subagent } from '../core/session-job.ts';
+import { readClaudeLog } from '../core/claude-log.ts';
+import { readCodexLog } from '../core/codex-log.ts';
+import { readPiLog } from '../core/pi-log.ts';
+import { codexSubagents } from './codex-subagents.ts';
+import { piSubagents } from './pi-subagents.ts';
+import type { SessionLog } from '../core/session-log.ts';
 import { userHome } from '../core/secrets.ts';
 import { cliName } from '../../bin/cli-name.js';
 import { usageOf } from '../../bin/help-table.js';
@@ -18,6 +25,7 @@ import { projectOf } from '../../tools/squad/ledger.mjs';
 import { openStore } from '../../tools/squad/trace-store.mjs';
 import { SOURCE, tracePath, tracingOn } from '../../tools/squad/trace.mjs';
 import { fail, messageOf, towerIn, towerOf } from './tower-arg.ts';
+import { readHermes } from './hermes-store.ts';
 
 const USAGE = usageOf('record');
 const ROWS_MAX_BYTES = 50 * 1024 * 1024;
@@ -73,9 +81,47 @@ const RowsFile = z.strictObject({ jobs: z.array(JobRow) });
 
 const META = z.object({ agentType: z.string().optional(), description: z.string().optional() });
 
-type Command = { kind: 'claude-code'; file: string; tower: string; outcome?: { ok: boolean; line: string } } | { kind: 'rows'; source: string };
+interface Session {
+  label: string;
+  session: string;
+  log: SessionLog;
+  subagents: Subagent[];
+  folder: string | null;
+}
 
-function outcomeOf(delivered: string | undefined, failed: string | undefined): { ok: boolean; line: string } | null | undefined {
+function fromFile(parse: (text: string) => SessionLog, subagentsIn: (file: string, name: string, log: SessionLog) => Subagent[]) {
+  return async (file: string): Promise<Session> => {
+    const name = basename(file, '.jsonl');
+    const log = parse(readText(file));
+    return { label: file, session: log.id ?? name, log, subagents: subagentsIn(file, name, log), folder: basename(dirname(file)) };
+  };
+}
+
+async function hermesSession(id: string): Promise<Session> {
+  const path = join(process.env.HERMES_HOME || join(homedir(), '.hermes'), 'state.db');
+  if (!existsSync(path)) fail(`${path}: no Hermes database`);
+  const found = await readHermes(path, id).catch((e: unknown) => fail(`${path}: ${messageOf(e)}`));
+  if (!found) fail(`${path}: no session ${id}`);
+  return { label: path, session: id, log: found.log, subagents: found.subagents, folder: null };
+}
+
+const PROGRAMS = {
+  'claude-code': fromFile(readClaudeLog, subagentsOf),
+  codex: fromFile(readCodexLog, (file, _name, log) => codexSubagents(file, log, readText)),
+  pi: fromFile(readPiLog, (file) => piSubagents(file, readText)),
+  hermes: hermesSession,
+};
+
+type Program = keyof typeof PROGRAMS;
+type Outcome = { ok: boolean; line: string };
+type SessionCommand = { kind: 'session'; program: Program; target: string; tower: string; outcome?: Outcome };
+type Command = SessionCommand | { kind: 'rows'; source: string };
+
+function isProgram(name: string | undefined): name is Program {
+  return name !== undefined && Object.hasOwn(PROGRAMS, name);
+}
+
+function outcomeOf(delivered: string | undefined, failed: string | undefined): Outcome | null | undefined {
   if (delivered === undefined && failed === undefined) return undefined;
   if (delivered !== undefined && failed !== undefined) return null;
   const line = delivered ?? failed ?? '';
@@ -95,10 +141,10 @@ function commandOf(args: string[]): Command | undefined {
   }
   const [sub, ...rest] = parsed.positionals;
   const { tower, delivered, failed } = parsed.values;
-  if (sub === 'claude-code' && rest.length === 1 && tower !== undefined) {
+  if (isProgram(sub) && rest.length === 1 && tower !== undefined) {
     const outcome = outcomeOf(delivered, failed);
     if (outcome === null) return undefined;
-    return { kind: 'claude-code', file: rest[0], tower, outcome };
+    return { kind: 'session', program: sub, target: rest[0], tower, outcome };
   }
   if (sub === 'rows' && rest.length === 1 && tower === undefined && delivered === undefined && failed === undefined) {
     return { kind: 'rows', source: rest[0] };
@@ -106,14 +152,12 @@ function commandOf(args: string[]): Command | undefined {
   return undefined;
 }
 
-function readLog(path: string): ClaudeLog {
-  let raw: string;
+function readText(path: string): string {
   try {
-    raw = readFileSync(path, 'utf8');
+    return readFileSync(path, 'utf8');
   } catch (e) {
     fail(`${path}: ${messageOf(e)}`);
   }
-  return readClaudeLog(raw);
 }
 
 function metaOf(path: string): { type?: string; description?: string } {
@@ -125,7 +169,7 @@ function metaOf(path: string): { type?: string; description?: string } {
   }
 }
 
-function subagentsOf(file: string, session: string): ClaudeSubagent[] {
+function subagentsOf(file: string, session: string): Subagent[] {
   const dir = join(dirname(file), session, 'subagents');
   if (!existsSync(dir)) return [];
   let names: string[];
@@ -136,7 +180,7 @@ function subagentsOf(file: string, session: string): ClaudeSubagent[] {
   }
   return names.filter((name) => /^agent-.+\.jsonl$/.test(name)).map((name) => {
     const id = name.slice('agent-'.length, -'.jsonl'.length);
-    return { id, ...metaOf(join(dir, `agent-${id}.meta.json`)), log: readLog(join(dir, name)) };
+    return { id, ...metaOf(join(dir, `agent-${id}.meta.json`)), log: readClaudeLog(readText(join(dir, name))) };
   });
 }
 
@@ -151,21 +195,29 @@ async function saveJobs(jobs: RecordedJob[], anyProject = false): Promise<void> 
   store.close();
 }
 
-async function recordClaude(file: string, towerArg: string, outcome: { ok: boolean; line: string } | undefined): Promise<void> {
-  const { file: towerFile, tower } = await towerIn(towerOf(towerArg));
-  const session = basename(file, '.jsonl');
-  const main = readLog(file);
-  if (main.turns.length === 0) fail(`${file}: no turn in the log`);
-  const subagents = subagentsOf(file, session);
-  const project = main.cwd ? projectOf(main.cwd) : basename(dirname(file));
-  const job = claudeJob({ session, project, tower, main, subagents, outcome });
+function missingFigures(runs: RecordedRun[]): string[] {
+  const has = (...keys: (keyof RecordedRun)[]) => runs.some((r) => keys.some((k) => r[k] !== undefined));
+  const missing: string[] = [];
+  if (!has('cost')) missing.push('cost');
+  if (!has('promptTokens', 'cachedTokens', 'outputTokens')) missing.push('tokens');
+  return missing;
+}
+
+async function recordSession(command: SessionCommand): Promise<void> {
+  const { file: towerFile, tower } = await towerIn(towerOf(command.tower));
+  const found = await PROGRAMS[command.program](command.target);
+  if (found.log.turns.length === 0) fail(`${found.label}: no turn in the log`);
+  const project = found.log.cwd ? projectOf(found.log.cwd) : found.folder;
+  const job = sessionJob({ source: command.program, session: found.session, project, tower, main: found.log, subagents: found.subagents, outcome: command.outcome });
   await saveJobs([job], true);
 
   const calls = job.events.filter((e) => e.kind === 'tool');
   const failed = calls.filter((e) => e.status === 'error').length;
-  console.log(`recorded ${main.title ?? session}: ${job.runs.length} runs, ${calls.length} tool calls (${failed} failed), tower "${tower.name}"`);
+  console.log(`recorded ${found.log.title ?? found.session}: ${job.runs.length} runs, ${calls.length} tool calls (${failed} failed), tower "${tower.name}"`);
   const noNode = [...new Set(job.runs.filter((r) => r.node === undefined).map((r) => r.agent))];
   if (noNode.length) console.log(`  no node in the tower for: ${noNode.join(', ')}`);
+  const missing = missingFigures(job.runs);
+  if (missing.length) console.log(`  not in the session: ${missing.join(', ')}`);
   console.log(`  open the tower, then Trace: ${cliName()} ${towerFile}`);
 }
 
@@ -210,4 +262,4 @@ if (!tracingOn(process.env)) {
   fail(`recording is off: set "tracing": true in ${join(userHome(), 'config.json')} (it keeps prompts and tool results on this machine)`);
 }
 if (command.kind === 'rows') await recordRows(command.source);
-else await recordClaude(command.file, command.tower, command.outcome);
+else await recordSession(command);

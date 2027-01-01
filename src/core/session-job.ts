@@ -1,5 +1,5 @@
-import type { ClaudeLog, ClaudeRequest, ClaudeTool, ClaudeTurn } from './claude-log';
 import { eventMatches, FlowEventSchema } from './events.ts';
+import type { SessionLog, SessionRequest, SessionTool, SessionTurn } from './session-log.ts';
 import type { ResolvedTower } from './types';
 import { isObject, str } from './trace-run.ts';
 
@@ -17,6 +17,7 @@ export interface RecordedRun {
   promptTokens?: number;
   cachedTokens?: number;
   outputTokens?: number;
+  cost?: number;
 }
 
 /** An event as `replaceJobs` takes it: the fields of addEvent. Input and output are texts. */
@@ -43,27 +44,29 @@ export interface RecordedJob {
   events: RecordedEvent[];
 }
 
-export interface ClaudeSubagent {
+export interface Subagent {
   id: string;
   type?: string;
   description?: string;
-  log: ClaudeLog;
+  parent?: { id: string; at: number };
+  log: SessionLog;
 }
 
 type Row = Omit<RecordedEvent, 'id' | 'runId'>;
+type Figure = 'promptTokens' | 'cachedTokens' | 'outputTokens' | 'cost';
 
 interface Lane {
   id: string;
   agent: string;
   node?: string;
   parentId?: string;
-  phase: (turn: ClaudeTurn) => string | undefined;
+  phase: (turn: SessionTurn) => string | undefined;
 }
 
 const TARGET_KEYS = ['file_path', 'notebook_path', 'path', 'url', 'query', 'pattern', 'description', 'command'];
-const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch', 'edit', 'write', 'write_file', 'patch']);
 
-function targetOf(tool: ClaudeTool, cwd: string | undefined): string | undefined {
+function targetOf(tool: SessionTool, cwd: string | undefined): string | undefined {
   const input: Record<string, unknown> = isObject(tool.input) ? tool.input : {};
   const text = TARGET_KEYS.map((key) => str(input[key])).find((v) => v !== undefined);
   if (text === undefined) return undefined;
@@ -71,24 +74,25 @@ function targetOf(tool: ClaudeTool, cwd: string | undefined): string | undefined
   return cwd !== undefined && line.startsWith(`${cwd}/`) ? line.slice(cwd.length + 1) : line;
 }
 
-function requestRow(r: ClaudeRequest): Row {
+function requestRow(r: SessionRequest): Row {
   return {
     kind: 'call',
     name: r.model,
     started: r.started,
     ended: r.ended,
-    status: 'ok',
+    status: r.failed ? 'error' : 'ok',
     output: r.text,
     data: {
       promptTokens: r.promptTokens,
       cachedTokens: r.cachedTokens,
       outputTokens: r.outputTokens,
+      ...(r.cost === undefined ? {} : { cost: r.cost }),
       finishReason: r.stopReason === 'max_tokens' ? 'length' : r.stopReason,
     },
   };
 }
 
-function toolRow(tool: ClaudeTool, cwd: string | undefined): Row {
+function toolRow(tool: SessionTool, cwd: string | undefined): Row {
   return {
     kind: 'tool',
     name: tool.name,
@@ -101,9 +105,12 @@ function toolRow(tool: ClaudeTool, cwd: string | undefined): Row {
   };
 }
 
-function eventsOf(runId: string, agent: string, turn: ClaudeTurn, cwd: string | undefined, asked: boolean): RecordedEvent[] {
+function eventsOf(runId: string, agent: string, turn: SessionTurn, cwd: string | undefined, asked: boolean): RecordedEvent[] {
+  const prompt: Row[] = turn.prompt === ''
+    ? []
+    : [{ kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt, data: asked ? { who: 'person' } : undefined }];
   const rows: Row[] = [
-    { kind: 'input', name: 'prompt', started: turn.started, ended: turn.started, input: turn.prompt, data: asked ? { who: 'person' } : undefined },
+    ...prompt,
     ...turn.requests.map(requestRow),
     ...turn.tools.map((tool) => toolRow(tool, cwd)),
   ];
@@ -113,15 +120,21 @@ function eventsOf(runId: string, agent: string, turn: ClaudeTurn, cwd: string | 
   return rows.map((row, n) => ({ ...row, id: `${runId}#${n}`, runId }));
 }
 
-function outcomeOf(turn: ClaudeTurn, last: boolean): string | undefined {
+function outcomeOf(turn: SessionTurn, last: boolean): string | undefined {
   if (turn.finished) return 'finish';
-  return last ? undefined : 'stopped';
+  return turn.stopped || !last ? 'stopped' : undefined;
 }
 
-const sumOf = (requests: ClaudeRequest[], key: 'promptTokens' | 'cachedTokens' | 'outputTokens') =>
-  requests.reduce((total, r) => total + r[key], 0);
+function figureOf(turn: SessionTurn, key: Figure): number | undefined {
+  const total = turn.totals?.[key];
+  if (total !== undefined) return total;
+  const figured = turn.requests.filter((r) => !r.failed || r[key] !== undefined);
+  const known = figured.map((r) => r[key]).filter((v): v is number => v !== undefined);
+  if (known.length === 0 || known.length !== figured.length) return undefined;
+  return known.reduce((sum, v) => sum + v, 0);
+}
 
-function recordLane(session: string, lane: Lane, log: ClaudeLog, cwd: string | undefined) {
+function recordLane(session: string, lane: Lane, log: SessionLog, cwd: string | undefined) {
   const runs: RecordedRun[] = [];
   const events: RecordedEvent[] = [];
   log.turns.forEach((turn, index) => {
@@ -137,32 +150,41 @@ function recordLane(session: string, lane: Lane, log: ClaudeLog, cwd: string | u
       started: turn.started,
       ended: outcome === undefined ? undefined : turn.ended,
       outcome,
-      promptTokens: sumOf(turn.requests, 'promptTokens'),
-      cachedTokens: sumOf(turn.requests, 'cachedTokens'),
-      outputTokens: sumOf(turn.requests, 'outputTokens'),
+      promptTokens: figureOf(turn, 'promptTokens'),
+      cachedTokens: figureOf(turn, 'cachedTokens'),
+      outputTokens: figureOf(turn, 'outputTokens'),
+      cost: figureOf(turn, 'cost'),
     });
     events.push(...eventsOf(id, lane.agent, turn, cwd, lane.id === 'main' && turn.origin === 'human'));
   });
   return { runs, events };
 }
 
-function mainPhase(turn: ClaudeTurn): string | undefined {
+function parentRun(session: string, logs: Map<string, SessionLog>, parent: Subagent['parent']): string | undefined {
+  if (parent === undefined) return undefined;
+  const turns = logs.get(parent.id)?.turns ?? [];
+  const index = turns.findLastIndex((turn) => turn.started <= parent.at);
+  return index < 0 ? undefined : `${session}/${parent.id}/${index + 1}`;
+}
+
+function mainPhase(turn: SessionTurn): string | undefined {
   return turn.origin === 'human' ? turn.prompt.split('\n')[0].slice(0, 80) : turn.origin;
 }
 
-function nodeOf(tower: ResolvedTower, agent: string, description?: string): string | undefined {
-  const event = FlowEventSchema.parse({ kind: 'agent.start', source: 'claude-code', agent, role: description, message: description });
+function nodeOf(tower: ResolvedTower, source: string, agent: string, description?: string): string | undefined {
+  const event = FlowEventSchema.parse({ kind: 'agent.start', source, agent, role: description, message: description });
   const nodes = tower.layers.flatMap((layer) => layer.nodes);
   return nodes.find((node) => eventMatches(node, event))?.key;
 }
 
-/** Turns one Claude Code session, its main log and its subagents' logs, into a job of the tower. `outcome` is how the person says it ended. */
-export function claudeJob({ session, project, tower, main, subagents, outcome }: {
+/** Turns one session, its main log and its subagents' logs, into a job of the tower. `outcome` is how the person says it ended. */
+export function sessionJob({ source, session, project, tower, main, subagents, outcome }: {
+  source: string;
   session: string;
-  project: string;
+  project: string | null;
   tower: ResolvedTower;
-  main: ClaudeLog;
-  subagents: ClaudeSubagent[];
+  main: SessionLog;
+  subagents: Subagent[];
   outcome?: { ok: boolean; line: string };
 }): RecordedJob {
   const spawnedBy = new Map<string, string>();
@@ -174,11 +196,13 @@ export function claudeJob({ session, project, tower, main, subagents, outcome }:
       }
     });
   }
+  const byId = new Map(logs.map(({ id, log }) => [id, log]));
   const recorded = [
-    recordLane(session, { id: 'main', agent: 'main', node: nodeOf(tower, 'main'), phase: mainPhase }, main, main.cwd),
+    recordLane(session, { id: 'main', agent: 'main', node: nodeOf(tower, source, 'main'), phase: mainPhase }, main, main.cwd),
     ...subagents.map((s) => {
       const agent = s.type ?? 'subagent';
-      const lane = { id: s.id, agent, node: nodeOf(tower, agent, s.description), parentId: spawnedBy.get(s.id), phase: () => s.description };
+      const parentId = spawnedBy.get(s.id) ?? parentRun(session, byId, s.parent);
+      const lane = { id: s.id, agent, node: nodeOf(tower, source, agent, s.description), parentId, phase: () => s.description };
       return recordLane(session, lane, s.log, main.cwd);
     }),
   ];
@@ -191,7 +215,7 @@ export function claudeJob({ session, project, tower, main, subagents, outcome }:
     ? [{ id: `${session}#outcome`, kind: 'outcome', name: outcome.line, started: lastEnd, ended: lastEnd, status: outcome.ok ? 'ok' : 'error', data: { who: 'person' } }]
     : [];
   return {
-    source: 'claude-code',
+    source,
     project,
     tower: tower.name,
     job: session,

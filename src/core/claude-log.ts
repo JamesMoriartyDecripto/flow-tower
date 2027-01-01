@@ -1,49 +1,5 @@
 import { isObject, str } from './trace-run.ts';
-
-/** The log of one Claude Code session or subagent, read by `readClaudeLog`. */
-export interface ClaudeLog {
-  title?: string;
-  cwd?: string;
-  turns: ClaudeTurn[];
-}
-
-/** A prompt and what Claude Code did for it, up to the next prompt. */
-export interface ClaudeTurn {
-  started: number;
-  ended: number;
-  finished: boolean;
-  prompt: string;
-  origin: string;
-  requests: ClaudeRequest[];
-  tools: ClaudeTool[];
-  report?: string;
-}
-
-export interface ClaudeRequest {
-  id: string;
-  model?: string;
-  started: number;
-  ended: number;
-  stopReason?: string;
-  promptTokens: number;
-  cachedTokens: number;
-  outputTokens: number;
-  text?: string;
-}
-
-export interface ClaudeTool {
-  id: string;
-  name: string;
-  input: unknown;
-  started: number;
-  ended: number;
-  done: boolean;
-  failed: boolean;
-  output?: string;
-  agentId?: string;
-}
-
-type Raw = Record<string, unknown>;
+import { count, outputOf, parseLines, partsOf, textsOf, timeOf, type Raw, type SessionLog, type SessionRequest, type SessionTool, type SessionTurn } from './session-log.ts';
 
 interface Result {
   ended: number;
@@ -65,13 +21,13 @@ interface OpenTurn {
   lineEnd: number;
   prompt: string;
   origin: string;
-  requests: Map<string, { request: ClaudeRequest; texts: string[] }>;
+  requests: Map<string, { request: SessionRequest; texts: string[] }>;
   calls: Call[];
 }
 
 /** Reads the JSON lines of a session log into turns. Lines it does not understand are skipped. */
-export function readClaudeLog(text: string): ClaudeLog {
-  const log: ClaudeLog = { turns: [] };
+export function readClaudeLog(text: string): SessionLog {
+  const log: SessionLog = { turns: [] };
   const open: OpenTurn[] = [];
   const results = new Map<string, Result>();
   let current: OpenTurn | undefined;
@@ -106,35 +62,6 @@ export function readClaudeLog(text: string): ClaudeLog {
   }
   log.turns = open.map((turn) => toTurn(turn, results));
   return log;
-}
-
-function parseLines(text: string): Raw[] {
-  return text.split('\n').flatMap((line) => {
-    try {
-      const value: unknown = JSON.parse(line);
-      return isObject(value) ? [value] : [];
-    } catch {
-      return [];
-    }
-  });
-}
-
-function timeOf(line: Raw): number | undefined {
-  const at = Date.parse(str(line.timestamp) ?? '');
-  return Number.isNaN(at) ? undefined : at;
-}
-
-const count = (v: unknown) => (typeof v === 'number' ? v : 0);
-const partsOf = (content: unknown): Raw[] => (Array.isArray(content) ? content.filter(isObject) : []);
-const textsOf = (parts: Raw[]): string[] =>
-  parts.filter((p) => p.type === 'text').map((p) => str(p.text)).filter((t): t is string => t !== undefined);
-
-function outputOf(content: unknown): string | undefined {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return undefined;
-  return partsOf(content)
-    .map((p) => (p.type === 'text' ? (str(p.text) ?? '') : `[${str(p.type) ?? 'unknown'}]`))
-    .join('\n');
 }
 
 function promptOf(line: Raw, content: unknown, parts: Raw[]): { prompt: string; origin: string } | undefined {
@@ -183,12 +110,12 @@ function addRequest(turn: OpenTurn, message: Raw, parts: Raw[], at: number) {
   });
 }
 
-function toTurn(turn: OpenTurn, results: Map<string, Result>): ClaudeTurn {
+function toTurn(turn: OpenTurn, results: Map<string, Result>): SessionTurn {
   const requests = [...turn.requests.values()].map(({ request, texts }) => ({
     ...request,
     text: texts.length > 0 ? texts.join('\n') : undefined,
   }));
-  const tools = turn.calls.map((call): ClaudeTool => {
+  const tools = turn.calls.map((call): SessionTool => {
     const result = results.get(call.id);
     return result
       ? { ...call, done: true, ended: result.ended, failed: result.failed, output: result.output, agentId: result.agentId }
@@ -210,6 +137,6 @@ function toTurn(turn: OpenTurn, results: Map<string, Result>): ClaudeTurn {
   };
 }
 
-function handbackMessage(tool: ClaudeTool): string | undefined {
+function handbackMessage(tool: SessionTool): string | undefined {
   return isObject(tool.input) ? str(tool.input.message) : undefined;
 }

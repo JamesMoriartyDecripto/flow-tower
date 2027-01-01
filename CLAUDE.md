@@ -11,7 +11,7 @@
 | Write or fix a tower | [docs/what-goes-where.md](docs/what-goes-where.md) (layers, nodes, edges, nested towers); [examples/README.md](examples/README.md): copy the closest example; [docs/generate-a-tower.md](docs/generate-a-tower.md) for codebases |
 | Live events / integrations | [docs/realtime.md](docs/realtime.md), `src/core/adapters.ts`, `integrations/` |
 | Trace and Analysis (recorded jobs, time bar, `.tower` timeline files) | [docs/trace.md](docs/trace.md), `src/app/trace/`, `src/core/trace*.ts`, `src/server/traces.ts` |
-| Record how a tower ran (`flow-tower record`, any system) | [skills/flow-tower-trace](skills/flow-tower-trace/SKILL.md), [docs/trace.md](docs/trace.md), `src/cli/record.ts`, `src/core/claude-{log,job}.ts` |
+| Record how a tower ran (`flow-tower record`, any system) | [skills/flow-tower-trace](skills/flow-tower-trace/SKILL.md), [docs/trace.md](docs/trace.md), `src/cli/record.ts`, `src/core/session-job.ts`, `src/core/*-log.ts` |
 | Voice (commands, agent, spoken replies); where personal data, keys, tokens live (user folder) | [docs/voice.md](docs/voice.md), `src/app/voice/` (parser, mic, agent, tools), `src/server/voice.ts`, the `voice-commands` example tower |
 | Your own towers (copy, starter, from scratch, validate, simulate, your library) | [docs/getting-started.md](docs/getting-started.md), [skills/flow-tower-my-library](skills/flow-tower-my-library/SKILL.md) |
 | Use an example / contribute a tower (start from an example; add your tower to the examples gallery) | [skills/flow-tower-use-example](skills/flow-tower-use-example/SKILL.md), [skills/flow-tower-contribute](skills/flow-tower-contribute/SKILL.md) |

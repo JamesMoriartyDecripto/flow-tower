@@ -51,7 +51,7 @@ export const OPTIONS = {
   since: { type: 'string' },
   last: { type: 'string' },
   target: { type: 'string', default: 'claude' },
-  // record claude-code (src/cli/record.ts): how the job ended; both are re-appended in commands.js with their values.
+  // record (src/cli/record.ts): how the job ended; both are re-appended in commands.js with their values.
   delivered: { type: 'string' },
   failed: { type: 'string' },
   // squad init (src/cli/squad.ts): --check takes the check command; it is re-appended in commands.js with its value.
