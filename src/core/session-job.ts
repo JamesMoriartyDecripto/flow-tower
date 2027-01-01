@@ -63,7 +63,7 @@ interface Lane {
 }
 
 const TARGET_KEYS = ['file_path', 'notebook_path', 'path', 'url', 'query', 'pattern', 'description', 'command'];
-const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch', 'edit', 'write']);
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch', 'edit', 'write', 'write_file', 'patch']);
 
 function targetOf(tool: SessionTool, cwd: string | undefined): string | undefined {
   const input: Record<string, unknown> = isObject(tool.input) ? tool.input : {};
