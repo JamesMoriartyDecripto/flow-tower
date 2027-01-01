@@ -270,13 +270,14 @@ layers:
         description: >-
           Offline parser for Italian and English: fixed phrases, layer numbers and fuzzy names of projects, layers and
           nodes. Phrases such as "chiudi il file" or "il prossimo" stay here even with the agent on (#128, #130).
-          In Trace and Analysis (#529) its own phrases apply instead: "prossima fase", "prossimo problema", "riproduci".
-        files: [src/app/voice/commands.ts, src/app/voice/referents.ts, tests/voice-commands.test.ts]
+          "entra nella sottotorre di questo nodo" and "entra nel nodo ebook" go into a sub-tower, of the selected node or
+          of the one named (#598). In Trace and Analysis (#529) its own phrases apply instead: "prossima fase", "riproduci".
+        files: [src/app/voice/commands.ts, src/app/voice/referents.ts, tests/voice-commands.test.ts, tests/voice-enter.test.ts]
       - id: ambiguous
         type: decision
         label: Ambiguous?
         runtime: browser
-        description: "best(): candidates scoring >= 0.5; those within 0.05 of the top are a tie. One wins: an action. Several: a numbered choice of up to 4. None: \"Not understood\", which goes on to the decision model, or to the agent without one."
+        description: "best(): candidates scoring >= 0.5; those within 0.05 of the top are a tie. To enter a sub-tower, a tie keeps only the nodes that have one. One wins: an action. Several: a numbered choice of up to 4. None: \"Not understood\", which goes on to the decision model, or to the agent without one."
         decision: { output: choice, candidates: [one, several, none], threshold: 0.5, fail: closed }
         files: [src/app/voice/commands.ts, src/app/voice/voice.ts]
       - id: decide
@@ -349,8 +350,8 @@ layers:
         description: >-
           20 tools run in the page on the tower on screen, so answers match what the user sees. Read tools include
           screen, layer_nodes, connections, node_files (files and links, shown in the Files tab) and read_file, which uses the
-          viewer's file guards. Act tools make the same store calls as the keyboard, such as select_node and open_file.
-          Errors return as JSON the model can recover from.
+          viewer's file guards. Act tools make the same store calls as the keyboard, such as select_node and open_file;
+          navigate also enters the sub-tower of a named node. Errors return as JSON the model can recover from.
         files: [src/app/voice/tools.ts, src/app/voice/node-files.ts, tests/voice-tools.test.ts]
       - id: job_tools
         type: tool
@@ -458,7 +459,7 @@ layers:
         type: process
         label: Run action
         runtime: browser
-        description: "execute(): library, open a tower, focus a layer, select a node (opening its tower first), map or tower view, overview, back, enter a sub-tower, close, close the file, scroll the viewer, the Hub panel, the node-type filter, mic off. Returns the text for the caption. Kept in its own module (actions.ts) so the parser, the agent tools and the tests share one place where an action runs."
+        description: "execute(): library, open a tower, focus a layer, select a node (opening its tower first), map or tower view, overview, back, enter the sub-tower of the selected or named node (without one, the node is selected and the caption says so), close, close the file, scroll the viewer, the Hub panel, the node-type filter, mic off. Returns the text for the caption. Kept in its own module (actions.ts) so the parser, the agent tools and the tests share one place where an action runs."
         files: [src/app/voice/actions.ts, src/app/voice/voice.ts, tests/voice-commands.test.ts]
       - id: store
         type: memory
