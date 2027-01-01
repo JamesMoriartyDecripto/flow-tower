@@ -203,8 +203,10 @@ function subTowerFirst(rest: string) {
 
 const nameOf = (s: string) => s.split(' ').filter((w) => w && !STOP.has(w) && !ENTER_FILLER.has(w)).join(' ');
 
+const OPENING_AS_SHOW = /^(?:fammi vedere|vediamo|let me see) /;
+
 function enterRest(text: string): string | undefined {
-  const words = text.split(' ');
+  const words = text.replace(OPENING_AS_SHOW, 'mostrami ').split(' ');
   const s = words.slice(Math.max(words.findIndex((w) => !LEAD.has(w)), 0)).join(' ');
   const enter = /^(?:dentro|(?:entra|entriamo|entrare|enter|go into|go inside|dive in|dive into)(?: (.*))?)$/.exec(s);
   if (enter) return enter[1] ?? '';

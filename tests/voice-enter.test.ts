@@ -251,6 +251,18 @@ describe('voice enter phrases (#598)', () => {
       }
     });
 
+    it('reads "fammi vedere", "vediamo" and "let me see" as "mostrami": they enter only for a sub-tower', () => {
+      const ebook = { kind: 'enter', node: 'l.e' };
+      for (const text of ['fammi vedere la sottotorre di ebook', 'vediamo la sottotorre di ebook', 'let me see the sub-tower of ebook']) {
+        expect(inMain(text), text).toEqual(ebook);
+      }
+      for (const text of ['fammi vedere la sottotorre di questo nodo', 'vediamo la sottotorre di questo nodo', 'let me see the sub-tower of this node']) {
+        expect(inMain(text), text).toEqual({ kind: 'enter' });
+      }
+      expect(inMain('fammi vedere il nodo ebook')).toEqual({ kind: 'node', tower: main.id, key: 'l.e' });
+      expect(inMain('fammi vedere il primo livello')).toEqual({ kind: 'layer', index: 0 });
+    });
+
     it('does not enter on a refusal or a question', () => {
       expect(inMain('non entrare nel nodo ebook')).not.toMatchObject({ kind: 'enter' });
       expect(inMain('come entro nella sottotorre di ebook?')).not.toMatchObject({ kind: 'enter' });
