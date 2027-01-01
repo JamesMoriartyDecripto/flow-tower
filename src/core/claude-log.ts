@@ -1,7 +1,5 @@
 import { isObject, str } from './trace-run.ts';
-import type { SessionLog, SessionRequest, SessionTool, SessionTurn } from './session-log.ts';
-
-type Raw = Record<string, unknown>;
+import { parseLines, timeOf, type Raw, type SessionLog, type SessionRequest, type SessionTool, type SessionTurn } from './session-log.ts';
 
 interface Result {
   ended: number;
@@ -64,22 +62,6 @@ export function readClaudeLog(text: string): SessionLog {
   }
   log.turns = open.map((turn) => toTurn(turn, results));
   return log;
-}
-
-function parseLines(text: string): Raw[] {
-  return text.split('\n').flatMap((line) => {
-    try {
-      const value: unknown = JSON.parse(line);
-      return isObject(value) ? [value] : [];
-    } catch {
-      return [];
-    }
-  });
-}
-
-function timeOf(line: Raw): number | undefined {
-  const at = Date.parse(str(line.timestamp) ?? '');
-  return Number.isNaN(at) ? undefined : at;
 }
 
 const count = (v: unknown) => (typeof v === 'number' ? v : 0);
