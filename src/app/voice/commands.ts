@@ -54,10 +54,10 @@ export interface VoiceContext { ws: Workspace; tower?: ResolvedTower; library?: 
  * keyword anywhere (`overview`, `view`, `mic-off`) would also fire on real questions like "what does
  * the overview show?", so they keep today's routing to the agent, as do the fuzzy name matches.
  */
-export const FIXED_KINDS = new Set<VoiceAction['kind']>(['close-file', 'close', 'back', 'enter', 'its-file', 'step', 'scroll', 'hub', 'types', 'tour', 'space', 'trace']);
+export const FIXED_KINDS = new Set<VoiceAction['kind']>(['close-file', 'close', 'back', 'its-file', 'step', 'scroll', 'hub', 'types', 'tour', 'space', 'trace']);
 
 /** The parser matched a whole fixed phrase: a command, so it must not be sent to the agent. */
-export const isFixed = (action: VoiceAction): boolean => FIXED_KINDS.has(action.kind);
+export const isFixed = (action: VoiceAction): boolean => action.kind === 'enter' ? action.node === undefined : FIXED_KINDS.has(action.kind);
 
 /** Lowercase, no accents, no punctuation: "Più Livelli!" → "piu livelli". */
 export const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -149,15 +149,17 @@ export function score(words: string[], name: string) {
 interface Candidate { label: string; names: string[]; action: VoiceAction }
 
 /** Best candidate; several close ones are returned as a choice. */
-function best(words: string[], candidates: Candidate[], min = 0.5): VoiceAction | undefined {
+function best(words: string[], candidates: Candidate[], min = 0.5, prefer?: (a: VoiceAction) => boolean): VoiceAction | undefined {
   const ranked = candidates
     .map((c) => ({ c, s: Math.max(...c.names.map((n) => score(words, n))) }))
     .filter((x) => x.s >= min)
     .sort((a, b) => b.s - a.s);
   if (!ranked.length) return undefined;
   const top = ranked.filter((x) => x.s >= ranked[0].s - 0.05);
-  if (top.length === 1) return top[0].c.action;
-  return { kind: 'ambiguous', options: top.slice(0, 4).map((x) => ({ label: x.c.label, action: x.c.action })) };
+  const kept = prefer ? top.filter((x) => prefer(x.c.action)) : [];
+  const pick = kept.length ? kept : top;
+  if (pick.length === 1) return pick[0].c.action;
+  return { kind: 'ambiguous', options: pick.slice(0, 4).map((x) => ({ label: x.c.label, action: x.c.action })) };
 }
 
 const towerCandidates = (ws: Workspace, only?: string[]): Candidate[] => (only ?? Object.keys(ws.towers)).map((id) => ({
@@ -188,6 +190,46 @@ function layerNumber(words: string[], t: ResolvedTower): number | undefined {
 /** Tower phrases that still mean something in Trace and Analysis: library, hub, mic-off, and an explicit project. */
 const TRACE_SPACE_KEEPS = /^(apri|open) (il |the )?(progetto|project)\b/;
 
+const SUB_TOWER = /\b(sotto ?torre|sub ?torre|sub ?tower)\b/;
+const NODE_WORD = /\b(nodo|node)\b/;
+const ENTER_FILLER = new Set('nel nella nell sua suo its into questo questa this nodo node'.split(' '));
+
+function subTowerFirst(rest: string) {
+  const sub = SUB_TOWER.exec(rest);
+  const node = NODE_WORD.exec(rest);
+  return sub && (!node || sub.index < node.index) ? sub : undefined;
+}
+
+const nameOf = (s: string) => s.split(' ').filter((w) => w && !STOP.has(w) && !ENTER_FILLER.has(w)).join(' ');
+
+function enterRest(text: string): string | undefined {
+  const words = text.split(' ');
+  const s = words.slice(Math.max(words.findIndex((w) => !STOP.has(w)), 0)).join(' ');
+  const enter = /^(?:dentro|(?:entra|entriamo|entrare|enter|go into|go inside|dive in|dive into)(?: (.*))?)$/.exec(s);
+  if (enter) return enter[1] ?? '';
+  const open = /^(?:apri|open|vai|go to)(?: (.*))?$/.exec(s);
+  const rest = open?.[1] ?? '';
+  return open && subTowerFirst(rest) ? rest : undefined;
+}
+
+function asEnter(action: VoiceAction): VoiceAction {
+  if (action.kind === 'node') return { kind: 'enter', node: action.key };
+  if (action.kind === 'ambiguous') return { kind: 'ambiguous', options: action.options.map((o) => ({ label: o.label, action: asEnter(o.action) })) };
+  return action;
+}
+
+function enterAction(rest: string, tower: ResolvedTower | undefined): VoiceAction | undefined {
+  if (!rest) return { kind: 'enter' };
+  const sub = subTowerFirst(rest);
+  if (!sub && !NODE_WORD.test(rest)) return undefined;
+  const name = sub ? nameOf(rest.slice(sub.index + sub[0].length)) || nameOf(rest.slice(0, sub.index)) : nameOf(rest);
+  if (!name) return { kind: 'enter' };
+  if (!tower) return { kind: 'unknown' };
+  const withSub = new Set(tower.layers.flatMap((l) => l.nodes).filter((n) => n.tower).map((n) => n.key));
+  const hit = best(name.split(' '), nodeCandidates(tower), 0.5, (a) => a.kind === 'node' && withSub.has(a.key));
+  return hit ? asEnter(hit) : { kind: 'unknown' };
+}
+
 export function parseCommand(transcript: string, ctx: VoiceContext): VoiceAction {
   const text = norm(transcript);
   const { space } = ctx;
@@ -195,7 +237,8 @@ export function parseCommand(transcript: string, ctx: VoiceContext): VoiceAction
     const trace = parseTrace(text, space ?? 'tower');
     if (trace) return trace;
   }
-  const action = parseTower(transcript, ctx);
+  const parsed = parseTower(transcript, ctx);
+  const action = enterRest(text) === undefined ? parsed : asEnter(parsed);
   if (space !== 'trace' && space !== 'analysis') return action;
   const kept = action.kind === 'library' || action.kind === 'hub' || action.kind === 'mic-off'
     || (action.kind === 'tower' && TRACE_SPACE_KEEPS.test(text));
@@ -248,7 +291,9 @@ function parseTower(transcript: string, { ws, tower, library }: VoiceContext): V
   if (phrase(text, /\b(vista|view|modalita|mode) (torre|tower|3d)\b|\b(torre|tower) (view|3d)\b/)) return { kind: 'view', view: 'tower' };
   // Only two views exist: "vista <anything else>" is the map, however Whisper spelled it ("vista matta").
   if (phrase(text, /^(vista|view) \w+$|^\w+ view$/)) return { kind: 'view', view: 'map' };
-  if (phrase(text, /^(entra|enter|dive in|apri la sotto ?torre|open the sub ?tower|dentro)$/)) return { kind: 'enter' };
+  const entry = enterRest(text);
+  const entered = entry === undefined ? undefined : enterAction(entry, tower);
+  if (entered) return entered;
   // Whole-utterance only: "chiudi il file del nodo X" names a node, so it stays with the agent.
   if (phrase(text, /^(chiudi (il |la )?(file|finestra|viewer|visualizzatore)|close (the )?(file|window|viewer))$/)) return { kind: 'close-file' };
   if (phrase(text, /^(chiudi|close|deseleziona|deselect|chiudi il pannello|close the panel)$/)) return { kind: 'close' };

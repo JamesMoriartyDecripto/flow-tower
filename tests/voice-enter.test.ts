@@ -1,6 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLibrary } from '../src/core/loader';
+import type { ResolvedTower, Workspace } from '../src/core/types';
 import type { TourDeps } from '../src/app/voice/tour';
+import { isFixed, parseCommand } from '../src/app/voice/commands';
 
 vi.stubGlobal('location', { search: '' }); // the store reads URL parameters at import
 const { execute, NOT_UNDERSTOOD } = await import('../src/app/voice/actions');
@@ -8,6 +13,8 @@ const { useStore } = await import('../src/app/store');
 
 const { workspace: ws } = await loadLibrary(['examples/dev-squad', 'examples/db-api-playbook', 'examples/physics-notes']);
 const squad = ws.towers['dev-squad/dev-squad.tower.yaml'];
+const { workspace: books } = await loadLibrary(['examples/ebook-studio']);
+const studio = Object.values(books.towers).find((t) => t.name === 'Ebook Studio')!;
 const deps = { stop: () => undefined, tour: {} as TourDeps };
 
 function reset(selected?: string) {
@@ -63,5 +70,102 @@ describe('voice enter (#598)', () => {
     expect(execute({ kind: 'enter' }, deps)).toBe('Triage has no sub-tower');
     expect(useStore.getState().stack).toEqual([squad.id]);
     expect(useStore.getState().selected).toBe('intake.triage');
+  });
+});
+
+describe('voice enter phrases (#598)', () => {
+  const at = (text: string) => parseCommand(text, { ws, tower: squad });
+  const atBooks = (text: string) => parseCommand(text, { ws: books, tower: studio });
+
+  it('enters the selected node for every sub-tower phrase, in both languages', () => {
+    for (const text of [
+      'entra', 'entra nella sottotorre', 'entra nella sottotorre di questo nodo', 'entra nella sua sottotorre',
+      'entra in questo nodo', 'apri la sottotorre di questo nodo', 'enter the sub-tower', 'enter this node',
+      'enter the sub-tower of this node', 'open its sub-tower', 'puoi entrare nella sottotorre', 'can you dive in',
+    ]) expect(at(text), text).toEqual({ kind: 'enter' });
+  });
+
+  it('names the coder node of dev-squad when the phrase names it', () => {
+    const coder = { kind: 'enter', node: 'specialists.coder' };
+    for (const text of [
+      'entra nella sottotorre del nodo coder', 'entra nella sub tower di coder', 'apri la sottotorre di coder',
+      'entra nel nodo coder', 'enter the sub-tower of coder', 'enter the sub-tower of the coder node',
+      'enter the coder sub-tower', 'enter the coder node', 'go into the coder node', 'entra in coder',
+    ]) expect(at(text), text).toEqual(coder);
+  });
+
+  it('enters the writer node of ebook-studio, in both languages', () => {
+    const writer = { kind: 'enter', node: 'drafting.writer' };
+    for (const text of ['entra nel nodo writer', 'enter the writer node', 'enter the sub-tower of the writer node', 'entra nella sottotorre del nodo writer']) {
+      expect(atBooks(text), text).toEqual(writer);
+    }
+    expect(atBooks('entra nella sottotorre di questo nodo')).toEqual({ kind: 'enter' });
+  });
+
+  it('still selects the node for "vai al nodo coder" and for "coder" alone', () => {
+    expect(at('vai al nodo coder')).toEqual({ kind: 'node', tower: squad.id, key: 'specialists.coder' });
+    expect(at('coder')).toEqual({ kind: 'node', tower: squad.id, key: 'specialists.coder' });
+  });
+
+  it('matches a misheard name', () => {
+    expect(at('entra nel nodo koder')).toEqual({ kind: 'enter', node: 'specialists.coder' });
+  });
+
+  it('keeps the layer and the project phrases as they are', () => {
+    expect(at('entra nel secondo livello')).toEqual({ kind: 'layer', index: 1 });
+    expect(at('entra nel progetto dev squad')).toEqual({ kind: 'tower', id: squad.id });
+  });
+
+  it('does not read a question about entering a sub-tower as an enter', () => {
+    expect(at('come entro nella sottotorre?')).not.toMatchObject({ kind: 'enter' });
+  });
+
+  it('is fixed with no node and not fixed with one', () => {
+    expect(isFixed({ kind: 'enter' })).toBe(true);
+    expect(isFixed({ kind: 'enter', node: 'specialists.coder' })).toBe(false);
+  });
+
+  describe('a tower whose node names clash', () => {
+    let lib: Workspace;
+    let main: ResolvedTower;
+    let ties: ResolvedTower;
+    beforeAll(async () => {
+      const d = mkdtempSync(join(tmpdir(), 'flow-tower-enter-'));
+      writeFileSync(join(d, 'sub.tower.yaml'), 'name: Sub\nlayers:\n  - id: s\n    title: S\n    nodes: [{ id: x, label: X }]\n');
+      writeFileSync(join(d, 'main.tower.yaml'), 'name: Main\nlayers:\n  - id: l\n    title: L\n    nodes:\n'
+        + '      - { id: entry, label: Entry point, tower: sub.tower.yaml }\n'
+        + '      - { id: queue, label: Enter the queue }\n'
+        + '      - { id: builder, label: Sub-tower builder, tower: sub.tower.yaml }\n');
+      writeFileSync(join(d, 'ties.tower.yaml'), 'name: Ties\nlayers:\n  - id: l\n    title: L\n    nodes:\n'
+        + '      - { id: a, label: Scout, tower: sub.tower.yaml }\n'
+        + '      - { id: b, label: Scout }\n'
+        + '      - { id: c, label: Ranger, tower: sub.tower.yaml }\n'
+        + '      - { id: d, label: Ranger, tower: sub.tower.yaml }\n');
+      lib = (await loadLibrary([join(d, 'sub.tower.yaml'), join(d, 'main.tower.yaml'), join(d, 'ties.tower.yaml')])).workspace;
+      main = Object.values(lib.towers).find((t) => t.name === 'Main')!;
+      ties = Object.values(lib.towers).find((t) => t.name === 'Ties')!;
+    });
+    const inMain = (text: string) => parseCommand(text, { ws: lib, tower: main });
+    const inTies = (text: string) => parseCommand(text, { ws: lib, tower: ties });
+
+    it('reaches each node by "vai al nodo" and enters it by "entra nel nodo"', () => {
+      expect(inMain('vai al nodo entry point')).toEqual({ kind: 'node', tower: main.id, key: 'l.entry' });
+      expect(inMain('vai al nodo enter the queue')).toEqual({ kind: 'node', tower: main.id, key: 'l.queue' });
+      expect(inMain('vai al nodo sub tower builder')).toEqual({ kind: 'node', tower: main.id, key: 'l.builder' });
+      expect(inMain('entra nel nodo entry point')).toEqual({ kind: 'enter', node: 'l.entry' });
+      expect(inMain('entra nel nodo enter the queue')).toEqual({ kind: 'enter', node: 'l.queue' });
+      expect(inMain('entra nel nodo sub tower builder')).toEqual({ kind: 'enter', node: 'l.builder' });
+    });
+
+    it('enters the sub-tower node of a tie, and offers a choice of two sub-tower nodes', () => {
+      expect(inTies('entra nel nodo scout')).toEqual({ kind: 'enter', node: 'l.a' });
+      expect(inTies('entra nel nodo ranger')).toEqual({
+        kind: 'ambiguous',
+        options: [
+          { label: 'Ranger (L)', action: { kind: 'enter', node: 'l.c' } },
+          { label: 'Ranger (L)', action: { kind: 'enter', node: 'l.d' } },
+        ],
+      });
+    });
   });
 });
