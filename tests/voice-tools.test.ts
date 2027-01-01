@@ -293,6 +293,14 @@ describe('voice agent tools (#63)', () => {
     expect(useStore.getState().selected).toBeUndefined();
   });
 
+  it('says to name a node when none is named and none is selected (#598)', () => {
+    useStore.getState().openProject(useStore.getState().stack[0]);
+    useStore.getState().select(undefined);
+    const depth = useStore.getState().stack.length;
+    expect(call('navigate', { to: 'enter_sub_tower' })).toEqual({ error: 'No node is selected: name one.' });
+    expect(useStore.getState().stack.length).toBe(depth);
+  });
+
   it('scrolls the open file by dispatching the viewer event (#145b)', () => {
     const seen: string[] = [];
     window.addEventListener('flow-tower:viewer-scroll', (e) => seen.push((e as CustomEvent<string>).detail));

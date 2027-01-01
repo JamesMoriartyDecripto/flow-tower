@@ -205,4 +205,61 @@ describe('voice enter phrases (#598)', () => {
       expect(inEbook('entra nella sottotorre del nodo e-book')).toEqual({ kind: 'enter', node: 'l.e' });
     });
   });
+
+  describe('enter phrases that name a sub-tower or a node (#598)', () => {
+    let lib: Workspace;
+    let main: ResolvedTower;
+    beforeAll(async () => {
+      const d = mkdtempSync(join(tmpdir(), 'flow-tower-sub-'));
+      writeFileSync(join(d, 'sub.tower.yaml'), 'name: Sub\nlayers:\n  - id: s\n    title: S\n    nodes: [{ id: x, label: X }]\n');
+      writeFileSync(join(d, 'main.tower.yaml'), 'name: Main\nlayers:\n  - id: l\n    title: L\n    nodes:\n'
+        + '      - { id: e, label: Ebook, tower: sub.tower.yaml }\n'
+        + '      - { id: m, label: Map builder, tower: sub.tower.yaml }\n'
+        + '      - { id: o, label: Library overview, tower: sub.tower.yaml }\n'
+        + '      - { id: r, label: Librarian }\n');
+      lib = (await loadLibrary([join(d, 'sub.tower.yaml'), join(d, 'main.tower.yaml')])).workspace;
+      main = Object.values(lib.towers).find((t) => t.name === 'Main')!;
+    });
+    const inMain = (text: string) => parseCommand(text, { ws: lib, tower: main });
+
+    it('enters the named node for every enter phrase, in both languages', () => {
+      const ebook = { kind: 'enter', node: 'l.e' };
+      for (const text of [
+        'voglio entrare nel nodo ebook', 'i want to enter the ebook node', 'let\'s go into the ebook node',
+        'voglio entrare nella sottotorre di ebook', 'portami nella sottotorre di ebook', 'mostrami la sottotorre di ebook',
+        'take me into the sub-tower of ebook', 'show me the sub-tower of ebook',
+      ]) expect(inMain(text), text).toEqual(ebook);
+    });
+
+    it('enters the named sub-tower before the map, overview and library shortcuts', () => {
+      expect(inMain('entra nella sottotorre di map builder')).toEqual({ kind: 'enter', node: 'l.m' });
+      expect(inMain('enter the sub-tower of map builder')).toEqual({ kind: 'enter', node: 'l.m' });
+      expect(inMain('entra nella sottotorre di library overview')).toEqual({ kind: 'enter', node: 'l.o' });
+      expect(inMain('entra nella libreria')).toEqual({ kind: 'library' });
+    });
+
+    it('enters the selected node when the phrase names no node', () => {
+      for (const text of ['mostrami la sottotorre', 'entra dentro la sottotorre', 'entra nella torre di questo nodo', 'enter the tower of this node']) {
+        expect(inMain(text), text).toEqual({ kind: 'enter' });
+      }
+    });
+
+    it('still selects a node for "mostrami", "portami" and "apri", and does not enter it', () => {
+      const ebook = { kind: 'node', tower: main.id, key: 'l.e' };
+      for (const text of ['mostrami il nodo ebook', 'portami al nodo ebook', 'apri il nodo ebook']) {
+        expect(inMain(text), text).toEqual(ebook);
+      }
+    });
+
+    it('does not enter on a refusal or a question', () => {
+      expect(inMain('non entrare nel nodo ebook')).not.toMatchObject({ kind: 'enter' });
+      expect(inMain('come entro nella sottotorre di ebook?')).not.toMatchObject({ kind: 'enter' });
+    });
+
+    it('keeps the map, overview and library shortcuts', () => {
+      expect(inMain('mostra la mappa')).toEqual({ kind: 'view', view: 'map' });
+      expect(inMain('panoramica')).toEqual({ kind: 'overview' });
+      expect(inMain('libreria')).toEqual({ kind: 'library' });
+    });
+  });
 });

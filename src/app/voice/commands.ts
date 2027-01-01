@@ -190,9 +190,10 @@ function layerNumber(words: string[], t: ResolvedTower): number | undefined {
 /** Tower phrases that still mean something in Trace and Analysis: library, hub, mic-off, and an explicit project. */
 const TRACE_SPACE_KEEPS = /^(apri|open) (il |the )?(progetto|project)\b/;
 
-const SUB_TOWER = /\b(sotto ?torre|sub ?torre|sub ?tower)\b/;
+const SUB_TOWER = /\b(sotto ?torre|sub ?torre|sub ?tower|(?:torre|tower)(?= (?:di|of) (?:questo|this) (?:nodo|node)\b))\b/;
 const NODE_WORD = /\b(nodo|node)\b/;
-const ENTER_FILLER = new Set('nel nella nell sua suo its into questo questa this nodo node'.split(' '));
+const ENTER_FILLER = new Set('nel nella nell sua suo its into questo questa this nodo node dentro'.split(' '));
+const LEAD = new Set([...STOP, 'voglio', 'vorrei', 'want', 'let', 's', 'lets']);
 
 function subTowerFirst(rest: string) {
   const sub = SUB_TOWER.exec(rest);
@@ -204,10 +205,10 @@ const nameOf = (s: string) => s.split(' ').filter((w) => w && !STOP.has(w) && !E
 
 function enterRest(text: string): string | undefined {
   const words = text.split(' ');
-  const s = words.slice(Math.max(words.findIndex((w) => !STOP.has(w)), 0)).join(' ');
+  const s = words.slice(Math.max(words.findIndex((w) => !LEAD.has(w)), 0)).join(' ');
   const enter = /^(?:dentro|(?:entra|entriamo|entrare|enter|go into|go inside|dive in|dive into)(?: (.*))?)$/.exec(s);
   if (enter) return enter[1] ?? '';
-  const open = /^(?:apri|open|vai|go to)(?: (.*))?$/.exec(s);
+  const open = /^(?:apri|open|vai|go to|mostrami|show me|portami|take me)(?: (.*))?$/.exec(s);
   const rest = open?.[1] ?? '';
   return open && subTowerFirst(rest) ? rest : undefined;
 }
@@ -251,10 +252,13 @@ function parseTower(transcript: string, { ws, tower, library }: VoiceContext): V
   const words = all.filter((w) => !STOP.has(w) && !VERBS.has(w));
 
   if (phrase(text, /\b(spegni|disattiva|ferma|stop|turn off)\b.*\b(microfono|ascolto|voce|mic|microphone|listening)\b|^stop listening$/)) return { kind: 'mic-off' };
+  const entry = enterRest(text);
+  const entered = entry === undefined ? undefined : enterAction(entry, tower);
+  if (entered) return entered;
   const saysNode = like(all, 'nodo', 'node', 'agente', 'agent');
   // A node named "Home" or "Map view" must stay reachable: the shortcuts below yield to an explicit node.
   // "progetti" stays exact: one letter from "progetto", which opens a project.
-  if (!saysNode && (like(all, 'libreria', 'library') || has(all, 'home', 'progetti', 'projects')) && words.length <= 2) return { kind: 'library' };
+  if (!saysNode && (like(all, 'libreria', 'library') || has(all, 'home', 'progetti', 'projects')) && words.filter((w) => !ENTER_FILLER.has(w)).length <= 2) return { kind: 'library' };
   if (phrase(text, /^(indietro|torna indietro|back|go back|esci|su)$/)) return { kind: 'back' };
   // Scroll commands (#145b). Anchored whole-utterance, and after the `back` check: "su" alone stays
   // `back`, while "scorri su" / "su di poco" are scrolls. "giù" alone is the down page step.
@@ -291,9 +295,6 @@ function parseTower(transcript: string, { ws, tower, library }: VoiceContext): V
   if (phrase(text, /\b(vista|view|modalita|mode) (torre|tower|3d)\b|\b(torre|tower) (view|3d)\b/)) return { kind: 'view', view: 'tower' };
   // Only two views exist: "vista <anything else>" is the map, however Whisper spelled it ("vista matta").
   if (phrase(text, /^(vista|view) \w+$|^\w+ view$/)) return { kind: 'view', view: 'map' };
-  const entry = enterRest(text);
-  const entered = entry === undefined ? undefined : enterAction(entry, tower);
-  if (entered) return entered;
   // Whole-utterance only: "chiudi il file del nodo X" names a node, so it stays with the agent.
   if (phrase(text, /^(chiudi (il |la )?(file|finestra|viewer|visualizzatore)|close (the )?(file|window|viewer))$/)) return { kind: 'close-file' };
   if (phrase(text, /^(chiudi|close|deseleziona|deselect|chiudi il pannello|close the panel)$/)) return { kind: 'close' };
