@@ -342,6 +342,38 @@ describe('judge of edits after the approval', () => {
     expect(judge(job([edit, gate])).answer).toBe('yes');
   });
 
+  it('says yes when a coder run edited only before the approval it ended with', () => {
+    const coder = ev('c', 1, 9, { run: run({ steps: [step({ end: 3 })] }) });
+    const approve = ev('r', 4, 5, { run: run({ agent: 'reviewer', verdict: 'approve' }) });
+    expect(judge(job([coder, approve])).answer).toBe('yes');
+  });
+
+  it('says not yet when a coder run edited again after the approval', () => {
+    const coder = ev('c', 1, 9, { run: run({ steps: [step({ end: 3 }), step({ end: 7 })] }) });
+    const approve = ev('r', 4, 5, { run: run({ agent: 'reviewer', verdict: 'approve' }) });
+    expect(judge(job([coder, approve]))).toEqual({
+      answer: 'not yet',
+      line: 'The reviews approved, but files changed later.',
+      events: [approve, coder],
+    });
+  });
+
+  it('says yes when a coder run edited only before the passed gate it ended with', () => {
+    const coder = ev('c', 1, 9, { run: run({ steps: [step({ end: 3 })] }) });
+    const gate = ev('g', 4, 5, { kind: 'gate' });
+    expect(judge(job([coder, gate])).answer).toBe('yes');
+  });
+
+  it('says not yet when a coder run edited again after the passed gate', () => {
+    const coder = ev('c', 1, 9, { run: run({ steps: [step({ end: 3 }), step({ end: 7 })] }) });
+    const gate = ev('g', 4, 5, { kind: 'gate' });
+    expect(judge(job([coder, gate]))).toEqual({
+      answer: 'not yet',
+      line: 'The gate passed, but files changed later.',
+      events: [gate, coder],
+    });
+  });
+
   it('keeps the failed check line when a check failed after the gate despite an edit', () => {
     const gate = ev('g', 1, 2, { kind: 'gate' });
     const edit = ev('e', 3, 5, { run: run({ steps: [step({ end: 4 })] }) });

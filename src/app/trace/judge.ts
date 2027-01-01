@@ -37,9 +37,8 @@ function sentenceOf(text: string): string {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
-/** The events with a successful edit step that ended after the moment; a commit does not count. */
 function editsAfter(events: TraceEvent[], moment: number): TraceEvent[] {
-  return events.filter((e) => e.kind !== 'commit' && e.run?.steps.some((s) => s.tone === 'edit' && !s.failed && s.end > moment));
+  return events.filter((e) => e.run?.steps.some((s) => s.tone === 'edit' && !s.failed && s.end > moment));
 }
 
 function laterSetback(events: TraceEvent[], anchor: TraceEvent, subject: string): Judged | undefined {
@@ -104,7 +103,7 @@ export function judge(job: TraceJob): Judged {
     };
   }
   const approved = verdicts.length > 0 && verdicts.every((v) => v.verdict === 'approve');
-  const latest = verdicts.map((v) => v.event).sort((a, b) => a.end - b.end).at(-1);
+  const latest = events.filter((e) => verdicts.some((v) => v.event === e)).at(-1);
   const editedAfter = approved && latest ? editsAfter(events, latest.end).filter((e) => e !== latest) : [];
   if (latest && editedAfter.length > 0) {
     return { answer: 'not yet', line: 'The reviews approved, but files changed later.', events: [latest, ...editedAfter] };
