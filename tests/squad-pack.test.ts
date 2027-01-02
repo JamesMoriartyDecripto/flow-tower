@@ -94,6 +94,7 @@ describe('squad pack (#169)', () => {
 
   it('keeps the local base when it has commits origin/main does not have (#554)', () => {
     const base = git(repo, 'rev-parse', 'main').trim();
+    git(repo, 'checkout', '-q', 'main');
     writeFileSync(join(repo, 'src', 'local.ts'), 'export const local = 1;\n');
     git(repo, 'add', 'src/local.ts');
     git(repo, 'commit', '-q', '-m', 'local');
@@ -105,7 +106,9 @@ describe('squad pack (#169)', () => {
     git(repo, 'commit', '-q', '-m', 'own');
     const r = run(['--role', 'reviewer', '--issue', '554']);
     expect(r.status).toBe(0);
+    expect(localSha).not.toBe(base);
     expect(r.stdout).toContain(`Merge base: ${localSha}`);
+    expect(r.stdout).not.toContain('src/local.ts');
     expect(r.stderr).toBe('');
   });
 
