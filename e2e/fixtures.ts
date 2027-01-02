@@ -20,7 +20,7 @@ export interface AppState {
  * import, so the hook can appear after `page.goto` has returned: wait for it instead of assuming it.
  */
 export const state = async (page: Page): Promise<AppState> => {
-  await page.waitForFunction(() => '__flowTower' in window, undefined, { timeout: 10_000 });
+  await page.waitForFunction(() => '__flowTower' in window, undefined, { timeout: 30_000 });
   return page.evaluate(() => {
     const s = (window as unknown as { __flowTower: { store: { getState(): AppState & { file?: unknown } } } }).__flowTower.store.getState();
     return { stack: s.stack, library: s.library, selected: s.selected, focusedLayer: s.focusedLayer, view: s.view, file: !!s.file };

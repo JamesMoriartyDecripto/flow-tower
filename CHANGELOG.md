@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.26.0] - 2027-01-02
+
 ### Added
 
 - Any tower can record how it ran, not only the dev squad (#588). `flow-tower record claude-code <session.jsonl> --tower <tower>` reads the log Claude Code keeps of a session, past ones included, with its subagents, and ties each run to its node; `flow-tower record rows <file>` takes the runs of any other system. A job recorded again is replaced. The cost of a Claude Code session is not in its log, so it stays empty.
@@ -827,7 +829,8 @@ First release.
 - Live mode update loop (useSyncExternalStore tearing on an in-place-mutated store) and a dashed line that recompiled its shader on every render.
 - Inspector and HUD text overlaps: chips under the close button, long table keys, validation panel over the inspector, layer list over the legend.
 
-[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/JamesMoriartyDecripto/flow-tower/compare/v0.22.0...v0.23.0
