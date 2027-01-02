@@ -205,9 +205,9 @@ The host must pass only events the hub has already accepted and assigned to the 
 recomputes targets but applies no sender filter of its own.
 
 The page is read-only (no voice, hub admin, sharing or POST) and fetches only relative `data/...` files, so the host
-can serve them itself and keep its tokens out of JavaScript. Known limit: glyphs outside the bundled latin subset
-are fetched from a CDN at runtime (#208); a host that refuses every other request shows them as blanks. Latin-script
-towers, accented letters included, are not affected.
+can serve them itself and keep its tokens out of JavaScript. Known limit: in the 3D view,
+characters that no bundled font has, such as Chinese, Japanese and emoji, are fetched from a CDN at runtime; a host that
+refuses every other request shows them as blanks. Latin, Greek and Cyrillic, arrows and common symbols are bundled.
 
 ## Security
 
