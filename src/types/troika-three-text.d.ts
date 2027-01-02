@@ -7,6 +7,8 @@ declare module 'troika-three-text' {
     dispose(): void;
   }
 
+  export function configureTextBuilder(config: { defaultFontURL?: string }): void;
+
   export class BatchedText extends Mesh {
     [key: string]: unknown;
     add(text: Text): this;
