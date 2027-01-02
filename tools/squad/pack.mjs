@@ -82,17 +82,28 @@ const FORMAT = [
 ];
 
 const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', maxBuffer: 50e6 });
+const refSha = (ref) => {
+  try { return git('rev-parse', '--verify', '--quiet', ref).trim(); } catch { return null; }
+};
+const isAncestor = (a, b) => {
+  try { git('merge-base', '--is-ancestor', a, b); return true; } catch { return false; }
+};
+const localSha = refSha(`refs/heads/${base}`);
+const originSha = refSha(`refs/remotes/origin/${base}`);
+const behindOrigin = localSha !== null && originSha !== null && localSha !== originSha && isAncestor(localSha, originSha);
+if (behindOrigin) stderr.write(`${base} is behind origin/${base}: using origin/${base}\n`);
+const diffBase = behindOrigin ? `origin/${base}` : base;
 // Diff against the merge base, not the base tip: when the base moved on after the branch started, its later
 // changes would show as reverted by this PR (#452). merge-base exits 1 when the two share no commit.
 let mergeBase;
 try {
-  mergeBase = git('merge-base', base, 'HEAD').trim();
+  mergeBase = git('merge-base', diffBase, 'HEAD').trim();
 } catch (e) {
   // Both a missing common commit and a shallow clone or unfetched base exit 1; only git's stderr tells them apart.
   const why = String(e.stderr ?? '').trim();
   stderr.write(e.status === 1 && why === ''
-    ? `base has no common commit with HEAD: ${base}\n`
-    : `git merge-base ${base} HEAD failed: ${why}\n`);
+    ? `base has no common commit with HEAD: ${diffBase}\n`
+    : `git merge-base ${diffBase} HEAD failed: ${why}\n`);
   exit(1);
 }
 
@@ -228,7 +239,7 @@ const diffRaw = !filesOnly && kept.length ? git('--literal-pathspecs', 'diff', '
 // (the -- above keeps the paths from being read as options; mergeBase is a sha from git itself)
 const testsNote = pathsArg === undefined && !context && !judge ? 'Tests are not included ' : '';
 const scopeText = wholeChange ? '(the whole change)' : reviewPaths.join(' ');
-const diffHead = filesOnly ? '' : `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
+const diffHead = filesOnly ? '' : `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${diffBase} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
 const diffTail = filesOnly ? '' : '\n```\n';
 
 const requested = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];

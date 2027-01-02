@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Fixed
 
 - The commands inside the installed skills run also when Flow Tower is in a folder with a space in its name, and the commands printed on Windows use quotes that cmd.exe reads (#595). Run `flow-tower install-skill` again to fix skills installed from such a folder.
+- The review pack of the squad leaves out the pull requests already merged when the local `main` is behind `origin/main` (#554).
 - The test suite no longer opens a browser window or starts a server on port 5317 (#596).
 - By voice, "e-book" and "ebook" are the same name, as for any word that starts with a letter and a hyphen (#598).
 

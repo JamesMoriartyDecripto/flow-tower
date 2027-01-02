@@ -46,7 +46,7 @@ it from what the project's files say. A missing file gives the defaults.
 | `commands` | `check` (required: must pass after every step), optional `typecheck`, `test` (`{file}` is the test file), `lint`, and `setup`, which the autopilot runs once in each fresh worktree, read from the main checkout (`npm ci`, #462). Split on spaces and run without a shell: no pipes or quotes (wrap them in a package script) | `check: npm run check` |
 | `write` | folders the coder may write | `src, tests` |
 | `review` | folders the review diff covers | `src` |
-| `base` | the branch diffs are taken against | `origin/main` |
+| `base` | the branch diffs are taken against; the review pack uses `origin/<base>` when the local branch is behind it | `origin/main` |
 | `rules` | extra lines every model sees, after the shared style line (`STYLE_RULES` in `config.mjs`: language, comments, file size, efficiency without added complexity) | none |
 | `style` | `language` and `maxFileLines` the shared style line, the task Rules line and the review focus state, so a project's own `rules` never contradict them (#404) | `English`, `400` |
 | `skills` | `{ "<role>": ["<name>", …] }`: [project skills](#project-skills) added to that role's system prompt | none |
