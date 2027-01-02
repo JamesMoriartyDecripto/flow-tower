@@ -61,6 +61,53 @@ describe('squad pack (#169)', () => {
     expect(r.stdout).toContain('export const b = 3;');
   });
 
+  it('uses origin/main when the local main is behind it, so merged pull requests stay out (#554)', () => {
+    const base = git(repo, 'rev-parse', 'main').trim();
+    git(repo, 'checkout', '-q', '--detach', 'main');
+    writeFileSync(join(repo, 'src', 'merged.ts'), 'export const merged = 1;\n');
+    git(repo, 'add', 'src/merged.ts');
+    git(repo, 'commit', '-q', '-m', 'merged');
+    const originSha = git(repo, 'rev-parse', 'HEAD').trim();
+    git(repo, 'update-ref', 'refs/remotes/origin/main', originSha);
+    git(repo, 'checkout', '-q', '-B', 'feat', originSha);
+    writeFileSync(join(repo, 'src', 'own.ts'), 'export const own = 1;\n');
+    git(repo, 'add', 'src/own.ts');
+    git(repo, 'commit', '-q', '-m', 'own');
+    const r = run(['--role', 'reviewer', '--issue', '554']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(`Merge base: ${originSha}`);
+    expect(r.stdout).not.toContain(`Merge base: ${base}`);
+    expect(r.stdout).toContain('+++ b/src/own.ts');
+    expect(r.stdout).not.toContain('src/merged.ts');
+    expect(r.stderr).toBe('main is behind origin/main: using origin/main\n');
+  });
+
+  it('keeps the local base when origin/main is at the same commit (#554)', () => {
+    const sha = git(repo, 'rev-parse', 'main').trim();
+    git(repo, 'update-ref', 'refs/remotes/origin/main', sha);
+    const r = run(['--role', 'reviewer', '--issue', '554']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(`Merge base: ${sha}`);
+    expect(r.stderr).toBe('');
+  });
+
+  it('keeps the local base when it has commits origin/main does not have (#554)', () => {
+    const base = git(repo, 'rev-parse', 'main').trim();
+    writeFileSync(join(repo, 'src', 'local.ts'), 'export const local = 1;\n');
+    git(repo, 'add', 'src/local.ts');
+    git(repo, 'commit', '-q', '-m', 'local');
+    const localSha = git(repo, 'rev-parse', 'main').trim();
+    git(repo, 'update-ref', 'refs/remotes/origin/main', base);
+    git(repo, 'checkout', '-q', '-B', 'feat', localSha);
+    writeFileSync(join(repo, 'src', 'own.ts'), 'export const own = 1;\n');
+    git(repo, 'add', 'src/own.ts');
+    git(repo, 'commit', '-q', '-m', 'own');
+    const r = run(['--role', 'reviewer', '--issue', '554']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(`Merge base: ${localSha}`);
+    expect(r.stderr).toBe('');
+  });
+
   it('writes a/ and b/ headers without color whatever the git config (#478)', { timeout: 20000 }, () => {
     git(repo, 'config', 'diff.mnemonicprefix', 'true');
     git(repo, 'config', 'diff.noprefix', 'true');
