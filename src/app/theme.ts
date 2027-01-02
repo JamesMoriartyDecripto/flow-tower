@@ -3,8 +3,12 @@ import type { EdgeKind, NodeType } from '../core/schema';
 import orbitron from '@fontsource/orbitron/files/orbitron-latin-600-normal.woff?url';
 import rajdhani from '@fontsource/rajdhani/files/rajdhani-latin-600-normal.woff?url';
 import mono from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff?url';
+import fallback from '@fontsource/dejavu-mono/files/dejavu-mono-latin-400-normal.woff?url';
 
 export const FONTS = { display: orbitron, ui: rajdhani, mono };
+
+/** Covers the symbols the app fonts lack (→ ≥ ≠ Δ Σ θ); 3D text falls back to it before the CDN. */
+export const FALLBACK_FONT = fallback;
 
 export const COLORS = {
   bg: '#030a18',

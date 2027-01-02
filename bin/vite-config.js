@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { isInstalled } from './ts-script.js';
 
 /** The style-sheet and font packages the app loads (src/app), which an installed copy keeps beside the package. */
-const INSTALLED_ASSET_PACKAGES = ['@fontsource/jetbrains-mono', '@fontsource/orbitron', '@fontsource/rajdhani', 'katex'];
+const INSTALLED_ASSET_PACKAGES = ['@fontsource/dejavu-mono', '@fontsource/jetbrains-mono', '@fontsource/orbitron', '@fontsource/rajdhani', 'katex'];
 
 /** The real folders of the style-sheet and font packages the app loads, for an installed copy; none in a checkout. */
 export function installedAssets(pkgRoot) {

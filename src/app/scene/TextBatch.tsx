@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
-import { BatchedText, Text } from 'troika-three-text';
+import { BatchedText, configureTextBuilder, Text } from 'troika-three-text';
 import type { ColorRepresentation, Object3D } from 'three';
+import { FALLBACK_FONT } from '../theme';
+
+configureTextBuilder({ defaultFontURL: FALLBACK_FONT });
 
 export interface TextItem {
   text: string;
