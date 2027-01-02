@@ -102,8 +102,8 @@ try {
   // Both a missing common commit and a shallow clone or unfetched base exit 1; only git's stderr tells them apart.
   const why = String(e.stderr ?? '').trim();
   stderr.write(e.status === 1 && why === ''
-    ? `base has no common commit with HEAD: ${base}\n`
-    : `git merge-base ${base} HEAD failed: ${why}\n`);
+    ? `base has no common commit with HEAD: ${diffBase}\n`
+    : `git merge-base ${diffBase} HEAD failed: ${why}\n`);
   exit(1);
 }
 
@@ -239,7 +239,7 @@ const diffRaw = !filesOnly && kept.length ? git('--literal-pathspecs', 'diff', '
 // (the -- above keeps the paths from being read as options; mergeBase is a sha from git itself)
 const testsNote = pathsArg === undefined && !context && !judge ? 'Tests are not included ' : '';
 const scopeText = wholeChange ? '(the whole change)' : reviewPaths.join(' ');
-const diffHead = filesOnly ? '' : `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${base} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
+const diffHead = filesOnly ? '' : `## Diff\n\n${testsNote}(git diff ${mergeBase.slice(0, 12)} (merge base of ${diffBase} and HEAD) -- ${scopeText}).\n\n\`\`\`diff\n`;
 const diffTail = filesOnly ? '' : '\n```\n';
 
 const requested = arg('files') ? arg('files').split(',').map((s) => s.trim()).filter(Boolean) : [];

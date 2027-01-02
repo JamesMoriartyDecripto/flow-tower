@@ -76,6 +76,7 @@ describe('squad pack (#169)', () => {
     const r = run(['--role', 'reviewer', '--issue', '554']);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain(`Merge base: ${originSha}`);
+    expect(r.stdout).toContain('(merge base of origin/main and HEAD)');
     expect(r.stdout).not.toContain(`Merge base: ${base}`);
     expect(r.stdout).toContain('+++ b/src/own.ts');
     expect(r.stdout).not.toContain('src/merged.ts');
